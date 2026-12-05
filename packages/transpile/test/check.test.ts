@@ -81,10 +81,27 @@ test("only known names and members exist", () => {
 test("numbers, nullish values and equality are checked", () => {
   fails("  const n = ctx.config.maxRetries + 1;\n  return await next(req);", /SL-T007 ctx.config.maxRetries may be undefined; use \?\? first/);
   fails('  const x = (await next(req)).status === "200";\n  return await next(req);', /SL-T006 compares a number with a string/);
-  fails('  const x = ctx.clock.now() ?? 1;\n  return await next(req);', /SL-T008 the left side of \?\? must be a variable or a property read/);
+  fails('  const x = ctx.clock.now() ?? 1;\n  return await next(req);', /SL-T008 the left side of \?\? must be a variable, a property read or a header or state read/);
 });
 
 test("every path ends with return or throw", () => {
   fails('  if (ctx.operation.name === "a") {\n    return await next(req);\n  }', /line 1: SL-T003 every path must end with return or throw/);
   check('  if (ctx.operation.name === "a") {\n    return await next(req);\n  } else {\n    throw new Error("no");\n  }');
+});
+
+test("review: absent values, string += and handed-back promises inside try are rejected", () => {
+  fails("  try {\n    return next(req);\n  } catch (error) {\n    throw new Error(error.message);\n  }", /line 3: SL-T012 inside try, write `return await …`/);
+  fails('  let s = "a";\n  s += 5;\n  return await next(req);', /SL-T009 s \+= needs a string/);
+  fails("  return await next(req.withHeader(\"x\", `${ctx.config.maxRetries}`));", /SL-T009 ctx.config.maxRetries may be undefined/);
+  fails('  const h = "v: " + req.header("x");\n  return await next(req);', /SL-T009 this value may be undefined/);
+  fails('  const h = String(req.header("x"));\n  return await next(req);', /SL-T009/);
+  check('  const h = String(req.header("x") ?? "none");\n  let s = "a";\n  s += String(5);\n  return await next(req.withHeader("x", h + s));');
+});
+
+test("review: names that collide in Python are rejected", async () => {
+  const { emitPython } = await import("../src/index.ts");
+  const checked = checkMiddleware(parseMiddleware("m", "async (req, next, ctx) => {\n  const fooBar = 1;\n  const foo_bar = 2;\n  return next(req);\n}"), CONFIG);
+  assert.throws(() => emitPython(checked, (name) => name), /line 3: SL-T004 fooBar and foo_bar are both foo_bar in Python/);
+  const builtins = emitPython(checkMiddleware(parseMiddleware("m", "async (req, next, ctx) => {\n  const max = 3;\n  const str = Math.max(max, 2);\n  return next(req);\n}"), CONFIG), (name) => name);
+  assert.match(builtins, /max_ = 3\n    str_ = max\(max_, 2\)/);
 });

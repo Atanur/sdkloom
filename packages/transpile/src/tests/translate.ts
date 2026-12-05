@@ -564,7 +564,8 @@ class Translator {
       case "expression":
         return this.expressionStatement(statement.value);
       case "return":
-        return [];
+        if (statement.value.kind === "boolean" && statement.value.value) return [];
+        return this.fail(statement.line, "a check ends with `return true`; put conditions in assertions", "SL-S004");
     }
   }
 
@@ -623,11 +624,12 @@ class Translator {
         }
         const actual = this.py ? `_plain(${left.code})` : `plain(${left.code})`;
         const expected = this.rawJson(second);
-        if (this.py) return [`self.${negate ? "assertNotEqual" : "assertEqual"}(${actual}, ${expected})`];
+        if (this.py) return [`self.${negate ? "assertFalse" : "assertTrue"}(_strict(${actual}, ${expected}), (${actual}, ${expected}))`];
         return [negate ? `assertTrue(!java.util.Objects.equals(${expected}, ${actual}), "values should differ");` : `assertEquals(${expected}, ${actual});`];
       }
       case "match": {
         if (first === undefined || second?.kind !== "regex") return this.fail(line, "assert.match needs a value and a regular expression literal", "SL-S004");
+        if (/[^i]/.test(second.flags)) return this.fail(line, `regular expression flags other than i are not supported (/${second.pattern}/${second.flags})`, "SL-S004");
         const pattern = `${second.flags.includes("i") ? "(?i)" : ""}${second.pattern}`;
         const value = this.expr(first).code;
         return [this.py ? `self.assertRegex(${value}, ${JSON.stringify(pattern)})` : `assertTrue(java.util.regex.Pattern.compile(${JSON.stringify(pattern)}).matcher(${value}).find(), ${JSON.stringify(pattern)});`];
@@ -639,7 +641,7 @@ class Translator {
           return [this.py ? `self.assertIsInstance(${value}, ${type.python})` : `assertTrue(${value} instanceof ${type.java}, "instanceof ${type.java}");`];
         }
         if (first?.kind !== "binary") return this.fail(line, "assert.ok is supported for a === b, a !== b and x instanceof ErrorClass", "SL-S004");
-        const same = this.py ? `${this.actual(first.left)} == ${this.rawJson(first.right)}` : `java.util.Objects.equals(${this.rawJson(first.right)}, ${this.actual(first.left)})`;
+        const same = this.py ? `_strict(${this.actual(first.left)}, ${this.rawJson(first.right)})` : `java.util.Objects.equals(${this.rawJson(first.right)}, ${this.actual(first.left)})`;
         const condition = first.op === "===" ? same : this.py ? `not (${same})` : `!${same}`;
         return [this.py ? `self.assertTrue(${condition})` : `assertTrue(${condition}, "assert.ok");`];
       }
@@ -750,6 +752,19 @@ export function translateTests(ir: Ir, file: TestFile, target: TestTarget): Tran
       "",
       "def _plain(value):",
       "    return to_plain(_opt(value))",
+      "",
+      "",
+      "def _strict(left, right):",
+      '    """Deep equality like assert.deepStrictEqual on JSON values: true is not 1, 2 is 2.0."""',
+      "    if isinstance(left, bool) or isinstance(right, bool):",
+      "        return isinstance(left, bool) and isinstance(right, bool) and left == right",
+      "    if isinstance(left, dict) and isinstance(right, dict):",
+      "        return left.keys() == right.keys() and all(_strict(left[key], right[key]) for key in left)",
+      "    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):",
+      "        return len(left) == len(right) and all(_strict(a, b) for a, b in zip(left, right))",
+      "    if left != right:",
+      "        return False",
+      "    return isinstance(left, (int, float)) == isinstance(right, (int, float))",
       "",
       "",
       "def _coalesce(value, other):",

@@ -75,6 +75,8 @@ class Checker {
   readonly configFields = new Map<Expr, Field>();
   readonly declarations = new Map<Stmt, Type>();
   private scopes: Map<string, Variable>[] = [];
+  /** Inside a try block a handed-back promise escapes the catch in JavaScript but not in Python or Java. */
+  private tryDepth = 0;
   private readonly fn: MiddlewareFunction;
   private readonly config: readonly Field[];
 
@@ -179,6 +181,7 @@ class Checker {
         // `return next(req)` hands back the promise, which is the same as awaiting it.
         const value = statement.value;
         const handedBack = value.kind === "call" && ["next", "ctx.send"].includes(this.peekBuiltin(value));
+        if (handedBack && this.tryDepth > 0) this.fail(statement.line, "inside try, write `return await …` so the catch sees its errors in every language", "SL-T012");
         const type = handedBack ? this.callType(value) : this.expr(statement.value);
         if (type.base !== "response") this.fail(statement.line, `a middleware returns a response; this is ${DESCRIBE[type.base]}`, "SL-T003");
         return;
@@ -189,7 +192,9 @@ class Checker {
         return;
       }
       case "try":
+        this.tryDepth += 1;
         this.scoped(statement.body);
+        this.tryDepth -= 1;
         this.declarations.set(statement, t("error"));
         this.scoped(statement.handler, () => this.define(statement.line, statement.param, t("error"), true));
         return;
@@ -211,7 +216,10 @@ class Checker {
     const target = variable.type;
     if (statement.op !== "=") {
       const numeric = isNumber(target) && isNumber(value) && !target.nullable && !value.nullable && (target.base === "float" || value.base === "int");
-      const text = statement.op === "+=" && target.base === "string";
+      const text = statement.op === "+=" && target.base === "string" && value.base === "string" && !value.nullable;
+      if (statement.op === "+=" && target.base === "string" && !text) {
+        this.fail(statement.line, `${statement.name} += needs a string; write ${statement.name} += String(…)`, "SL-T009");
+      }
       if (!numeric && !text) this.fail(statement.line, `${statement.op} needs ${DESCRIBE[target.base]} on both sides`, "SL-T004");
       return;
     }
@@ -226,6 +234,17 @@ class Checker {
   expr(expr: Expr): Type {
     const type = this.infer(expr);
     this.types.set(expr, type);
+    return type;
+  }
+
+  /** Absent values print as "undefined" in JavaScript and "null" elsewhere, so they must be resolved first. */
+  private notAbsent(expr: Expr, type: Type): void {
+    if (type.nullable && type.base !== "json" && type.base !== "null") this.fail(expr.line, `${describeExpr(expr)} may be undefined, which prints differently in each language; use ?? first`, "SL-T009");
+  }
+
+  private stringified(expr: Expr): Type {
+    const type = this.expr(expr);
+    this.notAbsent(expr, type);
     return type;
   }
 
@@ -244,7 +263,7 @@ class Checker {
         return t("string");
       case "template":
         expr.parts.forEach((part) => {
-          if (typeof part !== "string") this.expr(part);
+          if (typeof part !== "string") this.stringified(part);
         });
         return t("string");
       case "boolean":
@@ -300,7 +319,11 @@ class Checker {
     if (op === "+") {
       const left = this.expr(expr.left);
       const right = this.expr(expr.right);
-      if (left.base === "string" || right.base === "string") return t("string");
+      if (left.base === "string" || right.base === "string") {
+        this.notAbsent(expr.left, left);
+        this.notAbsent(expr.right, right);
+        return t("string");
+      }
       this.numeric(expr.left, "+");
       this.numeric(expr.right, "+");
       return t(left.base === "int" && right.base === "int" ? "int" : "float");
@@ -314,7 +337,10 @@ class Checker {
 
   private logical(expr: Extract<Expr, { kind: "logical" }>): Type {
     if (expr.op === "??") {
-      if (expr.left.kind !== "name" && expr.left.kind !== "member") this.fail(expr.line, "the left side of ?? must be a variable or a property read", "SL-T008");
+      const pure = expr.left.kind === "call" && ["req.header", "res.header", "ctx.state.get"].includes(this.peekBuiltin(expr.left));
+      if (expr.left.kind !== "name" && expr.left.kind !== "member" && !pure) {
+        this.fail(expr.line, "the left side of ?? must be a variable, a property read or a header or state read", "SL-T008");
+      }
       const left = this.expr(expr.left);
       const right = this.expr(expr.right);
       return join({ ...left, nullable: false }, right);
@@ -424,6 +450,7 @@ class Checker {
       return t(types.every((type) => type.base === "int") ? "int" : "float");
     }
     if (builtin.id === "Math.abs") return t(this.numeric(expr.args[0] ?? expr, label).base);
+    if (builtin.id === "String" && expr.args[0] !== undefined) this.notAbsent(expr.args[0], args[0] ?? t("json"));
     return builtin.returns;
   }
 

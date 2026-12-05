@@ -99,7 +99,7 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
     .line()
-    .line("from ._runtime.lang import js_btoa, js_get, js_mod, js_number, js_str  # noqa: F401");
+    .line("from ._runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str  # noqa: F401");
   for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
     writer.line().line();
     transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));

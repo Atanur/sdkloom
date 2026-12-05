@@ -76,3 +76,16 @@ test("the TypeScript, Python and Java SDKs all connect to it", async () => {
     await server.close();
   }
 });
+
+test("recursive models get finite examples and the most specific path wins", async () => {
+  const { exampleValue } = await import("../src/commands/serve.ts");
+  const ir = {
+    irVersion: 0 as const, name: "T", servers: [], defaultServer: "", use: [], middlewares: [], operations: [],
+    types: [{ name: "Node", type: { kind: "object" as const, fields: [
+      { name: "id", type: { kind: "primitive" as const, name: "string" as const }, optional: false, nullable: false },
+      { name: "children", type: { kind: "list" as const, item: { kind: "ref" as const, name: "Node" } }, optional: false, nullable: false },
+      { name: "parent", type: { kind: "ref" as const, name: "Node" }, optional: false, nullable: true },
+    ] } }],
+  };
+  assert.deepEqual(exampleValue(ir, { kind: "ref", name: "Node" }), { id: "string", children: [], parent: null });
+});

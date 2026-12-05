@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from sdkloom_runtime.lang import js_btoa, js_get, js_mod, js_number, js_str  # noqa: E402
+from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str  # noqa: E402
 
 
 class StringTests(unittest.TestCase):
@@ -37,6 +37,25 @@ class RemainderTests(unittest.TestCase):
         self.assertEqual(js_mod(7.5, 2), 1.5)
         self.assertIsInstance(js_mod(7, 3), int)
         self.assertTrue(math.isnan(js_mod(1, 0)))
+
+
+class OperatorTests(unittest.TestCase):
+    def test_strict_equality_keeps_booleans_apart_from_numbers(self):
+        self.assertFalse(js_same(True, 1))
+        self.assertFalse(js_same(0, False))
+        self.assertTrue(js_same(2, 2.0))
+        self.assertTrue(js_same(None, None))
+        self.assertTrue(js_same("a", "a"))
+
+    def test_division_and_powers_follow_ieee_instead_of_raising(self):
+        self.assertEqual(js_div(1, 0), math.inf)
+        self.assertEqual(js_div(-1, 0), -math.inf)
+        self.assertEqual(js_div(1, -0.0), -math.inf)
+        self.assertTrue(math.isnan(js_div(0, 0)))
+        self.assertEqual(js_div(7, 2), 3.5)
+        self.assertEqual(js_pow(0, -1), math.inf)
+        self.assertEqual(js_pow(2, -1), 0.5)
+        self.assertTrue(math.isnan(js_pow(-8, 1 / 3)))
 
 
 class Base64Tests(unittest.TestCase):

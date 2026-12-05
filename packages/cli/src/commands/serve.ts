@@ -34,15 +34,17 @@ export function exampleValue(ir: Ir, node: TypeNode, stack: readonly string[] = 
       return PRIMITIVE[node.name] ?? null;
     case "enum":
       return node.values[0] ?? "";
-    case "list":
-      return [exampleValue(ir, node.item, stack)];
+    case "list": {
+      const item = exampleValue(ir, node.item, stack);
+      return item === null && node.item.kind === "ref" ? [] : [item];
+    }
     case "map":
       return { key: exampleValue(ir, node.value, stack) };
     case "object":
       return Object.fromEntries(
         node.fields.flatMap((item: Field): [string, unknown][] => {
           const recursive = item.type.kind === "ref" && stack.includes(item.type.name);
-          if (recursive) return item.optional ? [] : [[item.name, null]];
+          if (recursive && item.optional) return [];
           return [[item.name, exampleValue(ir, item.type, stack)]];
         }),
       );
@@ -52,6 +54,7 @@ export function exampleValue(ir: Ir, node: TypeNode, stack: readonly string[] = 
       return { ...(exampleValue(ir, { kind: "ref", name: first.type }, stack) as object), [node.discriminator]: first.tag };
     }
     case "ref": {
+      if (stack.includes(node.name)) return null;
       const named = ir.types.find((candidate) => candidate.name === node.name);
       return named === undefined ? null : exampleValue(ir, named.type, [...stack, node.name]);
     }
@@ -80,7 +83,10 @@ function reply(response: ServerResponse, status: number, body?: unknown, binary 
 function answer(ir: Ir, request: IncomingMessage, response: ServerResponse, log: (line: string) => void): void {
   const method = request.method ?? "GET";
   const path = (request.url ?? "/").split("?")[0] ?? "/";
-  const operation = ir.operations.find((candidate) => matches(candidate, method, path));
+  // The most specific template wins: /orders/search before /orders/{id}, whatever the declaration order.
+  const operation = ir.operations
+    .filter((candidate) => matches(candidate, method, path))
+    .sort((a, b) => b.path.replace(/\{[^}]+\}/g, "").length - a.path.replace(/\{[^}]+\}/g, "").length)[0];
   const asked = request.headers[STATUS_HEADER];
   const status = typeof asked === "string" && /^\d{3}$/.test(asked) ? Number(asked) : undefined;
   if (operation === undefined) {
@@ -105,7 +111,14 @@ export async function startServer(project: Project, port: number, log: (line: st
   const { ir } = extract(project.definition);
   const server = createServer((request, response) => {
     request.on("data", () => undefined);
-    request.on("end", () => answer(ir, request, response, log));
+    request.on("end", () => {
+      try {
+        answer(ir, request, response, log);
+      } catch (error: unknown) {
+        log(`${request.method ?? "GET"} ${request.url ?? "/"} → 500 (${error instanceof Error ? error.message : String(error)})`);
+        reply(response, 500, { message: "the fake server could not build an example" });
+      }
+    });
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", () => resolve()));
   const address = server.address();

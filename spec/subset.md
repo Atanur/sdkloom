@@ -31,10 +31,14 @@ string stays a string. `null` and `undefined` are not initializers on their own.
 
 **SL-T007** Numbers: integer literals and the results of `+`, `-`, `*`, `%` on integers are integers; `/`, `**` and
 `Math.random()` give non-integers. `Math.floor`, `Math.ceil` turn a number into an integer. Integers are 64-bit in Java.
+Keep numbers finite: `% 0` and `Math.floor`/`Math.ceil` of NaN or Infinity fail or differ in some targets.
 
-**SL-T008** `a ?? b` needs a variable or a property read on its left, because the left side is read twice in some targets.
+**SL-T008** `a ?? b` needs a variable, a property read, `header(name)` or `ctx.state.get(key)` on its left, because the
+left side is read twice in some targets.
 
-**SL-T009** Strings join with `+` or template literals; other values are converted like `String(value)`.
+**SL-T009** Strings join with `+`, `+=` (with a string) or template literals; other values are converted like
+`String(value)`. A value that may be undefined (an optional config field, `header(name)`) is resolved with `??` before it
+becomes text: JavaScript prints it as `undefined`, Python and Java as `null`.
 
 ## What a middleware can use
 

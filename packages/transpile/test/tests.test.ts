@@ -56,12 +56,12 @@ test("translates tests to Python unittest with typed models, decimals and JSON c
   assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "errors, raw results and decoding", "lists map to plain arrays"]);
   assert.match(out.code, /client, mock = mock_client\(api_key="secret"\)/);
   assert.match(out.code, /mock\.create_order\.returns\(\{\*\*_plain\(examples\.Order\(\)\)\}\)/);
-  assert.match(out.code, /self\.assertEqual\(_plain\(\[event\[0\] for event in mock\.events\]\), \[\]\)/);
+  assert.match(out.code, /self\.assertTrue\(_strict\(_plain\(\[event\[0\] for event in mock\.events\]\), \[\]\)/);
   assert.match(out.code, /mock\.get_order\.returns\(examples\.Order\(id="o1", amount=Decimal\("10\.50"\), method=Card\(last4="4242"\)\)\)/);
   assert.match(out.code, /found = client\.get_order\("o 1", expand=\["a"\]\)/);
-  assert.match(out.code, /self\.assertEqual\(_plain\(found\.amount\), "10\.50"\)/);
-  assert.match(out.code, /self\.assertEqual\(_plain\(_opt\(found\.note\)\), None\)/);
-  assert.match(out.code, /self\.assertEqual\(_plain\(len\(mock\.get_order\.calls\)\), 1\)/);
+  assert.match(out.code, /self\.assertTrue\(_strict\(_plain\(found\.amount\), "10\.50"\)/);
+  assert.match(out.code, /self\.assertTrue\(_strict\(_plain\(_opt\(found\.note\)\), None\)/);
+  assert.match(out.code, /self\.assertTrue\(_strict\(_plain\(len\(mock\.get_order\.calls\)\), 1\)/);
   assert.deepEqual(out.skipped.map((item) => item.name), ["loops are not transpiled"]);
   assert.match(out.skipped[0]?.reason ?? "", /tests\/orders\.test\.ts, line 39: SL-S002 `let` is not supported in tests/);
 });
@@ -86,4 +86,29 @@ test("translates the same tests to Java with builders, Params objects and assert
 test("a file outside the subset at the top level fails as a whole", () => {
   assert.throws(() => parseTestFile("tests/x.test.ts", 'import { readFileSync } from "node:fs";\n'), /tests\/x\.test\.ts, line 1: SL-S001 only node:test, node:assert\/strict and the generated SDK can be imported/);
   assert.throws(() => parseTestFile("tests/x.test.ts", "function helper() {}\n"), /SL-S001 a test file has imports/);
+});
+
+test("a check that is weaker than the TypeScript one is skipped, not translated", () => {
+  const source = `import { test } from "node:test";
+import assert from "node:assert/strict";
+import { NotFoundError } from "../generated/typescript/src/index.ts";
+import { mockClient } from "../generated/typescript/src/testing.ts";
+
+test("returns a condition", async () => {
+  const { client } = mockClient();
+  await assert.rejects(client.getOrder({ id: "x" }), (error) => {
+    return error instanceof NotFoundError;
+  });
+});
+
+test("uses a global regex", async () => {
+  const { mock } = mockClient();
+  assert.match(mock.getOrder.calls[0]?.url ?? "", /orders/g);
+});
+`;
+  const out = translateTests(ir, parseTestFile("tests/weak.test.ts", source), { language: "python", module: "acme_payments" });
+
+  assert.deepEqual(out.translated, []);
+  assert.match(out.skipped[0]?.reason ?? "", /SL-S004 a check ends with `return true`/);
+  assert.match(out.skipped[1]?.reason ?? "", /SL-S004 regular expression flags other than i are not supported/);
 });

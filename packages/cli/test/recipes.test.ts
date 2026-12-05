@@ -68,6 +68,15 @@ test("retry backs off exponentially, honours Retry-After and stops at maxRetries
   assert.equal(run.clock, 2500);
 });
 
+test("retry caps Retry-After and ignores an empty one", async () => {
+  const run = await testMiddleware(retry, {
+    config: { retryJitter: false, maxRetries: 3, retryMaxWaitMs: 5000 },
+    answers: [{ status: 503, headers: [["Retry-After", "99999999"]] }, { status: 503, headers: [["Retry-After", "Infinity"]] }, { status: 503, headers: [["Retry-After", ""]] }, { status: 200 }],
+  });
+
+  assert.deepEqual(run.events.map((event) => event.fields["waitMs"]), [5000, 5000, 400]);
+});
+
 test("retry repeats POST and PATCH only with an idempotency key, and jitter stays inside the backoff", async () => {
   const post = await testMiddleware(retry, { request: { method: "POST" }, answers: [{ status: 503 }, { status: 200 }] });
   const keyed = await testMiddleware(retry, { request: { method: "POST", headers: [["Idempotency-Key", "k1"]] }, answers: [{ status: 503 }, { status: 200 }] });

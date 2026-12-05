@@ -1,6 +1,7 @@
 // API surface coverage: which operations and declared errors no scenario or test exercises.
-// Tests are matched by name in each language's spelling (getOrder, get_order); a declared error counts when a
-// scenario answers with its status or a test mocks the operation with .fails(<status>).
+// An operation counts when a scenario calls it or a test calls client.<op>(…) / client.raw.<op>(…) in any language's
+// spelling (getOrder, get_order); a declared error counts when a scenario answers with its status, or a test that calls
+// the operation also mocks it with .fails(<status>). Comment lines are ignored.
 
 import type { Ir } from "@sdkloom/ir";
 import type { LoadedScenario } from "./scenarios.ts";
@@ -27,18 +28,27 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function mentions(text: string, name: string): boolean {
-  return spellings(name).some((spelling) => new RegExp(`(?:\\.|\\b)${escape(spelling)}\\b\\s*(?:\\(|\\.)`).test(text));
+function withoutComments(text: string): string {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .filter((line) => !/^\s*(\/\/|#)/.test(line))
+    .join("\n");
+}
+
+function calls(text: string, name: string): boolean {
+  return spellings(name).some((spelling) => new RegExp(`\\bclient\\s*\\.\\s*(?:raw(?:\\(\\))?\\s*\\.\\s*)?${escape(spelling)}\\s*\\(`).test(text));
 }
 
 function mocksFailure(text: string, name: string, status: number): boolean {
   return spellings(name).some((spelling) => new RegExp(`\\b${escape(spelling)}\\b(?:\\(\\))?(?:[^;\\n]*?)\\.fails\\(\\s*${status}\\b`).test(text));
 }
 
-export function apiCoverage(ir: Ir, scenarios: readonly LoadedScenario[], tests: readonly TestSource[]): Coverage {
+export function apiCoverage(ir: Ir, scenarios: readonly LoadedScenario[], sources: readonly TestSource[]): Coverage {
+  const tests = sources.map((source) => ({ ...source, text: withoutComments(source.text) }));
   const valid = scenarios.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
   const untestedOperations = ir.operations
-    .filter((operation) => !valid.some((scenario) => scenario.call.op === operation.name) && !tests.some((source) => mentions(source.text, operation.name)))
+    .filter((operation) => !valid.some((scenario) => scenario.call.op === operation.name) && !tests.some((source) => calls(source.text, operation.name)))
     .map((operation) => operation.name)
     .sort();
   const errors = ir.operations.flatMap((operation) => operation.errors.map((error) => ({ operation: operation.name, status: error.status, name: error.name })));
@@ -46,7 +56,7 @@ export function apiCoverage(ir: Ir, scenarios: readonly LoadedScenario[], tests:
     .filter(
       (error) =>
         !valid.some((scenario) => scenario.call.op === error.operation && scenario.respond.status === error.status) &&
-        !tests.some((source) => mocksFailure(source.text, error.operation, error.status)),
+        !tests.some((source) => calls(source.text, error.operation) && mocksFailure(source.text, error.operation, error.status)),
     )
     .map((error) => `${error.operation} ${error.status} ${error.name}`)
     .sort();

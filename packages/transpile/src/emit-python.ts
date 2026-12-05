@@ -2,11 +2,15 @@
 
 import type { Expr, Stmt } from "./ast.ts";
 import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { TranspileError } from "./errors.ts";
 
 const KEYWORDS = new Set([
   "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
   "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try",
   "while", "with", "yield", "math", "random",
+  // builtins and helpers the emitted code calls
+  "abs", "bool", "dict", "float", "int", "len", "list", "max", "min", "pow", "print", "round", "str",
+  "js_btoa", "js_div", "js_get", "js_mod", "js_number", "js_pow", "js_same", "js_str",
 ]);
 
 /** getOrder → get_order; keywords and the module names the output imports get a trailing underscore. */
@@ -16,7 +20,7 @@ export function pythonName(name: string): string {
 }
 
 /** Names the emitted code needs from the runtime's lang module and the standard library. */
-export const PYTHON_HELPERS = ["js_btoa", "js_get", "js_mod", "js_number", "js_str"] as const;
+export const PYTHON_HELPERS = ["js_btoa", "js_div", "js_get", "js_mod", "js_number", "js_pow", "js_same", "js_str"] as const;
 
 class PythonEmitter {
   private readonly lines: string[] = [];
@@ -38,7 +42,36 @@ class PythonEmitter {
     this.lines.push(`${"    ".repeat(depth)}${text}`);
   }
 
+  /** Two TypeScript names that become one Python name would silently share a variable. */
+  private checkNames(): void {
+    const seen = new Map<string, string>();
+    const visit = (name: string, line: number): void => {
+      const python = pythonName(name);
+      const other = seen.get(python);
+      if (other !== undefined && other !== name) throw new TranspileError(this.checked.fn.name, line, `${other} and ${name} are both ${python} in Python; rename one`, "SL-T004");
+      seen.set(python, name);
+    };
+    this.checked.fn.params.forEach((name) => visit(name, 1));
+    const walk = (statements: readonly Stmt[]): void =>
+      statements.forEach((statement) => {
+        if (statement.kind === "let" || statement.kind === "forOf") visit(statement.name, statement.line);
+        if (statement.kind === "try") visit(statement.param, statement.line);
+        if (statement.kind === "if") {
+          walk(statement.then);
+          walk(statement.otherwise ?? []);
+        }
+        if (statement.kind === "for") walk([...(statement.init === undefined ? [] : [statement.init]), ...statement.body]);
+        if (statement.kind === "forOf" || statement.kind === "while") walk(statement.body);
+        if (statement.kind === "try") {
+          walk(statement.body);
+          walk(statement.handler);
+        }
+      });
+    walk(this.checked.fn.body);
+  }
+
   run(): string {
+    this.checkNames();
     const [req, next, ctx] = this.checked.fn.params.map(pythonName);
     this.line(0, `def ${pythonName(this.checked.fn.name)}(${req}, ${next}, ${ctx}):`);
     this.block(this.checked.fn.body, 1);
@@ -159,10 +192,14 @@ class PythonEmitter {
       const negate = expr.op === "!==";
       if (expr.right.kind === "null") return `(${left} is ${negate ? "not " : ""}None)`;
       if (expr.left.kind === "null") return `(${right} is ${negate ? "not " : ""}None)`;
+      const loose = this.type(expr.left).base === "json" || this.type(expr.right).base === "json";
+      if (loose) return `(${negate ? "not " : ""}js_same(${left}, ${right}))`;
       return `(${left} ${negate ? "!=" : "=="} ${right})`;
     }
     if (expr.op === "+" && (this.type(expr.left).base === "string" || this.type(expr.right).base === "string")) return `(${this.text(expr.left)} + ${this.text(expr.right)})`;
     if (expr.op === "%") return `js_mod(${left}, ${right})`;
+    if (expr.op === "/") return `js_div(${left}, ${right})`;
+    if (expr.op === "**") return `js_pow(${left}, ${right})`;
     return `(${left} ${expr.op} ${right})`;
   }
 

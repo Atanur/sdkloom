@@ -10,7 +10,7 @@ from typing import Any, Union
 Number = Union[int, float]
 
 # @block       lang.js
-# @summary     String(value), Number(text), btoa(text), the % remainder and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+# @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 # @versions    >=3.8
 # @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 # @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -94,6 +94,34 @@ def js_btoa(text: str) -> str:
     if any(ord(char) > 0xFF for char in text):
         raise ValueError("InvalidCharacterError: the string contains a character that does not fit in a single byte")
     return base64.b64encode(text.encode("latin-1")).decode("ascii")
+
+
+def js_same(left: Any, right: Any) -> bool:
+    """left === right: booleans never equal numbers, numbers compare by value, None equals None."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left == right
+    return bool(left == right)
+
+
+def js_div(left: Number, right: Number) -> Number:
+    """left / right with IEEE results: division by zero gives Infinity or NaN instead of an error."""
+    if right == 0:
+        if left == 0 or (isinstance(left, float) and math.isnan(left)):
+            return math.nan
+        negative = (left < 0) != (math.copysign(1.0, right) < 0)
+        return -math.inf if negative else math.inf
+    return left / right
+
+
+def js_pow(base: Number, exponent: Number) -> Number:
+    """base ** exponent as JavaScript computes it: 0 ** -1 is Infinity and roots of negatives are NaN, not errors."""
+    try:
+        result = base ** exponent
+    except ZeroDivisionError:
+        return math.inf
+    except OverflowError:
+        return math.inf
+    return math.nan if isinstance(result, complex) else result
 
 
 def js_get(value: Any, name: str) -> Any:

@@ -144,6 +144,8 @@ const SAMPLES: readonly Sample[] = [
         message = (error as Error).message;
       }
       const kind = total > 5 ? "large" : total === 0 ? "empty" : "small";
+      const strict = body.one === true ? "loose" : "strict";
+      const infinite = `${1 / 0}|${-1 / 0}|${0 ** -1}`;
       const text = await first.text();
       ctx.emit("summary", {
         names,
@@ -151,6 +153,8 @@ const SAMPLES: readonly Sample[] = [
         message,
         kind,
         length: text === "" ? "empty" : "text",
+        strict,
+        infinite,
         missing: body.missing,
         flag: ctx.config.verbose ?? false,
         nested: { list: [1, "a", null], ok: !(total < 0) && (names !== "x" || false) },
@@ -161,7 +165,7 @@ const SAMPLES: readonly Sample[] = [
     values: {},
     runs: 1,
     advanceBetweenRuns: 0,
-    answers: [{ status: 200, body: '{"items":[{"name":"a","size":"1.5"},{"name":"b","size":2}]}' }, { status: 201 }],
+    answers: [{ status: 200, body: '{"one":1,"items":[{"name":"a","size":"1.5"},{"name":"b","size":2}]}' }, { status: 201 }],
     sendAnswers: [],
   },
 ];
@@ -237,7 +241,7 @@ function pythonProgram(): string {
     `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
     "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
-    "from sdkloom_runtime.lang import js_btoa, js_get, js_mod, js_number, js_str",
+    "from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str",
     "from sdkloom_runtime.testing import FakeClock",
     "",
     functions,

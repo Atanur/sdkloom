@@ -607,7 +607,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "6bf2c2d1ee74f7402f72509db111b12aa16da4a7b43f2944bec9a595fe106ff1",
+          "sha256": "f2281b8f3267b23e2bf4d1bc69d4da11e14838f45a158f410fab11fae256d2ed",
           "versions": ">=3.8"
         },
         {
@@ -703,7 +703,7 @@
             "block:lang.js"
           ],
           "path": "petstore_sdk/_runtime/lang.py",
-          "sha256": "47f684856646c17db74ce6de69e8a3ba1030a64b7125242959117f1cf0eb4e63"
+          "sha256": "6133d42e987ae5da3875d9b68ff63334397a38d9f46b5c704cf367ba9e755600"
         },
         {
           "from": [
@@ -762,7 +762,7 @@
             "middleware:timing"
           ],
           "path": "petstore_sdk/middleware.py",
-          "sha256": "a939a5b2b5f33b32ffcebac8437fa58fc80532d44039b6bbde24bb134741f673"
+          "sha256": "009e4143d468bee9d01a606d58085d24c3be7f07476ab3c8046f3318104000f8"
         },
         {
           "from": [
@@ -804,12 +804,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "a25df4941a4cd2746f67bfb59a1c9dca3b3cac74bf6732b551cbe57dd745cf2d",
+          "sha256": "76c9036e3f4e79ac2c96a87fe288004d3dad6840a84d46a1e208566130a3bcf7",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "2b8fee6d76ca1bbdceeec9b9adb961040b1c8017d324713761ee9aa727783433"
+        "sha256": "99eb84111fcb6a611ed281d34b861ac50efe0df4349d3c2bdb1668a81b6f4ad9"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
