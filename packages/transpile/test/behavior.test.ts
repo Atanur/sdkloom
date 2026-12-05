@@ -1,11 +1,11 @@
-// Differential test: each middleware runs as TypeScript, and transpiled as Python, Java, Go and Rust, against the same script.
-// Requests passed on, extra requests sent, events, the clock and the results must be identical in all five.
+// Differential test: each middleware runs as TypeScript, and transpiled as Python, Java, Go, Rust and C#, against the same
+// script. Requests passed on, extra requests sent, events, the clock and the results must be identical in all six.
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field } from "@sdkloom/ir";
 import { HttpRequest, HttpResponse } from "../../../kits/typescript/src/http.ts";
@@ -565,14 +565,109 @@ fn main() {
 `;
 }
 
+function csharpProgram(): string {
+  const functions = SAMPLES.map((sample) => transpileMiddleware({ name: sample.name, source: sample.fn.toString(), config: sample.config }, "csharp"))
+    .join("\n")
+    .split("\n")
+    .map((line) => (line === "" ? line : `        ${line}`))
+    .join("\n");
+  const ints = SAMPLES.flatMap((sample) => sample.config.filter((item) => item.type.kind === "primitive" && item.type.name === "int").map((item) => item.name));
+  return `#pragma warning disable CS0162, CS0168, CS0219, CS1998
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Sdkloom.Runtime;
+
+namespace Driver
+{
+    public static class Middlewares
+    {
+${functions}
+    }
+
+    public static class Program
+    {
+        private static Json View(HttpRequest request) =>
+            Json.Object(("method", request.Method), ("url", request.Url), ("headers", Json.Array(request.Headers.Select(header => Json.Array(header.Key, header.Value)))));
+
+        private static HttpResponse Answer(Json items, int index)
+        {
+            var chosen = items.Items[Math.Min(index, items.Items.Count - 1)];
+            var headers = (chosen.Get("headers") ?? Json.Array()).Items.Select(pair => new KeyValuePair<string, string>(pair.Items[0].AsString()!, pair.Items[1].AsString()!)).ToArray();
+            return new HttpResponse((int)chosen.Get("status")!.AsLong()!.Value, headers, System.Text.Encoding.UTF8.GetBytes(chosen.Get("body")?.AsString() ?? ""));
+        }
+
+        private static readonly Dictionary<string, Middleware> Dispatch = new Dictionary<string, Middleware>
+        {
+${SAMPLES.map((sample) => `            [${JSON.stringify(sample.name)}] = Middlewares.${sample.name},`).join("\n")}
+        };
+
+        public static async Task Main()
+        {
+            var plan = Json.Parse(Console.In.ReadToEnd());
+            var clock = new FakeClock();
+            var events = new List<Json>();
+            var sent = new List<Json>();
+            var sends = new List<Json>();
+            var results = new List<Json>();
+            var ints = new HashSet<string> { ${ints.map((name) => JSON.stringify(name)).join(", ")} };
+            var config = plan.Get("values")!.Fields.Select(field => ints.Contains(field.Key) && !field.Value.IsNull ? new KeyValuePair<string, Json>(field.Key, Json.Int(field.Value.AsLong()!.Value)) : field).ToArray();
+            var answers = plan.Get("answers")!;
+            var sendAnswers = plan.Get("sendAnswers")!;
+            var nextIndex = 0;
+            var sendIndex = 0;
+            EventListener listener = (name, fields) => events.Add(Json.Array(name, fields));
+            Func<HttpRequest, Task<HttpResponse>> send = request =>
+            {
+                sends.Add(View(request));
+                return Task.FromResult(Answer(sendAnswers, sendIndex++));
+            };
+            var ctx = new Context(config, new OperationInfo("getThing", "GET", "/things/{id}"), clock, new State(clock), new SdkInfo("acme", "1.0.0", "same"), new EventListener[] { listener }, send, CancellationToken.None);
+            Next next = request =>
+            {
+                sent.Add(View(request));
+                return Task.FromResult(Answer(answers, nextIndex++));
+            };
+            var initial = plan.Get("initial")!;
+            var headers = (initial.Get("headers") ?? Json.Array()).Items.Select(pair => new KeyValuePair<string, string>(pair.Items[0].AsString()!, pair.Items[1].AsString()!)).ToArray();
+            var middleware = Dispatch[plan.Get("name")!.AsString()!];
+            var runs = plan.Get("runs")!.AsLong()!.Value;
+            for (var run = 0; run < runs; run++)
+            {
+                if (run > 0)
+                {
+                    clock.Advance(plan.Get("advance")!.AsLong()!.Value);
+                }
+
+                try
+                {
+                    var response = await middleware(new HttpRequest(initial.Get("method")!.AsString()!, initial.Get("url")!.AsString()!, headers), next, ctx);
+                    results.Add(Json.Int(response.Status));
+                }
+                catch (Exception error)
+                {
+                    results.Add(Json.Str("error: " + error.Message));
+                }
+            }
+
+            Console.Out.Write(Json.Object(("results", Json.Array(results)), ("sent", Json.Array(sent)), ("sends", Json.Array(sends)), ("events", Json.Array(events)), ("now", Json.Int(clock.Now()))).ToJsonString());
+        }
+    }
+}
+`;
+}
+
 function listJava(dir: string): string[] {
   return readdirSync(dir, { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(dir, path));
 }
 
 const GO = (process.env["SDKLOOM_GO"] ?? "go").split(" ");
 const CARGO = (process.env["SDKLOOM_CARGO"] ?? "cargo").split(" ");
+const DOTNET = (process.env["SDKLOOM_DOTNET"] ?? (existsSync(join(homedir(), ".dotnet", "dotnet")) ? join(homedir(), ".dotnet", "dotnet") : "dotnet")).split(" ");
 
-test("transpiled middleware behaves exactly like the TypeScript source in Python, Java, Go and Rust", async () => {
+test("transpiled middleware behaves exactly like the TypeScript source in Python, Java, Go, Rust and C#", async () => {
   writeFileSync(join(root, "driver.py"), pythonProgram());
   writeFileSync(join(root, "Driver.java"), javaProgram());
   const classes = join(root, "classes");
@@ -595,6 +690,18 @@ test("transpiled middleware behaves exactly like the TypeScript source in Python
   writeFileSync(join(rustDir, "src", "main.rs"), rustProgram());
   const cargo = spawnSync(CARGO[0] ?? "cargo", [...CARGO.slice(1), "build", "--offline", "--quiet"], { cwd: rustDir, encoding: "utf8" });
   assert.equal(cargo.status, 0, `${cargo.stdout}${cargo.stderr}\n${rustProgram()}`);
+  const csharpDir = join(root, "csharp");
+  mkdirSync(csharpDir, { recursive: true });
+  writeFileSync(
+    join(csharpDir, "Driver.csproj"),
+    `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>8.0</LangVersion><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>\n  <ItemGroup><Compile Include="${join(KIT, "csharp", "src", "Runtime")}/*.cs" /><Compile Include="Driver.cs" /></ItemGroup>\n</Project>\n`,
+  );
+  writeFileSync(join(csharpDir, "global.json"), '{"sdk":{"version":"8.0.100","rollForward":"latestMajor"}}');
+  writeFileSync(join(csharpDir, "nuget.config"), '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /></packageSources></configuration>');
+  writeFileSync(join(csharpDir, "Driver.cs"), csharpProgram());
+  const dotnetEnv = { ...process.env, DOTNET_NOLOGO: "1", DOTNET_CLI_TELEMETRY_OPTOUT: "1", DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1" };
+  const dotnet = spawnSync(DOTNET[0] ?? "dotnet", [...DOTNET.slice(1), "build", "-o", join(csharpDir, "out"), "-v", "q", "-nologo"], { cwd: csharpDir, encoding: "utf8", env: dotnetEnv });
+  assert.equal(dotnet.status, 0, `${dotnet.stdout}${dotnet.stderr}\n${csharpProgram()}`);
 
   for (const sample of SAMPLES) {
     const expected = await runTypeScript(sample);
@@ -610,5 +717,8 @@ test("transpiled middleware behaves exactly like the TypeScript source in Python
     const rust = spawnSync(join(rustDir, "target", "debug", "driver"), [], { encoding: "utf8", input: plan(sample) });
     assert.equal(rust.status, 0, `${sample.name} (rust): ${rust.stderr}`);
     assert.deepEqual(JSON.parse(rust.stdout), expected, `${sample.name} differs in Rust`);
+    const csharp = spawnSync(DOTNET[0] ?? "dotnet", [...DOTNET.slice(1), join(csharpDir, "out", "Driver.dll")], { encoding: "utf8", input: plan(sample), env: dotnetEnv });
+    assert.equal(csharp.status, 0, `${sample.name} (csharp): ${csharp.stderr}`);
+    assert.deepEqual(JSON.parse(csharp.stdout), expected, `${sample.name} differs in C#`);
   }
 });
