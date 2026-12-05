@@ -214,4 +214,6 @@ declare class URL {
   readonly protocol: string;
   readonly hostname: string;
   readonly pathname: string;
+  readonly origin: string;
+  readonly search: string;
 }

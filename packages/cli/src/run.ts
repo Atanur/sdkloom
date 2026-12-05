@@ -8,6 +8,7 @@ import { publishCommand } from "./commands/publish.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
+import { recordCommand } from "./commands/record.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
@@ -29,6 +30,8 @@ const USAGE = [
   "                                               --behavior also runs that release's scenarios and tests",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
   "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
+  "  record <operation> [--args <json>] [--config <json>] [--base-url <url>]",
+  "                                               Call the real API once and save the answer as a scenario",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
@@ -51,7 +54,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, yes: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -81,6 +84,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return verifyCommand(io);
     case "publish":
       return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
+    case "record": {
+      const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
+      return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), baseUrl: text("base-url") });
+    }
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
     default:
