@@ -27,11 +27,20 @@ declare module "node:child_process" {
   export interface SpawnSyncResult {
     readonly status: number | null;
   }
+  export interface SpawnSyncTextResult extends SpawnSyncResult {
+    readonly stdout: string;
+    readonly stderr: string;
+  }
   export function spawnSync(
     command: string,
     args: readonly string[],
-    options: { readonly stdio: "inherit" },
+    options: { readonly stdio: "inherit"; readonly cwd?: string },
   ): SpawnSyncResult;
+  export function spawnSync(
+    command: string,
+    args: readonly string[],
+    options: { readonly encoding: "utf8"; readonly cwd?: string; readonly env?: Readonly<Record<string, string | undefined>> },
+  ): SpawnSyncTextResult;
 }
 
 declare module "node:crypto" {
@@ -54,7 +63,7 @@ declare module "node:fs" {
   export function writeFileSync(path: string, content: string): void;
   export function mkdirSync(path: string, options: { readonly recursive: true }): void;
   export function mkdtempSync(prefix: string): string;
-  export function rmSync(path: string, options: { readonly recursive: true; readonly force: true }): void;
+  export function rmSync(path: string, options?: { readonly recursive: true; readonly force: true }): void;
 }
 
 declare module "node:os" {
@@ -90,6 +99,7 @@ declare module "node:util" {
 declare module "node:http" {
   export interface IncomingMessage {
     readonly method?: string;
+    readonly url?: string;
     readonly headers: Readonly<Record<string, string | string[] | undefined>>;
     on(event: "data", listener: (chunk: Uint8Array) => void): this;
     on(event: "end", listener: () => void): this;
@@ -156,6 +166,8 @@ declare function structuredClone<T>(value: T): T;
 declare const process: {
   exitCode: number | undefined;
   readonly argv: readonly string[];
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly execPath: string;
   cwd(): string;
 };
 

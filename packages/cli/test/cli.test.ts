@@ -51,7 +51,7 @@ interface Outcome {
   readonly err: string[];
 }
 
-function runIn(files: Record<string, string>, argv: readonly string[]): Outcome {
+async function runIn(files: Record<string, string>, argv: readonly string[]): Promise<Outcome> {
   const root = mkdtempSync(join(tmpdir(), "sdkloom-cli-"));
   try {
     for (const [path, content] of Object.entries(files)) {
@@ -60,73 +60,73 @@ function runIn(files: Record<string, string>, argv: readonly string[]): Outcome 
     }
     const out: string[] = [];
     const err: string[] = [];
-    const code = run(argv, { cwd: root, out: (line) => out.push(line), err: (line) => err.push(line) });
+    const code = await run(argv, { cwd: root, out: (line) => out.push(line), err: (line) => err.push(line) });
     return { code, out, err };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-test("kit check passes a complete kit", () => {
-  const result = runIn(baseFiles(), ["kit", "check", "kits/sample"]);
+test("kit check passes a complete kit", async () => {
+  const result = await runIn(baseFiles(), ["kit", "check", "kits/sample"]);
 
   assert.equal(result.code, 0);
   assert.deepEqual(result.out, ["kit sample: 1 block, no issues"]);
 });
 
-test("kit check lists issues and fails", () => {
+test("kit check lists issues and fails", async () => {
   const files = { ...baseFiles(), "kits/sample/src/http.py": SEND_BLOCK.filter((line) => !line.includes("@summary")).join("\n") };
-  const result = runIn(files, ["kit", "check", "kits/sample"]);
+  const result = await runIn(files, ["kit", "check", "kits/sample"]);
 
   assert.equal(result.code, 1);
   assert.deepEqual(result.out, ["src/http.py:1 KIT001 http.send: missing @summary", "kit sample: 1 block, 1 issue"]);
 });
 
-test("kit check only reads source files of the kit's language", () => {
+test("kit check only reads source files of the kit's language", async () => {
   const files = {
     ...baseFiles(),
     "kits/sample/src/notes.txt": "# @block never.closed\n",
     "kits/sample/src/__pycache__/http.cpython-315.pyc": "# @block also.never.closed\n",
   };
-  const result = runIn(files, ["kit", "check", "kits/sample"]);
+  const result = await runIn(files, ["kit", "check", "kits/sample"]);
 
   assert.equal(result.code, 0);
   assert.deepEqual(result.out, ["kit sample: 1 block, no issues"]);
 });
 
-test("kit check reports parse errors", () => {
+test("kit check reports parse errors", async () => {
   const files = { ...baseFiles(), "kits/sample/src/http.py": SEND_BLOCK.slice(0, -1).join("\n") };
-  const result = runIn(files, ["kit", "check", "kits/sample"]);
+  const result = await runIn(files, ["kit", "check", "kits/sample"]);
 
   assert.equal(result.code, 1);
   assert.ok(result.out.includes("src/http.py:1 PARSE block http.send is not closed with @end"));
 });
 
-test("kit check validates versions.json", () => {
+test("kit check validates versions.json", async () => {
   const files = { ...baseFiles(), "kits/sample/versions.json": JSON.stringify({ default: { range: ">=3.8", test: ["2.7"] } }) };
-  const result = runIn(files, ["kit", "check", "kits/sample"]);
+  const result = await runIn(files, ["kit", "check", "kits/sample"]);
 
   assert.equal(result.code, 1);
   assert.ok(result.out.includes("versions.json VERSIONS default.test: 2.7 is outside >=3.8"));
 });
 
-test("kit check accepts an explicit allowed-sources file", () => {
+test("kit check accepts an explicit allowed-sources file", async () => {
   const files = { ...baseFiles(), "kits/allowed-sources.json": JSON.stringify({ sources: [] }), "other.json": JSON.stringify({ sources: ["docs.example.org"] }) };
 
-  assert.equal(runIn(files, ["kit", "check", "kits/sample"]).code, 1);
-  assert.equal(runIn(files, ["kit", "check", "kits/sample", "--allowed-sources", "other.json"]).code, 0);
+  assert.equal((await runIn(files, ["kit", "check", "kits/sample"])).code, 1);
+  assert.equal((await runIn(files, ["kit", "check", "kits/sample", "--allowed-sources", "other.json"])).code, 0);
 });
 
-test("kit check fails clearly when the kit or its files are missing or invalid", () => {
-  const missing = runIn(baseFiles(), ["kit", "check", "kits/nope"]);
+test("kit check fails clearly when the kit or its files are missing or invalid", async () => {
+  const missing = await runIn(baseFiles(), ["kit", "check", "kits/nope"]);
   assert.equal(missing.code, 1);
   assert.deepEqual(missing.err, ["kits/nope/kit.json: file not found"]);
 
-  const broken = runIn({ ...baseFiles(), "kits/sample/kit.json": "{" }, ["kit", "check", "kits/sample"]);
+  const broken = await runIn({ ...baseFiles(), "kits/sample/kit.json": "{" }, ["kit", "check", "kits/sample"]);
   assert.equal(broken.code, 1);
   assert.match(broken.err[0] ?? "", /^kits\/sample\/kit\.json: invalid JSON/);
 
-  const unknownLanguage = runIn({ ...baseFiles(), "kits/sample/kit.json": JSON.stringify({ name: "x", language: "cobol", version: "0.1.0", supports: "*" }) }, [
+  const unknownLanguage = await runIn({ ...baseFiles(), "kits/sample/kit.json": JSON.stringify({ name: "x", language: "cobol", version: "0.1.0", supports: "*" }) }, [
     "kit",
     "check",
     "kits/sample",
@@ -135,20 +135,20 @@ test("kit check fails clearly when the kit or its files are missing or invalid",
   assert.deepEqual(unknownLanguage.err, ["kits/sample/kit.json: unsupported language cobol"]);
 });
 
-test("spec check passes when every requirement is tested", () => {
-  const result = runIn(baseFiles(), ["spec", "check"]);
+test("spec check passes when every requirement is tested", async () => {
+  const result = await runIn(baseFiles(), ["spec", "check"]);
 
   assert.equal(result.code, 0);
   assert.deepEqual(result.out, ["1 requirement, no issues"]);
 });
 
-test("spec check reports untested requirements and unknown references", () => {
+test("spec check reports untested requirements and unknown references", async () => {
   const files = {
     ...baseFiles(),
     "kits/sample/tests/test_http.py": "# @requirement SDKL-OTHER-001\n",
     "conformance/cases/0001-sample.json": JSON.stringify({ ...CASE, requirements: ["SDKL-OTHER-001"] }),
   };
-  const result = runIn(files, ["spec", "check"]);
+  const result = await runIn(files, ["spec", "check"]);
 
   assert.equal(result.code, 1);
   assert.deepEqual(result.out, [
@@ -159,19 +159,19 @@ test("spec check reports untested requirements and unknown references", () => {
   ]);
 });
 
-test("conformance check passes a valid suite", () => {
-  const result = runIn(baseFiles(), ["conformance", "check"]);
+test("conformance check passes a valid suite", async () => {
+  const result = await runIn(baseFiles(), ["conformance", "check"]);
 
   assert.equal(result.code, 0);
   assert.deepEqual(result.out, ["1 case, no issues"]);
 });
 
-test("conformance check reports invalid cases and mismatched ids", () => {
+test("conformance check reports invalid cases and mismatched ids", async () => {
   const files = {
     ...baseFiles(),
     "conformance/cases/0001-sample.json": JSON.stringify({ ...CASE, id: "0002-other", level: "NEVER" }),
   };
-  const result = runIn(files, ["conformance", "check"]);
+  const result = await runIn(files, ["conformance", "check"]);
 
   assert.equal(result.code, 1);
   assert.deepEqual(result.out, [
@@ -181,12 +181,12 @@ test("conformance check reports invalid cases and mismatched ids", () => {
   ]);
 });
 
-test("help prints usage and unknown commands fail", () => {
-  const help = runIn({}, ["help"]);
+test("help prints usage and unknown commands fail", async () => {
+  const help = await runIn({}, ["help"]);
   assert.equal(help.code, 0);
   assert.match(help.out.join("\n"), /Usage: sdkloom/);
 
-  const unknown = runIn({}, ["frobnicate"]);
+  const unknown = await runIn({}, ["frobnicate"]);
   assert.equal(unknown.code, 2);
   assert.match(unknown.err.join("\n"), /unknown command: frobnicate/);
 });

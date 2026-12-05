@@ -21,4 +21,5 @@ export type {
   UnionType,
   UnionVariant,
 } from "./ir.ts";
+export { apiSurface } from "./api-surface.ts";
 export { validateIr } from "./validate-ir.ts";

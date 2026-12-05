@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { apiSurface } from "../src/api-surface.ts";
 import { validateIr } from "../src/validate-ir.ts";
 import { validIr, type Loose } from "./fixtures.ts";
 
@@ -323,6 +324,16 @@ test("reports malformed shapes instead of throwing", () => {
   ]) {
     assert.ok(issues.includes(expected), `missing issue: ${expected}`);
   }
+});
+
+test("apiSurface keeps everything that affects callers and drops documentation", () => {
+  const surface = apiSurface(validIr() as never) as Loose;
+
+  assert.equal(surface["doc"], undefined);
+  assert.equal(surface["operations"][0]["doc"], undefined);
+  assert.equal(surface["types"][0]["type"]["fields"][3]["doc"], undefined);
+  assert.equal(surface["operations"][1]["deprecated"], "Use uploadDocument.");
+  assert.equal(surface["operations"][0]["path"], "/orders/{id}");
 });
 
 test("requires optional texts to be strings", () => {

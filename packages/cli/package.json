@@ -12,7 +12,11 @@
     ".": "./src/run.ts"
   },
   "dependencies": {
+    "@sdkloom/codegen": "0.0.0",
     "@sdkloom/conformance": "0.0.0",
+    "@sdkloom/core": "0.0.0",
+    "@sdkloom/gen-typescript": "0.0.0",
+    "@sdkloom/ir": "0.0.0",
     "@sdkloom/kit": "0.0.0",
     "@sdkloom/spec": "0.0.0"
   }

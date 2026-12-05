@@ -36,3 +36,6 @@ pnpm-debug.log*
 .idea/
 .vscode/
 *.swp
+
+# Scratch projects created by tests
+.tmp/

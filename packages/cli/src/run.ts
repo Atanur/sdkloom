@@ -1,9 +1,12 @@
 // Entry point of the sdkloom CLI, kept free of process globals so it can be tested.
 
 import { parseArgs, type ParsedArgs } from "node:util";
+import { buildCommand } from "./commands/build.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
+import { initCommand } from "./commands/init.ts";
 import { kitCheck } from "./commands/kit-check.ts";
 import { specCheck } from "./commands/spec-check.ts";
+import { testCommand } from "./commands/test.ts";
 import type { Io } from "./io.ts";
 
 export type { Io } from "./io.ts";
@@ -12,6 +15,9 @@ const USAGE = [
   "Usage: sdkloom <command>",
   "",
   "Commands:",
+  "  init                                         Create a small SDK project here",
+  "  build [--check]                              Generate the SDK; --check verifies without writing",
+  "  test                                         Build, run scenarios and run your tests",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
   "  spec check                                   Check requirements against @requirement tags",
   "  conformance check                            Validate the conformance suite",
@@ -26,23 +32,38 @@ function usageError(message: string, io: Io): number {
   return EXIT_USAGE;
 }
 
-export function run(argv: readonly string[], io: Io): number {
+export async function run(argv: readonly string[], io: Io): Promise<number> {
   let parsed: ParsedArgs;
   try {
-    parsed = parseArgs({ args: argv, options: { "allowed-sources": { type: "string" } }, allowPositionals: true, strict: true });
+    parsed = parseArgs({
+      args: argv,
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" } },
+      allowPositionals: true,
+      strict: true,
+    });
   } catch (error: unknown) {
     return usageError(error instanceof Error ? error.message : String(error), io);
   }
 
   const [command, subcommand, target] = parsed.positionals;
   const allowedSources = parsed.values["allowed-sources"];
-  const key = [command, subcommand].filter((part) => part !== undefined).join(" ");
 
-  switch (key) {
-    case "":
+  switch (command) {
+    case undefined:
     case "help":
       USAGE.forEach((line) => io.out(line));
       return 0;
+    case "init":
+      return initCommand(io);
+    case "build":
+      return buildCommand(io, parsed.values["check"] === true);
+    case "test":
+      return testCommand(io);
+    default:
+      break;
+  }
+
+  switch ([command, subcommand].filter((part) => part !== undefined).join(" ")) {
     case "kit check":
       return kitCheck(target, typeof allowedSources === "string" ? allowedSources : undefined, io);
     case "spec check":
@@ -50,6 +71,6 @@ export function run(argv: readonly string[], io: Io): number {
     case "conformance check":
       return conformanceCheck(io);
     default:
-      return usageError(`unknown command: ${key}`, io);
+      return usageError(`unknown command: ${[command, subcommand].filter((part) => part !== undefined).join(" ")}`, io);
   }
 }
