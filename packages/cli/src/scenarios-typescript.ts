@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Ir } from "@sdkloom/ir";
 import type { CallOutcome, Observation, Received, Scenario } from "./scenarios.ts";
+import type { SchemaSample } from "./schema.ts";
 
 type Client = Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
 type ClientConstructor = new (options: Readonly<Record<string, unknown>>) => Client;
@@ -72,4 +73,22 @@ export async function observeTypeScript(root: string, outDir: string, ir: Ir, sc
     observations.set(scenario.id, observation);
   }
   return observations;
+}
+
+/** Decodes and re-encodes every schema sample with the generated TypeScript SDK. */
+export async function roundTripTypeScript(root: string, outDir: string, samples: readonly SchemaSample[]): Promise<Map<string, CallOutcome>> {
+  loads += 1;
+  const models = (await import(`${pathToFileURL(join(root, outDir, "src", "models.ts")).href}?load=${loads}`)) as Record<string, unknown>;
+  const runtime = (await import(`${pathToFileURL(join(root, outDir, "src", "runtime", "models.ts")).href}?load=${loads}`)) as { encodeJson: Encode };
+  return new Map(
+    samples.map((sample): [string, CallOutcome] => {
+      const decode = models[`decode${sample.type}`] as ((value: unknown) => unknown) | undefined;
+      if (decode === undefined) return [sample.id, { ok: false, error: "MissingDecoder", message: `decode${sample.type}` }];
+      try {
+        return [sample.id, { ok: true, value: wire(decode(sample.value), runtime.encodeJson) }];
+      } catch (error: unknown) {
+        return [sample.id, error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" }];
+      }
+    }),
+  );
 }

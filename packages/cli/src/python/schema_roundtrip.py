@@ -1,0 +1,35 @@
+"""Decodes and re-encodes schema samples with a generated Python SDK. Standard library only.
+
+Reads {"sdk", "module", "cases": [{"id", "type", "union", "snake", "value"}]} as JSON on stdin and prints
+[{"id", "outcome": {"ok", "value"} | {"ok", "error", "message"}}] as JSON on stdout.
+"""
+
+import importlib
+import json
+import sys
+
+
+def round_trip(models, plain, case):
+    if case["union"]:
+        decoded = getattr(models, "decode_" + case["snake"])(case["value"])
+        return plain(getattr(models, "encode_" + case["snake"])(decoded))
+    return plain(getattr(models, case["type"]).from_json(case["value"]).to_json())
+
+
+def main():
+    plan = json.load(sys.stdin)
+    sys.path.insert(0, plan["sdk"])
+    models = importlib.import_module(plan["module"] + ".models")
+    plain = importlib.import_module(plan["module"] + "._runtime.models").to_plain
+    results = []
+    for case in plan["cases"]:
+        try:
+            outcome = {"ok": True, "value": round_trip(models, plain, case)}
+        except Exception as error:  # noqa: BLE001 - every failure is reported, not raised
+            outcome = {"ok": False, "error": type(error).__name__, "message": str(error)}
+        results.append({"id": case["id"], "outcome": outcome})
+    json.dump(results, sys.stdout, default=str)
+
+
+if __name__ == "__main__":
+    main()

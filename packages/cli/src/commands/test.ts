@@ -10,10 +10,11 @@ import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
 import { listFiles, toPosix, type Io } from "../io.ts";
 import { className, compileJava, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
-import { judge, loadScenarios, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
-import { observeJava } from "../scenarios-java.ts";
-import { observePython, PYTHON, pythonEnv } from "../scenarios-python.ts";
-import { observeTypeScript } from "../scenarios-typescript.ts";
+import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
+import { observeJava, roundTripJava } from "../scenarios-java.ts";
+import { observePython, PYTHON, pythonEnv, roundTripPython } from "../scenarios-python.ts";
+import { observeTypeScript, roundTripTypeScript } from "../scenarios-typescript.ts";
+import { schemaSamples, type SchemaSample } from "../schema.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 
 /** Author tests live in <tests>/ for TypeScript, <tests>/python/ for Python and <tests>/java/ for Java. */
@@ -77,6 +78,42 @@ async function runScenarios(root: string, loaded: readonly LoadedScenario[], tar
   }
   problems.forEach((line) => io.out(line));
   renderMatrix({ cases: loaded.map(({ id, name }) => ({ id, name })), languages: targets.map((target) => target.language), results })
+    .trimEnd()
+    .split("\n")
+    .forEach((line) => io.out(line));
+  return [...results.values()].every((outcome) => outcome === "pass");
+}
+
+async function roundTrip(root: string, target: TargetBuild, samples: readonly SchemaSample[], java: JavaWorkspace | undefined): Promise<Map<string, CallOutcome>> {
+  if (target.language === "typescript") return roundTripTypeScript(root, target.outDir, samples);
+  if (target.language === "python") return roundTripPython(root, target.outDir, target.module ?? "", samples);
+  if (java === undefined || !java.compile()) return new Map();
+  return roundTripJava(java.sdk, java.path("schema"), target.module ?? "", samples);
+}
+
+function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {
+  if (outcome === undefined) return "the SDK reported nothing";
+  if (!outcome.ok) return `${outcome.error}: ${outcome.message}`;
+  return sameJson(outcome.value, sample.value) ? undefined : `expected ${JSON.stringify(sample.value)}, got ${JSON.stringify(outcome.value)}`;
+}
+
+/** Every model and union sample must decode and re-encode unchanged in every language; returns whether all did. */
+async function runSchemaRoundTrip(root: string, targets: readonly TargetBuild[], ir: Ir, io: Io, java: JavaWorkspace | undefined): Promise<boolean> {
+  const samples = schemaSamples(ir);
+  if (samples.length === 0) return true;
+  const results = new Map<string, Outcome>();
+  const problems: string[] = [];
+  for (const target of targets) {
+    const outcomes = await roundTrip(root, target, samples, java);
+    for (const sample of samples) {
+      const problem = roundTripProblem(sample, outcomes.get(sample.id));
+      if (problem !== undefined) problems.push(`${target.language} schema ${sample.id}: ${problem}`);
+      results.set(`${target.language}:${sample.id}`, problem === undefined ? "pass" : "fail");
+    }
+  }
+  problems.forEach((line) => io.out(line));
+  io.out("schema round-trip");
+  renderMatrix({ cases: samples.map(({ id }) => ({ id, name: id })), languages: targets.map((target) => target.language), results })
     .trimEnd()
     .split("\n")
     .forEach((line) => io.out(line));
@@ -159,9 +196,10 @@ export async function testCommand(io: Io): Promise<number> {
     const javaTarget = result.targets.find((target) => target.language === "java");
     java = javaTarget === undefined ? undefined : javaWorkspace(io.cwd, javaTarget, io);
     const scenariosPassed = await runScenarios(io.cwd, loadScenarios(io.cwd, project.config.scenarios ?? "scenarios"), result.targets, result.ir, io, java);
+    const schemaPassed = await runSchemaRoundTrip(io.cwd, result.targets, result.ir, io, java);
     const testsDir = project.config.tests ?? "tests";
     const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, testsDir, target, java, io));
-    return scenariosPassed && testsPassed.every(Boolean) ? 0 : 1;
+    return scenariosPassed && schemaPassed && testsPassed.every(Boolean) ? 0 : 1;
   } catch (error: unknown) {
     io.err(messageOf(error));
     return 1;

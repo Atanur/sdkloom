@@ -4,9 +4,11 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { snake } from "@sdkloom/gen-python";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
-import type { Observation, Scenario } from "./scenarios.ts";
+import type { SchemaSample } from "./schema.ts";
+import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
 
 const HARNESS = join(import.meta.dirname, "python", "scenario_harness.py");
+const ROUND_TRIP = join(import.meta.dirname, "python", "schema_roundtrip.py");
 const SCENARIO_TIMEOUT_MS = 5_000;
 const RUN_TIMEOUT_MS = 120_000;
 
@@ -42,6 +44,22 @@ function planCase(ir: Ir, scenario: Scenario, operation: Operation): Record<stri
   };
 }
 
+function runPython(script: string, plan: unknown, what: string): string {
+  const result = spawnSync(PYTHON, [script], { encoding: "utf8", input: JSON.stringify(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
+  if (result.error !== undefined || result.status !== 0) {
+    const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
+    throw new Error(`could not run the Python ${what} with ${PYTHON}: ${reason}`);
+  }
+  return result.stdout;
+}
+
+/** Decodes and re-encodes every schema sample with the generated Python SDK. */
+export function roundTripPython(root: string, outDir: string, module: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+  const cases = samples.map((sample) => ({ id: sample.id, type: sample.type, union: sample.union, snake: snake(sample.type), value: sample.value }));
+  const reported = JSON.parse(runPython(ROUND_TRIP, { sdk: join(root, outDir), module, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
+  return new Map(reported.map((entry) => [entry.id, entry.outcome]));
+}
+
 export function observePython(root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
@@ -54,13 +72,7 @@ export function observePython(root: string, outDir: string, module: string, ir: 
   });
   if (runnable.length === 0) return observations;
 
-  const plan = JSON.stringify({ sdk: join(root, outDir), module, scenarios: runnable });
-  const result = spawnSync(PYTHON, [HARNESS], { encoding: "utf8", input: plan, env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
-  if (result.error !== undefined || result.status !== 0) {
-    const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
-    throw new Error(`could not run the Python scenarios with ${PYTHON}: ${reason}`);
-  }
-  const reported = JSON.parse(result.stdout) as (Observation & { readonly id: string })[];
+  const reported = JSON.parse(runPython(HARNESS, { sdk: join(root, outDir), module, scenarios: runnable }, "scenarios")) as (Observation & { readonly id: string })[];
   reported.forEach(({ id, ...observation }) => observations.set(id, observation));
   return observations;
 }

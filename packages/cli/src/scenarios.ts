@@ -59,7 +59,7 @@ export function loadScenarios(root: string, dir: string): LoadedScenario[] {
     });
 }
 
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (a === undefined || b === undefined) return a === b;
   return canonicalJson(a) === canonicalJson(b);
 }

@@ -82,6 +82,9 @@ test("test runs the scenarios and the author's tests", async () => {
   assert.equal(result.code, 0, [...result.out, ...result.err].join("\n"));
   assert.ok(result.out.some((line) => /^0001-get-pet +✓$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.includes("1 case · 1 passed · 0 failed · 0 n/a · 0 not run"));
+  assert.ok(result.out.includes("schema round-trip"), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^Pet +✓$/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.includes("2 cases · 2 passed · 0 failed · 0 n/a · 0 not run"), result.out.join("\n"));
   assert.ok(result.out.some((line) => /# pass 2/.test(line)), result.out.join("\n"));
 });
 

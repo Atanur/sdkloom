@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { camel } from "@sdkloom/gen-java";
 import type { Ir, Operation } from "@sdkloom/ir";
 import { compileJava, runJava } from "./java.ts";
-import type { Observation, Scenario } from "./scenarios.ts";
+import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
+import type { SchemaSample } from "./schema.ts";
 
 const HARNESS = join(import.meta.dirname, "java", "ScenarioHarness.java");
+const ROUND_TRIP = join(import.meta.dirname, "java", "SchemaRoundTrip.java");
 const SCENARIO_TIMEOUT_MS = 5_000;
 
 function planCase(scenario: Scenario, operation: Operation, pkg: string): Record<string, unknown> {
@@ -48,4 +50,15 @@ export function observeJava(sdkClasses: string, harnessClasses: string, pkg: str
   const reported = JSON.parse(run.stdout) as (Observation & { readonly id: string })[];
   reported.forEach(({ id, ...observation }) => observations.set(id, observation));
   return observations;
+}
+
+/** Decodes and re-encodes every schema sample with the compiled Java SDK. */
+export function roundTripJava(sdkClasses: string, toolClasses: string, pkg: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+  const compiled = compileJava([ROUND_TRIP], toolClasses, [sdkClasses]);
+  if (!compiled.ok) throw new Error(`could not compile the Java schema round-trip:\n${compiled.output}`);
+  const plan = JSON.stringify({ package: pkg, cases: samples.map(({ id, type, union, value }) => ({ id, type, union, value })) });
+  const run = runJava([sdkClasses, toolClasses], "SchemaRoundTrip", [`${pkg}.runtime.Json`], plan);
+  if (!run.ok) throw new Error(`could not run the Java schema round-trip:\n${run.output}`);
+  const reported = JSON.parse(run.stdout) as { id: string; outcome: CallOutcome }[];
+  return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }

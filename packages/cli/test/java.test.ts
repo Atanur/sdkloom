@@ -109,6 +109,7 @@ test("test runs every scenario in Java and the author's Java tests", async () =>
   assert.equal(result.code, 0, [...result.out, ...result.err].join("\n"));
   assert.ok(result.out.some((line) => /^ +typescript +java$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.some((line) => /^0001-get-pet +✓ +✓$/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^NewPet +✓ +✓$/.test(line)) && result.out.some((line) => /^Pet +✓ +✓$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.includes("ok GetPetTest.returnsThePetAndSendsTheApiKey"), result.out.join("\n"));
   assert.ok(result.out.includes("Ran 2 tests"), result.out.join("\n"));
 });
