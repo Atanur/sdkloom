@@ -1,28 +1,62 @@
 // sdkloom test — builds, runs every scenario against every target, then runs the author's tests per language.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderMatrix, type Outcome } from "@sdkloom/conformance";
 import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
-import { listFiles, type Io } from "../io.ts";
+import { listFiles, toPosix, type Io } from "../io.ts";
+import { className, compileJava, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
 import { judge, loadScenarios, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
+import { observeJava } from "../scenarios-java.ts";
 import { observePython, PYTHON, pythonEnv } from "../scenarios-python.ts";
 import { observeTypeScript } from "../scenarios-typescript.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 
-/** Author tests live in <tests>/ for TypeScript and <tests>/python/ for Python. */
+/** Author tests live in <tests>/ for TypeScript, <tests>/python/ for Python and <tests>/java/ for Java. */
 const PYTHON_TESTS = "python";
+const JAVA_TESTS = "java";
 
-async function observe(root: string, target: TargetBuild, ir: Ir, scenarios: readonly Scenario[]): Promise<Map<string, Observation>> {
+/** Temporary class directories of one `sdkloom test` run; the generated Java SDK is compiled at most once. */
+interface JavaWorkspace {
+  readonly sdk: string;
+  readonly path: (name: string) => string;
+  /** False (with the compiler output printed) when the generated SDK does not compile. */
+  readonly compile: () => boolean;
+  readonly dispose: () => void;
+}
+
+function javaWorkspace(root: string, target: TargetBuild, io: Io): JavaWorkspace {
+  const dir = mkdtempSync(join(tmpdir(), "sdkloom-java-"));
+  const sdk = join(dir, "sdk");
+  let compiled: boolean | undefined;
+  return {
+    sdk,
+    path: (name) => join(dir, name),
+    compile: () => {
+      if (compiled === undefined) {
+        const result = compileJava(javaSources(join(root, target.outDir, "src", "main", "java")), sdk);
+        if (!result.ok) io.out(`the generated Java SDK does not compile:\n${result.output.trimEnd()}`);
+        compiled = result.ok;
+      }
+      return compiled;
+    },
+    dispose: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+async function observe(root: string, target: TargetBuild, ir: Ir, scenarios: readonly Scenario[], java: JavaWorkspace | undefined): Promise<Map<string, Observation>> {
   if (target.language === "typescript") return observeTypeScript(root, target.outDir, ir, scenarios);
-  return observePython(root, target.outDir, target.module ?? "", ir, scenarios);
+  if (target.language === "python") return observePython(root, target.outDir, target.module ?? "", ir, scenarios);
+  if (java === undefined || !java.compile()) return new Map();
+  return observeJava(java.sdk, java.path("harness"), target.module ?? "", ir, scenarios);
 }
 
 /** Runs the scenarios for every target; returns whether all passed. */
-async function runScenarios(root: string, loaded: readonly LoadedScenario[], targets: readonly TargetBuild[], ir: Ir, io: Io): Promise<boolean> {
+async function runScenarios(root: string, loaded: readonly LoadedScenario[], targets: readonly TargetBuild[], ir: Ir, io: Io, java: JavaWorkspace | undefined): Promise<boolean> {
   if (loaded.length === 0) return true;
   const valid = loaded.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
   const results = new Map<string, Outcome>();
@@ -33,7 +67,7 @@ async function runScenarios(root: string, loaded: readonly LoadedScenario[], tar
   }
   const multi = targets.length > 1;
   for (const target of targets) {
-    const observations = await observe(root, target, ir, valid);
+    const observations = await observe(root, target, ir, valid, java);
     for (const scenario of valid) {
       const observation = observations.get(scenario.id);
       const found = observation === undefined ? ["the harness reported nothing"] : judge(scenario, observation);
@@ -90,21 +124,48 @@ function runPythonTests(root: string, dir: string, target: TargetBuild, io: Io):
   return result.status === 0;
 }
 
+function runJavaTests(root: string, dir: string, target: TargetBuild, java: JavaWorkspace, io: Io): boolean {
+  const testDir = join(root, dir, JAVA_TESTS);
+  const tests = listFiles(testDir).filter((path) => path.endsWith("Test.java"));
+  if (tests.length === 0) {
+    io.out(`no Java tests in ${toPosix(join(dir, JAVA_TESTS))}/`);
+    return true;
+  }
+  if (!java.compile()) return false;
+  const compiled = compileJava(javaSources(testDir), java.path("tests"), [java.sdk]);
+  if (!compiled.ok) {
+    print(compiled.output, io);
+    return false;
+  }
+  const run = runJava([java.sdk, java.path("tests")], `${target.module ?? ""}.runtime.TestRunner`, tests.map(className));
+  print(run.output, io);
+  return run.ok;
+}
+
+function runAuthorTests(root: string, dir: string, target: TargetBuild, java: JavaWorkspace | undefined, io: Io): boolean {
+  if (target.language === "typescript") return runTypeScriptTests(root, dir, io);
+  if (target.language === "python") return runPythonTests(root, dir, target, io);
+  return java !== undefined && runJavaTests(root, dir, target, java, io);
+}
+
 export async function testCommand(io: Io): Promise<number> {
+  let java: JavaWorkspace | undefined;
   try {
     const project = await loadProject(io.cwd);
     const result = buildInMemory(project);
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
 
-    const scenariosPassed = await runScenarios(io.cwd, loadScenarios(io.cwd, project.config.scenarios ?? "scenarios"), result.targets, result.ir, io);
+    const javaTarget = result.targets.find((target) => target.language === "java");
+    java = javaTarget === undefined ? undefined : javaWorkspace(io.cwd, javaTarget, io);
+    const scenariosPassed = await runScenarios(io.cwd, loadScenarios(io.cwd, project.config.scenarios ?? "scenarios"), result.targets, result.ir, io, java);
     const testsDir = project.config.tests ?? "tests";
-    const testsPassed = result.targets.map((target) =>
-      target.language === "typescript" ? runTypeScriptTests(io.cwd, testsDir, io) : runPythonTests(io.cwd, testsDir, target, io),
-    );
+    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, testsDir, target, java, io));
     return scenariosPassed && testsPassed.every(Boolean) ? 0 : 1;
   } catch (error: unknown) {
     io.err(messageOf(error));
     return 1;
+  } finally {
+    java?.dispose();
   }
 }

@@ -1,5 +1,776 @@
 {
   "targets": {
+    "java": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "0fc230ce47d9ce4512423f8049a803b00c65e0ae4d84a727b401ff7b9d3a5dc4",
+          "versions": ">=11"
+        },
+        {
+          "id": "client.raw_result",
+          "sha256": "55b1fee94f6fb7ead1ddd4d1f397f433da00616c3445cc2df622aea0f1f40031",
+          "versions": ">=11"
+        },
+        {
+          "id": "client.spec",
+          "sha256": "d2bb1a6ad17da140372e528df8977f649684567c5ea38f4566cf693ebf9ea776",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.clock",
+          "sha256": "61cb8e22b2033c6bbb2c9bd2ec09f6d718e8a41559afae66fdd249c46100d240",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.create",
+          "sha256": "960a19bd7de910732b6bb28185aef593fec732cab147fcef2d6024025f01a76a",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.emitter",
+          "sha256": "901f09a0bd84247c0c73b8e042e7249543ecab337dd55c2b9e17b055696e03a4",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.listener",
+          "sha256": "9932b4c7c7f4587241613c55d8d3d5c8dc949665ac4eaa4df57910f698a346b8",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.operation",
+          "sha256": "2ef14bcef846e8b5f3a6f6f3ee412d9bdfabddc46d7b8675f2b24faa3077174b",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.state",
+          "sha256": "71491dbfcc2b8a83fcddcb224c8639171e4a62a15ffebe68a2160da40adf6d0e",
+          "versions": ">=11"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "42daf215b373f3c91b2f194876b4b7545a7025d255962c5d9f29a8a748be9212",
+          "versions": ">=11"
+        },
+        {
+          "id": "errors.factory",
+          "sha256": "b80d44a0dc1a675b3f08a7678058a6084e5227fcfb0bc796001c8afed5687a8a",
+          "versions": ">=11"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "ff1ef6358689b9aa715cb0de96e60457a018ecc60c8e583964c37f927e493a12",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.headers",
+          "sha256": "ea04c99ce84230f1b47b8b5fd865dabc3c65529c9422332925ce252729d8ea6f",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.request",
+          "sha256": "46131bcb8dab29e10b3b948444e2caa77861ac2252d747c7e0566b2d6fd19c4d",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.response",
+          "sha256": "b7ee12d3313db4bab3eb45c8a3514f8d4f3a878b1e3615a114553720f713c926",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.url",
+          "sha256": "9ee459e8bd4199f4e0e2835aac3f462858cb1d1aac96bb0abda9300d7ab642dd",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.codec",
+          "sha256": "619bf3f690462e1a25a6aef03dd6d9551f1f2b3d572c6b7c7f99d9087452865b",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.decode",
+          "sha256": "6fec8ea7ecafa26d8b457ce2816ededd404194d79631de9b17d80e32d26fb957",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.decode_error",
+          "sha256": "0cac2712d758d9e000eca4645430fdda30365417716a240864d27ee4d1c38bf8",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.decoder",
+          "sha256": "a500cd97c7cdd75a8f8f891c0effc157c3f18e5247c773dbda766b328e422b9d",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.value",
+          "sha256": "baa817d679ff1e552f08a11adec0d3a13fec48d0dd0003ddb3aef3f65821b8f6",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.entry",
+          "sha256": "0f6a8c686f051aac7b1fabb8e2fe57b951e9e59ce28ca60fec1f76125a581227",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.middleware",
+          "sha256": "19c7614cfeb43f9003a44a482e61a17da5f578b0eb0cfa6139fb76d873d66782",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.next",
+          "sha256": "cfc412c44de41863e83269c8148cc1a06b07e95cfe45a145c20db795a0b406dd",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.run",
+          "sha256": "8a068b19b0a99c2f866555db732c845cd27c865bbd02a256a4c169755141f0e5",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.assert",
+          "sha256": "4359446d9ea7e1b42653090dd1b6c04f4e0b7aa4fa2fd93dbf4c5e48731e0576",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "3fad70b8e2a6c08c366750974652a83f711a572efdadc7d3337e582e4ed6a009",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.mock_route",
+          "sha256": "d02be2c520e4c76b4d5eb95d6a1d1dd31f7e226b6f0f039c888036415437d3c3",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "c0252eddd2762e657be97edc757b02af1e52470cfe95ac158b0411943fdcdf97",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "d6ad8a2183ad14df04417893c4f3e7c07649f450b0aade122bc7ae084afcdc99",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.recorded_event",
+          "sha256": "6f1577b52a6f82f98e609d25c2bcdf843d31719d33997fa75a965d71fb2064ea",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.runner",
+          "sha256": "1ef138913cc8edefde6804eb3b398cbdcdeb3661162198b849e9b722f5730485",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.test_annotation",
+          "sha256": "b09599748962f29a0cc6055372ee39fdcf52f18f5992c61e13fdafdb73983197",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.interface",
+          "sha256": "513a29be32e463dc5d5974c18d6f3f12b7a25ff03665e5bd0fc9cdeb3df88340",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.jdk",
+          "sha256": "9f6ef3d0ae9c302a6d0499391ba041d22c7ce74d38bdb25ebaf15010e75f2596",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.options",
+          "sha256": "470e4831416ba839b4a5af181ce28073932b0a2ec1b38f928f3e4d9367f62a0c",
+          "versions": ">=11"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "b0ddae21d8736d83ccb366fd68424d44c0ece5a18398dfcf0cbbaa9221969969"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "pom.xml",
+          "sha256": "cb92cc0a4904216f4200f75c41c518687fce2a68f15c492f3811d30eed173945"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/AlreadyRefundedException.java",
+          "sha256": "baf9a8c0a8232aac9f0e06ec04ef446f956325777aaa2528fc0d8638d2a16207"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/BankTransfer.java",
+          "sha256": "6ebebfa9c7be0d9321a53369abecfb95c3b495c54d93182b29247b86db8c6a66"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/Card.java",
+          "sha256": "1fdea993cd2ce3cbee06d315d2238ed4c1ff657eb263c2a3cc062f5f9a766956"
+        },
+        {
+          "from": [
+            "ir:operations.createPayment"
+          ],
+          "path": "src/main/java/com/example/payments/CreatePaymentParams.java",
+          "sha256": "8e2bc44e34245b3cef4f5b8f35ae69b2c2593cccd2fcf71d0df92a649caa6751"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/InvalidPaymentException.java",
+          "sha256": "9c057ac8c2891b450da86f36bf928d2126eeb2b94c1c31f25f4d00d1bd7c74c3"
+        },
+        {
+          "from": [
+            "ir:operations.listPayments"
+          ],
+          "path": "src/main/java/com/example/payments/ListPaymentsParams.java",
+          "sha256": "b6a8794e1cf602651a1c27a24faed0e6aa10a82e3e8ce5cf8fc850e7285d9bf4"
+        },
+        {
+          "from": [
+            "middleware:bearer",
+            "middleware:retry",
+            "middleware:timing"
+          ],
+          "path": "src/main/java/com/example/payments/Middlewares.java",
+          "sha256": "5ef2a60f623e2adaa858e6bfe97888bddc48a23e715642ee45abc6729b1a348d"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/NewPayment.java",
+          "sha256": "17e417c93aec9e989b609d274d05b83370f7ee35f9d516be7ae6458b7861ed53"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/Payment.java",
+          "sha256": "3b837e4667edeebe42498e101d53ab5a94d6ee55b3ec789d7227515ea0bc6d6d"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentDeclinedException.java",
+          "sha256": "e3520fd02b77e068cf089ce7a1ef3e0bd1e1e3183f3f2e40719e74155c4db3b0"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentMethod.java",
+          "sha256": "1d85a074cd7be7c474f120e249221468b99d5bf0a41f382be0efbdb419d4759f"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentNotFoundException.java",
+          "sha256": "22b45ea19560753fd0e9dfa6a147827a3ed5c58cd9b6cc649d4dd5d16f0ff9af"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentPage.java",
+          "sha256": "8ec7d4aa9439b9dc0c6d994f10479209ba56f091c709f646cce961671e7fafbd"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:servers"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentsClient.java",
+          "sha256": "24d762555655b132d50259f12d72ebcc4f18fe30f1bf2c7815a82c90d1c776b3"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/Problem.java",
+          "sha256": "ec80f330158d30c119d3a3d71999b8873bacd752f4c3c430710df6fce28ae377"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/UnknownPaymentMethod.java",
+          "sha256": "ae9a25f6e0d13a1df177f5f5e04763011f52237391ad592a4fd0e6a4c62bce61"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/ApiException.java",
+          "sha256": "c6764101c978bbdd8d7128e2f56afa43ff6037ec0e8c74616e658e830d0e2ccb"
+        },
+        {
+          "from": [
+            "block:testing.assert"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Assert.java",
+          "sha256": "a943b1f784e5532900bc264f4e9a634385c619eec13c7d3716cdb77a1d046087"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/ClientRuntime.java",
+          "sha256": "64714a7b4d2d3fc48650693514650058c34b5f9f6b2e4243377ec51c50858a1a"
+        },
+        {
+          "from": [
+            "block:context.clock"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Clock.java",
+          "sha256": "e7b784a638cc90a07352f49fdebacad247584922d72ad27041071e2ab17e3753"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Context.java",
+          "sha256": "f2d4e92000b339f279e73aed0d0caab54b8b162a12addeb1d290a47849718255"
+        },
+        {
+          "from": [
+            "block:json.decode"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Decode.java",
+          "sha256": "2b039525ff81d86db8f861dfa0b095d3144efc7ca4d10de12a4c6cbac76b7cb6"
+        },
+        {
+          "from": [
+            "block:json.decode_error"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/DecodeException.java",
+          "sha256": "4921a556fb4eb186fad3bcdf5803bf14e219e6a74cd8b9535851352d013bb985"
+        },
+        {
+          "from": [
+            "block:json.decoder"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Decoder.java",
+          "sha256": "a238244980969460adfc75092469c293fa9c78dfb8823efbb35d50c8fe3f83c2"
+        },
+        {
+          "from": [
+            "block:context.emitter"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Emitter.java",
+          "sha256": "fe687aa461ec5841f1df6a89404d6a04ea473fb4097e8111af195cf9955f560c"
+        },
+        {
+          "from": [
+            "block:errors.factory"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/ErrorFactory.java",
+          "sha256": "a2975796565a1a46b8e24e72df2e28442bda67a9d838e21fe9bf020ff6785a86"
+        },
+        {
+          "from": [
+            "block:context.listener"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/EventListener.java",
+          "sha256": "fec5eb96ec9659c141213533d79407ec665715cf5febb03e82aefa0059b3bb69"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/FakeClock.java",
+          "sha256": "60760746504728c162da8d266c7d7ea2ae601c69d0b3d5b87e046aedeea656c1"
+        },
+        {
+          "from": [
+            "block:http.headers"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Headers.java",
+          "sha256": "6cd896614f1ac6e0bb393b4281dd123180893df2eed5d3ecd483f5a7b420f45a"
+        },
+        {
+          "from": [
+            "block:http.request"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/HttpRequest.java",
+          "sha256": "066c8edd265f7384af53d9965e6f8e59635f3b56b583ef9e0747c55e668e5164"
+        },
+        {
+          "from": [
+            "block:http.response"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/HttpResponse.java",
+          "sha256": "cb6e250fd0548d3445f650c959c9262451d8550f49c204fa02fbad04a97dd3ff"
+        },
+        {
+          "from": [
+            "block:transport.jdk"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/JdkTransport.java",
+          "sha256": "019a02595e03f31ed7ca44c3dd6dcc9b5f2aba43effc3f59b6ebeaf3369eb24a"
+        },
+        {
+          "from": [
+            "block:json.codec"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Json.java",
+          "sha256": "2c4ac8da302a3f54863b2a112180404633cd48f180a29fae880d2124a7924ab0"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/JsonValue.java",
+          "sha256": "0d6f5dc2658d5f9ce3d3bf7fb437ad703e927b4f63e140b3b63bb84c0628302f"
+        },
+        {
+          "from": [
+            "block:pipeline.middleware"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Middleware.java",
+          "sha256": "81ede48ebf760596a5e372a080f3dc465188c2772097edb4f3be8c16b828e484"
+        },
+        {
+          "from": [
+            "block:pipeline.entry"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/MiddlewareEntry.java",
+          "sha256": "63db34229e44527d062ce8dd67641b70c9f41cd3654db9fd1e56fe8c7698f447"
+        },
+        {
+          "from": [
+            "block:testing.mock_route"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/MockRoute.java",
+          "sha256": "ff98d164a8d6144161644f9ff6503208c11b7d633585291a3f1bfd323f136267"
+        },
+        {
+          "from": [
+            "block:testing.mock_transport"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/MockTransport.java",
+          "sha256": "16046f1522bff8c38a7845d9c720942fc472dee57e2fe7f47e89f25e8c5a33e6"
+        },
+        {
+          "from": [
+            "block:pipeline.next"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Next.java",
+          "sha256": "0d33b4335f02bdd98f6c0b67d5ca2321bf6b79865bf8cf153ab46d827882b875"
+        },
+        {
+          "from": [
+            "block:context.operation"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/OperationInfo.java",
+          "sha256": "c7e630ed81bc646767558a0a081e3aac7c5b341d1d3e8b59e3f021da1dac63f3"
+        },
+        {
+          "from": [
+            "block:testing.operation_mock"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/OperationMock.java",
+          "sha256": "cca6a8c3e5a08532bc8600b7d54e17c7c5d0df191a00a1c6bb9b4e781f3ba6bf"
+        },
+        {
+          "from": [
+            "block:client.spec"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/OperationSpec.java",
+          "sha256": "7de12ea179690685bb90a888d8f5999a23a4d7fce45df4d8986d0dffa6a61bdd"
+        },
+        {
+          "from": [
+            "block:pipeline.run"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Pipeline.java",
+          "sha256": "aa07a73f41c05d4ced5a7f1a0fae4c55df9e30a376952be4af2f8402555eb313"
+        },
+        {
+          "from": [
+            "block:client.raw_result"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/RawResult.java",
+          "sha256": "e2855f35b975970d6d9bf82731adf9f63f392e04f38e09496cb9879a993dd092"
+        },
+        {
+          "from": [
+            "block:testing.recorded_event"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/RecordedEvent.java",
+          "sha256": "baf6f5e2fc3cbcc7fceb207ca9ae0820a1a5a3a816d03c1edec078e91af6c39a"
+        },
+        {
+          "from": [
+            "block:transport.options"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/SendOptions.java",
+          "sha256": "2038edb1f7b76dbcc0b130a3f8e6ea1d16ca2180f75e1245db55aa31e70e1c7f"
+        },
+        {
+          "from": [
+            "block:context.state"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/State.java",
+          "sha256": "8847f399944772f7d6b95cdf338570aa413f2089f9fc5691fd5c3a77f5c6ad9c"
+        },
+        {
+          "from": [
+            "block:testing.test_annotation"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Test.java",
+          "sha256": "f3f25502aa4f41e84fbb48bb08af91cb81e056ad4dbf85066dfbce51542f6ef1"
+        },
+        {
+          "from": [
+            "block:testing.runner"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/TestRunner.java",
+          "sha256": "4d492f9526dc0721124f411c2cf7facece5ed8c4c55660d38077659db15b6eac"
+        },
+        {
+          "from": [
+            "block:transport.interface"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Transport.java",
+          "sha256": "6937e9c4cda52640aa1e4addb9486250dced08273b061979ce1ab0cdf3845991"
+        },
+        {
+          "from": [
+            "block:errors.transport_error"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/TransportException.java",
+          "sha256": "c5d0737f73cb2bd88e3fc1da128153d9567722cd453fd6acd28832fa6ac44b56"
+        },
+        {
+          "from": [
+            "block:http.url"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Urls.java",
+          "sha256": "4417dbb16500a57b5e11558c225d58b33d5a363bdb2aae8f72bfd6b0b97d68d7"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
+          "sha256": "822f60471b6a234993f569a3a4c9689ee5ca6844a27317bd3966402e781142d9"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence"
+          ],
+          "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
+          "sha256": "7d523d8758a867abddb1aa32e467685963ef653294be25d82382a0e72af25e57"
+        }
+      ],
+      "ir": {
+        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+      },
+      "kits": [
+        {
+          "name": "java",
+          "sha256": "d357d01d6b487ecedc18f487ddc58df69df8554bad656cf2cf2987a9fc2b0109",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "e19a17ae74da3f64fdc565d91af485ff388c5461198f214f94c0f402e9b9882f"
+      },
+      "profile": "java@>=11",
+      "sdkloom": "0.1.0"
+    },
     "python": {
       "blocks": [
         {

@@ -1,5 +1,547 @@
 {
   "targets": {
+    "java": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "0fc230ce47d9ce4512423f8049a803b00c65e0ae4d84a727b401ff7b9d3a5dc4",
+          "versions": ">=11"
+        },
+        {
+          "id": "client.raw_result",
+          "sha256": "55b1fee94f6fb7ead1ddd4d1f397f433da00616c3445cc2df622aea0f1f40031",
+          "versions": ">=11"
+        },
+        {
+          "id": "client.spec",
+          "sha256": "d2bb1a6ad17da140372e528df8977f649684567c5ea38f4566cf693ebf9ea776",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.clock",
+          "sha256": "61cb8e22b2033c6bbb2c9bd2ec09f6d718e8a41559afae66fdd249c46100d240",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.create",
+          "sha256": "960a19bd7de910732b6bb28185aef593fec732cab147fcef2d6024025f01a76a",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.emitter",
+          "sha256": "901f09a0bd84247c0c73b8e042e7249543ecab337dd55c2b9e17b055696e03a4",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.listener",
+          "sha256": "9932b4c7c7f4587241613c55d8d3d5c8dc949665ac4eaa4df57910f698a346b8",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.operation",
+          "sha256": "2ef14bcef846e8b5f3a6f6f3ee412d9bdfabddc46d7b8675f2b24faa3077174b",
+          "versions": ">=11"
+        },
+        {
+          "id": "context.state",
+          "sha256": "71491dbfcc2b8a83fcddcb224c8639171e4a62a15ffebe68a2160da40adf6d0e",
+          "versions": ">=11"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "42daf215b373f3c91b2f194876b4b7545a7025d255962c5d9f29a8a748be9212",
+          "versions": ">=11"
+        },
+        {
+          "id": "errors.factory",
+          "sha256": "b80d44a0dc1a675b3f08a7678058a6084e5227fcfb0bc796001c8afed5687a8a",
+          "versions": ">=11"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "ff1ef6358689b9aa715cb0de96e60457a018ecc60c8e583964c37f927e493a12",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.headers",
+          "sha256": "ea04c99ce84230f1b47b8b5fd865dabc3c65529c9422332925ce252729d8ea6f",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.request",
+          "sha256": "46131bcb8dab29e10b3b948444e2caa77861ac2252d747c7e0566b2d6fd19c4d",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.response",
+          "sha256": "b7ee12d3313db4bab3eb45c8a3514f8d4f3a878b1e3615a114553720f713c926",
+          "versions": ">=11"
+        },
+        {
+          "id": "http.url",
+          "sha256": "9ee459e8bd4199f4e0e2835aac3f462858cb1d1aac96bb0abda9300d7ab642dd",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.codec",
+          "sha256": "619bf3f690462e1a25a6aef03dd6d9551f1f2b3d572c6b7c7f99d9087452865b",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.decode",
+          "sha256": "6fec8ea7ecafa26d8b457ce2816ededd404194d79631de9b17d80e32d26fb957",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.decode_error",
+          "sha256": "0cac2712d758d9e000eca4645430fdda30365417716a240864d27ee4d1c38bf8",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.decoder",
+          "sha256": "a500cd97c7cdd75a8f8f891c0effc157c3f18e5247c773dbda766b328e422b9d",
+          "versions": ">=11"
+        },
+        {
+          "id": "json.value",
+          "sha256": "baa817d679ff1e552f08a11adec0d3a13fec48d0dd0003ddb3aef3f65821b8f6",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.entry",
+          "sha256": "0f6a8c686f051aac7b1fabb8e2fe57b951e9e59ce28ca60fec1f76125a581227",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.middleware",
+          "sha256": "19c7614cfeb43f9003a44a482e61a17da5f578b0eb0cfa6139fb76d873d66782",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.next",
+          "sha256": "cfc412c44de41863e83269c8148cc1a06b07e95cfe45a145c20db795a0b406dd",
+          "versions": ">=11"
+        },
+        {
+          "id": "pipeline.run",
+          "sha256": "8a068b19b0a99c2f866555db732c845cd27c865bbd02a256a4c169755141f0e5",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.assert",
+          "sha256": "4359446d9ea7e1b42653090dd1b6c04f4e0b7aa4fa2fd93dbf4c5e48731e0576",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "3fad70b8e2a6c08c366750974652a83f711a572efdadc7d3337e582e4ed6a009",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.mock_route",
+          "sha256": "d02be2c520e4c76b4d5eb95d6a1d1dd31f7e226b6f0f039c888036415437d3c3",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "c0252eddd2762e657be97edc757b02af1e52470cfe95ac158b0411943fdcdf97",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "d6ad8a2183ad14df04417893c4f3e7c07649f450b0aade122bc7ae084afcdc99",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.recorded_event",
+          "sha256": "6f1577b52a6f82f98e609d25c2bcdf843d31719d33997fa75a965d71fb2064ea",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.runner",
+          "sha256": "1ef138913cc8edefde6804eb3b398cbdcdeb3661162198b849e9b722f5730485",
+          "versions": ">=11"
+        },
+        {
+          "id": "testing.test_annotation",
+          "sha256": "b09599748962f29a0cc6055372ee39fdcf52f18f5992c61e13fdafdb73983197",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.interface",
+          "sha256": "513a29be32e463dc5d5974c18d6f3f12b7a25ff03665e5bd0fc9cdeb3df88340",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.jdk",
+          "sha256": "9f6ef3d0ae9c302a6d0499391ba041d22c7ce74d38bdb25ebaf15010e75f2596",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.options",
+          "sha256": "470e4831416ba839b4a5af181ce28073932b0a2ec1b38f928f3e4d9367f62a0c",
+          "versions": ">=11"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "9e49f5876bac2d46ad276d151a53371aaec37be54e4e58a243b961e21c879e52"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "pom.xml",
+          "sha256": "8a62fb9c294388fe812df164117f1c19c4f69e046955938626323f551bd59c9d"
+        },
+        {
+          "from": [
+            "ir:operations.listPets"
+          ],
+          "path": "src/main/java/com/example/petstore/ListPetsParams.java",
+          "sha256": "f56f1bb5d22cfc71709d239bdcb5391a747e66b8d4e4629e8b8106beb9efaff6"
+        },
+        {
+          "from": [
+            "middleware:bearer"
+          ],
+          "path": "src/main/java/com/example/petstore/Middlewares.java",
+          "sha256": "88a7cf0b970f4a206f8bfdc8ef6323630b4661819ee216002bce97475eb8fd7c"
+        },
+        {
+          "from": [
+            "ir:operations.createPet",
+            "ir:operations.getPet",
+            "ir:operations.listPets",
+            "ir:types.NewPet",
+            "ir:types.Pet"
+          ],
+          "path": "src/main/java/com/example/petstore/NewPet.java",
+          "sha256": "9b28b8fd2700c25f85b345e9ad7ade96597e21bd307409d84db3f5c1c82c75c5"
+        },
+        {
+          "from": [
+            "ir:operations.createPet",
+            "ir:operations.getPet",
+            "ir:operations.listPets",
+            "ir:types.NewPet",
+            "ir:types.Pet"
+          ],
+          "path": "src/main/java/com/example/petstore/NotFoundException.java",
+          "sha256": "b2647a8dee5a4e0f55d8a07245f8b6a379d3bbcaf89f3bf4bb5668e17b03bdbe"
+        },
+        {
+          "from": [
+            "ir:operations.createPet",
+            "ir:operations.getPet",
+            "ir:operations.listPets",
+            "ir:types.NewPet",
+            "ir:types.Pet"
+          ],
+          "path": "src/main/java/com/example/petstore/Pet.java",
+          "sha256": "5dcaeee52d0fb32843cefdc77aabd13cbbed4f0430dc80f523b25ed1de710563"
+        },
+        {
+          "from": [
+            "ir:operations.createPet",
+            "ir:operations.getPet",
+            "ir:operations.listPets",
+            "ir:servers"
+          ],
+          "path": "src/main/java/com/example/petstore/PetstoreClient.java",
+          "sha256": "db5e67a0f8a591f75e5ef0e3be1465528c8ab68bea5f3fce49fd41d252c43d7a"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/ApiException.java",
+          "sha256": "47806ecb2009407e49a66393252cddb12ee47f24d637d1cdf98eb51efc0bdb22"
+        },
+        {
+          "from": [
+            "block:testing.assert"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Assert.java",
+          "sha256": "39f317bd49966008a517bd5d31b0704ce3f156f5d4f70fddb8db5903517a5588"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/ClientRuntime.java",
+          "sha256": "e842d2bd258f66135bfb74575d87793032e34a5c0041be7b48cbe86701b4c6ac"
+        },
+        {
+          "from": [
+            "block:context.clock"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Clock.java",
+          "sha256": "dd9f6101c7b2824fca43bbae260959a369012c10b3ec90a9003d1678a9576146"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Context.java",
+          "sha256": "ab3faab5868d1d1dd44260e893cf9968969a68aa94f256d494ed96dfb2721012"
+        },
+        {
+          "from": [
+            "block:json.decode"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Decode.java",
+          "sha256": "7b39ec95886ede36b69b5a33cd675662c94e60c0d4ee6f414d32e3ca4d27359a"
+        },
+        {
+          "from": [
+            "block:json.decode_error"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/DecodeException.java",
+          "sha256": "675864908339199b20ce2ae09e83a54162a4d6ffd7ef7133feb1848827c101a3"
+        },
+        {
+          "from": [
+            "block:json.decoder"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Decoder.java",
+          "sha256": "1435c4a6cbf876b982980cdc754e826106af4588ffa34a061b5cce5898d5a4e0"
+        },
+        {
+          "from": [
+            "block:context.emitter"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Emitter.java",
+          "sha256": "7010b2ec78734e381775d86a11ac0be99b084de3342b3dea76ac5f005b014f26"
+        },
+        {
+          "from": [
+            "block:errors.factory"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/ErrorFactory.java",
+          "sha256": "642a0f5e704b605b8ad0a1363e4adfcf7279db4fc4c7f90e24959656658c2735"
+        },
+        {
+          "from": [
+            "block:context.listener"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/EventListener.java",
+          "sha256": "e54826a91fba0b969166d192c3188cd17f98ed54fa538547fee6b4f06ab7fd6c"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/FakeClock.java",
+          "sha256": "484b2ac6fe7ff93c90f7fe6d777855375e6c1d90d19e6a84774c22bec16d959f"
+        },
+        {
+          "from": [
+            "block:http.headers"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Headers.java",
+          "sha256": "b7a05fc62f1ba9bee5dbe59acf3e4c57a23be43076e4d3b674c2b5d8d229926a"
+        },
+        {
+          "from": [
+            "block:http.request"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/HttpRequest.java",
+          "sha256": "91f649f21ad7d6802e9e07694815e7ff0670161460bbcd73fc5e2588b079053f"
+        },
+        {
+          "from": [
+            "block:http.response"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/HttpResponse.java",
+          "sha256": "235f5780639a0b45b1c0033cfbc95b1cc89eb6f78b8d7e452f586ee6e892827a"
+        },
+        {
+          "from": [
+            "block:transport.jdk"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/JdkTransport.java",
+          "sha256": "122c0ca9e5ede9c65fd2e51e566ddbc61faf38c13056d6c91baab65b01be8789"
+        },
+        {
+          "from": [
+            "block:json.codec"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Json.java",
+          "sha256": "2f580e13cfb803a7cf659f1bfa25fc657a936e7860d5dfe05da4966d9b465d20"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/JsonValue.java",
+          "sha256": "8f3394aaed57c3e0dc536758dc388840d2791825ff669893844f5cfc664ba511"
+        },
+        {
+          "from": [
+            "block:pipeline.middleware"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Middleware.java",
+          "sha256": "6e193e3c1bd01bbf95ccd706c53019fe52c4b0ba27cd1104533163df034fa5f6"
+        },
+        {
+          "from": [
+            "block:pipeline.entry"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/MiddlewareEntry.java",
+          "sha256": "5eb974a8ffea904935db2c6b31b2490a581ce1598ecd94790d9e2a9bccad5965"
+        },
+        {
+          "from": [
+            "block:testing.mock_route"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/MockRoute.java",
+          "sha256": "4704f0a5845aee2655978553182f0dadfafc4f549361c2c598a66bde8e7428f1"
+        },
+        {
+          "from": [
+            "block:testing.mock_transport"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/MockTransport.java",
+          "sha256": "3e9db9fa046b15749cf2cc107b28890e0b97935f650dd8b2361d43c9b0f6bb01"
+        },
+        {
+          "from": [
+            "block:pipeline.next"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Next.java",
+          "sha256": "0eeaf7a51a13343ec8aaea52a2fff25d1ddb4f415fd1f11e3192dc0136b9e104"
+        },
+        {
+          "from": [
+            "block:context.operation"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/OperationInfo.java",
+          "sha256": "2183947540344e976578c2a1b34fe8f63c6445c9d390c37453d4085a297ccacf"
+        },
+        {
+          "from": [
+            "block:testing.operation_mock"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/OperationMock.java",
+          "sha256": "f45ba34a202cfd9535507ca3a79d4a92d73f4356230649dc8430991a9cec657d"
+        },
+        {
+          "from": [
+            "block:client.spec"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/OperationSpec.java",
+          "sha256": "8324a9c04424bae7d362ee5422fb6502943f617db80e57a655cb5a132b31893b"
+        },
+        {
+          "from": [
+            "block:pipeline.run"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Pipeline.java",
+          "sha256": "969bfb1ce6f21bd1426aa4e9bd63be4bf501bb9492abf665c7700dd1a5316008"
+        },
+        {
+          "from": [
+            "block:client.raw_result"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/RawResult.java",
+          "sha256": "91db1103907eaa38fe4bea16e6a3054dfcce54ce5b8291816078f5492be7902e"
+        },
+        {
+          "from": [
+            "block:testing.recorded_event"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/RecordedEvent.java",
+          "sha256": "b6349690209e5055458811ccddedef8299067f4130d38b4c476580c4460bf369"
+        },
+        {
+          "from": [
+            "block:transport.options"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/SendOptions.java",
+          "sha256": "82fc0189a9b33c82c15529a0cf8417ffaadf43977d5d7f8a46f1f47900b57793"
+        },
+        {
+          "from": [
+            "block:context.state"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/State.java",
+          "sha256": "791350d0aacf901f9959ae83d7017a6eef73005f864391921a565fea080f564b"
+        },
+        {
+          "from": [
+            "block:testing.test_annotation"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Test.java",
+          "sha256": "24b3ee39a4d22cc420e9844468fe3430609c38f1de5d2d40b733f765335c03ae"
+        },
+        {
+          "from": [
+            "block:testing.runner"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/TestRunner.java",
+          "sha256": "9898752180a721c9b5e1a9a04d7d7897234f277a88cd0e3dffb0a652fe23aadf"
+        },
+        {
+          "from": [
+            "block:transport.interface"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Transport.java",
+          "sha256": "98c4b52779406a0c22a295deefcaa9fa74455fac8dcf1e6c5f2d62a28933c76b"
+        },
+        {
+          "from": [
+            "block:errors.transport_error"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/TransportException.java",
+          "sha256": "ba36667b86ca23c6eaf45d8bb1b3b2ac9d7f620dcbeb00278aad1abc78aff012"
+        },
+        {
+          "from": [
+            "block:http.url"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Urls.java",
+          "sha256": "2604d2e08ccf915c566f1f4c2a5abcde2ea4fe6e34d13fc518981ffb711af220"
+        },
+        {
+          "from": [
+            "ir:types.NewPet",
+            "ir:types.Pet"
+          ],
+          "path": "src/main/java/com/example/petstore/testing/PetstoreExamples.java",
+          "sha256": "79857572fd64a18d167b3d72960c2226648715235a6f10fbb3cc742970c5bf93"
+        },
+        {
+          "from": [
+            "ir:operations.createPet",
+            "ir:operations.getPet",
+            "ir:operations.listPets"
+          ],
+          "path": "src/main/java/com/example/petstore/testing/PetstoreMock.java",
+          "sha256": "558e2ac0b0ee0740b22d160776a5e5e4e2626972aee9df140903fe7951a88230"
+        }
+      ],
+      "ir": {
+        "sha256": "cccef89a6bdac4a19d223a83d58f463a2adb1a2d9f62d0dbedc4ce6a5f2a133e"
+      },
+      "kits": [
+        {
+          "name": "java",
+          "sha256": "d357d01d6b487ecedc18f487ddc58df69df8554bad656cf2cf2987a9fc2b0109",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "fffd449c189c614106934d1f0364770de38f4655ab850d63ccc3916260c73683"
+      },
+      "profile": "java@>=11",
+      "sdkloom": "0.1.0"
+    },
     "python": {
       "blocks": [
         {

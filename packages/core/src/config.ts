@@ -16,10 +16,23 @@ export interface PythonTarget {
   readonly outDir?: string;
 }
 
+export interface JavaTarget {
+  /** Java package of the SDK, e.g. "com.acme.payments". */
+  readonly package: string;
+  /** Maven groupId. Defaults to the package without its last segment, e.g. "com.acme". */
+  readonly groupId?: string;
+  /** Maven artifactId. Defaults to the last segment of the package, e.g. "payments". */
+  readonly artifactId?: string;
+  /** Output directory relative to the config file. Defaults to "generated/java". */
+  readonly outDir?: string;
+}
+
 export interface Targets {
   readonly typescript?: TypeScriptTarget;
   /** Middleware needs native implementations in custom/python/middleware.py until it is transpiled. */
   readonly python?: PythonTarget;
+  /** Middleware needs native implementations in custom/java/Middlewares.java until it is transpiled. */
+  readonly java?: JavaTarget;
 }
 
 export interface SdkloomConfig {

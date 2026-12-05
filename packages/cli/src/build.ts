@@ -3,7 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { canonicalJson, createFileTree, createLock, verifyLock, type FileTree, type LockFile } from "@sdkloom/codegen";
-import { extract, type PythonTarget, type TypeScriptTarget } from "@sdkloom/core";
+import { extract, type JavaTarget, type PythonTarget, type TypeScriptTarget } from "@sdkloom/core";
+import { generateJava, type JavaKit } from "@sdkloom/gen-java";
 import { generatePython, type PythonKit } from "@sdkloom/gen-python";
 import { generateTypeScript, type Kit } from "@sdkloom/gen-typescript";
 import { apiSurface, type Ir } from "@sdkloom/ir";
@@ -14,10 +15,12 @@ export const SDKLOOM_VERSION = "0.1.0";
 export const LOCK_FILE = "sdkloom.lock.json";
 export const API_FILE = "api.json";
 export const PYTHON_MIDDLEWARE_FILE = "custom/python/middleware.py";
+export const JAVA_MIDDLEWARE_FILE = "custom/java/Middlewares.java";
 const KITS_DIR = join(import.meta.dirname, "..", "..", "..", "kits");
 const PYTHON_RUNTIME = join("src", "sdkloom_runtime");
+const JAVA_RUNTIME = join("src", "dev", "sdkloom", "runtime");
 
-export type Language = "typescript" | "python";
+export type Language = "typescript" | "python" | "java";
 
 interface KitFiles {
   readonly name: string;
@@ -43,12 +46,16 @@ export function loadPythonKit(): PythonKit {
   return loadKit("python", PYTHON_RUNTIME, ".py");
 }
 
+export function loadJavaKit(): JavaKit {
+  return loadKit("java", JAVA_RUNTIME, ".java");
+}
+
 export interface TargetBuild {
   readonly language: Language;
   readonly outDir: string;
   readonly files: FileTree;
   readonly lockFile: LockFile;
-  /** Python only: the import name of the generated package. */
+  /** The import name: the Python module or the Java package. */
   readonly module?: string;
 }
 
@@ -115,14 +122,35 @@ function buildPython(project: Project, ir: Ir, target: PythonTarget): TargetBuil
   return { language: "python", outDir: target.outDir ?? "generated/python", files: output.files, lockFile: lockOf("python", ir, kit, output), module };
 }
 
+function buildJava(project: Project, ir: Ir, target: JavaTarget): TargetBuild {
+  const kit = loadJavaKit();
+  const segments = target.package.split(".");
+  const middlewarePath = join(project.root, JAVA_MIDDLEWARE_FILE);
+  const output = generateJava({
+    ir,
+    kit,
+    javaPackage: target.package,
+    groupId: target.groupId ?? (segments.slice(0, -1).join(".") || target.package),
+    artifactId: target.artifactId ?? segments.at(-1) ?? target.package,
+    version: project.config.version,
+    sdkloomVersion: SDKLOOM_VERSION,
+    source: project.config.source,
+    ...(existsSync(middlewarePath) ? { middleware: readFileSync(middlewarePath, "utf8") } : {}),
+  });
+  return { language: "java", outDir: target.outDir ?? "generated/java", files: output.files, lockFile: lockOf("java", ir, kit, output), module: target.package };
+}
+
 export function buildInMemory(project: Project): BuildResult {
-  const { typescript, python } = project.config.targets;
-  if (typescript === undefined && python === undefined) throw new ProjectError("no target configured; add targets.typescript or targets.python to sdkloom.config.ts");
+  const { typescript, python, java } = project.config.targets;
+  if (typescript === undefined && python === undefined && java === undefined) {
+    throw new ProjectError("no target configured; add targets.typescript, targets.python or targets.java to sdkloom.config.ts");
+  }
 
   const { ir, middlewareSources } = extract(project.definition);
   const targets = [
     ...(typescript === undefined ? [] : [buildTypeScript(project, ir, middlewareSources, typescript)]),
     ...(python === undefined ? [] : [buildPython(project, ir, python)]),
+    ...(java === undefined ? [] : [buildJava(project, ir, java)]),
   ];
   return {
     ir,

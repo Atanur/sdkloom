@@ -1,0 +1,51 @@
+// Runs scenarios against the generated Java SDK: a JDK-only harness reaches the SDK through reflection.
+
+import { join } from "node:path";
+import { camel } from "@sdkloom/gen-java";
+import type { Ir, Operation } from "@sdkloom/ir";
+import { compileJava, runJava } from "./java.ts";
+import type { Observation, Scenario } from "./scenarios.ts";
+
+const HARNESS = join(import.meta.dirname, "java", "ScenarioHarness.java");
+const SCENARIO_TIMEOUT_MS = 5_000;
+
+function planCase(scenario: Scenario, operation: Operation, pkg: string): Record<string, unknown> {
+  const args = scenario.call.args;
+  const named = operation.params.filter((param) => param.in !== "path");
+  const given = named.filter((param) => param.name in args);
+  const paramsClass = `${pkg}.${camel(operation.name).charAt(0).toUpperCase()}${camel(operation.name).slice(1)}Params`;
+  const needsParams = given.length > 0 || named.some((param) => !param.optional);
+  return {
+    id: scenario.id,
+    timeoutMs: SCENARIO_TIMEOUT_MS,
+    config: Object.fromEntries(Object.entries(scenario.config ?? {}).map(([key, value]) => [camel(key), value])),
+    method: camel(operation.name),
+    positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
+    ...(operation.body === undefined ? {} : { body: args["body"] }),
+    ...(needsParams ? { params: { class: paramsClass, values: Object.fromEntries(given.map((param) => [camel(param.name), args[param.name]])) } } : {}),
+    respond: scenario.respond,
+  };
+}
+
+/** Compiles the harness against the compiled SDK classes and runs every scenario in one JVM. */
+export function observeJava(sdkClasses: string, harnessClasses: string, pkg: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+  const observations = new Map<string, Observation>();
+  const runnable = scenarios.flatMap((scenario) => {
+    const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
+    if (operation === undefined) {
+      observations.set(scenario.id, { outcome: { ok: false, error: "UnknownOperation", message: scenario.call.op } });
+      return [];
+    }
+    return [planCase(scenario, operation, pkg)];
+  });
+  if (runnable.length === 0) return observations;
+
+  const compiled = compileJava([HARNESS], harnessClasses, [sdkClasses]);
+  if (!compiled.ok) throw new Error(`could not compile the Java scenario harness:\n${compiled.output}`);
+  const plan = JSON.stringify({ client: `${pkg}.${ir.name}Client`, scenarios: runnable });
+  const run = runJava([sdkClasses, harnessClasses], "ScenarioHarness", [`${pkg}.runtime.Json`], plan);
+  if (!run.ok) throw new Error(`could not run the Java scenarios:\n${run.output}`);
+  const reported = JSON.parse(run.stdout) as (Observation & { readonly id: string })[];
+  reported.forEach(({ id, ...observation }) => observations.set(id, observation));
+  return observations;
+}

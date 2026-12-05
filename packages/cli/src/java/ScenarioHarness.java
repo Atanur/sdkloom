@@ -1,0 +1,183 @@
+// Runs sdkloom scenarios against a generated Java SDK. JDK only; the SDK is reached through reflection.
+//
+// Reads a plan as JSON on stdin and prints one observation per scenario as JSON on stdout:
+// what the local server received and what the client call returned or threw.
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class ScenarioHarness {
+    private ScenarioHarness() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        Class<?> json = Class.forName(args[0]);
+        Map<String, Object> plan = asMap(call(json, "parse", new String(System.in.readAllBytes(), StandardCharsets.UTF_8)));
+        List<Object> observations = new ArrayList<>();
+        for (Object scenario : (List<?>) plan.get("scenarios")) {
+            observations.add(observe(json, plan, asMap(scenario)));
+        }
+        System.out.print(call(json, "write", observations));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object value) {
+        return (Map<String, Object>) value;
+    }
+
+    private static Object call(Class<?> type, String name, Object argument) throws Exception {
+        for (Method method : type.getMethods()) {
+            if (method.getName().equals(name) && method.getParameterCount() == 1) {
+                return method.invoke(null, argument);
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
+    }
+
+    private static Object observe(Class<?> json, Map<String, Object> plan, Map<String, Object> scenario) throws Exception {
+        Map<String, Object> received = new LinkedHashMap<>();
+        Map<String, Object> respond = asMap(scenario.get("respond"));
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", (exchange) -> {
+            byte[] body = exchange.getRequestBody().readAllBytes();
+            Map<String, Object> headers = new LinkedHashMap<>();
+            exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(java.util.Locale.ROOT), String.join(", ", values)));
+            received.put("method", exchange.getRequestMethod());
+            received.put("url", exchange.getRequestURI().getRawPath() + (exchange.getRequestURI().getRawQuery() == null ? "" : "?" + exchange.getRequestURI().getRawQuery()));
+            received.put("headers", headers);
+            received.put("body", new String(body, StandardCharsets.UTF_8));
+            byte[] payload = new byte[0];
+            if (respond.get("json") != null) {
+                exchange.getResponseHeaders().add("content-type", "application/json");
+                try {
+                    payload = ((String) call(json, "write", respond.get("json"))).getBytes(StandardCharsets.UTF_8);
+                } catch (Exception error) {
+                    throw new IOException(error);
+                }
+            }
+            Object extra = respond.get("headers");
+            if (extra != null) {
+                asMap(extra).forEach((name, value) -> exchange.getResponseHeaders().add(name, String.valueOf(value)));
+            }
+            exchange.sendResponseHeaders(((BigDecimal) respond.get("status")).intValue(), payload.length == 0 ? -1 : payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
+        server.start();
+        Map<String, Object> outcome = new LinkedHashMap<>();
+        try {
+            Object client = client(plan, scenario, "http://127.0.0.1:" + server.getAddress().getPort());
+            try {
+                Object value = invoke(client, scenario);
+                outcome.put("ok", true);
+                outcome.put("value", value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : value);
+            } catch (InvocationTargetException error) {
+                outcome.put("ok", false);
+                outcome.put("error", errorName(error.getCause()));
+                outcome.put("message", String.valueOf(error.getCause().getMessage()));
+            }
+        } finally {
+            server.stop(0);
+        }
+        Map<String, Object> observation = new LinkedHashMap<>();
+        observation.put("id", scenario.get("id"));
+        observation.put("outcome", outcome);
+        if (!received.isEmpty()) {
+            observation.put("received", received);
+        }
+        return observation;
+    }
+
+    private static String errorName(Throwable error) {
+        try {
+            return String.valueOf(error.getClass().getMethod("name").invoke(error));
+        } catch (ReflectiveOperationException missing) {
+            return error.getClass().getSimpleName().replaceAll("Exception$", "Error");
+        }
+    }
+
+    private static Object client(Map<String, Object> plan, Map<String, Object> scenario, String baseUrl) throws Exception {
+        Object builder = Class.forName((String) plan.get("client")).getMethod("builder").invoke(null);
+        for (Map.Entry<String, Object> entry : asMap(scenario.get("config")).entrySet()) {
+            set(builder, entry.getKey(), entry.getValue());
+        }
+        set(builder, "baseUrl", baseUrl);
+        set(builder, "timeoutMs", scenario.get("timeoutMs"));
+        return builder.getClass().getMethod("build").invoke(builder);
+    }
+
+    private static void set(Object builder, String name, Object value) throws Exception {
+        for (Method method : builder.getClass().getMethods()) {
+            if (method.getName().equals(name) && method.getParameterCount() == 1) {
+                method.invoke(builder, convert(value, method.getParameterTypes()[0]));
+                return;
+            }
+        }
+        throw new IllegalArgumentException("no builder option " + name);
+    }
+
+    private static Object invoke(Object client, Map<String, Object> scenario) throws Exception {
+        List<Object> values = new ArrayList<>((List<?>) scenario.get("positional"));
+        if (scenario.containsKey("body")) {
+            values.add(scenario.get("body"));
+        }
+        Object params = scenario.get("params");
+        if (params != null) {
+            Map<String, Object> spec = asMap(params);
+            Object builder = Class.forName((String) spec.get("class")).getMethod("builder").invoke(null);
+            for (Map.Entry<String, Object> entry : asMap(spec.get("values")).entrySet()) {
+                set(builder, entry.getKey(), entry.getValue());
+            }
+            values.add(builder.getClass().getMethod("build").invoke(builder));
+        }
+        for (Method method : client.getClass().getMethods()) {
+            if (method.getName().equals(scenario.get("method")) && method.getParameterCount() == values.size()) {
+                Object[] arguments = new Object[values.size()];
+                for (int i = 0; i < arguments.length; i++) {
+                    arguments[i] = convert(values.get(i), method.getParameterTypes()[i]);
+                }
+                return method.invoke(client, arguments);
+            }
+        }
+        throw new IllegalArgumentException("no method " + scenario.get("method") + " taking " + values.size() + " arguments");
+    }
+
+    private static Object convert(Object value, Class<?> type) throws Exception {
+        if (value == null || type.isInstance(value)) {
+            return value;
+        }
+        if (type == Long.class || type == long.class) {
+            return ((BigDecimal) value).longValueExact();
+        }
+        if (type == Double.class || type == double.class) {
+            return ((BigDecimal) value).doubleValue();
+        }
+        if (type == BigDecimal.class) {
+            return new BigDecimal(String.valueOf(value));
+        }
+        if (type == String.class) {
+            return value instanceof BigDecimal ? ((BigDecimal) value).toPlainString() : String.valueOf(value);
+        }
+        if (type == InputStream.class) {
+            return new ByteArrayInputStream(String.valueOf(value).getBytes(StandardCharsets.UTF_8));
+        }
+        if (type == byte[].class) {
+            return String.valueOf(value).getBytes(StandardCharsets.UTF_8);
+        }
+        Method fromJson = type.getMethod("fromJson", Object.class);
+        return fromJson.invoke(null, value);
+    }
+}
