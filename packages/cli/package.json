@@ -1,0 +1,19 @@
+{
+  "name": "@sdkloom/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "The sdkloom command line.",
+  "bin": {
+    "sdkloom": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/run.ts"
+  },
+  "dependencies": {
+    "@sdkloom/conformance": "0.0.0",
+    "@sdkloom/kit": "0.0.0",
+    "@sdkloom/spec": "0.0.0"
+  }
+}

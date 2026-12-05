@@ -1,0 +1,11 @@
+{
+  "name": "@sdkloom/spec",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Numbered requirements: parsing and requirement-to-code/test link checks.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

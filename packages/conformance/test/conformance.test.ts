@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderMatrix, validateCase, validateIndex, validateNotApplicable } from "../src/index.ts";
+
+type Loose = { [key: string]: any };
+
+function validCase(): Loose {
+  return {
+    id: "0001-get-path-param",
+    name: "path parameters are percent-encoded",
+    level: "MUST",
+    requirements: ["SDKL-HTTP-001"],
+    call: { op: "getOrder", args: { id: "a b" } },
+    expectRequest: { method: "GET", path: "/orders/a%20b", headers: { accept: "application/json" } },
+    respond: { status: 200, json: { id: "a b" } },
+    expect: { equals: { id: "a b" } },
+  };
+}
+
+function caseIssues(change: (value: Loose) => void): string[] {
+  const value = validCase();
+  change(value);
+  return validateCase(value);
+}
+
+test("a valid case has no issues", () => {
+  assert.deepEqual(validateCase(validCase()), []);
+});
+
+test("a case may expect an error instead of a value", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.expect = { error: "NotFound" };
+      delete value.expectRequest;
+    }),
+    [],
+  );
+});
+
+test("rejects a value that is not an object", () => {
+  assert.deepEqual(validateCase("case"), ["$: must be an object"]);
+});
+
+test("requires an id of the form NNNN-name and a name", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.id = "get";
+      value.name = "";
+    }),
+    ["id: must look like 0001-short-name", "name: must be a non-empty string"],
+  );
+});
+
+test("requires a known level and at least one requirement", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.level = "NEVER";
+      value.requirements = [];
+    }),
+    ["level: must be one of MUST, SHOULD, MAY", "requirements: must list at least one requirement"],
+  );
+});
+
+test("requires call.op to be an identifier and call.args an object", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.call = { op: "get order", args: [] };
+    }),
+    ["call.args: must be an object", "call.op: must be an identifier"],
+  );
+});
+
+test("validates the expected request", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.expectRequest = { method: "FETCH", path: "orders", headers: { a: 1 } };
+    }),
+    [
+      "expectRequest.headers.a: must be a string",
+      "expectRequest.method: must be one of GET, POST, PUT, PATCH, DELETE",
+      "expectRequest.path: must start with /",
+    ],
+  );
+});
+
+test("validates the response status", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.respond = { status: 99 };
+    }),
+    ["respond.status: must be an integer from 100 to 599"],
+  );
+});
+
+test("requires exactly one of expect.equals and expect.error", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.expect = {};
+    }),
+    ["expect: must have exactly one of equals or error"],
+  );
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.expect = { equals: 1, error: "X" };
+    }),
+    ["expect: must have exactly one of equals or error"],
+  );
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.expect = { error: "" };
+    }),
+    ["expect.error: must be a non-empty string"],
+  );
+});
+
+test("validateIndex accepts an index that lists every case once", () => {
+  assert.deepEqual(validateIndex({ suite: "0.1.0", cases: ["0001-a", "0002-b"] }, new Set(["0001-a", "0002-b"])), []);
+});
+
+test("validateIndex reports bad suite versions, duplicates, unknown and unlisted cases", () => {
+  const issues = validateIndex({ suite: "v1", cases: ["0001-a", "0001-a", "0009-x"] }, new Set(["0001-a", "0002-b"]));
+
+  assert.deepEqual(issues, [
+    "cases: case 0002-b is not listed",
+    "cases[1]: duplicate case 0001-a",
+    "cases[2]: no case file for 0009-x",
+    "suite: must be a version like 1.2.3",
+  ]);
+});
+
+test("validateNotApplicable requires known cases and a reason", () => {
+  const issues = validateNotApplicable({ python: { "0001-a": "no streams in 2.7", "0009-x": "?" }, java: { "0001-a": "" } }, new Set(["0001-a"]));
+
+  assert.deepEqual(issues, ["java.0001-a: needs a reason", "python.0009-x: unknown case"]);
+  assert.deepEqual(validateNotApplicable([], new Set()), ["$: must be an object"]);
+});
+
+test("renderMatrix shows each case per language with a summary", () => {
+  const output = renderMatrix({
+    cases: [
+      { id: "0001-get-path-param", name: "a" },
+      { id: "0002-query", name: "b" },
+    ],
+    languages: ["ts", "python"],
+    results: new Map([
+      ["ts:0001-get-path-param", "pass"],
+      ["python:0001-get-path-param", "fail"],
+      ["ts:0002-query", "n/a"],
+    ]),
+  });
+
+  assert.equal(
+    output,
+    [
+      `${" ".repeat(21)}ts   python`,
+      "0001-get-path-param  ✓    ✗",
+      "0002-query           n/a  –",
+      "2 cases · 1 passed · 1 failed · 1 n/a · 1 not run",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("renderMatrix handles an empty suite", () => {
+  assert.equal(renderMatrix({ cases: [], languages: ["ts"], results: new Map() }), "0 cases\n");
+});
