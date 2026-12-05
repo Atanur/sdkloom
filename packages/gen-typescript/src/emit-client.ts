@@ -197,7 +197,20 @@ function signature(operation: Operation): string {
   return hasArgs(operation) ? `args: ${argsName(operation)}, options?: CallOptions` : "options?: CallOptions";
 }
 
+/** Like Python's DeprecationWarning: deprecated operations warn once per process when first called. */
+function emitDeprecationHelper(writer: CodeWriter): void {
+  writer.line("const warnedDeprecated = new Set<string>();").line();
+  docComment(writer, ["Warns once per operation that it is deprecated."]);
+  writer.line("function warnDeprecated(operation: string, message: string): void {").indent((fn) => {
+    fn.line("if (warnedDeprecated.has(operation)) return;");
+    fn.line("warnedDeprecated.add(operation);");
+    fn.line("console.warn(`${operation} is deprecated: ${message}`);");
+  });
+  writer.line("}").line();
+}
+
 function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
+  if (ir.operations.some((operation) => operation.deprecated !== undefined)) emitDeprecationHelper(writer);
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   writer.line(`export interface ${ir.name}Raw {`).indent((body) =>
     ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<RawResult<${resultType(operation.returns)}>>;`)),
@@ -245,9 +258,10 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       body.line();
       docComment(body, operationDoc(operation));
       const call = `this.raw.${operation.name}(${hasArgs(operation) ? "args, options" : "options"})`;
-      body.line(`async ${operation.name}(${signature(operation)}): Promise<${returnType(operation)}> {`).indent((method) =>
-        method.line(returnType(operation) === "void" ? `await ${call};` : `return (await ${call}).data;`),
-      );
+      body.line(`async ${operation.name}(${signature(operation)}): Promise<${returnType(operation)}> {`).indent((method) => {
+        if (operation.deprecated !== undefined) method.line(`warnDeprecated(${quote(operation.name)}, ${quote(operation.deprecated)});`);
+        method.line(returnType(operation) === "void" ? `await ${call};` : `return (await ${call}).data;`);
+      });
       body.line("}");
     });
   });

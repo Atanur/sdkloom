@@ -205,6 +205,7 @@ declare const process: {
 declare const console: {
   log(...values: unknown[]): void;
   error(...values: unknown[]): void;
+  warn(...values: unknown[]): void;
 };
 
 declare class URL {

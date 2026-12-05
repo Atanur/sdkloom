@@ -71,6 +71,21 @@ test("version writes the version, the CHANGELOG and a migration guide for breaki
   assert.ok(existsSync(join(root, "sdkloom.lock.json")));
 });
 
+test("verify runs every release check and fails while the released API changed without a new version", async () => {
+  git("add", "-A");
+  git("commit", "-q", "-m", "release: v0.2.0");
+  git("tag", "v0.2.0");
+  const clean = await sdkloom("verify");
+  writeFileSync(join(root, "sdk", "index.ts"), definition().replace('doc: "Returns one pet."', 'doc: "Returns one pet.", deprecated: "Use findPet."'));
+  const changed = await sdkloom("verify");
+
+  assert.equal(clean.code, 0, [...clean.out, ...clean.err].join("\n"));
+  assert.deepEqual(clean.out.slice(-6), ["", "✓ build --check", "✓ test", "✓ version", "✓ publish --dry-run", "verify passed"]);
+  assert.equal(changed.code, 1);
+  assert.ok(changed.out.includes("✗ version"), changed.out.join("\n"));
+  assert.match(changed.err.join("\n"), /the API changed since v0\.2\.0 \(1 change\); run sdkloom version before releasing/);
+});
+
 test("diff fails clearly without a baseline", async () => {
   const result = await sdkloom("diff", "--against", "v9.9.9");
 

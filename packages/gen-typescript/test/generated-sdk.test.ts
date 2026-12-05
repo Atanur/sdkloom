@@ -100,7 +100,16 @@ test("supports void, stream, bytes and primitive operations and raw results", as
   mock.downloadReceipt.returns(new Uint8Array([1, 2]));
   mock.countOrders.returns(3);
 
-  assert.equal(await client.deleteOrder({ id: "1" }), undefined);
+  const warnings: unknown[] = [];
+  const original = console.warn;
+  console.warn = (...values: unknown[]) => void warnings.push(values.join(" "));
+  try {
+    assert.equal(await client.deleteOrder({ id: "1" }), undefined);
+    await client.deleteOrder({ id: "2" });
+  } finally {
+    console.warn = original;
+  }
+  assert.deepEqual(warnings, ["deleteOrder is deprecated: Orders cannot be deleted any more."]);
   async function* body(): AsyncGenerator<Uint8Array> {
     yield new Uint8Array([7]);
   }
