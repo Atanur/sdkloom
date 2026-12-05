@@ -1,7 +1,7 @@
 # Restricted TypeScript subset
 
 Middleware is written in TypeScript and transpiled into every target language. Only this subset is accepted, so that a
-middleware behaves the same in TypeScript, Python and Java. Every rule has a number; a transpile error names the rule, the
+middleware behaves the same in TypeScript, Python, Java, Go, Rust and C#. Every rule has a number; a transpile error names the rule, the
 middleware and the line.
 
 _Status: v0 (Phase 3). Applies to middleware. Tests and documentation examples follow in later versions._
@@ -15,7 +15,8 @@ parameters. The body is a block or a single expression.
 variable), `if`/`else`, `for (let …; …; …)`, `for (const x of list)`, `while`, `break`, `return`, `throw new Error(message)`,
 `try { … } catch (error) { … }` and calls as statements. Not allowed: `var`, `switch`, `continue`, labels, classes, nested
 functions or arrow functions, generators, destructuring, spread, `delete`, `typeof`, `in`, `instanceof`, regular
-expressions, optional chaining.
+expressions, optional chaining. In Rust a `try` body runs as a closure, so `break` inside a `try` cannot leave a loop
+that is outside it; move the loop into the `try`.
 
 **SL-T003** Every path through a middleware ends with `return` or `throw`.
 

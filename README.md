@@ -2,17 +2,17 @@
 
 > Write your SDK once in TypeScript. Build, test, version and publish idiomatic SDKs for many languages.
 
-**Status:** pre-release. TypeScript (Node 18+), Python (3.8+) and Java (11+) SDKs are generated, tested, versioned and packaged for npm, PyPI and Maven Central, with opt-in packages for Python 2.7 and Java 8.
+**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (.NET Core 3.0+ / .NET 5+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
 
 ## What it is
 
 sdkloom is an open-source toolchain for SDK authors:
 
 - **Define once** — describe endpoints, types and auth, and write custom client-side logic, in TypeScript using `@sdkloom/core`.
-- **Generate idiomatic SDKs** — TypeScript, Python, Java, .NET, Rust (more later), with no extra runtime for the declarative layer.
+- **Generate idiomatic SDKs** — TypeScript, Python, Java, Go, Rust and C#, each using only its standard library.
 - **Test everywhere** — write tests once; sdkloom runs them against every generated SDK and reports a cross-language conformance matrix.
 - **Version safely** — API-surface diffs drive semver bumps, with language-aware breaking-change detection.
-- **Ship** — package, sign and publish to npm, PyPI, Maven Central, NuGet and crates.io from one command.
+- **Ship** — package, sign and publish to npm, PyPI, Maven Central, crates.io and NuGet (and tag-ready Go modules) from one command.
 
 ## Quick look
 
@@ -26,6 +26,9 @@ export default defineConfig({
     typescript: { package: "@example/payments" },
     python: { package: "example-payments", module: "payments" },
     java: { package: "com.example.payments" },
+    go: { module: "example.com/payments" },
+    rust: { crate: "example-payments" },
+    csharp: { package: "Example.Payments" },
   },
 });
 ```
@@ -45,24 +48,28 @@ Releasing:
 sdkloom diff [--behavior]  # API changes since the last tag, per language, and the version they need
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
 sdkloom verify             # build --check, tests, version check, packaging — everything before a release
-sdkloom publish --dry-run  # dist/: npm tarball, Python wheel, Maven Central bundle, each with a CycloneDX SBOM
-sdkloom publish --yes      # upload (needs NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY)
+sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
+sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
 ```
 
 A change can break one language and not another: reordering path parameters breaks Python and Java (positional) but
-not TypeScript (named); making a response field required breaks Java (its accessor stops returning `Optional`).
-`sdkloom diff` reports each change per language.
+not TypeScript (named); making a response field required breaks Java (its accessor stops returning `Optional`); an
+optional field added to a request model breaks Rust (struct literals name every field); an operation's first query
+parameter breaks compiled C# callers. `sdkloom diff` reports each change per language, and a release only needs the
+bump of the languages the SDK has. Go modules are published by pushing the tag, so `publish` says what to push.
 
-`sdkloom test` runs every scenario on the oldest and newest version each package supports, using the interpreters and
-JDKs it finds on the machine (or the ones named by `SDKLOOM_PYTHON_3_8`, `SDKLOOM_JAVA_HOME_11`, `SDKLOOM_NODE_18`, …).
-`--container` runs the versions that are missing in their official images (`python:2.7-slim`, `eclipse-temurin:8-jdk`,
-`node:18-slim`); `--strict` fails when a version did not run.
+`sdkloom test` runs every scenario on the oldest and newest version each package supports, using the toolchains it
+finds on the machine: interpreters, JDKs, `~/sdk/go1.18*`, rustup toolchains, the SDKs of a `dotnet` installation (or the
+ones named by `SDKLOOM_PYTHON_3_8`, `SDKLOOM_JAVA_HOME_11`, `SDKLOOM_GO_1_18`, `SDKLOOM_CARGO_1_70`, …). Nothing is
+downloaded: Go runs with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared. `--container` runs the
+versions that are missing in their official images (`python:2.7-slim`, `eclipse-temurin:8-jdk`, `golang:1.18`,
+`rust:1.70`, `mcr.microsoft.com/dotnet/sdk:8.0`, …); `--strict` fails when a version did not run.
 
 ```text
-                                 typescript@18  typescript@24  python@3.8  python@3.15  python-py27@2.7  java@11  java@21  java-jdk8@8
-0001-create-payment              ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓
-0002-payment-not-found           ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓
-4 cases · 32 passed · 0 failed · 0 n/a · 0 not run
+                    typescript@18  typescript@24  python@3.8  python@3.15  python-py27@2.7  java@11  java@21  java-jdk8@8  go@1.18  go@1.26  rust@1.70  rust@1.99  csharp@8  csharp@10
+0001-create-payment ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0002-payment-not-…  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+4 cases · 56 passed · 0 failed · 0 n/a · 0 not run
 ```
 
 Older versions are never dropped; they are separate packages the author opts into, with the same API and version:
@@ -76,27 +83,34 @@ java: { package: "com.example.payments", variants: { jdk8: {} } },  // payments-
 its versions and what is known about them (end of life, TLS requirements), with sources; it only informs. The TypeScript
 SDK uses web-standard APIs only, and `sdkloom test` says so (or lists the Node.js-only calls a custom middleware adds).
 
-Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values for your tests.
+Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values
+for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
+library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`.
 
-Middleware is written once, in TypeScript, and transpiled to Python and Java. It must stay inside a small subset
+Middleware is written once, in TypeScript, and transpiled to Python, Java, Go, Rust and C#; a differential test runs
+each sample in all six languages and requires identical results. It must stay inside a small subset
 ([spec/subset.md](spec/subset.md)); anything outside it stops the build with a rule number and the line. To keep a
-middleware exactly as written in one language, put a native version in `custom/python/middleware.py` or
-`custom/java/Middlewares.java`; it replaces the transpiled one.
+middleware exactly as written in one language, put a native version in `custom/python/middleware.py`,
+`custom/java/Middlewares.java`, `custom/go/middleware.go`, `custom/rust/middleware.rs` or `custom/csharp/Middleware.cs`;
+it replaces the transpiled one.
 
 Tests are written once too. `tests/*.test.ts` run in TypeScript and are transpiled to Python `unittest` and to Java
-when `sdkloom test` runs; a test that uses something outside the test subset runs in TypeScript only, and the output
-says which rule it breaks. Native tests in `tests/python/test_*.py` or `tests/java/**/*Test.java` run as well, and
-`testMiddleware()` from `@sdkloom/core` tests one middleware on its own.
+when `sdkloom test` runs (Go, Rust and C# run the scenarios and schema round-trips; transpiling tests to them comes
+later); a test that uses something outside the test subset runs in TypeScript only, and the output says which rule it
+breaks. Native tests run as well: `tests/python/test_*.py`, `tests/java/**/*Test.java`, `tests/go/*_test.go`,
+`tests/rust/*.rs` (integration tests) and `tests/csharp/*.cs` (public static methods of `*Tests` classes). `testMiddleware()`
+from `@sdkloom/core` tests one middleware on its own.
 
-See [examples/payments](examples/payments): its middleware and tests exist only in TypeScript and run in all three
-languages.
+See [examples/payments](examples/payments): its middleware and tests exist only in TypeScript, and the same scenarios
+pass in all six languages.
 
 ## Development
 
-Requires Node.js 24+, Python 3.8+ and a JDK 11+ (sources are compiled with `--release 11`, the Java 8 variant with
-`--release 8`). More versions make `npm run verify` cover more of the matrix: Node 18, Python 3.8 and 3.15, JDK 8, 11
-and 21; Python 2.7 runs in a container when Docker (or a compatible engine) answers. No third-party libraries anywhere;
-the TypeScript compiler is the only dev dependency.
+Requires Node.js 24+, Python 3.8+, a JDK 11+ (sources are compiled with `--release 11`, the Java 8 variant with
+`--release 8`), Go, Rust (rustup, with the 1.70 toolchain) and a .NET SDK (8 and 10). More versions make `npm run verify`
+cover more of the matrix: Node 18, Python 3.8 and 3.15, JDK 8, 11 and 21, Go 1.18 and the latest; Python 2.7 runs in a
+container when Docker (or a compatible engine) answers. No third-party libraries anywhere; the TypeScript compiler is
+the only dev dependency.
 
 ```sh
 npm install
