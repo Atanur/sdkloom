@@ -1,4 +1,4 @@
-// A Python wheel (py3-none-any) from the generated Python SDK: the package plus .dist-info with METADATA, WHEEL and
+// A Python wheel (py3-none-any, or py2-none-any for the Python 2.7 variant) from the generated Python SDK: the package plus .dist-info with METADATA, WHEEL and
 // RECORD, the format pip installs without any build step.
 
 import { createHash } from "node:crypto";
@@ -12,6 +12,8 @@ export interface WheelInput {
   readonly version: string;
   readonly requiresPython: string;
   readonly generator: string;
+  /** The Python tag: "py3" by default, "py2" for a package that runs on Python 2.7 only. pip skips wheels whose tag does not match. */
+  readonly pythonTag?: "py2" | "py3";
 }
 
 /** example-payments → example_payments (PEP 427 file names). */
@@ -48,11 +50,11 @@ export function pythonWheel(files: ReadonlyMap<string, string>, input: WheelInpu
     if (path.startsWith(`${input.module}/`)) entries.set(path, text(content));
   }
   entries.set(`${distInfo}/METADATA`, text(`${fields.join("\n")}\n\n${readme}`));
-  entries.set(`${distInfo}/WHEEL`, text(`Wheel-Version: 1.0\nGenerator: ${input.generator}\nRoot-Is-Purelib: true\nTag: py3-none-any\n`));
+  entries.set(`${distInfo}/WHEEL`, text(`Wheel-Version: 1.0\nGenerator: ${input.generator}\nRoot-Is-Purelib: true\nTag: ${input.pythonTag ?? "py3"}-none-any\n`));
   const lines = [...entries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, content]) => record(path, content));
   entries.set(`${distInfo}/RECORD`, text(`${[...lines, `${distInfo}/RECORD,,`].join("\n")}\n`));
   return {
-    fileName: `${wheelName(input.name)}-${input.version}-py3-none-any.whl`,
+    fileName: `${wheelName(input.name)}-${input.version}-${input.pythonTag ?? "py3"}-none-any.whl`,
     bytes: zip(entries),
     contents: [...entries.keys()].sort(),
     missing: missingFields(metadata, ["license", "homepage"]),

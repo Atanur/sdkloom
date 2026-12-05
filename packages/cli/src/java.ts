@@ -57,9 +57,12 @@ export function runJava(cp: readonly string[], mainClass: string, args: readonly
 
 export const JAVADOC = process.env["SDKLOOM_JAVADOC"] ?? "javadoc";
 
-/** HTML documentation for a package tree, as Maven Central requires next to every jar. */
-export function javadoc(sourceRoot: string, javaPackage: string, out: string, release: string = JAVA_RELEASE): JavaResult {
-  const spawned = spawnSync(JAVADOC, ["-quiet", "-Xdoclint:none", "--release", release, "-encoding", "UTF-8", "-d", out, "-sourcepath", sourceRoot, "-subpackages", javaPackage], {
+/**
+ * HTML documentation, as Maven Central requires next to every jar. Source files are passed one by one: recent javadoc
+ * versions crash on -subpackages with --release 8.
+ */
+export function javadoc(sources: readonly string[], out: string, release: string = JAVA_RELEASE): JavaResult {
+  const spawned = spawnSync(JAVADOC, ["-quiet", "-Xdoclint:none", "--release", release, "-encoding", "UTF-8", "-d", out, ...sources], {
     encoding: "utf8",
     timeout: RUN_TIMEOUT_MS,
   });

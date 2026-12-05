@@ -83,7 +83,7 @@ export function npmUpload(artifact: Artifact, manifest: { readonly name: string;
   };
 }
 
-export function pypiUpload(artifact: Artifact, name: string, version: string): Upload {
+export function pypiUpload(artifact: Artifact, name: string, version: string, pythonTag: "py2" | "py3" = "py3"): Upload {
   const url = process.env["SDKLOOM_PYPI_URL"] ?? DEFAULTS.pypi;
   return {
     language: "python",
@@ -97,7 +97,7 @@ export function pypiUpload(artifact: Artifact, name: string, version: string): U
         ["name", name],
         ["version", version],
         ["filetype", "bdist_wheel"],
-        ["pyversion", "py3"],
+        ["pyversion", pythonTag],
         ["sha256_digest", createHash("sha256").update(artifact.bytes).digest("hex")],
       ];
       const response = await fetch(url, {

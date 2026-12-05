@@ -134,3 +134,12 @@ test("a multi-line description cannot cut the wheel metadata short", () => {
   const check = spawnSync("python3", ["-I", "-c", `import sys, zipfile, email; m = email.message_from_bytes(zipfile.ZipFile(sys.argv[1]).read("acme-1.0.0.dist-info/METADATA")); print(m["Summary"], "|", m["Requires-Python"], "|", m["License"])`, join(root, artifact.fileName)], { encoding: "utf8" });
   assert.equal(check.stdout.trim(), "Line one. Line two. | >=3.8 | MIT");
 });
+
+test("a wheel for Python 2.7 is tagged py2, so pip on 2.7 accepts it", () => {
+  const artifact = pythonWheel(new Map([["acme_payments/__init__.py", ""]]), { name: "acme-payments-py27", module: "acme_payments", version: "1.2.3", requiresPython: ">=2.7, <3", generator: "sdkloom 0.1.0", pythonTag: "py2" }, METADATA);
+  writeFileSync(join(root, artifact.fileName), artifact.bytes);
+  const wheel = spawnSync("unzip", ["-p", join(root, artifact.fileName), "acme_payments_py27-1.2.3.dist-info/WHEEL"], { encoding: "utf8" });
+
+  assert.equal(artifact.fileName, "acme_payments_py27-1.2.3-py2-none-any.whl");
+  assert.match(wheel.stdout, /^Tag: py2-none-any$/m);
+});

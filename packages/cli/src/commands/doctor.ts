@@ -9,7 +9,7 @@ import { runtimesFor } from "../runtimes.ts";
 import { messageOf } from "./build.ts";
 
 function runtimeLine(target: TargetBuild, projectRoot: string): string[] {
-  return runtimesFor(target.language, target.name, target.profile, { container: { projectRoot } }).map((runtime) => {
+  return runtimesFor(target.language, target.name, target.profile, { container: { projectRoot, pull: false } }).map((runtime) => {
     if (runtime.image !== undefined) return `    ${runtime.label}: not installed; sdkloom test --container runs it in ${runtime.image}`;
     if (runtime.command === undefined) return `    ${runtime.label}: not installed; ${runtime.hint}`;
     return `    ${runtime.label}: ${runtime.command.join(" ")}`;

@@ -2,6 +2,7 @@
 package dev.sdkloom.runtime;
 
 import static dev.sdkloom.runtime.Assert.assertEquals;
+import static dev.sdkloom.runtime.Assert.assertThrows;
 import static dev.sdkloom.runtime.Assert.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
@@ -16,6 +17,16 @@ public class UrlConnectionTransportTest extends TransportContract {
     @Override
     protected Transport transport(ProxySelector proxy, SSLContext sslContext) {
         return new UrlConnectionTransport(proxy, sslContext);
+    }
+
+    /** HttpURLConnection would silently turn a GET with a body into a POST; the transport refuses it instead. */
+    @Test
+    public void aGetWithABodyIsRefusedNotSentAsPost() {
+        HttpRequest request = new HttpRequest("GET", "http://127.0.0.1:1/x", Collections.<Map.Entry<String, String>>emptyList(), "x".getBytes(StandardCharsets.UTF_8));
+
+        TransportException error = assertThrows(TransportException.class, () -> new UrlConnectionTransport().send(request, new SendOptions(null)));
+
+        assertTrue(error.getCause().getMessage().contains("cannot send a body with GET"));
     }
 
     /** HttpURLConnection refuses PATCH; Java 8 to 15 allow setting it anyway, newer JVMs get a clear error. */

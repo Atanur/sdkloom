@@ -6,7 +6,9 @@ import unittest
 
 import support  # noqa: E402,F401 - puts the kit on the path
 
-from sdkloom_runtime.compat import Record, factory, is_integer, is_text, json_loads, number_text, quote, replace  # noqa: E402
+from sdkloom_runtime.compat import Record, factory, is_integer, is_text, json_loads, message_of, number_text, quote, replace, to_text  # noqa: E402
+from sdkloom_runtime.http import build_url  # noqa: E402
+from sdkloom_runtime.models import encode_json  # noqa: E402
 
 
 class Point(Record):
@@ -62,6 +64,15 @@ class RecordTests(unittest.TestCase):
 
 
 class TextTests(unittest.TestCase):
+    def test_native_strings_with_utf8_work_like_text(self):
+        # On Python 2.7 "café".encode("utf-8") is what a file without unicode_literals holds; on 3 these are bytes and stay so.
+        native = "café".encode("utf-8") if str is bytes else "café"
+
+        self.assertEqual(to_text(native), "café")
+        self.assertEqual(encode_json({"name": native}), '{"name":"café"}'.encode("utf-8"))
+        self.assertEqual(build_url("https://a.test", "/p/{id}", {"id": native}, [("q", native)]), "https://a.test/p/caf%C3%A9?q=caf%C3%A9")
+        self.assertEqual(message_of(ValueError(native)), "café")
+
     def test_text_numbers_and_json_behave_the_same_on_every_version(self):
         self.assertTrue(is_text("a") and not is_text(1))
         self.assertTrue(is_integer(10 ** 20) and not is_integer(True))

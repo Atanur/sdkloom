@@ -42,9 +42,9 @@ class UrlTests(unittest.TestCase):
         self.assertEqual(url, "https://a.test/p/!'()*~-_.?q=a+b*%7E%21")
 
     def test_numbers_look_the_same_in_every_language(self):
-        url = build_url("https://a.test", "/n/{id}", {"id": 7}, [("x", 1.5), ("y", 2.0), ("d", Decimal("1E+3"))])
+        url = build_url("https://a.test", "/n/{id}", {"id": 7}, [("x", 1.5), ("y", 2.0), ("d", Decimal("1E+3")), ("z", 1e-7), ("w", 1e23)])
 
-        self.assertEqual(url, "https://a.test/n/7?x=1.5&y=2&d=1000")
+        self.assertEqual(url, "https://a.test/n/7?x=1.5&y=2&d=1000&z=1e-7&w=1e%2B23")
 
     def test_missing_path_parameter(self):
         with self.assertRaisesRegex(ValueError, "missing path parameter id"):

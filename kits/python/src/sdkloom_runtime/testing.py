@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, unicode_literals
 
 import re
 
-from .compat import json_loads, urlsplit
+from .compat import PY2, json_loads, urlsplit
 from .http import HttpResponse
 from .models import encode_json
 
@@ -127,8 +127,11 @@ class OperationMock(object):
 
     def returns(self, value):
         # type: (Any) -> OperationMock
-        """Answers with a success; the value is checked against the operation's response type first."""
-        if isinstance(value, (bytes, bytearray)):
+        """Answers with a success; the value is checked against the operation's response type first.
+
+        bytes answer a bytes operation as they are; on Python 2.7, where "abc" is bytes, pass a bytearray instead.
+        """
+        if isinstance(value, bytearray) or (isinstance(value, bytes) and not PY2):
             self._route.reply(200, body=bytes(value))
             return self
         if value is not None and self._encode is not None:

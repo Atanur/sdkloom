@@ -2,6 +2,8 @@
 package dev.sdkloom.runtime;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,11 +34,36 @@ public final class Js {
     private static final double MAX_PLAIN = 1e21;
     private static final double MIN_PLAIN = 1e-6;
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+    /** 17 significant digits always identify a double. */
+    private static final int MAX_DIGITS = 17;
     private static final Pattern HEX = Pattern.compile("0[xX][0-9a-fA-F]+");
     /** What String.prototype.trim removes: white space and line terminators, including no-break and BOM. */
     private static final Pattern EDGE_SPACE = Pattern.compile("^[\\s\\u00A0\\uFEFF\\p{Zs}\\u2028\\u2029]+|[\\s\\u00A0\\uFEFF\\p{Zs}\\u2028\\u2029]+$");
 
     private Js() {
+    }
+
+    /**
+     * The shortest decimal that reads back as the same double, as JavaScript and Python print numbers. Double.toString
+     * gives the same only from JDK 19 on (1e23 is 9.999999999999999E22 on JDK 8 and 11).
+     */
+    static BigDecimal shortest(double value) {
+        BigDecimal exact = new BigDecimal(value);
+        for (int precision = 1; precision < MAX_DIGITS; precision++) {
+            // The nearest decimal of this length may miss while its neighbour still reads back (2^-44 needs ...802, not ...801).
+            BigDecimal best = null;
+            for (RoundingMode mode : new RoundingMode[] {RoundingMode.HALF_EVEN, RoundingMode.FLOOR, RoundingMode.CEILING}) {
+                BigDecimal candidate = exact.round(new MathContext(precision, mode));
+                boolean closer = best == null || candidate.subtract(exact).abs().compareTo(best.subtract(exact).abs()) < 0;
+                if (Double.parseDouble(candidate.toString()) == value && closer) {
+                    best = candidate;
+                }
+            }
+            if (best != null) {
+                return best.stripTrailingZeros();
+            }
+        }
+        return exact.round(new MathContext(MAX_DIGITS, RoundingMode.HALF_EVEN)).stripTrailingZeros();
     }
 
     static String number(double value) {
@@ -49,10 +76,8 @@ public final class Js {
         if (value == 0) {
             return "0";
         }
-        if (value == Math.rint(value) && Math.abs(value) < MAX_PLAIN) {
-            return new BigDecimal(value).toPlainString();
-        }
-        BigDecimal digits = new BigDecimal(Double.toString(value)).stripTrailingZeros();
+        // Integers above 2^53 too: JavaScript prints the shortest digits and pads with zeros (87003261217788850).
+        BigDecimal digits = shortest(value);
         if (Math.abs(value) >= MAX_PLAIN || Math.abs(value) < MIN_PLAIN) {
             String unscaled = digits.unscaledValue().abs().toString();
             int exponent = unscaled.length() - 1 - digits.scale();

@@ -62,6 +62,7 @@ public abstract class TransportContract {
                 status = 201;
                 exchange.getResponseHeaders().add("x-echo", String.valueOf(exchange.getRequestHeaders().getFirst("x-test")));
                 exchange.getResponseHeaders().add("x-method", exchange.getRequestMethod());
+                exchange.getResponseHeaders().add("x-length", String.valueOf(exchange.getRequestHeaders().getFirst("content-length")));
                 body = ("got:" + new String(request, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8);
             } else {
                 body = path.getBytes(StandardCharsets.UTF_8);
@@ -94,6 +95,19 @@ public abstract class TransportContract {
             assertEquals("1", response.header("x-echo"));
             assertEquals("POST", response.header("X-Method"));
             assertEquals("got:hi", response.text());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void anEmptyPostSendsContentLengthZero() throws IOException {
+        HttpServer server = server();
+        try {
+            HttpResponse response = transport().send(new HttpRequest("POST", serve(server) + "/empty"), new SendOptions(null));
+
+            assertEquals(201, response.status());
+            assertEquals("0", response.header("x-length"));
         } finally {
             server.stop(0);
         }

@@ -59,3 +59,9 @@ test("response bodies can be read more than once as bytes, text or JSON", async 
 test("an empty body has no JSON value", async () => {
   assert.equal(await new HttpResponse(204, [], new Uint8Array()).json(), undefined);
 });
+
+test("numbers in the URL are written like String(number), as the Python and Java kits write them", () => {
+  const url = buildUrl("https://a.test", "/n/{id}", { id: 7 }, [["x", 1.5], ["y", 2.0], ["z", 1e-7], ["w", 1e23]]);
+
+  assert.equal(url, "https://a.test/n/7?x=1.5&y=2&z=1e-7&w=1e%2B23");
+});

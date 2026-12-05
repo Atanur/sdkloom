@@ -283,7 +283,8 @@ class Translator {
       const items = expr.args[0];
       if (items?.kind !== "array" || !items.items.every((item) => item.kind === "number")) return this.fail(expr.line, "new Uint8Array needs an array of numbers");
       const numbers = items.items.map((item) => String(this.jsonValue(item)));
-      return { code: this.py ? `bytes([${numbers.join(", ")}])` : `new byte[] {${numbers.map((value) => `(byte) ${value}`).join(", ")}}`, tv: { k: "bytes" } };
+      // bytearray: bytes on Python 2.7 too, where bytes is str.
+      return { code: this.py ? `bytearray([${numbers.join(", ")}])` : `new byte[] {${numbers.map((value) => `(byte) ${value}`).join(", ")}}`, tv: { k: "bytes" } };
     }
     return this.fail(expr.line, `new ${expr.name} is not supported in tests; TextEncoder, TextDecoder and Uint8Array are`);
   }
@@ -488,7 +489,7 @@ class Translator {
     if (on.k === "json" && first !== undefined) return { code: this.py ? `json.loads(${this.expr(first).code})` : `Json.parse(${this.expr(first).code})`, tv: { k: "value", type: undefined } };
     if (on.k === "textEncoder" && first !== undefined) {
       const text = this.expr(first).code;
-      return { code: this.py ? `(${text}).encode("utf-8")` : `${text}.getBytes(java.nio.charset.StandardCharsets.UTF_8)`, tv: { k: "bytes" } };
+      return { code: this.py ? `bytearray((${text}).encode("utf-8"))` : `${text}.getBytes(java.nio.charset.StandardCharsets.UTF_8)`, tv: { k: "bytes" } };
     }
     if (on.k === "textDecoder" && first !== undefined) {
       const bytes = this.expr(first).code;
@@ -732,10 +733,17 @@ export function translateTests(ir: Ir, file: TestFile, target: TestTarget): Tran
   if (target.language === "python") {
     const code = [
       `# ${header}`,
+      "# -*- coding: utf-8 -*-",
+      "# Python 2.7 and 3: the tests also run against the py27 variant.",
+      "from __future__ import absolute_import, division, unicode_literals",
+      "",
       "import json  # noqa: F401",
       "import unittest",
       "import warnings",
       "from decimal import Decimal  # noqa: F401",
+      "",
+      'if not hasattr(unittest.TestCase, "assertRegex"):  # Python 2.7',
+      "    unittest.TestCase.assertRegex = unittest.TestCase.assertRegexpMatches",
       "",
       `from ${target.module} import *  # noqa: F401,F403`,
       `from ${target.module}._runtime.models import UNSET, to_plain`,

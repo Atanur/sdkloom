@@ -64,8 +64,9 @@ function packageTarget(project: Project, target: TargetBuild, metadata: PackageM
   if (target.language === "python") {
     const name = target.packageName;
     const supports = pep440(target.lockFile.profile.slice(target.lockFile.profile.indexOf("@") + 1));
-    const artifact = pythonWheel(files, { name, module: target.module ?? "", version, requiresPython: supports, generator: `sdkloom ${SDKLOOM_VERSION}` }, metadata);
-    return { target, artifact, upload: pypiUpload(artifact, name, version), name };
+    const pythonTag = target.profile.strategies["syntax"] === "py27" ? "py2" : "py3";
+    const artifact = pythonWheel(files, { name, module: target.module ?? "", version, requiresPython: supports, generator: `sdkloom ${SDKLOOM_VERSION}`, pythonTag }, metadata);
+    return { target, artifact, upload: pypiUpload(artifact, name, version, pythonTag), name };
   }
   const javaPackage = target.module ?? "";
   const [groupId = "", artifactId = ""] = target.packageName.split(":");
@@ -75,7 +76,7 @@ function packageTarget(project: Project, target: TargetBuild, metadata: PackageM
   const compiled = compileJava(javaSources(sourceRoot), classes, [], release);
   if (!compiled.ok) throw new Error(`the generated Java SDK does not compile:\n${compiled.output}`);
   const docs = join(workspace, "javadoc");
-  const documented = javadoc(sourceRoot, javaPackage, docs, release);
+  const documented = javadoc(javaSources(sourceRoot), docs, release);
   if (!documented.ok) throw new Error(`javadoc failed:\n${documented.output}`);
   const input = {
     groupId,

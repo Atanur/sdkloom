@@ -1,6 +1,7 @@
 # @requirement SDKL-HTTP-004
 from __future__ import absolute_import, division, unicode_literals
 
+import socket
 import ssl
 import threading
 import time
@@ -24,6 +25,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"got:" + body)
 
     def do_GET(self):
+        if self.path == "/hang-up":
+            self.close_connection = True
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_RDWR)
+            return
         if self.path == "/slow":
             time.sleep(0.5)
         status, body = (404, b'{"message":"no"}') if self.path == "/missing" else (200, self.path.encode("utf-8"))
@@ -68,6 +74,11 @@ class TransportTests(unittest.TestCase):
         with self.assertRaises(TransportError) as caught:
             UrllibTransport()(HttpRequest("GET", self.base + "/slow"), SendOptions(timeout_ms=50))
         self.assertEqual(caught.exception.reason, "timeout")
+
+    def test_a_server_that_hangs_up_is_a_network_failure(self):
+        with self.assertRaises(TransportError) as caught:
+            UrllibTransport()(HttpRequest("GET", self.base + "/hang-up"), SendOptions())
+        self.assertEqual(caught.exception.reason, "network")
 
     def test_reports_a_network_failure(self):
         with self.assertRaises(TransportError) as caught:

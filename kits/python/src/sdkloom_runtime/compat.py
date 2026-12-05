@@ -24,20 +24,26 @@ if PY2:  # pragma: no cover - exercised by the Python 2.7 variant
     string_types = (str, unicode)  # noqa: F821
     integer_types = (int, long)  # noqa: F821
     import urllib2 as _request
+    from httplib import HTTPException  # noqa: F401
     from urllib import quote as _quote, quote_plus as _quote_plus
     from urlparse import urlsplit  # noqa: F401
 
     HTTPError = _request.HTTPError
     URLError = _request.URLError
 
+    def to_text(value):
+        # type: (object) -> object
+        """A native str (bytes on 2.7, written without a u prefix) as text, read as UTF-8; anything else unchanged."""
+        return value.decode("utf-8") if isinstance(value, str) else value
+
     def quote(text, safe):
         # type: (str, str) -> str
         # "~" is unreserved (RFC 3986); Python 3.7+ leaves it alone and so must 2.7.
-        return _quote(text.encode("utf-8"), safe=(safe + "~").encode("ascii")).decode("ascii")
+        return _quote(to_text(text).encode("utf-8"), safe=(safe + "~").encode("ascii")).decode("ascii")
 
     def quote_plus(text, safe):
         # type: (str, str) -> str
-        return _quote_plus(text.encode("utf-8"), safe=safe.encode("ascii")).decode("ascii")
+        return _quote_plus(to_text(text).encode("utf-8"), safe=safe.encode("ascii")).decode("ascii")
 
     def monotonic():
         # type: () -> float
@@ -48,8 +54,13 @@ else:
     string_types = (str,)
     integer_types = (int,)
     import urllib.request as _request
+    from http.client import HTTPException  # noqa: F401
     from urllib.error import HTTPError, URLError  # noqa: F401
     from urllib.parse import quote, quote_plus, urlsplit  # noqa: F401
+
+    def to_text(value):
+        # type: (object) -> object
+        return value
 
     monotonic = time.monotonic
 
@@ -62,6 +73,15 @@ def json_loads(text):
     # type: (str) -> object
     """json.loads that keeps the order of object fields on every version."""
     return json.loads(text, object_pairs_hook=OrderedDict) if PY2 else json.loads(text)
+
+
+def message_of(error):
+    # type: (BaseException) -> str
+    """The text of an exception, also on 2.7 when its message is non-ASCII bytes."""
+    try:
+        return text_type(error)
+    except UnicodeError:  # pragma: no cover - Python 2.7
+        return str(error).decode("utf-8", "replace")
 
 
 def is_text(value):
@@ -163,5 +183,6 @@ def replace(value, **changes):
 def raise_from(error, cause):
     """`raise error from cause`, which is a syntax error on 2.7."""
     error.__cause__ = cause
+    error.__suppress_context__ = True
     raise error
 # @end

@@ -3,7 +3,7 @@
 
 import { spawnSync } from "node:child_process";
 import type { Language } from "./build.ts";
-import { containerCommand, containerImage, containersAvailable } from "./containers.ts";
+import { containerCommand, containerImage, containersAvailable, ensureImage } from "./containers.ts";
 import { JAVA, javaIn } from "./java.ts";
 import type { KitProfile } from "./profiles.ts";
 import { PYTHON } from "./scenarios-python.ts";
@@ -25,7 +25,7 @@ export interface Runtime {
 
 export interface RuntimeOptions {
   /** Run versions that are not installed in their official container image; the project root is mounted. */
-  readonly container?: { readonly projectRoot: string };
+  readonly container?: { readonly projectRoot: string; /** False to only name the image (sdkloom doctor). */ readonly pull?: boolean };
 }
 
 const VARIABLES: Readonly<Record<Language, string>> = { python: "SDKLOOM_PYTHON", java: "SDKLOOM_JAVA_HOME", typescript: "SDKLOOM_NODE" };
@@ -46,7 +46,9 @@ export function runtimesFor(language: Language, target: string, profile: KitProf
     const hint = `install it, set ${VARIABLES[language]}_${version.replaceAll(".", "_")}, or run with --container`;
     if (options.container === undefined) return { language, target, label, command: undefined, hint };
     if (!containersAvailable()) return { language, target, label, command: undefined, hint: `${hint} (no container engine answered)` };
-    return { language, target, label, command: containerCommand(language, version, options.container.projectRoot), hint: "", image: containerImage(language, version) };
+    const image = containerImage(language, version);
+    if (options.container.pull !== false && !ensureImage(image)) return { language, target, label, command: undefined, hint: `${hint} (could not pull ${image})` };
+    return { language, target, label, command: containerCommand(language, version, options.container.projectRoot), hint: "", image };
   });
 }
 

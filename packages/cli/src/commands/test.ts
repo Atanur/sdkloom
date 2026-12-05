@@ -224,11 +224,19 @@ function runJavaTests(root: string, dir: string, target: TargetBuild, sdk: strin
     .every(Boolean);
 }
 
-/** Author tests run on the default packages; variants share their API and are checked by scenarios and round-trips. */
+/**
+ * Author tests run on the default packages. A Python variant also runs the tests transpiled from TypeScript (its
+ * generated code differs); a Java variant differs only in its transport, which scenarios cover, and Java test code
+ * needs Java 11.
+ */
 function runAuthorTests(root: string, dir: string, target: TargetBuild, ir: Ir, runtimes: readonly Runtime[], ws: Workspace, io: Io): boolean {
-  if (target.name !== target.language) return true;
-  if (target.language === "typescript") return runTypeScriptTests(root, dir, io);
   const mine = runtimes.filter((runtime) => runtime.target === target.name);
+  if (target.name !== target.language) {
+    if (target.language === "python") return runTranspiledPython(root, dir, ir, target, ws.path(target.name), mine, io);
+    io.out(`${target.name}: author tests run on the default package; scenarios and round-trips ran on ${target.name}`);
+    return true;
+  }
+  if (target.language === "typescript") return runTypeScriptTests(root, dir, io);
   if (target.language === "python") {
     const native = runPythonTests(root, dir, target, installed(mine), io);
     return runTranspiledPython(root, dir, ir, target, ws.path("python"), mine, io) && native;

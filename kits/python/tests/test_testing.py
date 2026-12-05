@@ -55,6 +55,15 @@ class MockTransportTests(unittest.TestCase):
 
 
 class OperationMockTests(unittest.TestCase):
+    def test_text_is_answered_as_json_and_bytearray_as_raw_bytes(self):
+        transport = MockTransport()
+        mock = OperationMock("getName", transport.route("GET", "/name"))
+
+        mock.returns(str("abc"))
+        self.assertEqual(transport.send(HttpRequest("GET", "https://a.test/name"), SendOptions()).body, b'"abc"')
+        mock.returns(bytearray(b"raw"))
+        self.assertEqual(transport.send(HttpRequest("GET", "https://a.test/name"), SendOptions()).body, b"raw")
+
     def test_validates_values_fails_raises_and_records_calls(self):
         transport = MockTransport()
         mock = OperationMock("getOrder", transport.route("GET", "/orders/{id}"), decode_order)
@@ -92,7 +101,7 @@ class OperationMockTests(unittest.TestCase):
 
     def test_bytes_are_returned_as_the_body(self):
         transport = MockTransport()
-        OperationMock("download", transport.route("GET", "/f")).returns(b"\x01\x02")
+        OperationMock("download", transport.route("GET", "/f")).returns(bytearray(b"\x01\x02"))  # bytearray: bytes on 2.7 too
 
         self.assertEqual(transport.send(get("/f"), SendOptions()).body, b"\x01\x02")
 

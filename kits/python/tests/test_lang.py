@@ -15,7 +15,7 @@ INF = float("inf")  # math.inf needs Python 3.5
 class StringTests(unittest.TestCase):
     def test_converts_values_like_javascript_string(self):
         cases = [(None, "null"), (True, "true"), (False, "false"), (2, "2"), (2.0, "2"), (-0.0, "0"), (0.5, "0.5"), (1e21, "1e+21"), (1e-7, "1e-7"), (1e-5, "0.00001"), (-2.5e-6, "-0.0000025"),
-                 (123456789012.5, "123456789012.5"), (0.1 + 0.2, "0.30000000000000004"), (float("nan"), "NaN"), (float("inf"), "Infinity"),
+                 (123456789012.5, "123456789012.5"), (0.1 + 0.2, "0.30000000000000004"), (8.700326121778885e16, "87003261217788850"), (1e23, "1e+23"), (float("nan"), "NaN"), (float("inf"), "Infinity"),
                  (float("-inf"), "-Infinity"), ("ş", "ş"), ([1, "a", None], "1,a,"), ({"a": 1}, "[object Object]")]
         for value, expected in cases:
             self.assertEqual(js_str(value), expected, value)

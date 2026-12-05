@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, unicode_literals
 import socket
 import ssl
 
-from .compat import PY2, HTTPError, Record, URLError, raise_from, request
+from .compat import PY2, HTTPError, HTTPException, Record, URLError, raise_from, request, to_text
 from .errors import TransportError
 from .http import HttpResponse
 
@@ -88,12 +88,13 @@ class UrllibTransport(object):
                 return HttpResponse(error.code, _headers(error.info()), error.read())
             finally:
                 error.close()
-        except (URLError, socket.error, IOError, OSError) as error:
+        # HTTPException: a connection closed before or during the response (BadStatusLine on 2.7, IncompleteRead).
+        except (URLError, HTTPException, socket.error, IOError, OSError) as error:
             raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
 
 
 def _native(text):
     # type: (str) -> str
     """The str type urllib wants: bytes on Python 2.7, text on 3."""
-    return text.encode("utf-8") if PY2 else text
+    return to_text(text).encode("utf-8") if PY2 else text
 # @end

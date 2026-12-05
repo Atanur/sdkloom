@@ -6,7 +6,7 @@ import math
 import re
 from decimal import Decimal
 
-from .compat import integer_types, is_text, number_text, text_type
+from .compat import integer_types, is_text, message_of, number_text, text_type, to_text
 
 try:  # type names for type checkers; Python 2.7 has no typing module
     from typing import Any, Union  # noqa: F401
@@ -49,7 +49,8 @@ def _number_to_string(value):
     if value == 0:
         return "0"
     if value.is_integer() and abs(value) < _MAX_PLAIN:
-        return text_type(int(value))
+        # The shortest digits padded with zeros, like JavaScript: 87003261217788850, not 87003261217788848.
+        return text_type(int(Decimal(number_text(value))))
     if abs(value) >= _MAX_PLAIN or abs(value) < _MIN_PLAIN:
         mantissa, _, exponent = number_text(value).partition("e")
         sign = "-" if exponent.startswith("-") else "+"
@@ -70,7 +71,7 @@ def js_str(value):
     if isinstance(value, float):
         return _number_to_string(value)
     if is_text(value):
-        return text_type(value)
+        return text_type(to_text(value))
     if isinstance(value, (list, tuple)):
         return ",".join("" if item is None else js_str(item) for item in value)
     return "[object Object]"
@@ -147,7 +148,7 @@ def js_pow(base, exponent):
 def js_message(error):
     # type: (BaseException) -> str
     """error.message: the text of a caught error, also when it is not ASCII on Python 2.7."""
-    return text_type(error)
+    return message_of(error)
 
 
 def js_get(value, name):

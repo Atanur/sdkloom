@@ -25,7 +25,7 @@ import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 
 // @block       transport.urlconnection
-// @summary     The Java 8 transport, built on HttpURLConnection with the same contract as transport.jdk: timeouts, an optional proxy and TLS context, redirects not followed, non-2xx responses returned with their body. PATCH, which HttpURLConnection refuses, is set through reflection where the JVM allows it.
+// @summary     The Java 8 transport, built on HttpURLConnection with the same contract as transport.jdk: timeouts, an optional proxy (the system proxy settings otherwise) and TLS context, redirects not followed, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. Differences that remain: PATCH is set through reflection where the JVM allows it; a GET or HEAD body is refused; HttpURLConnection drops some headers (Origin, Via, Keep-Alive, Transfer-Encoding) unless the application sets sun.net.http.allowRestrictedHeaders; the timeout applies to connecting and to each read rather than to the whole response.
 // @versions    >=8
 // @source      [1] https://docs.oracle.com/javase/8/docs/api/java/net/HttpURLConnection.html
 // @quote       [1] "Returns the error stream if the connection failed but the server sent useful data nonetheless."
@@ -39,6 +39,7 @@ public final class UrlConnectionTransport implements Transport {
     /** Headers the connection sets itself; the same set transport.jdk leaves out. */
     private static final Set<String> RESTRICTED = new HashSet<>(Arrays.asList("connection", "content-length", "expect", "host", "upgrade"));
     private static final int CHUNK = 8192;
+    private static final Set<String> BODY_METHODS = new HashSet<>(Arrays.asList("POST", "PUT", "PATCH"));
 
     private final ProxySelector proxy;
     private final SSLContext sslContext;
@@ -54,24 +55,30 @@ public final class UrlConnectionTransport implements Transport {
 
     @Override
     public HttpResponse send(HttpRequest request, SendOptions options) {
+        HttpURLConnection connection = null;
         try {
-            HttpURLConnection connection = open(URI.create(request.url()));
-            try {
-                return exchange(connection, request, options);
-            } finally {
-                connection.disconnect();
-            }
+            connection = open(URI.create(request.url()));
+            // Bodies are read to the end and closed, so the connection goes back to the keep-alive pool.
+            return exchange(connection, request, options);
         } catch (SocketTimeoutException error) {
+            disconnect(connection);
             throw new TransportException("timeout", error);
         } catch (IOException error) {
+            disconnect(connection);
             throw new TransportException("network", error);
+        }
+    }
+
+    private static void disconnect(HttpURLConnection connection) {
+        if (connection != null) {
+            connection.disconnect();
         }
     }
 
     private HttpURLConnection open(URI uri) throws IOException {
         URL url = uri.toURL();
-        Proxy chosen = proxy == null ? Proxy.NO_PROXY : first(proxy.select(uri));
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection(chosen);
+        // Without a selector, like HttpClient: the default one, which follows http.proxyHost and friends.
+        HttpURLConnection connection = (HttpURLConnection) (proxy == null ? url.openConnection() : url.openConnection(first(proxy.select(uri))));
         if (sslContext != null && connection instanceof HttpsURLConnection) {
             ((HttpsURLConnection) connection).setSSLSocketFactory(sslContext.getSocketFactory());
         }
@@ -97,6 +104,15 @@ public final class UrlConnectionTransport implements Transport {
             connection.setReadTimeout(timeout);
         }
         byte[] body = request.body();
+        boolean bodyless = "GET".equals(request.method()) || "HEAD".equals(request.method());
+        if (body != null && bodyless) {
+            // HttpURLConnection would quietly turn the request into a POST.
+            throw new ProtocolException("HttpURLConnection cannot send a body with " + request.method() + "; use the Java 11+ package");
+        }
+        if (body == null && BODY_METHODS.contains(request.method())) {
+            // java.net.http sends Content-Length: 0 here; some servers answer 411 without it.
+            body = new byte[0];
+        }
         if (body != null) {
             connection.setDoOutput(true);
             connection.setFixedLengthStreamingMode(body.length);

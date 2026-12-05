@@ -4,7 +4,8 @@ from __future__ import absolute_import, division, unicode_literals
 import re
 from decimal import Decimal
 
-from .compat import Record, json_loads, number_text, quote, quote_plus, replace, text_type
+from .compat import Record, json_loads, quote, quote_plus, replace, text_type, to_text
+from .lang import js_str
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
     from typing import Any, Mapping, Optional, Sequence, Tuple, Union  # noqa: F401
@@ -106,21 +107,18 @@ _PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 _PATH_SAFE = "!'()*"
 
 
-_MAX_EXACT_FLOAT = 1e15
-
 
 def scalar(value):
     # type: (Union[str, int, float, bool, Decimal]) -> str
     """Writes a parameter value exactly like the TypeScript and Java kits: true/false, 2 (not 2.0), 1000 (not 1E+3)."""
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, float) and value.is_integer() and abs(value) < _MAX_EXACT_FLOAT:
-        return text_type(int(value))
     if isinstance(value, float):
-        return number_text(value)
+        # String(number) as JavaScript writes it: 2 (not 2.0), 1e-7 (not 1e-07), the shortest digits.
+        return js_str(value)
     if isinstance(value, Decimal):
         return text_type(format(value, "f"))
-    return text_type(value)
+    return text_type(to_text(value))
 
 
 def _form(text):

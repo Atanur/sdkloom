@@ -33,6 +33,22 @@ export function containersAvailable(): boolean {
   return available;
 }
 
+const PULL_TIMEOUT_MS = 600_000;
+const pulled = new Map<string, boolean>();
+
+/**
+ * Makes sure the image is here before any test runs in it: a first pull can take minutes, longer than a test run may.
+ * Returns false when it cannot be pulled (offline, unknown tag).
+ */
+export function ensureImage(image: string): boolean {
+  const known = pulled.get(image);
+  if (known !== undefined) return known;
+  const present = spawnSync(DOCKER, ["image", "inspect", "--format", "{{.Id}}", image], { encoding: "utf8", timeout: 20_000 });
+  const ok = present.status === 0 || spawnSync(DOCKER, ["pull", "--quiet", image], { encoding: "utf8", timeout: PULL_TIMEOUT_MS }).status === 0;
+  pulled.set(image, ok);
+  return ok;
+}
+
 /**
  * The argv prefix that runs the language's tool in its image. Paths sdkloom passes (the project, sdkloom's own files
  * and temporary directories) are mounted at the same place, so they mean the same inside and outside.

@@ -19,7 +19,9 @@ public class JsTest {
     public void convertsValuesLikeJavaScriptString() {
         Object[][] cases = {
             {null, "null"}, {true, "true"}, {2L, "2"}, {2.0, "2"}, {-0.0, "0"}, {0.5, "0.5"}, {1e21, "1e+21"}, {1e-7, "1e-7"}, {1e-5, "0.00001"},
-            {-2.5e-6, "-0.0000025"}, {123456789012.5, "123456789012.5"}, {0.1 + 0.2, "0.30000000000000004"}, {Double.NaN, "NaN"},
+            // Double.toString differs before JDK 19 for these; JavaScript prints the shortest digits.
+            {1e23, "1e+23"}, {8.41e21, "8.41e+21"}, {Math.pow(2, -44), "5.684341886080802e-14"}, {0.1 + 0.2, "0.30000000000000004"}, {8.700326121778885e16, "87003261217788850"},
+            {-2.5e-6, "-0.0000025"}, {123456789012.5, "123456789012.5"}, {0.1 + 0.2, "0.30000000000000004"}, {8.700326121778885e16, "87003261217788850"}, {Double.NaN, "NaN"},
             {Double.POSITIVE_INFINITY, "Infinity"}, {Double.NEGATIVE_INFINITY, "-Infinity"}, {"ş", "ş"}, {new BigDecimal("12.50"), "12.5"},
             {Arrays.asList(1L, "a", null), "1,a,"}, {mapOf("a", 1), "[object Object]"},
         };

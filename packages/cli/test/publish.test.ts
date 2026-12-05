@@ -49,6 +49,17 @@ test("--dry-run packages every target with an SBOM and names what each registry 
   assert.equal(bom.metadata.component.purl, "pkg:maven/com.example/petstore@0.1.0");
 });
 
+test("variants are packaged under their own names: a py2 wheel and a Java 8 bundle with javadoc", async () => {
+  setConfig('{ python: { package: "petstore-sdk", variants: { py27: {} } }, java: { package: "com.example.petstore", variants: { jdk8: {} } } }', "");
+  const result = await sdkloom("publish", "--dry-run");
+  setConfig(ALL, "");
+
+  assert.equal(result.code, 0, result.err.join("\n"));
+  for (const file of ["python-py27/petstore_sdk_py27-0.1.0-py2-none-any.whl", "java-jdk8/petstore-jdk8-0.1.0-bundle.zip", "python-py27/bom.cdx.json", "java-jdk8/bom.cdx.json"]) {
+    assert.ok(existsSync(join(root, "dist", file)), file);
+  }
+});
+
 test("uploading needs --yes, complete metadata, tokens and signatures; nothing is sent until all are there", async () => {
   const withoutYes = await sdkloom("publish");
   setConfig(ALL, METADATA);

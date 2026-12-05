@@ -23,3 +23,6 @@ class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     """http.server.ThreadingHTTPServer, which needs Python 3.7."""
 
     daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        """Quiet: some tests hang up on purpose."""

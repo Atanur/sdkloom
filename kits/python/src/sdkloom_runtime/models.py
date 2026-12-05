@@ -5,7 +5,7 @@ import json as _json
 import re
 from decimal import Decimal
 
-from .compat import integer_types, is_text, number_text, ordered_dict, text_type
+from .compat import integer_types, is_text, number_text, ordered_dict, text_type, to_text
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
     from typing import Any, Callable, Dict, List, Mapping, Sequence, TypeVar  # noqa: F401
@@ -196,10 +196,10 @@ def to_plain(value):
     if isinstance(value, Decimal):
         return text_type(value)
     if isinstance(value, dict):
-        return ordered_dict((key, to_plain(item)) for key, item in value.items() if item is not UNSET)
+        return ordered_dict((to_text(key), to_plain(item)) for key, item in value.items() if item is not UNSET)
     if isinstance(value, (list, tuple)):
         return [to_plain(item) for item in value]
-    return value
+    return to_text(value)
 
 
 def with_tag(data, key, tag):

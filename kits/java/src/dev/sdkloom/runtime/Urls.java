@@ -32,8 +32,8 @@ public final class Urls {
             return ((BigDecimal) value).toPlainString();
         }
         if (value instanceof Double || value instanceof Float) {
-            double number = ((Number) value).doubleValue();
-            return number == Math.rint(number) && Math.abs(number) < 1e15 ? Long.toString((long) number) : Double.toString(number);
+            // String(number) as JavaScript writes it: 2 (not 2.0), 1e-7 (not 1.0E-7), the shortest digits.
+            return Js.number(((Number) value).doubleValue());
         }
         return String.valueOf(value);
     }

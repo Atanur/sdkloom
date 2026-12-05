@@ -57,9 +57,9 @@ public class HttpTest {
 
     @Test
     public void numbersInUrlsLookTheSameInEveryLanguage() {
-        String url = Urls.build("https://a.test", "/n/{id}", mapOf("id", 7L), listOf(entry("x", 1.5), entry("y", 2.0)));
+        String url = Urls.build("https://a.test", "/n/{id}", mapOf("id", 7L), listOf(entry("x", 1.5), entry("y", 2.0), entry("z", 1e-7), entry("w", 1e23)));
 
-        assertEquals("https://a.test/n/7?x=1.5&y=2", url);
+        assertEquals("https://a.test/n/7?x=1.5&y=2&z=1e-7&w=1e%2B23", url);
     }
 
     @Test
