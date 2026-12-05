@@ -2,7 +2,7 @@
 
 > Write your SDK once in TypeScript. Build, test, version and publish idiomatic SDKs for many languages.
 
-**Status:** early planning — not usable yet.
+**Status:** pre-release. TypeScript (Node 18+), Python (3.8+) and Java (11+) SDKs are generated and tested; publishing is not built yet.
 
 ## What it is
 
@@ -14,9 +14,48 @@ sdkloom is an open-source toolchain for SDK authors:
 - **Version safely** — API-surface diffs drive semver bumps, with language-aware breaking-change detection.
 - **Ship** — package, sign and publish to npm, PyPI, Maven Central, NuGet and crates.io from one command.
 
+## Quick look
+
+```ts
+// sdkloom.config.ts
+export default defineConfig({
+  name: "payments",
+  version: "0.1.0",
+  source: "sdk/index.ts",
+  targets: {
+    typescript: { package: "@example/payments" },
+    python: { package: "example-payments", module: "payments" },
+    java: { package: "com.example.payments" },
+  },
+});
+```
+
+```sh
+sdkloom build          # generated/<language>/ + sdkloom.lock.json + api.json
+sdkloom build --check  # fails if anything was edited by hand or is out of date
+sdkloom test           # every scenario in every language, then your tests per language
+```
+
+```text
+                                 typescript  python  java
+0001-create-payment              ✓           ✓       ✓
+0002-payment-not-found           ✓           ✓       ✓
+4 cases · 12 passed · 0 failed · 0 n/a · 0 not run
+```
+
+Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values for your tests.
+
+| | Your middleware | Your tests |
+|---|---|---|
+| TypeScript | in `sdk/index.ts` | `tests/*.test.ts` (`node:test`) |
+| Python | `custom/python/middleware.py` | `tests/python/test_*.py` (`unittest`) |
+| Java | `custom/java/Middlewares.java` | `tests/java/**/*Test.java` (built-in `@Test` runner) |
+
+Python and Java middleware are written natively until middleware is transpiled; the build stops with the exact function to add when one is missing. See [examples/payments](examples/payments).
+
 ## Development
 
-Requires Node.js 24+. No runtime dependencies; the TypeScript compiler is the only dev dependency.
+Requires Node.js 24+, Python 3.8+ and a JDK 11+ (sources are compiled with `--release 11`). No third-party libraries anywhere; the TypeScript compiler is the only dev dependency.
 
 ```sh
 npm install
