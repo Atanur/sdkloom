@@ -26,6 +26,7 @@ declare module "node:assert/strict" {
 declare module "node:child_process" {
   export interface SpawnSyncResult {
     readonly status: number | null;
+    readonly error?: Error;
   }
   export interface SpawnSyncTextResult extends SpawnSyncResult {
     readonly stdout: string;
@@ -39,7 +40,7 @@ declare module "node:child_process" {
   export function spawnSync(
     command: string,
     args: readonly string[],
-    options: { readonly encoding: "utf8"; readonly cwd?: string; readonly env?: Readonly<Record<string, string | undefined>> },
+    options: { readonly encoding: "utf8"; readonly cwd?: string; readonly env?: Readonly<Record<string, string | undefined>>; readonly input?: string; readonly timeout?: number },
   ): SpawnSyncTextResult;
 }
 

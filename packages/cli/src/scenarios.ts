@@ -1,22 +1,12 @@
-// Runs JSON scenarios against the generated TypeScript SDK through a real local HTTP server.
+// JSON scenarios: loading them and judging what a generated SDK did against what the scenario expects.
 
 import { readFileSync } from "node:fs";
-import { createServer, type IncomingMessage } from "node:http";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { canonicalJson } from "@sdkloom/codegen";
 import { validateCase } from "@sdkloom/conformance";
-import type { Ir, Operation } from "@sdkloom/ir";
 import { listFiles } from "./io.ts";
 
-export interface ScenarioOutcome {
-  readonly id: string;
-  readonly name: string;
-  readonly passed: boolean;
-  readonly problems: readonly string[];
-}
-
-interface Scenario {
+export interface Scenario {
   readonly id: string;
   readonly name: string;
   readonly config?: Readonly<Record<string, unknown>>;
@@ -31,39 +21,42 @@ interface Scenario {
   readonly expect: { readonly equals?: unknown; readonly error?: string };
 }
 
-interface Received {
+/** A scenario file: either a valid scenario or the reasons it is invalid. */
+export interface LoadedScenario {
+  readonly id: string;
+  readonly name: string;
+  readonly scenario?: Scenario;
+  readonly issues: readonly string[];
+}
+
+/** What the server received, as seen by any language's harness. Header names are lower case. */
+export interface Received {
   readonly method: string;
   readonly url: string;
-  readonly headers: IncomingMessage["headers"];
+  readonly headers: Readonly<Record<string, string | readonly string[] | undefined>>;
   readonly body: string;
 }
 
-type Client = Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
-type ClientConstructor = new (options: Readonly<Record<string, unknown>>) => Client;
+export type CallOutcome =
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly error: string; readonly message: string };
 
-const SCENARIO_TIMEOUT_MS = 5_000;
-let loads = 0;
+export interface Observation {
+  readonly received?: Received;
+  readonly outcome: CallOutcome;
+}
 
-async function withServer<T>(respond: Scenario["respond"], run: (baseUrl: string, received: () => Received | undefined) => Promise<T>): Promise<T> {
-  let received: Received | undefined;
-  const server = createServer((request, response) => {
-    const chunks: Uint8Array[] = [];
-    request.on("data", (chunk) => chunks.push(chunk));
-    request.on("end", () => {
-      received = { method: request.method ?? "", url: request.url ?? "", headers: request.headers, body: chunks.map((chunk) => new TextDecoder().decode(chunk)).join("") };
-      response.writeHead(respond.status, { ...(respond.json === undefined ? {} : { "content-type": "application/json" }), ...(respond.headers ?? {}) });
-      response.end(respond.json === undefined ? "" : JSON.stringify(respond.json));
+export function loadScenarios(root: string, dir: string): LoadedScenario[] {
+  return listFiles(join(root, dir))
+    .filter((path) => path.endsWith(".json"))
+    .map((path) => {
+      const id = path.replace(/\.json$/, "");
+      const value: unknown = JSON.parse(readFileSync(join(root, dir, path), "utf8"));
+      const issues = validateCase(value);
+      if (issues.length > 0) return { id, name: id, issues };
+      const scenario = value as Scenario;
+      return { id: scenario.id, name: scenario.name, scenario, issues: [] };
     });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  const address = server.address();
-  const port = typeof address === "object" && address !== null ? address.port : 0;
-  try {
-    return await run(`http://127.0.0.1:${port}`, () => received);
-  } finally {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
@@ -85,53 +78,15 @@ function requestProblems(expected: Scenario["expectRequest"], received: Received
   ];
 }
 
-function resultProblems(expect: Scenario["expect"], result: unknown, error: unknown): string[] {
+function resultProblems(expect: Scenario["expect"], outcome: CallOutcome): string[] {
   if (expect.error !== undefined) {
-    if (error === undefined) return [`expected error ${expect.error}, got a result`];
-    const name = error instanceof Error ? error.name : String(error);
-    return name === expect.error ? [] : [`expected error ${expect.error}, got ${name}`];
+    if (outcome.ok) return [`expected error ${expect.error}, got a result`];
+    return outcome.error === expect.error ? [] : [`expected error ${expect.error}, got ${outcome.error}`];
   }
-  if (error !== undefined) return [`expected a result, got ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`];
-  const actual: unknown = JSON.parse(JSON.stringify(result ?? null));
-  return sameJson(actual, expect.equals) ? [] : [`expected result ${JSON.stringify(expect.equals)}, got ${JSON.stringify(actual)}`];
+  if (!outcome.ok) return [`expected a result, got ${outcome.error}: ${outcome.message}`];
+  return sameJson(outcome.value ?? null, expect.equals) ? [] : [`expected result ${JSON.stringify(expect.equals)}, got ${JSON.stringify(outcome.value ?? null)}`];
 }
 
-function hasArgs(operation: Operation): boolean {
-  return operation.params.length > 0 || operation.body !== undefined;
-}
-
-async function runScenario(scenario: Scenario, Client: ClientConstructor, ir: Ir): Promise<ScenarioOutcome> {
-  const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
-  if (operation === undefined) return { id: scenario.id, name: scenario.name, passed: false, problems: [`unknown operation ${scenario.call.op}`] };
-
-  return withServer(scenario.respond, async (baseUrl, received) => {
-    const client = new Client({ ...(scenario.config ?? {}), baseUrl, timeoutMs: SCENARIO_TIMEOUT_MS });
-    let result: unknown;
-    let error: unknown;
-    try {
-      result = await (hasArgs(operation) ? client[operation.name]?.(scenario.call.args) : client[operation.name]?.());
-    } catch (caught: unknown) {
-      error = caught;
-    }
-    const problems = [...requestProblems(scenario.expectRequest, received()), ...resultProblems(scenario.expect, result, error)];
-    return { id: scenario.id, name: scenario.name, passed: problems.length === 0, problems };
-  });
-}
-
-export async function runScenarios(root: string, dir: string, outDir: string, ir: Ir): Promise<ScenarioOutcome[]> {
-  const files = listFiles(join(root, dir)).filter((path) => path.endsWith(".json"));
-  if (files.length === 0) return [];
-
-  loads += 1;
-  const sdk = (await import(`${pathToFileURL(join(root, outDir, "src", "index.ts")).href}?load=${loads}`)) as Record<string, unknown>;
-  const Client = sdk[`${ir.name}Client`] as ClientConstructor;
-
-  const outcomes: ScenarioOutcome[] = [];
-  for (const path of files) {
-    const id = path.replace(/\.json$/, "");
-    const value: unknown = JSON.parse(readFileSync(join(root, dir, path), "utf8"));
-    const issues = validateCase(value);
-    outcomes.push(issues.length > 0 ? { id, name: id, passed: false, problems: issues } : await runScenario(value as Scenario, Client, ir));
-  }
-  return outcomes;
+export function judge(scenario: Scenario, observation: Observation): string[] {
+  return [...requestProblems(scenario.expectRequest, observation.received), ...resultProblems(scenario.expect, observation.outcome)];
 }
