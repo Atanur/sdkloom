@@ -3,12 +3,12 @@
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
-import { rustName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { rustName, rustType as checkedRustType, inputType, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { emitClientFile } from "./emit-client.ts";
 import { emitWebhooks } from "./emit-webhooks.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitModels } from "./emit-models.ts";
-import { rust, toml } from "./names.ts";
+import { doc, rust, snake, toml } from "./names.ts";
 
 export interface RustKit {
   readonly name: string;
@@ -27,6 +27,8 @@ export interface RustInput {
   readonly sdkloomVersion: string;
   readonly source: string;
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its source; empty without logic functions. */
+  readonly logicSources?: ReadonlyMap<string, string>;
   /** Text of custom/rust/middleware.rs: native functions that replace transpiled ones of the same name. */
   readonly middleware?: string;
   /** SPDX license id for Cargo.toml. */
@@ -115,15 +117,49 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
   return `${writer.line().line(`// Copied from ${CUSTOM_FILE}.`).toString()}${custom}`;
 }
 
+/**
+ * logic.rs: the definition's logic functions, transpiled into a private module and exported as snake_case functions
+ * with the same inputs (strings as &str).
+ */
+function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string): string {
+  const writer = rust().line(header).line("//! Logic functions transpiled from the TypeScript definition (spec/subset.md).").line().line("use crate::runtime::Error;").line();
+  writer.line("mod transpiled {").indent((module) => {
+    module.line("#![allow(unused_imports, non_snake_case)]").line("use crate::runtime::lang::*;").line("use crate::runtime::{Error, Json};");
+    for (const logic of ir.logic ?? []) {
+      const source = sources.get(logic.name);
+      if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
+      module.line();
+      transpileLogic(logic, source, "rust").trimEnd().split("\n").forEach((line) => module.line(line));
+    }
+  });
+  writer.line("}");
+  for (const logic of ir.logic ?? []) {
+    const params = logic.input.map((field) => {
+      const type = checkedRustType(inputType(field));
+      return `${rustName(snake(field.name))}: ${type === "String" ? "&str" : type}`;
+    });
+    writer.line();
+    if (logic.doc !== undefined) doc(writer, [logic.doc]);
+    const result = checkedRustType(inputType({ name: logic.name, type: logic.returns, optional: false, nullable: false }));
+    writer.line(`pub fn ${rustName(snake(logic.name))}(${params.join(", ")}) -> Result<${result}, Error> {`);
+    writer.indent((body) => body.line(`transpiled::${rustName(logic.name)}(${logic.input.map((field) => rustName(snake(field.name))).join(", ")})`));
+    writer.line("}");
+  }
+  return writer.toString();
+}
+
 function emitLib(input: RustInput, header: string): string {
   const hooks = (input.ir.webhooks ?? []).length > 0;
+  const logic = (input.ir.logic ?? []).length > 0;
   const writer = rust()
     .line(header)
     .line(`//! ${input.ir.doc ?? input.ir.name}`)
     .line("//!")
     .line("//! Standard library only. Start with `Client::new(Options::default())`; test with `mock::mock_client`.")
     .line()
-    .line("pub mod client;")
+    .line("pub mod client;");
+  if (logic) writer.line("pub mod logic;");
+  writer
     .line("mod middleware;")
     .line("pub mod mock;")
     .line("pub mod models;")
@@ -134,6 +170,7 @@ function emitLib(input: RustInput, header: string): string {
     .line("pub use client::*;")
     .line("pub use models::*;")
     .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventStream, Json, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, ServerSentEvent, ToJson, Transport};");
+  if (logic) writer.line("pub use logic::*;");
   if (hooks) writer.line("pub use webhooks::*;");
   return writer.toString();
 }
@@ -193,6 +230,7 @@ export function generateRust(input: RustInput): RustOutput {
   add("src/client.rs", emitClientFile(ir, header, { name: input.crateName, version: input.version }), ["ir:servers", ...operations]);
   add("src/mock.rs", emitMock(ir, header), [...types, ...operations]);
   if ((ir.webhooks ?? []).length > 0) add("src/webhooks.rs", emitWebhooks(ir, header), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
+  if ((ir.logic ?? []).length > 0) add("src/logic.rs", emitLogic(ir, input.logicSources ?? new Map(), header), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   add("src/lib.rs", emitLib(input, header), ["ir"]);
   add("Cargo.toml", emitCargo(input), ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);

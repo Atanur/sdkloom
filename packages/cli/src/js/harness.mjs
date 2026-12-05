@@ -41,8 +41,21 @@ function webhook(item) {
   }
 }
 
+/** A logic case: call the SDK's logic function with its inputs. */
+function logic(item) {
+  const fn = sdk[item.logic.name];
+  if (typeof fn !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownLogic", message: item.logic.name } };
+  try {
+    return { id: item.id, outcome: { ok: true, value: wire(fn(item.logic.args)) } };
+  } catch (error) {
+    // Any failure is reported as Error, as in every language.
+    return { id: item.id, outcome: { ok: false, error: "Error", message: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
 async function scenario(item) {
   if (item.webhook !== undefined) return webhook(item);
+  if (item.logic !== undefined) return logic(item);
   const requests = [];
   const server = createServer((request, response) => {
     const chunks = [];

@@ -179,6 +179,17 @@ export interface Webhook {
   readonly doc?: string;
 }
 
+/**
+ * A pure function the SDK exports (fees, formatting, checks): written once in the definition, transpiled to every
+ * language. Inputs and result are int, number, string or bool.
+ */
+export interface LogicFunction {
+  readonly name: string;
+  readonly input: readonly Field[];
+  readonly returns: TypeNode;
+  readonly doc?: string;
+}
+
 export interface Ir {
   readonly irVersion: 0;
   readonly name: string;
@@ -191,6 +202,8 @@ export interface Ir {
   readonly types: readonly NamedType[];
   readonly operations: readonly Operation[];
   readonly webhooks?: readonly Webhook[];
+  /** Pure functions the SDK exports, transpiled from the definition. */
+  readonly logic?: readonly LogicFunction[];
   /** The API versions a client can pin, oldest first, sent in `header` on every request; the newest is the default. */
   readonly apiVersions?: ApiVersions;
 }

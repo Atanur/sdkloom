@@ -37,8 +37,8 @@ export function buildInMemory(project: Project): BuildResult {
   if (configured.length === 0) {
     throw new ProjectError(`no target configured; add ${LANGUAGE_MODULES.map((module) => `targets.${module.language}`).join(", ")} to sdkloom.config.ts`);
   }
-  const { ir, middlewareSources } = extract(project.definition);
-  const targets = configured.flatMap((module) => module.build({ project, ir, middlewareSources }));
+  const { ir, middlewareSources, logicSources } = extract(project.definition);
+  const targets = configured.flatMap((module) => module.build({ project, ir, middlewareSources, logicSources }));
   return {
     ir,
     targets,

@@ -106,7 +106,7 @@ export const goLanguage: LanguageModule = {
     tool: "go",
   },
 
-  build: ({ project, ir, middlewareSources }) => {
+  build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.go;
     if (target === undefined) return [];
     const kit = loadGoKit();
@@ -114,6 +114,7 @@ export const goLanguage: LanguageModule = {
     const output = generateGo({
       ir,
       middlewareSources,
+      logicSources,
       kit,
       module: target.module,
       packageName: target.package ?? defaultPackage(target.module),

@@ -8,6 +8,71 @@
   },
   "defaultServer": "production",
   "irVersion": 0,
+  "logic": [
+    {
+      "input": [
+        {
+          "name": "amountCents",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "name": "country",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "name": "express",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "bool"
+          }
+        }
+      ],
+      "name": "feeCents",
+      "returns": {
+        "kind": "primitive",
+        "name": "int"
+      }
+    },
+    {
+      "input": [
+        {
+          "name": "cents",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "name": "currency",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "name": "formatAmount",
+      "returns": {
+        "kind": "primitive",
+        "name": "string"
+      }
+    }
+  ],
   "middlewares": [
     {
       "config": [

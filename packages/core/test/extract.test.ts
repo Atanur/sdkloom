@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, get, middleware, model, post, sdk, t, union } from "../src/index.ts";
+import { extract, get, logic, middleware, model, post, sdk, t, union } from "../src/index.ts";
 
 const Card = model("Card", { last4: t.string() });
 const Bank = model("Bank", { iban: t.string() }, { deprecated: "Use Card." });
@@ -213,5 +213,30 @@ test("type builders record docs and deprecations", () => {
       { kind: "primitive", name: "datetime" },
       { kind: "primitive", name: "bytes" },
     ],
+  );
+});
+
+test("logic functions become IR entries with their inputs and result, and keep their source", () => {
+  const fee = logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int(), doc: "A fee." }, (input) => input.amountCents + input.country.length);
+  const label = logic("label", { input: { ok: t.bool() }, returns: t.string() }, (input) => (input.ok ? "yes" : "no"));
+  const { ir, logicSources } = extract(sdk("Shop", { servers: { production: "https://api.test" }, logic: [fee, label], operations: { ping: get("/ping") } }));
+
+  assert.deepEqual(ir.logic, [
+    {
+      name: "feeCents",
+      input: [
+        { name: "amountCents", type: { kind: "primitive", name: "int" }, optional: false, nullable: false },
+        { name: "country", type: { kind: "primitive", name: "string" }, optional: false, nullable: false },
+      ],
+      returns: { kind: "primitive", name: "int" },
+      doc: "A fee.",
+    },
+    { name: "label", input: [{ name: "ok", type: { kind: "primitive", name: "bool" }, optional: false, nullable: false }], returns: { kind: "primitive", name: "string" } },
+  ]);
+  assert.match(logicSources.get("feeCents") ?? "", /input\.amountCents \+ input\.country\.length/);
+  assert.equal(extract(sdk("Shop", { servers: { production: "https://api.test" }, operations: { ping: get("/ping") } })).ir.logic, undefined);
+  assert.throws(
+    () => extract(sdk("Shop", { servers: { production: "https://api.test" }, logic: [logic("bad", { input: { when: t.optional(t.int()) }, returns: t.int() }, () => 1)], operations: {} })),
+    /logic\[0\]\.input\[0\]: a logic input is a required int, number, string or bool/,
   );
 });

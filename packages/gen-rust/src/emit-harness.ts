@@ -202,6 +202,27 @@ export function emitHarness(ir: Ir, lib: string): string {
   });
   writer.line("}").line();
 
+  // A logic case: call the SDK's logic function with its inputs, read from JSON.
+  writer.line("fn logic(call: &Json) -> Result<Json, Error> {").indent((fn) => {
+    fn.line('let args = call.get("args").cloned().unwrap_or(Json::Null);');
+    fn.line("let _ = &args;");
+    fn.line('match call.get("name").and_then(Json::as_str).unwrap_or("") {').indent((arms) => {
+      const read: Readonly<Record<string, (name: string) => string>> = {
+        int: (name) => `args.get(${str(name)}).and_then(Json::as_i64).unwrap_or(0)`,
+        number: (name) => `args.get(${str(name)}).and_then(Json::as_f64).unwrap_or(0.0)`,
+        bool: (name) => `args.get(${str(name)}).and_then(Json::as_bool).unwrap_or(false)`,
+        string: (name) => `args.get(${str(name)}).and_then(Json::as_str).unwrap_or("")`,
+      };
+      (ir.logic ?? []).forEach((entry) => {
+        const args = entry.input.map((field) => (read[field.type.kind === "primitive" ? field.type.name : "string"] ?? read["string"] ?? String)(field.name));
+        arms.line(`${str(entry.name)} => Ok(${lib}::${snake(entry.name)}(${args.join(", ")})?.to_json()),`);
+      });
+      arms.line('name => Err(Error::thrown(format!("UnknownLogic: {}", name))),');
+    });
+    fn.line("}");
+  });
+  writer.line("}").line();
+
   writer.line("fn outcome(result: Result<Json, Error>) -> Json {").indent((fn) => {
     fn.line("match result {").indent((arms) => {
       arms.line('Ok(value) => Json::object(vec![("ok", Json::Bool(true)), ("value", value)]),');
@@ -213,6 +234,11 @@ export function emitHarness(ir: Ir, lib: string): string {
 
   writer.line("fn scenario(plan: &Json) -> Json {").indent((fn) => {
     fn.line('if let Some(hook) = plan.get("webhook") {').indent((branch) => branch.line('return Json::object(vec![("id", plan.get("id").cloned().unwrap_or(Json::Null)), ("outcome", outcome(webhook(hook)))]);')).line("}");
+    // A logic function fails only by throwing: reported as Error, as in every language.
+    fn.line('if let Some(call) = plan.get("logic") {').indent((branch) => {
+      branch.line('let result = match logic(call) { Ok(value) => outcome(Ok(value)), Err(error) => Json::object(vec![("ok", Json::Bool(false)), ("error", Json::str("Error")), ("message", Json::String(error.to_string()))]) };');
+      branch.line('return Json::object(vec![("id", plan.get("id").cloned().unwrap_or(Json::Null)), ("outcome", result)]);');
+    }).line("}");
     fn.line('let answers = match plan.get("answers") { Some(Json::Array(items)) if !items.is_empty() => items.clone(), _ => vec![Json::Null] };');
     fn.line("let (base, received, stop) = serve(answers);");
     fn.line('let all = plan.get("all").and_then(Json::as_bool).unwrap_or(false);');

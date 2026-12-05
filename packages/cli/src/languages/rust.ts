@@ -115,7 +115,7 @@ export const rustLanguage: LanguageModule = {
     tool: "cargo",
   },
 
-  build: ({ project, ir, middlewareSources }) => {
+  build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.rust;
     if (target === undefined) return [];
     const kit = loadRustKit();
@@ -123,6 +123,7 @@ export const rustLanguage: LanguageModule = {
     const output = generateRust({
       ir,
       middlewareSources,
+      logicSources,
       kit,
       crateName: target.crate,
       version: project.config.version,

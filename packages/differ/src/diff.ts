@@ -129,6 +129,7 @@ class Differ {
     this.types();
     this.operations();
     this.webhooks();
+    this.logic();
     this.apiVersions();
     return this.changes;
   }
@@ -317,6 +318,27 @@ class Differ {
     });
     now.forEach((_, name) => {
       if (!old.has(name)) this.add("WEBHOOK-ADDED", `webhooks.${name}`, `webhook ${name} was added, with a function that verifies it`, all("minor"));
+    });
+  }
+
+  /** Logic functions are called by SDK users directly: removing one or changing its inputs or result breaks them. */
+  private logic(): void {
+    const old = byName(this.before.logic ?? []);
+    const now = byName(this.after.logic ?? []);
+    old.forEach((entry, name) => {
+      const next = now.get(name);
+      const path = `logic.${name}`;
+      if (next === undefined) {
+        this.add("LOGIC-REMOVED", path, `logic function ${name} was removed`, all("major"));
+        return;
+      }
+      const signature = (fn: typeof entry): string => `(${fn.input.map((field) => `${field.name}: ${describe(field.type)}`).join(", ")}) → ${describe(fn.returns)}`;
+      if (!same(entry.input, next.input) || !same(entry.returns, next.returns)) {
+        this.add("LOGIC-SIGNATURE-CHANGED", path, `logic function ${name} is now ${signature(next)} instead of ${signature(entry)}`, all("major"));
+      }
+    });
+    now.forEach((_, name) => {
+      if (!old.has(name)) this.add("LOGIC-ADDED", `logic.${name}`, `logic function ${name} was added`, all("minor"));
     });
   }
 

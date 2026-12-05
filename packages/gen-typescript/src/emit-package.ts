@@ -26,7 +26,7 @@ export function emitPackageJson(ir: Ir, info: PackageInfo): string {
   });
 }
 
-export function emitIndex(header: string, webhooks = false): string {
+export function emitIndex(header: string, webhooks = false, logic = false): string {
   const writer = createCodeWriter()
     .line(header)
     .line()
@@ -42,6 +42,7 @@ export function emitIndex(header: string, webhooks = false): string {
     .line('export { WaitTimeoutError } from "./runtime/wait.ts";')
     .line('export { MultipartForm } from "./runtime/multipart.ts";')
     .line('export type { Clock, Context, EventFields, EventListener } from "./runtime/context.ts";');
+  if (logic) writer.line('export * from "./logic.ts";');
   if (webhooks) writer.line('export * from "./webhooks.ts";').line('export { WebhookSignatureError, type WebhookHeaders } from "./runtime/webhooks.ts";');
   return writer.toString();
 }

@@ -1,6 +1,6 @@
 // A realistic payments SDK, written by us to check that sdkloom works the way an SDK author needs.
 
-import { del, get, hmacSignature, middleware, model, page, poll, post, sdk, t, union, webhook } from "@sdkloom/core";
+import { del, get, hmacSignature, logic, middleware, model, page, poll, post, sdk, t, union, webhook } from "@sdkloom/core";
 
 const CURRENCIES = ["TRY", "USD", "EUR"] as const;
 
@@ -87,10 +87,32 @@ const retry = middleware(
 
 const id = { id: t.string({ doc: "Payment id." }) };
 
+/** The processing fee for an amount, the same in every language: 2.9% (3.9% outside the EU) plus 30, at least 50. */
+const feeCents = logic(
+  "feeCents",
+  { input: { amountCents: t.int(), country: t.string(), express: t.bool() }, returns: t.int(), doc: "The fee in cents for charging amountCents to a card from country." },
+  (input) => {
+    if (input.amountCents < 0) throw new Error("amountCents must not be negative");
+    let rate = 0.029;
+    if (input.country !== "DE" && input.country !== "FR" && input.country !== "NL") rate = 0.039;
+    let fee = Math.ceil(input.amountCents * rate) + 30;
+    if (input.express) fee += 100;
+    return Math.max(fee, 50);
+  },
+);
+
+/** A display label for an amount in cents, e.g. "EUR 12.05". */
+const formatAmount = logic("formatAmount", { input: { cents: t.int(), currency: t.string() }, returns: t.string() }, (input) => {
+  const whole = Math.floor(input.cents / 100);
+  const rest = input.cents % 100;
+  return `${input.currency} ${whole}.${rest < 10 ? "0" : ""}${rest}`;
+});
+
 export default sdk("Payments", {
   doc: "Take, list and refund payments.",
   servers: { production: "https://api.payments.example.com/v1", sandbox: "https://sandbox.payments.example.com/v1" },
   use: [timing, bearer, retry],
+  logic: [feeCents, formatAmount],
   apiVersions: { header: "payments-version", values: ["2025-06-01", "2026-12-01"] },
   webhooks: {
     paymentEvents: webhook({

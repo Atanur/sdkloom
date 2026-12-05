@@ -6,6 +6,7 @@ export type {
   HttpMethod,
   Ir,
   ListType,
+  LogicFunction,
   MapType,
   Middleware,
   NamedType,

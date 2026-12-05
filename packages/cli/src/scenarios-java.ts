@@ -2,7 +2,7 @@
 
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { camel, paramsClass, webhookMethod, webhooksClass } from "@sdkloom/gen-java";
+import { camel, logicClass, paramsClass, webhookMethod, webhooksClass } from "@sdkloom/gen-java";
 import type { Ir, Operation } from "@sdkloom/ir";
 import { compileJava, runJava, type JavaResult } from "./java.ts";
 import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
@@ -45,6 +45,12 @@ export function observeJava(java: readonly string[], sdkClasses: string, harness
     const hook = scenario.webhook;
     // A webhook case calls the SDK's <Name>Webhooks.verify<Hook> instead of an operation.
     if (hook !== undefined) return [{ id: scenario.id, webhook: { ...hook, class: `${pkg}.${webhooksClass(ir)}`, verify: webhookMethod(hook.name) } }];
+    // A logic case calls <Name>Logic.<name> with the inputs in declared order.
+    const logic = scenario.logic;
+    if (logic !== undefined) {
+      const inputs = ir.logic?.find((candidate) => candidate.name === logic.name)?.input ?? [];
+      return [{ id: scenario.id, logic: { class: `${pkg}.${logicClass(ir)}`, method: logic.name, args: inputs.map((field) => logic.args[field.name] ?? null) } }];
+    }
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
     if (operation === undefined) {
       observations.set(scenario.id, { outcome: { ok: false, error: "UnknownOperation", message: scenario.call.op } });

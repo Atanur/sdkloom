@@ -86,9 +86,21 @@ def _webhook(sdk, plain, case):
     return {"id": case["id"], "outcome": outcome}
 
 
+def _logic(sdk, plain, case):
+    """A logic case: call the SDK's logic function; any failure is reported as Error, as in every language."""
+    logic = case["logic"]
+    try:
+        outcome = {"ok": True, "value": plain(getattr(sdk, logic["name"])(**logic["args"]))}
+    except Exception as error:  # noqa: BLE001 - one scenario's failure must not stop the others
+        outcome = {"ok": False, "error": "Error", "message": text(error)}
+    return {"id": case["id"], "outcome": outcome}
+
+
 def _observe(sdk, models, plain, case):
     if "webhook" in case:
         return _webhook(sdk, plain, case)
+    if "logic" in case:
+        return _logic(sdk, plain, case)
     server, seen = _serve(case["answers"])
     try:
         base_url = "http://127.0.0.1:%d" % server.server_address[1]

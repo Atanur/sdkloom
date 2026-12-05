@@ -43,6 +43,9 @@ export type Stmt =
 
 export interface MiddlewareFunction {
   readonly name: string;
+  /** A middleware's (req, next, ctx); a logic function has one parameter, its input, and two empty names. */
   readonly params: readonly [string, string, string];
   readonly body: readonly Stmt[];
+  /** A logic function: synchronous, `(input) => …`, no ctx. */
+  readonly logic?: true;
 }

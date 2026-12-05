@@ -492,3 +492,28 @@ test("API versions are a lower-case header and distinct values, and an operation
   ]);
   assert.deepEqual(versions(undefined, "a"), ["operations[0].since: needs apiVersions"]);
 });
+
+test("logic functions have identifiers, required int, number, string or bool inputs and such a result", () => {
+  const int = { kind: "primitive", name: "int" };
+  const field = (name: string, type: Loose, optional = false): Loose => ({ name, type, optional, nullable: false });
+  assert.deepEqual(issuesAfter((ir) => (ir["logic"] = [{ name: "feeCents", input: [field("amount", int), field("country", STRING)], returns: int, doc: "A fee." }])), []);
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir["logic"] = [
+        { name: "fee-cents", input: [field("amount", int, true), field("when", { kind: "primitive", name: "datetime" })], returns: { kind: "list", items: int } },
+        { name: "same", input: [], returns: int },
+        { name: "same", input: [], returns: int },
+        "nope",
+      ];
+    }),
+    [
+      "logic[0].input[0]: a logic input is a required int, number, string or bool",
+      "logic[0].input[1]: a logic input is a required int, number, string or bool",
+      "logic[0].name: must be an identifier",
+      "logic[0].returns: a logic function returns an int, number, string or bool",
+      "logic[2].name: duplicate logic function same",
+      "logic[3]: must be an object",
+    ],
+  );
+  assert.deepEqual(issuesAfter((ir) => (ir["logic"] = "nope")), ["logic: must be a list"]);
+});

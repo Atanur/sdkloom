@@ -3,12 +3,12 @@
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
-import { javaName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { javaName, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { clientName, emitClient, emitParams, paramsClass } from "./emit-client.ts";
 import { emitModels } from "./emit-models.ts";
 import { emitExamples, emitMock } from "./emit-testing.ts";
 import { emitWebhooks, webhooksClass } from "./emit-webhooks.ts";
-import { java } from "./names.ts";
+import { java, javadoc } from "./names.ts";
 
 export interface JavaKit {
   readonly name: string;
@@ -34,6 +34,8 @@ export interface JavaInput {
   readonly source: string;
   /** Middleware name → TypeScript source (Function.prototype.toString), transpiled to Java. */
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its source; empty without logic functions. */
+  readonly logicSources?: ReadonlyMap<string, string>;
   /** Text of custom/java/Middlewares.java: native methods that replace transpiled ones of the same name. */
   readonly middleware?: string;
 }
@@ -121,6 +123,29 @@ function emitTranspiled(ir: Ir, sources: ReadonlyMap<string, string>, native: Re
   return writer.line("}").toString();
 }
 
+/** The class of the SDK's logic functions, e.g. PaymentsLogic. */
+export function logicClass(ir: Ir): string {
+  return `${ir.name}Logic`;
+}
+
+/** <Name>Logic.java: the definition's logic functions as public static methods, transpiled. */
+function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string, pkg: string): string {
+  const writer = java().line(header).line(`package ${pkg};`).line();
+  writer.line(`import ${pkg}.runtime.Js;`).line();
+  javadoc(writer, [`Functions of the ${ir.name} API, transpiled from its definition (spec/subset.md).`]);
+  writer.line(`public final class ${logicClass(ir)} {`).indent((body) => {
+    body.line(`private ${logicClass(ir)}() {`).line("}");
+    for (const logic of ir.logic ?? []) {
+      const source = sources.get(logic.name);
+      if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
+      body.line();
+      if (logic.doc !== undefined) javadoc(body, [logic.doc]);
+      transpileLogic(logic, source, "java").trimEnd().split("\n").forEach((line, index) => body.line(index === 0 ? `public ${line}` : line));
+    }
+  });
+  return writer.line("}").toString();
+}
+
 function emitCustom(custom: string, header: string, pkg: string): string {
   const writer = java().line(header).line(`// Copied from ${CUSTOM_FILE}.`).line(`package ${pkg};`).line();
   MIDDLEWARE_IMPORTS.forEach((name) => writer.line(`import ${pkg}.runtime.${name};`));
@@ -204,6 +229,7 @@ export function generateJava(input: JavaInput): JavaOutput {
   if (transpiled !== undefined) add(`${src}/TranspiledMiddlewares.java`, transpiled, ir.middlewares.filter((entry) => !native.has(entry.name)).map((entry) => `middleware:${entry.name}`));
   if (input.middleware !== undefined) add(`${src}/Middlewares.java`, emitCustom(input.middleware, header, pkg), [...native].map((name) => `middleware:${name}`));
   add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native, { name: input.artifactId, version: input.version }, input.kit.transport), ["ir:servers", ...operations]);
+  if ((ir.logic ?? []).length > 0) add(`${src}/${logicClass(ir)}.java`, emitLogic(ir, input.logicSources ?? new Map(), header, pkg), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   if ((ir.webhooks ?? []).length > 0) add(`${src}/${webhooksClass(ir)}.java`, emitWebhooks(ir, header, pkg), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add(`${src}/testing/${ir.name}Mock.java`, emitMock(ir, header, pkg), operations);
   add(`${src}/testing/${ir.name}Examples.java`, emitExamples(ir, header, pkg), types);

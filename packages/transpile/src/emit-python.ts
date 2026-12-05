@@ -73,7 +73,9 @@ class PythonEmitter {
   run(): string {
     this.checkNames();
     const [req, next, ctx] = this.checked.fn.params.map(pythonName);
-    this.line(0, `def ${pythonName(this.checked.fn.name)}(${req}, ${next}, ${ctx}):`);
+    const logic = this.checked.logic;
+    const params = logic === undefined ? `${req}, ${next}, ${ctx}` : logic.input.map((field) => pythonName(field.name)).join(", ");
+    this.line(0, `def ${pythonName(this.checked.fn.name)}(${params}):`);
     this.block(this.checked.fn.body, 1);
     return `${this.lines.join("\n")}\n`;
   }
@@ -207,6 +209,8 @@ class PythonEmitter {
     const builtin = this.checked.builtins.get(expr);
     const object = (): string => this.expr(expr.object);
     switch (builtin) {
+      case "input":
+        return pythonName(this.checked.configFields.get(expr)?.name ?? expr.name);
       case "ctx.config": {
         const field = this.checked.configFields.get(expr);
         return `${pythonName(this.checked.fn.params[2])}.config[${JSON.stringify(this.configKey(field?.name ?? expr.name))}]`;

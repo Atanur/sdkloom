@@ -3,7 +3,7 @@
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
-import { goName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { goName, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { emitClientFile } from "./emit-client.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitErrors, emitModels } from "./emit-models.ts";
@@ -30,6 +30,8 @@ export interface GoInput {
   readonly source: string;
   /** Middleware name → TypeScript source, transpiled to Go. */
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its source; empty without logic functions. */
+  readonly logicSources?: ReadonlyMap<string, string>;
   /** Text of custom/go/middleware.go: native functions that replace transpiled ones of the same name. */
   readonly middleware?: string;
 }
@@ -119,6 +121,26 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, native: Re
   return writer.toString();
 }
 
+/** logic.go: the definition's logic functions, transpiled and exported; each also returns an error. */
+function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string, pkg: string, module: string): string {
+  const writer = go().line(header).line("// Logic functions transpiled from the TypeScript definition (spec/subset.md).").line(`package ${pkg}`).line().line("import (");
+  writer.indent((block) => ["math", "math/rand", `${module}/${RUNTIME}`].forEach((path) => block.line(str(path))));
+  writer.line(")").line();
+  writer.line("var (").indent((block) => block.line("_ = math.Abs").line("_ = rand.Float64").line(`_ = ${RUNTIME}.JsStr`)).line(")");
+  for (const logic of ir.logic ?? []) {
+    const source = sources.get(logic.name);
+    if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
+    const name = exported(logic.name);
+    writer.line();
+    writer.line(`// ${name} ${logic.doc === undefined ? "is a function of the API, transpiled from its definition." : `implements: ${logic.doc}`}`);
+    transpileLogic(logic, source, "go")
+      .trimEnd()
+      .split("\n")
+      .forEach((line, index) => writer.line(index === 0 ? line.replace(`func ${goName(logic.name)}(`, `func ${name}(`) : line));
+  }
+  return writer.toString();
+}
+
 /** The author's native middleware with its package and kit import pointed at the generated module. */
 function emitCustom(custom: string, header: string, pkg: string, module: string): string {
   const text = custom.replace(/^package\s+\w+/m, `package ${pkg}`).replaceAll(`"${RUNTIME}"`, str(`${module}/${RUNTIME}`));
@@ -173,6 +195,7 @@ export function generateGo(input: GoInput): GoOutput {
   add("errors.go", emitErrors(ir, header, input.packageName, input.module), operations);
   add("middleware.go", emitMiddleware(ir, input.middlewareSources, native, header, input.packageName, input.module), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   if (input.middleware !== undefined) add("custom_middleware.go", emitCustom(input.middleware, header, input.packageName, input.module), ["custom"]);
+  if ((ir.logic ?? []).length > 0) add("logic.go", emitLogic(ir, input.logicSources ?? new Map(), header, input.packageName, input.module), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   if ((ir.webhooks ?? []).length > 0) add("webhooks.go", emitWebhooks(ir, header, input.packageName, input.module), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("client.go", emitClientFile(ir, header, input.packageName, input.module, { name: input.module, version: input.version }), ["ir:servers", ...operations]);
   add(`${input.packageName}mock/mock.go`, emitMock(ir, header, input.packageName, input.module), [...types, ...operations]);

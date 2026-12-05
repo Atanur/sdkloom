@@ -60,12 +60,19 @@ export interface WebhookCase {
   readonly now: number;
 }
 
+export interface LogicCase {
+  readonly name: string;
+  readonly args: Readonly<Record<string, unknown>>;
+}
+
 export interface Scenario {
   readonly id: string;
   readonly name: string;
   readonly config?: Readonly<Record<string, unknown>>;
   /** A webhook case instead of a call: call and respond are then absent. */
   readonly webhook?: WebhookCase;
+  /** A logic case: call the SDK's logic function `name` with `args`; call and respond are then absent. */
+  readonly logic?: LogicCase;
   /** all: iterate every page of a paginated operation (the result is the list of items); wait: call <op>AndWait. */
   readonly call: { readonly op: string; readonly args: Readonly<Record<string, unknown>>; readonly all?: boolean; readonly wait?: boolean };
   /** The first request. */
@@ -85,6 +92,7 @@ export function answersOf(scenario: Scenario): readonly Answer[] {
 /** A scenario as the plan of a generated harness (Go, Rust, C#): the call, the answers, or the webhook to verify. */
 export function harnessCase(scenario: Scenario): Record<string, unknown> {
   if (scenario.webhook !== undefined) return { id: scenario.id, webhook: scenario.webhook };
+  if (scenario.logic !== undefined) return { id: scenario.id, logic: scenario.logic };
   return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, config: scenario.config ?? {}, answers: answersOf(scenario) };
 }
 
@@ -125,8 +133,8 @@ export function loadScenarios(root: string, dir: string): LoadedScenario[] {
       const issues = validateCase(value);
       if (issues.length > 0) return { id, name: id, issues };
       const loaded = value as Scenario;
-      // A webhook case has no call or response; empty ones keep the rest of the pipeline uniform.
-      const scenario: Scenario = loaded.webhook === undefined ? loaded : { ...loaded, call: { op: "", args: {} }, respond: { status: 200 } };
+      // A webhook or logic case has no call or response; empty ones keep the rest of the pipeline uniform.
+      const scenario: Scenario = loaded.webhook === undefined && loaded.logic === undefined ? loaded : { ...loaded, call: { op: "", args: {} }, respond: { status: 200 } };
       return { id: scenario.id, name: scenario.name, scenario, issues: [] };
     });
 }

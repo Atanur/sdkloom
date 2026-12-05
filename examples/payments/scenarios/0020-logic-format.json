@@ -1,0 +1,8 @@
+{
+  "id": "0020-logic-format",
+  "name": "formatAmount, a logic function returning a string, pads cents and joins the currency",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-LOGIC"],
+  "logic": { "name": "formatAmount", "args": { "cents": 1205, "currency": "EUR" } },
+  "expect": { "equals": "EUR 12.05" }
+}

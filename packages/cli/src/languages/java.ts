@@ -91,7 +91,7 @@ export const java: LanguageModule = {
     tool: "java",
   },
 
-  build: ({ project, ir, middlewareSources }) => {
+  build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.java;
     if (target === undefined) return [];
     const middlewarePath = join(project.root, JAVA_MIDDLEWARE_FILE);
@@ -107,6 +107,7 @@ export const java: LanguageModule = {
       const output = generateJava({
         ir,
         middlewareSources,
+        logicSources,
         kit,
         javaPackage: target.package,
         groupId,

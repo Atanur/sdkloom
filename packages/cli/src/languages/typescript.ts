@@ -67,13 +67,14 @@ export const typescript: LanguageModule = {
     tool: "node",
   },
 
-  build: ({ project, ir, middlewareSources }) => {
+  build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.typescript;
     if (target === undefined) return [];
     const kit = loadTypeScriptKit();
     const output = generateTypeScript({
       ir,
       middlewareSources,
+      logicSources,
       kit,
       packageName: target.package,
       version: project.config.version,

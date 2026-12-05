@@ -214,7 +214,7 @@ export const csharpLanguage: LanguageModule = {
     tool: "dotnet",
   },
 
-  build: ({ project, ir, middlewareSources }) => {
+  build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.csharp;
     if (target === undefined) return [];
     const kit = loadCSharpKit();
@@ -223,6 +223,7 @@ export const csharpLanguage: LanguageModule = {
     const output = generateCSharp({
       ir,
       middlewareSources,
+      logicSources,
       kit,
       packageId: target.package,
       namespace,

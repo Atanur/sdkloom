@@ -4,7 +4,7 @@ import type { Field, TypeNode } from "@sdkloom/ir";
 import type { Expr, MiddlewareFunction, Stmt } from "./ast.ts";
 import { TranspileError } from "./errors.ts";
 
-export type Base = "int" | "float" | "string" | "boolean" | "request" | "response" | "json" | "map" | "list" | "null" | "void" | "error" | "next" | "ctx";
+export type Base = "int" | "float" | "string" | "boolean" | "request" | "response" | "json" | "map" | "list" | "null" | "void" | "error" | "next" | "ctx" | "input";
 
 export interface Type {
   readonly base: Base;
@@ -19,7 +19,7 @@ export type Builtin =
   | "res.status" | "res.header" | "res.text" | "res.json"
   | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path" | "ctx.sdk.name" | "ctx.sdk.version" | "ctx.sdk.language"
   | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
-  | "json.get" | "error.message"
+  | "input" | "json.get" | "error.message"
   | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent"
   | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64";
 
@@ -32,6 +32,8 @@ export interface Checked {
   readonly configFields: ReadonlyMap<Expr, Field>;
   /** Type of every declared variable, keyed by its declaration (let/for-of/catch). */
   readonly declarations: ReadonlyMap<Stmt, Type>;
+  /** A logic function's inputs (its parameters, in order) and declared result; undefined for middleware. */
+  readonly logic?: { readonly input: readonly Field[]; readonly returns: Type };
 }
 
 const t = (base: Base, nullable = false): Type => ({ base, nullable });
@@ -45,10 +47,15 @@ export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>
 const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
 const DESCRIBE: Readonly<Record<Base, string>> = {
   int: "a number", float: "a number", string: "a string", boolean: "a boolean", request: "a request", response: "a response", json: "a JSON value",
-  map: "an object", list: "an array", null: "undefined", void: "nothing", error: "an error", next: "next", ctx: "ctx",
+  map: "an object", list: "an array", null: "undefined", void: "nothing", error: "an error", next: "next", ctx: "ctx", input: "input",
 };
 
 const isNumber = (type: Type): boolean => type.base === "int" || type.base === "float";
+
+/** The type a logic input has as a parameter. */
+export function inputType(field: Field): Type {
+  return configType(field.type, field.optional, field.nullable);
+}
 
 function configType(node: TypeNode, optional: boolean, nullable: boolean): Type {
   const absent = optional || nullable;
@@ -83,10 +90,12 @@ class Checker {
   private tryDepth = 0;
   private readonly fn: MiddlewareFunction;
   private readonly config: readonly Field[];
+  private readonly returns: Type | undefined;
 
-  constructor(fn: MiddlewareFunction, config: readonly Field[]) {
+  constructor(fn: MiddlewareFunction, config: readonly Field[], returns?: Type) {
     this.fn = fn;
     this.config = config;
+    this.returns = returns;
   }
 
   fail(line: number, message: string, rule?: string): never {
@@ -95,10 +104,13 @@ class Checker {
 
   run(): Checked {
     const [req, next, ctx] = this.fn.params;
-    this.scopes = [new Map([[req, { type: t("request"), constant: true }], [next, { type: t("next"), constant: true }], [ctx, { type: t("ctx"), constant: true }]])];
+    this.scopes = this.fn.logic
+      ? [new Map([[req, { type: t("input"), constant: true }]])]
+      : [new Map([[req, { type: t("request"), constant: true }], [next, { type: t("next"), constant: true }], [ctx, { type: t("ctx"), constant: true }]])];
     this.block(this.fn.body);
     if (!this.terminates(this.fn.body)) this.fail(1, "every path must end with return or throw", "SL-T003");
-    return { fn: this.fn, types: this.types, builtins: this.builtins, configFields: this.configFields, declarations: this.declarations };
+    const checked = { fn: this.fn, types: this.types, builtins: this.builtins, configFields: this.configFields, declarations: this.declarations };
+    return this.returns === undefined ? checked : { ...checked, logic: { input: this.config, returns: this.returns } };
   }
 
   // ---- scopes
@@ -113,6 +125,8 @@ class Checker {
 
   private define(line: number, name: string, type: Type, constant: boolean): void {
     if (this.lookup(name) !== undefined || this.declared.has(name)) this.fail(line, `${name} is already declared in this middleware; use another name`, "SL-T004");
+    // Inputs become the parameters of the generated function, which Java, Go and C# do not let a local shadow.
+    if (this.fn.logic && this.config.some((field) => field.name === name)) this.fail(line, `${name} is an input of this logic function; read it as ${this.fn.params[0]}.${name} or use another name`, "SL-L004");
     this.declared.add(name);
     this.scopes[this.scopes.length - 1]?.set(name, { type, constant });
   }
@@ -187,6 +201,15 @@ class Checker {
         const value = statement.value;
         const handedBack = value.kind === "call" && ["next", "ctx.send"].includes(this.peekBuiltin(value));
         if (handedBack && this.tryDepth > 0) this.fail(statement.line, "inside try, write `return await …` so the catch sees its errors in every language", "SL-T012");
+        if (this.returns !== undefined) {
+          const result = this.expr(value);
+          const expected = this.returns;
+          const fits = !result.nullable && (result.base === expected.base || (result.base === "int" && expected.base === "float"));
+          const describe = (type: Type): string => (type.base === "int" ? "an integer" : type.base === "float" ? "a number that may have a fraction" : DESCRIBE[type.base]);
+          const hint = expected.base === "int" && result.base === "float" ? " (Math.floor or Math.ceil makes an integer)" : "";
+          if (!fits) this.fail(statement.line, `this logic function returns ${describe(expected)}; this is ${result.nullable ? "possibly undefined" : describe(result)}${hint}`, "SL-L002");
+          return;
+        }
         const type = handedBack ? this.callType(value) : this.expr(statement.value);
         if (type.base !== "response") this.fail(statement.line, `a middleware returns a response; this is ${DESCRIBE[type.base]}`, "SL-T003");
         return;
@@ -278,6 +301,7 @@ class Checker {
       case "name": {
         const variable = this.lookup(expr.name);
         if (variable === undefined) this.fail(expr.line, `${expr.name} is not available`, "SL-T010");
+        if (variable.type.base === "input") this.fail(expr.line, `${expr.name} is not a value; read one input as ${expr.name}.<name>`, "SL-L001");
         return variable.type;
       }
       case "member":
@@ -357,6 +381,16 @@ class Checker {
 
   private member(expr: Extract<Expr, { kind: "member" }>): Type {
     const path = memberPath(expr);
+    if (this.fn.logic && path?.[0] === this.fn.params[0] && this.lookup(this.fn.params[0])?.type.base === "input") {
+      const field = path.length === 2 ? this.config.find((candidate) => candidate.name === path[1]) : undefined;
+      if (field === undefined) {
+        const known = this.config.map((candidate) => candidate.name).join(", ") || "(none)";
+        this.fail(expr.line, `${path.join(".")} is not an input; this logic function's input is: ${known}`, "SL-L001");
+      }
+      this.builtins.set(expr, "input");
+      this.configFields.set(expr, field);
+      return configType(field.type, field.optional, field.nullable);
+    }
     const [ctxName] = [this.fn.params[2]];
     if (path?.[0] === ctxName && this.lookup(ctxName)?.type.base === "ctx") {
       const rest = path.slice(1).join(".");
@@ -561,4 +595,9 @@ function describeExpr(expr: Expr): string {
 
 export function checkMiddleware(fn: MiddlewareFunction, config: readonly Field[]): Checked {
   return new Checker(fn, config).run();
+}
+
+/** Checks a logic function: its input fields are read as input.<name>, and every return gives the declared type. */
+export function checkLogic(fn: MiddlewareFunction, input: readonly Field[], returns: TypeNode): Checked {
+  return new Checker(fn, input, configType(returns, false, false)).run();
 }

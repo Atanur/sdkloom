@@ -111,6 +111,23 @@ function emitRoundTrip(writer: CodeWriter, ir: Ir, pkg: string): void {
   writer.line("}").line();
 }
 
+/** A logic case: call the SDK's logic function with its inputs, converted from JSON. */
+function emitLogicCall(writer: CodeWriter, ir: Ir, pkg: string): void {
+  const convert: Readonly<Record<string, string>> = { int: "ToInt64", number: "ToFloat64", string: "ToStr", bool: "ToBool" };
+  writer.line("func logic(call map[string]any) (any, error) {").indent((fn) => {
+    fn.line('args, _ := call["args"].(map[string]any)');
+    fn.line("_ = args");
+    fn.line('switch call["name"] {');
+    (ir.logic ?? []).forEach((logic) => {
+      const args = logic.input.map((field) => `${RUNTIME}.${convert[field.type.kind === "primitive" ? field.type.name : "string"] ?? "ToStr"}(args[${str(field.name)}])`);
+      fn.line(`case ${str(logic.name)}:`).indent((branch) => branch.line(`return ${pkg}.${exported(logic.name)}(${args.join(", ")})`));
+    });
+    fn.line("}");
+    fn.line('return nil, harnessError{fmt.Sprint("UnknownLogic: ", call["name"])}');
+  });
+  writer.line("}").line();
+}
+
 /** A webhook case: verify and read the body with the SDK's Verify<Name>WebhookAt. */
 function emitWebhook(writer: CodeWriter, ir: Ir, pkg: string): void {
   writer.line("func webhook(hook map[string]any) (any, error) {").indent((fn) => {
@@ -174,6 +191,7 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
 
   emitRoundTrip(writer, ir, pkg);
   emitWebhook(writer, ir, pkg);
+  emitLogicCall(writer, ir, pkg);
 
   writer.line("func errorName(err error) string {").indent((fn) => {
     fn.line(`var api *${RUNTIME}.APIError`);
@@ -202,6 +220,12 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
 
   writer.line("func scenario(plan map[string]any) map[string]any {").indent((fn) => {
     fn.line('if hook, ok := plan["webhook"].(map[string]any); ok {').indent((branch) => branch.line('return map[string]any{"id": plan["id"], "outcome": outcome(webhook(hook))}')).line("}");
+    // A logic function fails only by throwing: reported as Error, as in every language.
+    fn.line('if call, ok := plan["logic"].(map[string]any); ok {').indent((branch) => {
+      branch.line("value, err := logic(call)");
+      branch.line("if err != nil {").indent((inner) => inner.line('return map[string]any{"id": plan["id"], "outcome": map[string]any{"ok": false, "error": "Error", "message": err.Error()}}')).line("}");
+      branch.line('return map[string]any{"id": plan["id"], "outcome": outcome(value, nil)}');
+    }).line("}");
     // Answers in order, the last one repeats; every request is recorded.
     fn.line('answers := plan["answers"].([]any)');
     fn.line("var requests []any");

@@ -386,6 +386,37 @@ function checkWebhooks(value: unknown, context: OperationContext): void {
   });
 }
 
+const LOGIC_TYPES: ReadonlySet<string> = new Set(["int", "number", "string", "bool"]);
+
+function isLogicType(node: unknown): boolean {
+  return isRecord(node) && node["kind"] === "primitive" && typeof node["name"] === "string" && LOGIC_TYPES.has(node["name"]);
+}
+
+/** Logic functions: identifiers, required int/number/string/bool inputs and such a result. */
+function checkLogic(value: unknown, context: OperationContext): void {
+  if (value === undefined) return;
+  const track = createDuplicateTracker("logic function", context.report);
+  listAt(value, "logic", context.report).forEach((entry, index) => {
+    const path = `logic[${index}]`;
+    if (!isRecord(entry)) {
+      context.report(path, "must be an object");
+      return;
+    }
+    const name = entry["name"];
+    if (typeof name === "string" && IDENTIFIER.test(name)) track(name, `${path}.name`);
+    else context.report(`${path}.name`, "must be an identifier");
+    checkFields(entry["input"], `${path}.input`, context);
+    listAt(entry["input"], `${path}.input`, () => undefined).forEach((field, fieldIndex) => {
+      if (!isRecord(field)) return;
+      if (field["optional"] === true || field["nullable"] === true || !isLogicType(field["type"])) {
+        context.report(`${path}.input[${fieldIndex}]`, "a logic input is a required int, number, string or bool");
+      }
+    });
+    if (!isLogicType(entry["returns"])) context.report(`${path}.returns`, "a logic function returns an int, number, string or bool");
+    checkOptionalText(entry, "doc", path, context.report);
+  });
+}
+
 export function validateIr(value: unknown): string[] {
   if (!isRecord(value)) return ["$: must be an object"];
 
@@ -407,6 +438,7 @@ export function validateIr(value: unknown): string[] {
   checkTypes(value["types"], context);
   checkOperations(value["operations"], context, value["types"]);
   checkWebhooks(value["webhooks"], context);
+  checkLogic(value["logic"], context);
   checkApiVersions(value, context.report);
 
   return issues.sort();

@@ -6,6 +6,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
 import { webhookMethod, webhooksClass } from "./emit-webhooks.ts";
+import { logicClass } from "./generate.ts";
 import { csharp, decoder, encoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** The item type of a paginated operation, or undefined. */
@@ -245,6 +246,28 @@ export function emitHarness(ir: Ir, namespace: string): string {
       });
       body.line("}").line();
 
+      // A logic case: call <Name>Logic.<Name> with its inputs, read from JSON.
+      body.line("private static Json Logic(Json call)").line("{").indent((fn) => {
+        fn.line('var args = call.Get("args") ?? Json.Object();');
+        const read: Readonly<Record<string, (name: string) => string>> = {
+          int: (name) => `args.Get(${str(name)})?.AsLong() ?? 0`,
+          number: (name) => `args.Get(${str(name)})?.AsDouble() ?? 0`,
+          bool: (name) => `args.Get(${str(name)})?.AsBool() ?? false`,
+          string: (name) => `args.Get(${str(name)})?.AsString() ?? ""`,
+        };
+        const wrap: Readonly<Record<string, string>> = { int: "Json.Int", number: "Json.Float", bool: "Json.Bool", string: "Json.Str" };
+        fn.line('switch (call.Get("name")?.AsString())').line("{").indent((arms) => {
+          (ir.logic ?? []).forEach((logic) => {
+            const args = logic.input.map((field) => (read[field.type.kind === "primitive" ? field.type.name : "string"] ?? read["string"] ?? String)(field.name));
+            const result = logic.returns.kind === "primitive" ? logic.returns.name : "string";
+            arms.line(`case ${str(logic.name)}:`).indent((arm) => arm.line(`return ${wrap[result] ?? "Json.Str"}(${logicClass(ir)}.${pascal(logic.name)}(${args.join(", ")}));`));
+          });
+          arms.line("default:").indent((arm) => arm.line('throw new SdkException("UnknownLogic: " + call.Get("name")?.AsString());'));
+        });
+        fn.line("}");
+      });
+      body.line("}").line();
+
       body.line("private static Json Failure(Exception error)").line("{").indent((fn) => {
         fn.line('var name = error.Message.StartsWith("HarnessError", StringComparison.Ordinal) ? "HarnessError" : error is SdkException known ? known.Name : error.GetType().Name;');
         fn.line('return Json.Object(("ok", false), ("error", name), ("message", error.Message));');
@@ -257,6 +280,15 @@ export function emitHarness(ir: Ir, namespace: string): string {
           branch.line("Json result;");
           branch.line("try").line("{").indent((inner) => inner.line('result = Json.Object(("ok", true), ("value", Webhook(hook)));')).line("}");
           branch.line("catch (Exception error)").line("{").indent((inner) => inner.line("result = Failure(error);")).line("}");
+          branch.line('return Json.Object(("id", plan.Get("id") ?? Json.Null), ("outcome", result));');
+        });
+        fn.line("}");
+        // A logic function fails only by throwing: reported as Error, as in every language.
+        fn.line('var logic = plan.Get("logic");');
+        fn.line("if (logic != null)").line("{").indent((branch) => {
+          branch.line("Json result;");
+          branch.line("try").line("{").indent((inner) => inner.line('result = Json.Object(("ok", true), ("value", Logic(logic)));')).line("}");
+          branch.line("catch (Exception error)").line("{").indent((inner) => inner.line('result = Json.Object(("ok", false), ("error", Json.Str("Error")), ("message", Json.Str(error.Message)));')).line("}");
           branch.line('return Json.Object(("id", plan.Get("id") ?? Json.Null), ("outcome", result));');
         });
         fn.line("}");

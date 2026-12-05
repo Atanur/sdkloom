@@ -69,6 +69,26 @@ back `next(…)` or `ctx.send(…)` without `await`.
 **SL-T013** Object literals have plain keys (`name`, `"x-key"`) and are used as event fields, state values or the
 `{ ttlMs }` option. Array literals hold values of any type.
 
+## Logic functions
+
+`logic(name, { input, returns, doc? }, (input) => …)` declares a pure function the SDK exports in every language
+(`feeCents` in TypeScript, `fee_cents` in Python and Rust, `PaymentsLogic.feeCents` in Java, `FeeCents` in Go,
+`PaymentsLogic.FeeCents` in C#). Its body follows the rules above, with these differences.
+
+**SL-L001** A logic function is `(input) => …`, `input => …` or `function name(input) { … }`: one parameter, not `async`.
+Its inputs are read as `input.<name>`; `input` is not a value on its own.
+
+**SL-L002** Inputs are required `t.int()`, `t.number()`, `t.string()` or `t.bool()`, and the result is one of those.
+Every `return` gives the declared type (an integer where a number is declared is fine) and never undefined.
+
+**SL-L003** There is no `req`, `next` or `ctx`, and nothing to `await`. The functions of SL-T010 are available.
+
+**SL-L004** A local variable may not have the name of an input: inputs become the parameters of the generated
+function, and Java, Go and C# do not let a local shadow a parameter.
+
+**SL-L005** `throw new Error(message)` fails the call: an exception in TypeScript, Python, Java and C#, an `error`
+result in Go and an `Err` in Rust.
+
 ## Tests (v0)
 
 TypeScript tests in `tests/*.test.ts` are transpiled to Python (`unittest`) and Java (the kit's `@Test` runner) when

@@ -31,6 +31,8 @@ export interface Extraction {
   readonly ir: Ir;
   /** Middleware name → its function source, for generators that emit TypeScript. */
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its function source. */
+  readonly logicSources: ReadonlyMap<string, string>;
 }
 
 interface Unwrapped {
@@ -184,6 +186,13 @@ export function extract(definition: SdkDef): Extraction {
     ...(entry.doc === undefined ? {} : { doc: entry.doc }),
   }));
 
+  const logic = (definition.logic ?? []).map((entry) => ({
+    name: entry.name,
+    input: Object.entries(entry.input).map(([key, type]) => toField(key, type.def, `logic.${entry.name}.input.${key}`)),
+    returns: toNode(entry.returns.def, `logic.${entry.name}.returns`),
+    ...(entry.doc === undefined ? {} : { doc: entry.doc }),
+  }));
+
   const ir: Ir = {
     irVersion: 0,
     name: definition.name,
@@ -195,6 +204,7 @@ export function extract(definition: SdkDef): Extraction {
     types: [...types.values()].sort(byName),
     operations,
     ...(webhooks.length === 0 ? {} : { webhooks }),
+    ...(logic.length === 0 ? {} : { logic }),
     ...(definition.apiVersions === undefined ? {} : { apiVersions: { header: definition.apiVersions.header, values: [...definition.apiVersions.values] } }),
   };
 
@@ -202,5 +212,6 @@ export function extract(definition: SdkDef): Extraction {
   if (issues.length > 0) throw new ExtractError(issues);
 
   const sources = [...middlewares.values()].sort(byName).map((entry): [string, string] => [entry.name, entry.fn.toString()]);
-  return { ir, middlewareSources: new Map(sources) };
+  const logicSources = new Map((definition.logic ?? []).map((entry): [string, string] => [entry.name, entry.fn.toString()]));
+  return { ir, middlewareSources: new Map(sources), logicSources };
 }

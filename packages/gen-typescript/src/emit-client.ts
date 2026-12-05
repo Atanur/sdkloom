@@ -102,6 +102,26 @@ export function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, hea
   return writer.toString();
 }
 
+/** logic.ts: each logic function as the author wrote it, typed and exported. */
+export function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string): string {
+  const writer = createCodeWriter().line(header).line();
+  const helpers = usedNames([...sources.values()].join("\n"), ["hmacSha256Base64", "hmacSha256Hex", "randomUUID"]);
+  if (helpers.length > 0) writer.line(`import { ${helpers.join(", ")} } from "./runtime/helpers.ts";`).line();
+  for (const logic of ir.logic ?? []) {
+    const source = sources.get(logic.name);
+    if (source === undefined) throw new Error(`logic function ${logic.name} has no source`);
+    const lines = dedent(source.split("\n"));
+    const input = `{ ${logic.input.map((field) => `readonly ${propertyKey(field.name)}: ${fieldType(field)}`).join("; ")} }`;
+    docComment(writer, memberDoc(logic.doc, undefined));
+    lines.forEach((line, index) => {
+      const prefix = index === 0 ? `export const ${logic.name}: (input: ${input}) => ${tsType(logic.returns)} = ` : "";
+      writer.line(`${prefix}${line}${index === lines.length - 1 ? ";" : ""}`);
+    });
+    writer.line();
+  }
+  return writer.toString();
+}
+
 function configValue(middleware: Middleware): string {
   if (middleware.config.length === 0) return "{}";
   const parts = middleware.config.map((field) =>

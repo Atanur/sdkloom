@@ -1,0 +1,8 @@
+{
+  "id": "0019-logic-fee",
+  "name": "feeCents, a logic function, computes the same fee in every language: a float rate, Math.ceil, a bool input and Math.max",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-LOGIC"],
+  "logic": { "name": "feeCents", "args": { "amountCents": 12345, "country": "US", "express": true } },
+  "expect": { "equals": 612 }
+}

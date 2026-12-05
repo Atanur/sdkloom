@@ -4,7 +4,7 @@
 // JavaScript meaning.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 import { TranspileError } from "./errors.ts";
 
 const KEYWORDS = new Set([
@@ -86,9 +86,16 @@ class GoEmitter {
 
   run(): string {
     const fn = this.checked.fn;
-    this.line(0, `func ${goName(fn.name)}(${this.param(0)} sdkruntime.Request, ${this.param(1)} sdkruntime.Next, ${this.param(2)} sdkruntime.Context) (result sdkruntime.Response, err error) {`);
-    this.line(1, "defer sdkruntime.Recover(&err)");
-    this.line(1, `_, _, _ = ${this.param(0)}, ${this.param(1)}, ${this.param(2)}`);
+    const logic = this.checked.logic;
+    if (logic === undefined) {
+      this.line(0, `func ${goName(fn.name)}(${this.param(0)} sdkruntime.Request, ${this.param(1)} sdkruntime.Next, ${this.param(2)} sdkruntime.Context) (result sdkruntime.Response, err error) {`);
+      this.line(1, "defer sdkruntime.Recover(&err)");
+      this.line(1, `_, _, _ = ${this.param(0)}, ${this.param(1)}, ${this.param(2)}`);
+    } else {
+      const params = logic.input.map((field) => `${goName(field.name)} ${goType(inputType(field))}`).join(", ");
+      this.line(0, `func ${goName(fn.name)}(${params}) (result ${goType(logic.returns)}, err error) {`);
+      this.line(1, "defer sdkruntime.Recover(&err)");
+    }
     this.block(fn.body, 1);
     const last = fn.body.at(-1);
     if (last?.kind !== "return" && last?.kind !== "throw") this.line(1, 'panic("sdkloom: the middleware ended without a return")');
@@ -165,7 +172,7 @@ class GoEmitter {
         if (this.loopsOutsideTry === 0) throw new TranspileError(this.checked.fn.name, statement.line, "Go cannot break out of a loop from inside try; move the loop into the try", "SL-T002");
         return this.line(depth, "break");
       case "return":
-        return this.line(depth, this.returnValue(this.coerce(statement.value, { base: "response", nullable: false })));
+        return this.line(depth, this.returnValue(this.coerce(statement.value, this.checked.logic?.returns ?? { base: "response", nullable: false })));
       case "throw":
         return this.line(depth, `panic(sdkruntime.Throw(${this.text(statement.message)}))`);
       case "try":
@@ -204,25 +211,34 @@ class GoEmitter {
     this.line(depth, "}");
   }
 
+  /** The zero value of the function's result, for paths of a try closure that do not return. */
+  private zeroResult(): string {
+    const base = this.checked.logic?.returns.base;
+    if (base === undefined) return ZERO_RESPONSE;
+    return base === "string" ? '""' : base === "boolean" ? "false" : "0";
+  }
+
   /** try { … } catch (e) { … } as a closure whose recover runs the handler; returns inside either leave the function. */
   private tryStatement(statement: Extract<Stmt, { kind: "try" }>, depth: number): void {
     const saved = this.loopsOutsideTry;
     this.loopsOutsideTry = 0;
     const outer = this.tries;
     this.tries = outer + 1;
-    this.line(depth, `if done, value := func() (done bool, value sdkruntime.Response) {`);
+    const result = this.checked.logic === undefined ? "sdkruntime.Response" : goType(this.checked.logic.returns);
+    const zero = this.zeroResult();
+    this.line(depth, `if done, value := func() (done bool, value ${result}) {`);
     this.line(depth + 1, "defer func() {");
     this.line(depth + 2, "if recovered := recover(); recovered != nil {");
     this.line(depth + 3, `${goName(statement.param)} := sdkruntime.Caught(recovered)`);
     this.line(depth + 3, `_ = ${goName(statement.param)}`);
-    this.line(depth + 3, "done, value = func() (bool, sdkruntime.Response) {");
+    this.line(depth + 3, `done, value = func() (bool, ${result}) {`);
     this.block(statement.handler, depth + 4);
-    this.line(depth + 4, `return false, ${ZERO_RESPONSE}`);
+    this.line(depth + 4, `return false, ${zero}`);
     this.line(depth + 3, "}()");
     this.line(depth + 2, "}");
     this.line(depth + 1, "}()");
     this.block(statement.body, depth + 1);
-    this.line(depth + 1, `return false, ${ZERO_RESPONSE}`);
+    this.line(depth + 1, `return false, ${zero}`);
     this.tries = outer;
     this.loopsOutsideTry = saved;
     this.line(depth, "}(); done {");
@@ -374,6 +390,8 @@ class GoEmitter {
     const builtin = this.checked.builtins.get(expr);
     const ctx = this.param(2);
     switch (builtin) {
+      case "input":
+        return goName(this.checked.configFields.get(expr)?.name ?? expr.name);
       case "ctx.config": {
         const field = this.checked.configFields.get(expr);
         const read = `${ctx}.Config[${JSON.stringify(field?.name ?? expr.name)}]`;

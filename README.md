@@ -120,6 +120,14 @@ for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may 
 in Go) that takes the raw body, the headers and the secret, compares in constant time and returns the decoded payload or
 fails with `WebhookSignatureError`. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
 
+Business rules the SDK should offer on their own (a fee, a label, a check) are `logic()` functions:
+`logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int() }, (input) => …)` in the
+definition's `logic: [...]` list. They follow the same subset as middleware ([spec/subset.md](spec/subset.md#logic-functions)),
+take int, number, string and bool inputs, and every SDK exports them: `feeCents({ amountCents, country })` in TypeScript,
+`fee_cents(amount_cents, country)` in Python and Rust, `PaymentsLogic.feeCents(…)` in Java, `FeeCents(…)` (with an
+`error`) in Go and `PaymentsLogic.FeeCents(…)` in C#. A scenario with `"logic": { "name", "args" }` checks that all six
+compute the same result.
+
 Middleware is written once, in TypeScript, and transpiled to Python, Java, Go, Rust and C#; a differential test runs
 each sample in all six languages and requires identical results. It must stay inside a small subset
 ([spec/subset.md](spec/subset.md)); anything outside it stops the build with a rule number and the line. To keep a

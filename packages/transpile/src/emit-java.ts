@@ -1,7 +1,7 @@
 // Checked subset AST → a static Java method. Integers are long, other numbers double; JSON values are Object.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 
 const KEYWORDS = new Set([
   "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum",
@@ -63,7 +63,13 @@ class JavaEmitter {
   }
 
   run(): string {
-    this.line(0, `static HttpResponse ${javaName(this.checked.fn.name)}(HttpRequest ${this.param(0)}, Next ${this.param(1)}, Context ${this.param(2)}) {`);
+    const logic = this.checked.logic;
+    if (logic === undefined) {
+      this.line(0, `static HttpResponse ${javaName(this.checked.fn.name)}(HttpRequest ${this.param(0)}, Next ${this.param(1)}, Context ${this.param(2)}) {`);
+    } else {
+      const params = logic.input.map((field) => `${javaType(inputType(field))} ${javaName(field.name)}`).join(", ");
+      this.line(0, `static ${javaType(logic.returns)} ${javaName(this.checked.fn.name)}(${params}) {`);
+    }
     this.block(this.checked.fn.body, 1);
     this.line(0, "}");
     return `${this.lines.join("\n")}\n`;
@@ -125,7 +131,7 @@ class JavaEmitter {
       case "break":
         return this.line(depth, "break;");
       case "return":
-        return this.line(depth, `return ${this.expr(statement.value)};`);
+        return this.line(depth, `return ${this.checked.logic === undefined ? this.expr(statement.value) : this.coerce(statement.value, this.checked.logic.returns)};`);
       case "throw":
         return this.line(depth, `throw new IllegalStateException(${this.expr(statement.message)});`);
       case "try":
@@ -234,6 +240,8 @@ class JavaEmitter {
     const builtin = this.checked.builtins.get(expr);
     const ctx = this.param(2);
     switch (builtin) {
+      case "input":
+        return javaName(this.checked.configFields.get(expr)?.name ?? expr.name);
       case "ctx.config": {
         const field = this.checked.configFields.get(expr);
         const cast = CAST[this.type(expr).base];

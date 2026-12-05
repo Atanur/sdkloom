@@ -2,7 +2,7 @@
 
 import { createFileTree, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
-import { emitClient, emitErrors, emitMiddleware } from "./emit-client.ts";
+import { emitClient, emitErrors, emitLogic, emitMiddleware } from "./emit-client.ts";
 import { emitModels } from "./emit-models.ts";
 import { emitWebhooks } from "./emit-webhooks.ts";
 import { emitIndex, emitPackageJson, emitReadme } from "./emit-package.ts";
@@ -12,6 +12,8 @@ import { toLockBlock, vendorKitFile, type Kit } from "./runtime.ts";
 export interface GenerateInput {
   readonly ir: Ir;
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its source; empty without logic functions. */
+  readonly logicSources?: ReadonlyMap<string, string>;
   readonly kit: Kit;
   readonly packageName: string;
   readonly version: string;
@@ -58,7 +60,9 @@ export function generateTypeScript(input: GenerateInput): GenerateOutput {
   add("src/client.ts", emitClient(ir, header, { name: input.packageName, version: input.version }), ["ir:servers", ...operations]);
   add("src/testing.ts", emitTesting(ir, header), [...types, ...operations]);
   if ((ir.webhooks ?? []).length > 0) add("src/webhooks.ts", emitWebhooks(ir, header), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
-  add("src/index.ts", emitIndex(header, (ir.webhooks ?? []).length > 0), ["ir"]);
+  const logic = ir.logic ?? [];
+  if (logic.length > 0) add("src/logic.ts", emitLogic(ir, input.logicSources ?? new Map(), header), logic.map((entry) => `ir:logic.${entry.name}`));
+  add("src/index.ts", emitIndex(header, (ir.webhooks ?? []).length > 0, logic.length > 0), ["ir"]);
   add("package.json", emitPackageJson(ir, info), ["config"]);
   add("README.md", emitReadme(ir, info), ["config", "ir"]);
 

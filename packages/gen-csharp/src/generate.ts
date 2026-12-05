@@ -3,12 +3,12 @@
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
-import { csharpName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { csharpName, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { emitWebhooks, webhooksClass } from "./emit-webhooks.ts";
 import { emitClientFile, emitErrors } from "./emit-client.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitModels } from "./emit-models.ts";
-import { csharp } from "./names.ts";
+import { csharp, doc, pascal } from "./names.ts";
 
 export interface CSharpKit {
   readonly name: string;
@@ -29,6 +29,8 @@ export interface CSharpInput {
   readonly sdkloomVersion: string;
   readonly source: string;
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its source; empty without logic functions. */
+  readonly logicSources?: ReadonlyMap<string, string>;
   /** Text of custom/csharp/Middleware.cs: native methods that replace transpiled ones of the same name. */
   readonly middleware?: string;
   /** SPDX license id for the package. */
@@ -108,6 +110,36 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
       `${error.message}\nTo keep this middleware as written, write public static async Task<HttpResponse> ${csharpName(name)}(HttpRequest req, Next next, Context ctx) in ${CUSTOM_FILE}; it replaces the transpiled one.`,
     );
   }
+}
+
+/** The class of the SDK's logic functions, e.g. PaymentsLogic. */
+export function logicClass(ir: Ir): string {
+  return `${ir.name}Logic`;
+}
+
+/** <Name>Logic.cs: the definition's logic functions as public static methods, transpiled. */
+function emitLogic(input: CSharpInput, header: string): string {
+  const { ir } = input;
+  const writer = csharp().line(header).line("// Logic functions transpiled from the TypeScript definition (spec/subset.md).");
+  writer.line("#pragma warning disable CS0162, CS0168, CS0219 // transpiled code keeps the shape of its TypeScript source").line();
+  ["System", `${input.namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));
+  writer.line().line(`namespace ${input.namespace}`).line("{").indent((ns) => {
+    doc(ns, [`Functions of the ${ir.name} API, transpiled from its definition.`]);
+    ns.line(`public static class ${logicClass(ir)}`).line("{").indent((body) => {
+      (ir.logic ?? []).forEach((logic, index) => {
+        const source = input.logicSources?.get(logic.name);
+        if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
+        if (index > 0) body.line();
+        if (logic.doc !== undefined) doc(body, [logic.doc]);
+        transpileLogic(logic, source, "csharp")
+          .trimEnd()
+          .split("\n")
+          .forEach((line, lineIndex) => body.line(lineIndex === 0 ? line.replace(` ${csharpName(logic.name)}(`, ` ${pascal(logic.name)}(`) : line));
+      });
+    });
+    ns.line("}");
+  });
+  return writer.line("}").toString();
 }
 
 function emitMiddleware(input: CSharpInput, header: string): string {
@@ -199,6 +231,7 @@ export function generateCSharp(input: CSharpInput): CSharpOutput {
   add("Errors.cs", emitErrors(ir, header, input.namespace), operations);
   add("Middleware.cs", emitMiddleware(input, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   add("Client.cs", emitClientFile(ir, header, input.namespace, { name: input.packageId, version: input.version }), ["ir:servers", ...operations]);
+  if ((ir.logic ?? []).length > 0) add(`${logicClass(ir)}.cs`, emitLogic(input, header), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   if ((ir.webhooks ?? []).length > 0) add(`${webhooksClass(ir)}.cs`, emitWebhooks(ir, header, input.namespace), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("Testing.cs", emitMock(ir, header, input.namespace), [...types, ...operations]);
   add(`${input.packageId}.csproj`, emitProject(input), ["config"]);

@@ -79,9 +79,45 @@ public final class ScenarioHarness {
         return observation;
     }
 
+    /** A logic case: call <Name>Logic.<name>; any failure is reported as Error, as in every language. */
+    private static Object logic(Map<String, Object> scenario) {
+        Map<String, Object> logic = asMap(scenario.get("logic"));
+        Map<String, Object> outcome = new LinkedHashMap<>();
+        try {
+            Method method = null;
+            for (Method candidate : Class.forName((String) logic.get("class")).getMethods()) {
+                if (candidate.getName().equals(logic.get("method"))) method = candidate;
+            }
+            if (method == null) throw new NoSuchMethodException(String.valueOf(logic.get("method")));
+            List<?> given = (List<?>) logic.get("args");
+            Class<?>[] types = method.getParameterTypes();
+            Object[] args = new Object[types.length];
+            for (int index = 0; index < types.length; index++) {
+                Object value = given.get(index);
+                if (types[index] == long.class) value = ((BigDecimal) value).longValueExact();
+                else if (types[index] == double.class) value = ((BigDecimal) value).doubleValue();
+                args[index] = value;
+            }
+            outcome.put("ok", true);
+            outcome.put("value", method.invoke(null, args));
+        } catch (Exception error) {
+            Throwable cause = error instanceof InvocationTargetException ? error.getCause() : error;
+            outcome.put("ok", false);
+            outcome.put("error", "Error");
+            outcome.put("message", String.valueOf(cause.getMessage()));
+        }
+        Map<String, Object> observation = new LinkedHashMap<>();
+        observation.put("id", scenario.get("id"));
+        observation.put("outcome", outcome);
+        return observation;
+    }
+
     private static Object observe(Class<?> json, Map<String, Object> plan, Map<String, Object> scenario) throws Exception {
         if (scenario.containsKey("webhook")) {
             return webhook(scenario);
+        }
+        if (scenario.containsKey("logic")) {
+            return logic(scenario);
         }
         // Answers in order, the last one repeats; every request is recorded.
         List<Object> requests = java.util.Collections.synchronizedList(new ArrayList<>());

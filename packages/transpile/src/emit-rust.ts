@@ -4,7 +4,7 @@
 // ownership never differs from the TypeScript source.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 import { TranspileError } from "./errors.ts";
 
 const KEYWORDS = new Set([
@@ -101,10 +101,20 @@ class RustEmitter {
   run(): string {
     const fn = this.checked.fn;
     this.line(0, "#[allow(unused_mut, unused_variables, unused_assignments, unreachable_code, unused_parens, clippy::all)]");
-    this.line(0, `pub fn ${rustName(fn.name)}(${this.param(0)}: Request, ${this.param(1)}: Next, ${this.param(2)}: &Context) -> Result<Response, Error> {`);
+    const logic = this.checked.logic;
+    if (logic === undefined) {
+      this.line(0, `pub fn ${rustName(fn.name)}(${this.param(0)}: Request, ${this.param(1)}: Next, ${this.param(2)}: &Context) -> Result<Response, Error> {`);
+    } else {
+      // Strings come in as &str, the idiomatic parameter type; each read makes the String the body works with.
+      const params = logic.input.map((field) => {
+        const type = rustType(inputType(field));
+        return `${rustName(field.name)}: ${type === "String" ? "&str" : type}`;
+      });
+      this.line(0, `pub fn ${rustName(fn.name)}(${params.join(", ")}) -> Result<${rustType(logic.returns)}, Error> {`);
+    }
     this.block(fn.body, 1);
     const last = fn.body.at(-1);
-    if (last?.kind !== "return" && last?.kind !== "throw") this.line(1, 'Err(Error::thrown("sdkloom: the middleware ended without a return"))');
+    if (last?.kind !== "return" && last?.kind !== "throw") this.line(1, 'Err(Error::thrown("sdkloom: the function ended without a return"))');
     this.line(0, "}");
     return `${this.lines.join("\n")}\n`;
   }
@@ -165,7 +175,7 @@ class RustEmitter {
         if (this.loopsOutsideTry === 0) throw new TranspileError(this.checked.fn.name, statement.line, "Rust cannot break out of a loop from inside try; move the loop into the try", "SL-T002");
         return this.line(depth, "break;");
       case "return":
-        return this.line(depth, this.returnValue(this.coerce(statement.value, { base: "response", nullable: false })));
+        return this.line(depth, this.returnValue(this.coerce(statement.value, this.checked.logic?.returns ?? { base: "response", nullable: false })));
       case "throw":
         return this.line(depth, `return Err(Error::thrown(${this.text(statement.message)}));`);
       case "try":
@@ -207,7 +217,8 @@ class RustEmitter {
     this.loopsOutsideTry = 0;
     const outer = this.tries;
     this.tries = outer + 1;
-    this.line(depth, "let attempt: Result<Option<Response>, Error> = (|| -> Result<Option<Response>, Error> {");
+    const result = this.checked.logic === undefined ? "Response" : rustType(this.checked.logic.returns);
+    this.line(depth, `let attempt: Result<Option<${result}>, Error> = (|| -> Result<Option<${result}>, Error> {`);
     this.block(statement.body, depth + 1);
     this.line(depth + 1, "Ok(None)");
     this.line(depth, "})();");
@@ -352,6 +363,10 @@ class RustEmitter {
     const builtin = this.checked.builtins.get(expr);
     const ctx = this.param(2);
     switch (builtin) {
+      case "input": {
+        const name = rustName(this.checked.configFields.get(expr)?.name ?? expr.name);
+        return this.type(expr).base === "string" ? `${name}.to_string()` : name;
+      }
       case "ctx.config": {
         const field = this.checked.configFields.get(expr);
         const read = `${ctx}.config(${literal(field?.name ?? expr.name)})`;

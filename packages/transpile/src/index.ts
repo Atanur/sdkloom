@@ -1,13 +1,13 @@
 export type { Expr, MiddlewareFunction, Stmt } from "./ast.ts";
 export { TranspileError } from "./errors.ts";
-export { parseMiddleware } from "./parser.ts";
-export { checkMiddleware, type Base, type Builtin, type Checked, type Type } from "./check.ts";
+export { parseLogic, parseMiddleware } from "./parser.ts";
+export { checkLogic, checkMiddleware, inputType, type Base, type Builtin, type Checked, type Type } from "./check.ts";
 export { csharpName, csharpString, csharpType, emitCSharp } from "./emit-csharp.ts";
 export { emitGo, goName, goType } from "./emit-go.ts";
 export { emitJava, javaName, javaType } from "./emit-java.ts";
 export { emitRust, rustName, rustString, rustType } from "./emit-rust.ts";
 export { emitPython, PYTHON_HELPERS, pythonName } from "./emit-python.ts";
-export { transpileMiddleware, type MiddlewareSource, type Target, type TranspileOptions } from "./transpile.ts";
+export { transpileLogic, transpileMiddleware, type MiddlewareSource, type Target, type TranspileOptions } from "./transpile.ts";
 export type { TestCase, TestFile } from "./tests/ast.ts";
 export { parseTestFile } from "./tests/parse.ts";
 export { translateTests, type TestTarget, type TranslatedTests } from "./tests/translate.ts";

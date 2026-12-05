@@ -104,6 +104,31 @@ class Parser {
     return { name: this.middleware, params: [params[0] ?? "", params[1] ?? "", params[2] ?? ""], body };
   }
 
+  /** A logic function: `(input) => …`, `input => …` or `function name(input) { … }`, not async. */
+  parseLogic(): MiddlewareFunction {
+    const line = this.current.line;
+    const wrong = "a logic function takes exactly one parameter (input) and is not async";
+    if (this.is("async")) this.fail(wrong, "SL-L001", line);
+    let params: string[];
+    if (this.eat("function")) {
+      if (this.current.kind === "name") this.index += 1;
+      params = this.params();
+    } else if (this.is("(")) {
+      params = this.params();
+      this.expect("=>");
+    } else if (this.current.kind === "name") {
+      params = [this.name()];
+      this.expect("=>");
+    } else {
+      this.fail(wrong, "SL-L001", line);
+    }
+    if (params.length !== 1) this.fail(wrong, "SL-L001", line);
+    const body = this.is("{") ? this.block() : [{ kind: "return" as const, line: this.current.line, value: this.expression() }];
+    this.semicolon();
+    if (!this.atEnd()) this.fail(`unexpected ${this.current.text} after the logic function`);
+    return { name: this.middleware, params: [params[0] ?? "", "", ""], body, logic: true };
+  }
+
   private params(): string[] {
     this.expect("(");
     const params: string[] = [];
@@ -511,4 +536,8 @@ class Parser {
 /** Parses one middleware function from its source text (as produced by Function.prototype.toString after type stripping). */
 export function parseMiddleware(name: string, source: string): MiddlewareFunction {
   return new Parser(name, tokenize(name, source)).parseFunction();
+}
+
+export function parseLogic(name: string, source: string): MiddlewareFunction {
+  return new Parser(name, tokenize(name, source)).parseLogic();
 }

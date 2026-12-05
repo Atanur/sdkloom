@@ -42,6 +42,7 @@ export interface BuildContext {
   readonly project: Project;
   readonly ir: Ir;
   readonly middlewareSources: ReadonlyMap<string, string>;
+  readonly logicSources: ReadonlyMap<string, string>;
 }
 
 /** One matrix column: a target on one installed runtime version. */

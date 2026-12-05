@@ -1,0 +1,8 @@
+{
+  "id": "0021-logic-throws",
+  "name": "a logic function that throws fails the call in every language",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-LOGIC"],
+  "logic": { "name": "feeCents", "args": { "amountCents": -1, "country": "DE", "express": false } },
+  "expect": { "error": "Error" }
+}

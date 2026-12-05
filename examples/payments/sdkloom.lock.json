@@ -182,6 +182,14 @@
         },
         {
           "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "PaymentsLogic.cs",
+          "sha256": "95b828f73b8fb1c737d02f5973e0fe78ae34c7638c76c8fcff4efd82dc2267c4"
+        },
+        {
+          "from": [
             "ir:webhooks.paymentEvents"
           ],
           "path": "PaymentsWebhooks.cs",
@@ -334,7 +342,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -344,7 +352,7 @@
         }
       ],
       "output": {
-        "sha256": "6f237319ae43fec857daab0c79c3d37e9f39efeb7fda20c7bbc722bb5557f3b3"
+        "sha256": "5da57ca0c1a64f50986b26552cca05c9ae9afce3f7fed9832697a5280a7f9c5f"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.1.0"
@@ -516,6 +524,14 @@
         },
         {
           "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "logic.go",
+          "sha256": "5c956830d6dee6bc07d08ba0b7960f8b6d3cb04614e23b5c24eddddbee58eec7"
+        },
+        {
+          "from": [
             "middleware:bearer",
             "middleware:retry",
             "middleware:timing"
@@ -683,7 +699,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -693,7 +709,7 @@
         }
       ],
       "output": {
-        "sha256": "a97d05b97729b9a69b8c559d77da88d7b9c9155bc26c1281eb3395490edd7374"
+        "sha256": "d6153567101604b91dde211b864972086411791b680a5eacccf07e78760d1b04"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.1.0"
@@ -1491,6 +1507,14 @@
         },
         {
           "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentsLogic.java",
+          "sha256": "2d1f543e58757985523493a741e736efb1871cd7826670cc5987d9bf39ed30fa"
+        },
+        {
+          "from": [
             "ir:webhooks.paymentEvents"
           ],
           "path": "src/main/java/com/example/payments/PaymentsWebhooks.java",
@@ -1988,7 +2012,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -1998,7 +2022,7 @@
         }
       ],
       "output": {
-        "sha256": "58d8275d786b6b025b81189bbac7b0beba1ad2acc346860118abdc52c81d5e1b"
+        "sha256": "bb7fbfe1509f3d9fdc5f17fecdd6bde6db298881db94ba220145af64319e638c"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -2796,6 +2820,14 @@
         },
         {
           "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentsLogic.java",
+          "sha256": "2d1f543e58757985523493a741e736efb1871cd7826670cc5987d9bf39ed30fa"
+        },
+        {
+          "from": [
             "ir:webhooks.paymentEvents"
           ],
           "path": "src/main/java/com/example/payments/PaymentsWebhooks.java",
@@ -3293,7 +3325,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -3303,7 +3335,7 @@
         }
       ],
       "output": {
-        "sha256": "a50234c665afb716ed1b128a3cab90a588ee6f561fc31e467cb5a7e095e9725d"
+        "sha256": "9b3cf386498cd4c5e15adfd39d4e56dc89662339e40a8b07d3365b5c8cdc5155"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.1.0"
@@ -3440,7 +3472,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "de12aeb2173746282a80da4c8c38ae28cbb21824afa9ce3ca672f3dfce1f28ee"
+          "sha256": "dcb77cbb95a41f2acb7e862bd08f87337957d12e1cf5da7828aa386a23e52726"
         },
         {
           "from": [],
@@ -3603,6 +3635,14 @@
         },
         {
           "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "payments/logic.py",
+          "sha256": "9fcdbbcf35ca6e6ba4e9700bf54dc6ca21f9245590ddc93fa6ad92777b8584f4"
+        },
+        {
+          "from": [
             "middleware:bearer",
             "middleware:retry",
             "middleware:timing"
@@ -3685,7 +3725,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -3695,7 +3735,7 @@
         }
       ],
       "output": {
-        "sha256": "764e41fada6ba953aaa1cc9e961ef98016ffea09694efdfc4886fef5e07bdcca"
+        "sha256": "0d28c5746cb483e54b3e9e474d75cb56d94405d38683f0d11b3cc8dd7906794c"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -3832,7 +3872,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "de12aeb2173746282a80da4c8c38ae28cbb21824afa9ce3ca672f3dfce1f28ee"
+          "sha256": "dcb77cbb95a41f2acb7e862bd08f87337957d12e1cf5da7828aa386a23e52726"
         },
         {
           "from": [],
@@ -3995,6 +4035,14 @@
         },
         {
           "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "payments/logic.py",
+          "sha256": "ac8ed761c03c3f3c2e2f9dd7c895d3be8135cf2afe2c302243eb8efb1b82610f"
+        },
+        {
+          "from": [
             "middleware:bearer",
             "middleware:retry",
             "middleware:timing"
@@ -4077,7 +4125,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -4087,7 +4135,7 @@
         }
       ],
       "output": {
-        "sha256": "39a2273fccb10c0fa9657ae9c6c69868df7f563ceb7270429c7a723eb7bfcf65"
+        "sha256": "d51479a176995921a41a7e5127c0007f5384e1f9ec9029ed1259e14237630dec"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"
@@ -4247,7 +4295,15 @@
             "ir"
           ],
           "path": "src/lib.rs",
-          "sha256": "1ea1c94ebb77cf7642203d3ea923223618dfa1cd66530e3b5208cdfd3f496fda"
+          "sha256": "89048c5657835b19bf64d786901c77216bb94c1e8c89c5340b6114d633966d12"
+        },
+        {
+          "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "src/logic.rs",
+          "sha256": "ba6762847705d2b3b0931bc531bae2ee294609187b51a55dc9ee2c4549853739"
         },
         {
           "from": [
@@ -4436,7 +4492,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -4446,7 +4502,7 @@
         }
       ],
       "output": {
-        "sha256": "1091af6135f7d07ebfbc79ca6f56248a8b1b5f2412e24a9243dc6f5ca33b4932"
+        "sha256": "06f2cb910b6ea4acd30976638d5b2fa77d1720048788d2f7e42c130804da1b98"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"
@@ -4631,7 +4687,15 @@
             "ir"
           ],
           "path": "src/index.ts",
-          "sha256": "05dc7bfa1c5c55152f1cd1cbe44893c0eab187b8d560433773552fcac9690d19"
+          "sha256": "afd1921a181a6db0af11daff73ca34d4112702be2a3ddba06186c8f624669b7e"
+        },
+        {
+          "from": [
+            "ir:logic.feeCents",
+            "ir:logic.formatAmount"
+          ],
+          "path": "src/logic.ts",
+          "sha256": "b6c8c180762f3f9ed0af62fa7bef7f5c50b45da9ded9a01d6bad84a81c5889bb"
         },
         {
           "from": [
@@ -4810,7 +4874,7 @@
         }
       ],
       "ir": {
-        "sha256": "43a5946d1bc096d2be53c4acb8d990b8d1d704db84cd5529451e04a5e1ad0ed3"
+        "sha256": "78d245ed36b871d87fb57bb953ce2af76a8b0a91202ddf311f441f49010341c4"
       },
       "kits": [
         {
@@ -4820,7 +4884,7 @@
         }
       ],
       "output": {
-        "sha256": "282e08beba3c96563db1e7d1cbd114de04814f5aec8f7c1647e1af92385feda1"
+        "sha256": "ae936b4761082c2f6209343d5fcf6eed1d4786415bb28ac0cc3314c273b4adeb"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

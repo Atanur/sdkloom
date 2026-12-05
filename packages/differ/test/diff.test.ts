@@ -248,3 +248,23 @@ test("API versions: a new version is minor, a removed one major, and an operatio
   assert.deepEqual(rules(versioned(["1", "2"]), versioned(["1", "2"], "2")), [["SINCE-CHANGED", "major"]]);
   assert.deepEqual(rules(versioned(["1", "2"], "2"), versioned(["1", "2"])), [["SINCE-CHANGED", "minor"]]);
 });
+
+test("logic functions: adding one is minor, removing it or changing its inputs or result major", async () => {
+  const { logic } = await import("@sdkloom/core");
+  const fee = (returns = t.int(), country = true): SdkOptions => ({
+    ...BASE,
+    logic: [logic("feeCents", { input: country ? { amountCents: t.int(), country: t.string() } : { amountCents: t.int() }, returns }, (input) => input.amountCents)],
+  });
+  const plain = ir(BASE);
+  const declared = ir(fee());
+  const rule = (before: Ir, after: Ir): [string, string, string] => {
+    const found = diffApi(before, after).filter((change) => change.rule.startsWith("LOGIC"));
+    assert.equal(found.length, 1, JSON.stringify(found));
+    return [found[0]?.rule ?? "", found[0]?.bump.go ?? "", found[0]?.message ?? ""];
+  };
+
+  assert.deepEqual(rule(plain, declared).slice(0, 2), ["LOGIC-ADDED", "minor"]);
+  assert.deepEqual(rule(declared, plain).slice(0, 2), ["LOGIC-REMOVED", "major"]);
+  assert.deepEqual(rule(declared, ir(fee(t.number()))), ["LOGIC-SIGNATURE-CHANGED", "major", "logic function feeCents is now (amountCents: int, country: string) → number instead of (amountCents: int, country: string) → int"]);
+  assert.equal(rule(declared, ir(fee(t.int(), false)))[0], "LOGIC-SIGNATURE-CHANGED");
+});

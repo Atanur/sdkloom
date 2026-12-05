@@ -72,6 +72,9 @@ export function observePython(python: readonly string[], root: string, outDir: s
     const hook = scenario.webhook;
     // A webhook case calls the SDK's verify_<name>_webhook instead of an operation.
     if (hook !== undefined) return [{ id: scenario.id, webhook: { ...hook, verify: `verify_${snake(hook.name)}_webhook` } }];
+    // A logic case calls the SDK's logic function with its inputs as keyword arguments.
+    const logic = scenario.logic;
+    if (logic !== undefined) return [{ id: scenario.id, logic: { name: snake(logic.name), args: Object.fromEntries(Object.entries(logic.args).map(([name, value]) => [snake(name), value])) } }];
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
     if (operation === undefined) {
       observations.set(scenario.id, { outcome: { ok: false, error: "UnknownOperation", message: scenario.call.op } });

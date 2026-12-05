@@ -62,7 +62,7 @@ export const python: LanguageModule = {
     tool: "python",
   },
 
-  build: ({ project, ir, middlewareSources }) => {
+  build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.python;
     if (target === undefined) return [];
     const middlewarePath = join(project.root, PYTHON_MIDDLEWARE_FILE);
@@ -76,6 +76,7 @@ export const python: LanguageModule = {
       const output = generatePython({
         ir,
         middlewareSources,
+        logicSources,
         kit,
         packageName,
         module,

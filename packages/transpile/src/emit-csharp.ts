@@ -3,7 +3,7 @@
 // capturing the caller's SynchronizationContext, so a caller that blocks on the task cannot deadlock.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 
 const KEYWORDS = new Set([
   "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue", "decimal", "default",
@@ -95,11 +95,17 @@ class CSharpEmitter {
 
   run(): string {
     const fn = this.checked.fn;
-    this.line(0, `public static async Task<HttpResponse> ${csharpName(fn.name)}(HttpRequest ${this.param(0)}, Next ${this.param(1)}, Context ${this.param(2)})`);
+    const logic = this.checked.logic;
+    if (logic === undefined) {
+      this.line(0, `public static async Task<HttpResponse> ${csharpName(fn.name)}(HttpRequest ${this.param(0)}, Next ${this.param(1)}, Context ${this.param(2)})`);
+    } else {
+      const params = logic.input.map((field) => `${csharpType(inputType(field))} ${csharpName(field.name)}`).join(", ");
+      this.line(0, `public static ${csharpType(logic.returns)} ${csharpName(fn.name)}(${params})`);
+    }
     this.line(0, "{");
     this.block(fn.body, 1);
     const last = fn.body.at(-1);
-    if (last?.kind !== "return" && last?.kind !== "throw") this.line(1, 'throw new SdkException("sdkloom: the middleware ended without a return");');
+    if (last?.kind !== "return" && last?.kind !== "throw") this.line(1, 'throw new SdkException("sdkloom: the function ended without a return");');
     this.line(0, "}");
     return `${this.lines.join("\n")}\n`;
   }
@@ -160,7 +166,7 @@ class CSharpEmitter {
       case "break":
         return this.line(depth, "break;");
       case "return":
-        return this.line(depth, `return ${this.coerce(statement.value, { base: "response", nullable: false })};`);
+        return this.line(depth, `return ${this.coerce(statement.value, this.checked.logic?.returns ?? { base: "response", nullable: false })};`);
       case "throw":
         return this.line(depth, `throw new SdkException(${this.text(statement.message)});`);
       case "try":
@@ -331,6 +337,8 @@ class CSharpEmitter {
     const builtin = this.checked.builtins.get(expr);
     const ctx = this.param(2);
     switch (builtin) {
+      case "input":
+        return csharpName(this.checked.configFields.get(expr)?.name ?? expr.name);
       case "ctx.config": {
         const field = this.checked.configFields.get(expr);
         const read = `${ctx}.Config(${csharpString(field?.name ?? expr.name)})`;

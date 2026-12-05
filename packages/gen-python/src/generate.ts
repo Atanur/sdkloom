@@ -4,7 +4,7 @@ import { emitWebhooks, webhookFunction } from "./emit-webhooks.ts";
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
-import { PYTHON_HELPERS, pythonName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { PYTHON_HELPERS, pythonName, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { clientName, emitClient } from "./emit-client.ts";
 import { emitErrors, emitModels, errorClass, python } from "./emit-models.ts";
 import { emitTesting } from "./emit-testing.ts";
@@ -38,6 +38,8 @@ export interface PythonInput {
   readonly source: string;
   /** Middleware name → TypeScript source (Function.prototype.toString), transpiled to Python. */
   readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Logic function name → its source; empty without logic functions. */
+  readonly logicSources?: ReadonlyMap<string, string>;
   /** Text of custom/python/middleware.py: native functions that replace transpiled ones of the same name. */
   readonly middleware?: string;
 }
@@ -117,11 +119,31 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
   return `${writer.line().line().line(`# Copied from ${CUSTOM_FILE}.`).toString()}${custom}`;
 }
 
+/** logic.py: the definition's logic functions, transpiled; parameters are the inputs in snake_case. */
+function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string, style: PythonStyle): string {
+  const writer = preamble(python().line(header), style, false)
+    .line("# Logic functions transpiled from the TypeScript definition (spec/subset.md).")
+    .line("import math  # noqa: F401")
+    .line("import random  # noqa: F401")
+    .line()
+    .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`);
+  for (const logic of ir.logic ?? []) {
+    const source = sources.get(logic.name);
+    if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
+    const [signature, ...body] = transpileLogic(logic, source, "python").trimEnd().split("\n");
+    writer.line().line().line(signature ?? "");
+    if (logic.doc !== undefined) writer.line(`    """${logic.doc.replace(/\\/g, "\\\\").replace(/"""/g, '\\"""')}"""`);
+    body.forEach((line) => writer.line(line));
+  }
+  return writer.toString();
+}
+
 function emitInit(ir: Ir, header: string): string {
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
   const models = ir.types.flatMap((named) => (named.type.kind === "union" ? [`Unknown${named.name}`, named.name] : [named.name]));
   const hooks = (ir.webhooks ?? []).map(webhookFunction);
-  const names = [clientName(ir), "SERVERS", ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
+  const logic = (ir.logic ?? []).map((entry) => pythonName(entry.name));
+  const names = [clientName(ir), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
   const writer = python().line(header);
   writer.line(`from .client import ${clientName(ir)}, SERVERS`);
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
@@ -133,6 +155,7 @@ function emitInit(ir: Ir, header: string): string {
   writer.line("from ._runtime.sse import ServerSentEvent");
   writer.line("from ._runtime.wait import WaitTimeoutError");
   writer.line("from ._runtime.multipart import MultipartForm");
+  if (logic.length > 0) writer.line(`from .logic import ${logic.join(", ")}`);
   if (hooks.length > 0) writer.line(`from .webhooks import ${[...hooks, "WebhookSignatureError"].join(", ")}`);
   writer.line();
   writer.line(`__all__ = [${names.map(str).join(", ")}]`);
@@ -194,6 +217,7 @@ export function generatePython(input: PythonInput): PythonOutput {
   add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header, style), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }, style), ["ir:servers", ...operations]);
   add(`${input.module}/testing.py`, emitTesting(ir, header, style), [...types, ...operations]);
+  if ((ir.logic ?? []).length > 0) add(`${input.module}/logic.py`, emitLogic(ir, input.logicSources ?? new Map(), header, style), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   if ((ir.webhooks ?? []).length > 0) add(`${input.module}/webhooks.py`, emitWebhooks(ir, header, style), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add(`${input.module}/__init__.py`, emitInit(ir, header), ["ir"]);
   add(`${input.module}/py.typed`, "", ["config"]);

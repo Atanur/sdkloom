@@ -82,6 +82,16 @@ function checkResponse(value: unknown, report: Report): void {
   value.forEach((entry: unknown, index) => checkOneResponse(entry, report, `respond[${index}]`));
 }
 
+/** A logic case: the SDK's logic function `name` is called with `args` (its inputs by name); no request is made. */
+function checkLogicCall(value: unknown, report: Report): void {
+  if (!isRecord(value)) {
+    report("logic", "must be an object");
+    return;
+  }
+  if (typeof value["name"] !== "string" || !IDENTIFIER.test(value["name"])) report("logic.name", "must be an identifier");
+  if (!isRecord(value["args"])) report("logic.args", "must be an object");
+}
+
 /** A webhook case: the SDK verifies and reads a request the API sent, instead of calling an operation. */
 function checkWebhook(value: unknown, report: Report): void {
   if (!isRecord(value)) {
@@ -120,6 +130,8 @@ export function validateCase(value: unknown): string[] {
     checkRequirements(value["requirements"], report);
     if ("webhook" in value) {
       checkWebhook(value["webhook"], report);
+    } else if ("logic" in value) {
+      checkLogicCall(value["logic"], report);
     } else {
       checkCall(value["call"], report);
       if ("expectRequest" in value) checkExpectedRequest(value["expectRequest"], report);
