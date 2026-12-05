@@ -35,6 +35,10 @@ test("buildUrl percent-encodes path parameters and keeps query order", () => {
   assert.equal(url, "https://api.test/v1/orders/a%20b%2Fc/items?b=2&a=x&a=y&flag=true");
 });
 
+test("buildUrl encodes exactly like the Python kit", () => {
+  assert.equal(buildUrl("https://a.test", "/p/{v}", { v: "!'()*~-_." }, [["q", "a b*~!"]]), "https://a.test/p/!'()*~-_.?q=a+b*%7E%21");
+});
+
 test("buildUrl fails on a missing path parameter", () => {
   assert.throws(() => buildUrl("https://a.test", "/x/{id}", {}, []), /missing path parameter id/);
 });
