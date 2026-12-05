@@ -1,0 +1,76 @@
+// @requirement SDKL-XPILE-001
+package sdkruntime
+
+import (
+	"errors"
+	"math"
+	"testing"
+)
+
+// A variable, so 0.1 + 0.2 is computed in float64 rather than folded as an exact constant.
+var tenth = 0.1
+
+func TestStringConvertsValuesLikeJavaScript(t *testing.T) {
+	cases := []struct {
+		value any
+		want  string
+	}{
+		{nil, "null"}, {true, "true"}, {int64(2), "2"}, {2.0, "2"}, {math.Copysign(0, -1), "0"}, {0.5, "0.5"},
+		{1e21, "1e+21"}, {1e-7, "1e-7"}, {1e-5, "0.00001"}, {-2.5e-6, "-0.0000025"}, {123456789012.5, "123456789012.5"},
+		{tenth + 0.2, "0.30000000000000004"}, {1e23, "1e+23"}, {8.700326121778885e16, "87003261217788850"}, {math.Pow(2, -44), "5.684341886080802e-14"},
+		{math.NaN(), "NaN"}, {math.Inf(1), "Infinity"}, {[]any{int64(1), "a", nil}, "1,a,"}, {map[string]any{"a": 1}, "[object Object]"},
+	}
+	for _, c := range cases {
+		if got := JsStr(c.value); got != c.want {
+			t.Errorf("String(%v): got %q, want %q", c.value, got, c.want)
+		}
+	}
+}
+
+func TestNumberParsesTextLikeJavaScript(t *testing.T) {
+	cases := map[string]float64{" 12 ": 12, "": 0, "0x1F": 31, "-1.5": -1.5, "1e3": 1000, "Infinity": math.Inf(1), "\u00a0 7 \ufeff": 7}
+	for text, want := range cases {
+		if got := JsNumber(text); got != want {
+			t.Errorf("Number(%q): got %v, want %v", text, got, want)
+		}
+	}
+	if !math.IsNaN(JsNumber("12px")) {
+		t.Error("12px is NaN")
+	}
+}
+
+func TestOperatorsFollowJavaScript(t *testing.T) {
+	if JsMod(-7, 3) != -1 || JsMod(7, -3) != 1 || !math.IsNaN(JsMod(1, 0)) {
+		t.Error("% takes the sign of the dividend")
+	}
+	if !math.IsInf(JsDiv(1, 0), 1) || !math.IsInf(JsDiv(-1, 0), -1) || !math.IsNaN(JsDiv(0, 0)) {
+		t.Error("division by zero")
+	}
+	if !math.IsInf(JsPow(0, -1), 1) || !math.IsNaN(JsPow(-8, 1.0/3)) || !math.IsNaN(JsPow(1, math.Inf(1))) {
+		t.Error("powers")
+	}
+	if !JsSame(int64(2), 2.0) || JsSame(true, int64(1)) || !JsSame(nil, nil) || JsSame("1", int64(1)) {
+		t.Error("===")
+	}
+}
+
+func TestBase64AndFieldReads(t *testing.T) {
+	if encoded, _ := JsBtoa("user:pä"); encoded != "dXNlcjpw5A==" {
+		t.Errorf("btoa: %s", encoded)
+	}
+	if _, err := JsBtoa("ş"); err == nil {
+		t.Error("a character above U+00FF fails")
+	}
+	if value, _ := JsGet(map[string]any{"token": "t"}, "token"); value != "t" {
+		t.Error("field read")
+	}
+	if value, _ := JsGet([]any{1}, "token"); value != nil {
+		t.Error("a field of a non-object is undefined")
+	}
+	if _, err := JsGet(nil, "token"); err == nil {
+		t.Error("reading from null fails")
+	}
+	if JsMessage(errors.New("boom")) != "boom" {
+		t.Error("message")
+	}
+}

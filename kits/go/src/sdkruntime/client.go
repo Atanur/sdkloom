@@ -1,0 +1,259 @@
+// sdkloom Go kit: calling one operation.
+package sdkruntime
+
+import (
+	"context"
+	"io"
+)
+
+// @block       client.call
+// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @versions    >=1.18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
+// @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
+// @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
+// @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
+// @retrieved   2026-12-05
+// @tests       tests/client_test.go
+// @requirement SDKL-ERR-001
+// @requirement SDKL-PIPE-001
+
+// Next sends a request on to the rest of the chain.
+type Next func(request Request) (Response, error)
+
+// Middleware wraps every call: change the request, call next zero or more times, change the response.
+type Middleware func(request Request, next Next, ctx Context) (Response, error)
+
+// MiddlewareEntry is a middleware with its configuration bound.
+type MiddlewareEntry struct {
+	Name string
+	Run  Middleware
+}
+
+// Entry binds a middleware to its configuration.
+func Entry(name string, middleware Middleware, config map[string]any) MiddlewareEntry {
+	return MiddlewareEntry{Name: name, Run: func(request Request, next Next, ctx Context) (Response, error) {
+		return middleware(request, next, ctx.WithConfig(config))
+	}}
+}
+
+// Body kinds and result kinds of an operation.
+const (
+	KindJSON   = "json"
+	KindBytes  = "bytes"
+	KindStream = "stream"
+)
+
+// OperationSpec is what generated code knows about one operation.
+type OperationSpec struct {
+	Name   string
+	Method string
+	Path   string
+	// Body and Result are "", KindJSON, KindBytes or KindStream.
+	Body   string
+	Result string
+	Errors map[int]ErrorFactory
+	Use    []string
+}
+
+// Args are one call's parameters; a nil query or header value is left out.
+type Args struct {
+	Path    map[string]any
+	Query   []QueryParam
+	Headers []QueryParam
+	// Body is a model, plain JSON data, []byte or an io.Reader, by the operation's body kind.
+	Body any
+}
+
+// CallOptions change one call.
+type CallOptions struct {
+	TimeoutMs Opt[int64]
+	Headers   []Header
+	BaseURL   string
+}
+
+// CallOption changes one call, e.g. WithTimeout(5000).
+type CallOption func(*CallOptions)
+
+// WithTimeout limits one call to ms milliseconds.
+func WithTimeout(ms int64) CallOption {
+	return func(options *CallOptions) { options.TimeoutMs = Some(ms) }
+}
+
+// WithHeader adds a header to one call.
+func WithHeader(name, value string) CallOption {
+	return func(options *CallOptions) { options.Headers = append(options.Headers, Header{Name: name, Value: value}) }
+}
+
+// WithBaseURL sends one call to another server.
+func WithBaseURL(url string) CallOption {
+	return func(options *CallOptions) { options.BaseURL = url }
+}
+
+// Runtime is everything a client shares between calls. Safe for concurrent use.
+type Runtime struct {
+	BaseURL        string
+	Transport      Transport
+	Clock          Clock
+	State          *State
+	Middleware     []MiddlewareEntry
+	Registry       map[string]MiddlewareEntry
+	UserMiddleware []MiddlewareEntry
+	Listeners      []EventListener
+	TimeoutMs      Opt[int64]
+	SDK            SdkInfo
+}
+
+func encodeBody(kind string, value any) ([]byte, string, error) {
+	if kind == "" || value == nil {
+		return nil, "", nil
+	}
+	switch kind {
+	case KindJSON:
+		encoded, err := EncodeJSON(value)
+		return encoded, "application/json", err
+	case KindBytes:
+		data, _ := value.([]byte)
+		return data, "application/octet-stream", nil
+	default:
+		if reader, ok := value.(io.Reader); ok {
+			data, err := io.ReadAll(reader)
+			return data, "application/octet-stream", err
+		}
+		data, _ := value.([]byte)
+		return data, "application/octet-stream", nil
+	}
+}
+
+func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallOptions) (Request, error) {
+	base := runtime.BaseURL
+	if options.BaseURL != "" {
+		base = options.BaseURL
+	}
+	url, err := BuildURL(base, spec.Path, args.Path, args.Query)
+	if err != nil {
+		return Request{}, err
+	}
+	body, contentType, err := encodeBody(spec.Body, args.Body)
+	if err != nil {
+		return Request{}, err
+	}
+	accept := "application/json"
+	if spec.Result == KindBytes || spec.Result == KindStream {
+		accept = "*/*"
+	}
+	request := NewRequest(spec.Method, url).WithHeader("accept", accept)
+	if contentType != "" {
+		request = request.WithHeader("content-type", contentType)
+	}
+	for _, header := range args.Headers {
+		if header.Value != nil {
+			request = request.WithHeader(header.Name, Scalar(header.Value))
+		}
+	}
+	for _, header := range options.Headers {
+		request = request.WithHeader(header.Name, header.Value)
+	}
+	if body != nil {
+		request.Body = body
+	}
+	return request, nil
+}
+
+func errorFor(spec OperationSpec, response Response) error {
+	body, err := response.JSON()
+	if err != nil {
+		body = response.Text()
+	}
+	if factory, ok := spec.Errors[response.Status]; ok {
+		return factory(response.Status, body, response)
+	}
+	return NewAPIError("ApiError", response.Status, body, response)
+}
+
+func runPipeline(handlers []func(Request, Next) (Response, error), request Request, last Next) (Response, error) {
+	var step func(index int) Next
+	step = func(index int) Next {
+		return func(current Request) (Response, error) {
+			if index >= len(handlers) {
+				return last(current)
+			}
+			return handlers[index](current, step(index+1))
+		}
+	}
+	return step(0)(request)
+}
+
+// Call sends one operation through the middleware chain and returns the 2xx response, or the error for any other.
+func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args Args, opts ...CallOption) (Response, error) {
+	if goContext == nil {
+		goContext = context.Background()
+	}
+	options := CallOptions{}
+	for _, option := range opts {
+		option(&options)
+	}
+	request, err := buildRequest(runtime, spec, args, options)
+	if err != nil {
+		return Response{}, err
+	}
+	timeout := runtime.TimeoutMs
+	if options.TimeoutMs.Set {
+		timeout = options.TimeoutMs
+	}
+	send := func(current Request) (Response, error) {
+		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout})
+	}
+	state := runtime.State
+	if state == nil {
+		state = NewState(runtime.Clock)
+	}
+	base := Context{
+		Go:        goContext,
+		Operation: OperationInfo{Name: spec.Name, Method: spec.Method, Path: spec.Path},
+		Clock:     runtime.Clock,
+		State:     state,
+		SDK:       runtime.SDK,
+		emit:      Emitter(runtime.Listeners),
+		send:      send,
+	}
+	entries := append([]MiddlewareEntry{}, runtime.Middleware...)
+	for _, name := range spec.Use {
+		entry, ok := runtime.Registry[name]
+		if !ok {
+			return Response{}, &MissingMiddlewareError{Name: name}
+		}
+		entries = append(entries, entry)
+	}
+	entries = append(entries, runtime.UserMiddleware...)
+	handlers := make([]func(Request, Next) (Response, error), len(entries))
+	for i, entry := range entries {
+		run := entry.Run
+		handlers[i] = func(current Request, next Next) (Response, error) { return run(current, next, base) }
+	}
+	response, err := runPipeline(handlers, request, send)
+	if err != nil {
+		return Response{}, err
+	}
+	if response.Status < 200 || response.Status > 299 {
+		return response, errorFor(spec, response)
+	}
+	return response, nil
+}
+
+// MissingMiddlewareError reports an operation that uses a middleware the client does not have.
+type MissingMiddlewareError struct {
+	Name string
+}
+
+func (e *MissingMiddlewareError) Error() string {
+	return "unknown middleware " + e.Name
+}
+
+// Result is a call's decoded data and the response it came from.
+type Result[T any] struct {
+	Data     T
+	Response Response
+}
+
+// @end

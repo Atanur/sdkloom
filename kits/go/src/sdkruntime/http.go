@@ -1,0 +1,224 @@
+// sdkloom Go kit: HTTP request and response values, URL building.
+package sdkruntime
+
+import (
+	"bytes"
+	"net/url"
+	"regexp"
+	"strings"
+)
+
+// @block       http.request
+// @summary     An immutable HTTP request whose header names are matched case-insensitively.
+// @versions    >=1.18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+// @quote       [1] "Field names are case-insensitive"
+// @retrieved   2026-12-05
+// @tests       tests/http_test.go
+// @requirement SDKL-HTTP-001
+
+// Header is one header field; a request or response keeps them in order.
+type Header struct {
+	Name  string
+	Value string
+}
+
+// Request is an HTTP request. Its With methods return changed copies; the original never changes.
+type Request struct {
+	Method  string
+	URL     string
+	Headers []Header
+	Body    []byte
+}
+
+// NewRequest returns a request without headers or body.
+func NewRequest(method, url string) Request {
+	return Request{Method: method, URL: url}
+}
+
+func findHeader(headers []Header, name string) *string {
+	for _, header := range headers {
+		if strings.EqualFold(header.Name, name) {
+			value := header.Value
+			return &value
+		}
+	}
+	return nil
+}
+
+func withoutHeader(headers []Header, name string) []Header {
+	kept := make([]Header, 0, len(headers))
+	for _, header := range headers {
+		if !strings.EqualFold(header.Name, name) {
+			kept = append(kept, header)
+		}
+	}
+	return kept
+}
+
+// Header returns the first value of the named header, or nil when it is absent.
+func (r Request) Header(name string) *string {
+	return findHeader(r.Headers, name)
+}
+
+// WithHeader returns a copy with the header set, replacing any value it had.
+func (r Request) WithHeader(name, value string) Request {
+	r.Headers = append(withoutHeader(r.Headers, name), Header{Name: name, Value: value})
+	return r
+}
+
+// WithoutHeader returns a copy without the header.
+func (r Request) WithoutHeader(name string) Request {
+	r.Headers = withoutHeader(r.Headers, name)
+	return r
+}
+
+// WithURL returns a copy with another URL.
+func (r Request) WithURL(url string) Request {
+	r.URL = url
+	return r
+}
+
+// WithBody returns a copy with another body.
+func (r Request) WithBody(body []byte) Request {
+	r.Body = append([]byte(nil), body...)
+	return r
+}
+
+// @end
+
+// @block       http.response
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+// @versions    >=1.18
+// @source      [1] https://pkg.go.dev/encoding/json
+// @quote       [1] "UseNumber causes the Decoder to unmarshal a number into an interface value as a Number instead of as a float64."
+// @retrieved   2026-12-05
+// @tests       tests/http_test.go
+// @requirement SDKL-HTTP-003
+
+// Response is a received HTTP response; Body holds all of it.
+type Response struct {
+	Status  int
+	Headers []Header
+	Body    []byte
+}
+
+// Header returns the first value of the named header, or nil when it is absent.
+func (r Response) Header(name string) *string {
+	return findHeader(r.Headers, name)
+}
+
+// Text returns the body as text.
+func (r Response) Text() string {
+	return string(r.Body)
+}
+
+// JSON parses the body; an empty body is nil. Numbers stay exact (json.Number).
+func (r Response) JSON() (any, error) {
+	if len(bytes.TrimSpace(r.Body)) == 0 {
+		return nil, nil
+	}
+	return ParseJSON(r.Body)
+}
+
+// @end
+
+// @block       http.url
+// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order, like the TypeScript kit.
+// @versions    >=1.18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+// @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
+// @source      [2] https://pkg.go.dev/net/url
+// @quote       [2] "QueryEscape escapes the string so it can be safely placed inside a URL query."
+// @retrieved   2026-12-05
+// @tests       tests/http_test.go
+// @requirement SDKL-HTTP-002
+
+// QueryParam is one query parameter; a nil Value is left out, a slice is repeated.
+type QueryParam struct {
+	Name  string
+	Value any
+}
+
+var placeholder = regexp.MustCompile(`\{([^{}]+)\}`)
+
+// Scalar writes a parameter value exactly like the TypeScript, Python and Java kits: true/false, 2 (not 2.0), 1e-7,
+// decimals in plain notation.
+func Scalar(value any) string {
+	return JsStr(value)
+}
+
+// PathSegment percent-encodes like encodeURIComponent: letters, digits and - _ . ! ~ * ' ( ) stay.
+func PathSegment(text string) string {
+	escaped := url.QueryEscape(text)
+	replacer := strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*", "%7E", "~")
+	return replacer.Replace(escaped)
+}
+
+// Form encodes like application/x-www-form-urlencoded in browsers: space is "+", "~" is encoded, "*" is not.
+func Form(text string) string {
+	// "~" explicitly: url.QueryEscape encodes it in Go 1.18 and leaves it alone in later versions.
+	return strings.NewReplacer("%2A", "*", "~", "%7E").Replace(url.QueryEscape(text))
+}
+
+// BuildURL joins base and template, fills {name} placeholders from path and appends the query.
+func BuildURL(base, template string, path map[string]any, query []QueryParam) (string, error) {
+	var missing string
+	filled := placeholder.ReplaceAllStringFunc(template, func(match string) string {
+		name := match[1 : len(match)-1]
+		value, ok := path[name]
+		if !ok {
+			missing = name
+			return match
+		}
+		return PathSegment(Scalar(value))
+	})
+	if missing != "" {
+		return "", &MissingPathParameterError{Name: missing}
+	}
+	var pairs []string
+	for _, param := range query {
+		for _, item := range queryItems(param.Value) {
+			pairs = append(pairs, Form(param.Name)+"="+Form(Scalar(item)))
+		}
+	}
+	result := strings.TrimRight(base, "/") + filled
+	if len(pairs) > 0 {
+		result += "?" + strings.Join(pairs, "&")
+	}
+	return result, nil
+}
+
+func queryItems(value any) []any {
+	switch v := value.(type) {
+	case nil:
+		return nil
+	case []any:
+		return v
+	case []string:
+		items := make([]any, len(v))
+		for i, item := range v {
+			items[i] = item
+		}
+		return items
+	case []int64:
+		items := make([]any, len(v))
+		for i, item := range v {
+			items[i] = item
+		}
+		return items
+	default:
+		return []any{value}
+	}
+}
+
+// MissingPathParameterError reports a path template placeholder without a value.
+type MissingPathParameterError struct {
+	Name string
+}
+
+func (e *MissingPathParameterError) Error() string {
+	return "missing path parameter " + e.Name
+}
+
+// @end

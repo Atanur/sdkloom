@@ -1,0 +1,6 @@
+{
+  "name": "go",
+  "language": "go",
+  "version": "0.1.0",
+  "supports": ">=1.18"
+}

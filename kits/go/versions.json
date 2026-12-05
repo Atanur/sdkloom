@@ -1,0 +1,12 @@
+{
+  "default": {
+    "range": ">=1.18",
+    "test": ["1.18", "1.26"]
+  },
+  "notes": {
+    "1.18": {
+      "text": "No longer supported upstream: \"Each major Go release is supported until there are two newer major releases.\" The generated SDK needs 1.18 for generics.",
+      "source": "https://go.dev/doc/devel/release"
+    }
+  }
+}

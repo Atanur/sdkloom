@@ -1,0 +1,93 @@
+// @requirement SDKL-JSON-001
+// @requirement SDKL-JSON-002
+// @requirement SDKL-JSON-003
+// @requirement SDKL-JSON-004
+package sdkruntime
+
+import (
+	"strings"
+	"testing"
+)
+
+func parse(t *testing.T, text string) any {
+	t.Helper()
+	value, err := ParseJSON([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func TestDecodersCheckTypesAndNamePaths(t *testing.T) {
+	object, _ := AsObject(parse(t, `{"n":2.0,"big":9007199254740993,"d":"10.50","e":"brand_new","x":"s"}`), "$")
+
+	if n, err := Required(object, "n", "$", AsInteger); err != nil || n != 2 {
+		t.Fatalf("2.0 is an integer: %v %v", n, err)
+	}
+	if big, _ := Required(object, "big", "$", AsInteger); big != 9007199254740993 {
+		t.Fatalf("64-bit integers stay exact, got %d", big)
+	}
+	if d, _ := Required(object, "d", "$", AsDecimal); d != "10.50" {
+		t.Fatalf("decimal digits kept, got %s", d)
+	}
+	if e, _ := Required(object, "e", "$", AsEnum("a", "b")); e != "brand_new" {
+		t.Fatal("unknown enum values are kept")
+	}
+	_, err := Required(object, "x", "$", AsInteger)
+	if err == nil || err.Error() != `$.x: expected an integer, got string "s"` {
+		t.Fatalf("got %v", err)
+	}
+	_, err = Required(object, "missing", "$", AsString)
+	if err == nil || err.Error() != "$.missing: is required" {
+		t.Fatalf("got %v", err)
+	}
+	_, err = AsList(AsInteger)([]any{"1"}, "$.items")
+	if err == nil || !strings.HasPrefix(err.Error(), "$.items[0]:") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestOptionalAndNullableFields(t *testing.T) {
+	object, _ := AsObject(parse(t, `{"a":null,"b":"x"}`), "$")
+
+	absent, _ := Optional(object, "missing", "$", AsString)
+	null, _ := Required(object, "a", "$", Nullable(AsString))
+	present, _ := Optional(object, "b", "$", Nullable(AsString))
+	if absent.Set || null != nil || !present.Set || *present.Value != "x" {
+		t.Fatalf("absent %v null %v present %v", absent, null, present)
+	}
+	if Some(3).Or(1) != 3 || (Opt[int]{}).Or(1) != 1 {
+		t.Fatal("Or")
+	}
+	extra := Extra(object, "a")
+	if len(extra) != 1 || extra["b"] != "x" {
+		t.Fatalf("extra %v", extra)
+	}
+}
+
+func TestDecimalsArePlainAndExact(t *testing.T) {
+	for text, want := range map[string]string{"1E+3": "1000", "1.5e-2": "0.015", "-0.0": "0.0", "12.30": "12.30"} {
+		if got, _ := AsDecimal(parse(t, text), "$"); string(got) != want {
+			t.Errorf("%s: got %s, want %s", text, got, want)
+		}
+	}
+}
+
+type point struct{ x Opt[int64] }
+
+func (p point) ToJSON() map[string]any {
+	data := map[string]any{"kind": "point", "x": Unset}
+	if value, ok := p.x.Get(); ok {
+		data["x"] = value
+	}
+	return data
+}
+
+func TestEncodingIsCompactSortedAndLeavesOutUnsetFields(t *testing.T) {
+	encoded, err := EncodeJSON(map[string]any{"b": Unset, "a": int64(1), "c": "ş<&>", "d": Decimal("1.50"), "e": nil, "f": tenth + 0.2, "p": point{}})
+
+	want := `{"a":1,"c":"ş<&>","d":"1.50","e":null,"f":0.30000000000000004,"p":{"kind":"point"}}`
+	if err != nil || string(encoded) != want {
+		t.Fatalf("got %s (%v)", encoded, err)
+	}
+}
