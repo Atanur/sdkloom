@@ -25,7 +25,8 @@ const USAGE = [
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test                                         Build, run scenarios and run your tests",
   "  verify                                       Every check before a release: build, tests, version, packages",
-  "  diff [--against <git ref>]                   API changes since the last release, per language",
+  "  diff [--against <git ref>] [--behavior]      API changes since the last release, per language;",
+  "                                               --behavior also runs that release's scenarios and tests",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
   "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
@@ -50,7 +51,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, yes: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, yes: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -73,7 +74,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "test":
       return testCommand(io);
     case "diff":
-      return diffCommand(io, typeof parsed.values["against"] === "string" ? parsed.values["against"] : undefined);
+      return diffCommand(io, typeof parsed.values["against"] === "string" ? parsed.values["against"] : undefined, parsed.values["behavior"] === true);
     case "version":
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "verify":

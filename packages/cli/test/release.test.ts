@@ -76,14 +76,33 @@ test("verify runs every release check and fails while the released API changed w
   git("commit", "-q", "-m", "release: v0.2.0");
   git("tag", "v0.2.0");
   const clean = await sdkloom("verify");
-  writeFileSync(join(root, "sdk", "index.ts"), definition().replace('doc: "Returns one pet."', 'doc: "Returns one pet.", deprecated: "Use findPet."'));
+  const released = definition();
+  writeFileSync(join(root, "sdk", "index.ts"), released.replace('doc: "Returns one pet."', 'doc: "Returns one pet.", deprecated: "Use findPet."'));
   const changed = await sdkloom("verify");
+  writeFileSync(join(root, "sdk", "index.ts"), released);
 
   assert.equal(clean.code, 0, [...clean.out, ...clean.err].join("\n"));
   assert.deepEqual(clean.out.slice(-6), ["", "✓ build --check", "✓ test", "✓ version", "✓ publish --dry-run", "verify passed"]);
   assert.equal(changed.code, 1);
   assert.ok(changed.out.includes("✗ version"), changed.out.join("\n"));
   assert.match(changed.err.join("\n"), /the API changed since v0\.2\.0 \(1 change\); run sdkloom version before releasing/);
+});
+
+test("diff --behavior runs the released scenarios and tests against the SDK built now", async () => {
+  const definitionPath = join(root, "sdk", "index.ts");
+  const released = readFileSync(definitionPath, "utf8");
+  const same = await sdkloom("diff", "--behavior", "--against", "v0.2.0");
+  writeFileSync(definitionPath, released.replace("`Bearer ${ctx.config.apiKey}`", "`Token ${ctx.config.apiKey}`"));
+  const broken = await sdkloom("diff", "--behavior", "--against", "v0.2.0");
+  writeFileSync(definitionPath, released);
+
+  assert.equal(same.code, 0, [...same.out, ...same.err].join("\n"));
+  assert.ok(same.out.includes("running 1 scenario file and 1 test file from v0.2.0 against the SDK built now"), same.out.join("\n"));
+  assert.ok(same.out.includes("the SDK still passes the scenarios and tests of v0.2.0"), same.out.join("\n"));
+  assert.equal(broken.code, 1);
+  assert.ok(broken.out.includes("no API changes since v0.2.0"), broken.out.join("\n"));
+  assert.ok(broken.out.includes("behavioural break: the SDK fails scenarios or tests of v0.2.0; that needs a major release"), broken.out.join("\n"));
+  assert.equal(existsSync(join(root, ".sdkloom-previous-tests")), false);
 });
 
 test("diff fails clearly without a baseline", async () => {

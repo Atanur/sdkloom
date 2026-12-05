@@ -3,7 +3,9 @@
 import { bumpOf, diffApi, diffSupport, LANGUAGES, nextVersion, type Change, type Language } from "@sdkloom/differ";
 import type { Ir } from "@sdkloom/ir";
 import { API_FILE, buildInMemory, LOCK_FILE } from "../build.ts";
-import { gitHasRef, gitShow } from "../git.ts";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { gitHasRef, gitListFiles, gitShow } from "../git.ts";
 import type { Io } from "../io.ts";
 import { loadProject, type Project } from "../project.ts";
 import { messageOf } from "./build.ts";
@@ -62,9 +64,44 @@ export function reportChanges(comparison: Comparison, io: Io): void {
   io.out(`needs a ${bump} release (${perLanguage}): ${project.config.version} → ${nextVersion(project.config.version, bump)}`);
 }
 
-export async function diffCommand(io: Io, against: string | undefined): Promise<number> {
+/** Copies a directory as it was at a ref to the project root, so tests importing ../generated/… still resolve. */
+function checkoutDir(root: string, ref: string, dir: string, target: string): number {
+  const files = gitListFiles(root, ref, dir);
+  for (const file of files) {
+    const text = gitShow(root, ref, `${dir}/${file}`);
+    if (text === undefined) continue;
+    mkdirSync(dirname(join(root, target, file)), { recursive: true });
+    writeFileSync(join(root, target, file), text);
+  }
+  return files.length;
+}
+
+const OLD_TESTS = ".sdkloom-previous-tests";
+const OLD_SCENARIOS = ".sdkloom-previous-scenarios";
+
+/** Runs the scenarios and tests of the earlier release against the SDK built now: a failure is a behavioural break. */
+async function behavior(comparison: Comparison, io: Io): Promise<boolean> {
+  const root = io.cwd;
+  const { project, ref } = comparison;
+  const tests = checkoutDir(root, ref, project.config.tests ?? "tests", OLD_TESTS);
+  const scenarios = checkoutDir(root, ref, project.config.scenarios ?? "scenarios", OLD_SCENARIOS);
+  io.out(`running ${scenarios} scenario file${scenarios === 1 ? "" : "s"} and ${tests} test file${tests === 1 ? "" : "s"} from ${ref} against the SDK built now`);
   try {
-    reportChanges(await compare(io.cwd, against), io);
+    const { runSuite } = await import("./test.ts");
+    const passed = await runSuite(io, { scenariosDir: OLD_SCENARIOS, testsDir: OLD_TESTS, full: false });
+    io.out(passed ? `the SDK still passes the scenarios and tests of ${ref}` : `behavioural break: the SDK fails scenarios or tests of ${ref}; that needs a major release`);
+    return passed;
+  } finally {
+    rmSync(join(root, OLD_TESTS), { recursive: true, force: true });
+    rmSync(join(root, OLD_SCENARIOS), { recursive: true, force: true });
+  }
+}
+
+export async function diffCommand(io: Io, against: string | undefined, checkBehavior = false): Promise<number> {
+  try {
+    const comparison = await compare(io.cwd, against);
+    reportChanges(comparison, io);
+    if (checkBehavior && !(await behavior(comparison, io))) return 1;
     return 0;
   } catch (error: unknown) {
     io.err(messageOf(error));

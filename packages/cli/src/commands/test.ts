@@ -204,7 +204,15 @@ function testSources(root: string, dir: string): TestSource[] {
     .map((path) => ({ file: `${dir}/${path}`, text: readFileSync(join(root, dir, path), "utf8") }));
 }
 
-export async function testCommand(io: Io): Promise<number> {
+export interface SuiteOptions {
+  readonly scenariosDir: string;
+  readonly testsDir: string;
+  /** Also check schema round-trips and report API coverage (the regular `sdkloom test`). */
+  readonly full: boolean;
+}
+
+/** Builds and writes the SDK, then runs scenarios and tests from the given directories in every language. */
+export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> {
   let java: JavaWorkspace | undefined;
   try {
     const project = await loadProject(io.cwd);
@@ -214,17 +222,24 @@ export async function testCommand(io: Io): Promise<number> {
 
     const javaTarget = result.targets.find((target) => target.language === "java");
     java = javaTarget === undefined ? undefined : javaWorkspace(io.cwd, javaTarget, io);
-    const scenarios = loadScenarios(io.cwd, project.config.scenarios ?? "scenarios");
+    const scenarios = loadScenarios(io.cwd, options.scenariosDir);
     const scenariosPassed = await runScenarios(io.cwd, scenarios, result.targets, result.ir, io, java);
-    const schemaPassed = await runSchemaRoundTrip(io.cwd, result.targets, result.ir, io, java);
-    const testsDir = project.config.tests ?? "tests";
-    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, testsDir, target, result.ir, java, io));
-    renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, testsDir))).forEach((line) => io.out(line));
-    return scenariosPassed && schemaPassed && testsPassed.every(Boolean) ? 0 : 1;
+    const schemaPassed = options.full ? await runSchemaRoundTrip(io.cwd, result.targets, result.ir, io, java) : true;
+    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, options.testsDir, target, result.ir, java, io));
+    if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, options.testsDir))).forEach((line) => io.out(line));
+    return scenariosPassed && schemaPassed && testsPassed.every(Boolean);
+  } finally {
+    java?.dispose();
+  }
+}
+
+export async function testCommand(io: Io): Promise<number> {
+  try {
+    const project = await loadProject(io.cwd);
+    const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true });
+    return passed ? 0 : 1;
   } catch (error: unknown) {
     io.err(messageOf(error));
     return 1;
-  } finally {
-    java?.dispose();
   }
 }
