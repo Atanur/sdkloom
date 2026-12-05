@@ -1,0 +1,113 @@
+// Models.cs: a class per model with extra fields, FromJson and ToJson; per union an interface its variants implement, an
+// Unknown class and a static class that reads and writes it by its tag.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { csharp, doc, fieldDecoder, fieldEncoder, fieldType, initializer, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
+
+/** Members every model has; a field with one of these names would clash. */
+const RESERVED = new Set(["ExtraFields", "FromJson", "ToJson", "GetType", "GetHashCode", "Equals", "ToString", "MemberwiseClone"]);
+
+function deprecation(item: { readonly deprecated?: string }): string[] {
+  return item.deprecated === undefined ? [] : [`[Obsolete(${str(item.deprecated)})]`];
+}
+
+/** A property name: PascalCase; one equal to its class's name gets "Value" (C# forbids a member named like its type). */
+export function propertyName(model: string, field: string): string {
+  const name = pascal(field);
+  return name === typeName(model) ? `${name}Value` : name;
+}
+
+/** The unions a model is a variant of. */
+function unionsOf(ir: Ir, model: string): string[] {
+  return ir.types.filter((named) => named.type.kind === "union" && named.type.variants.some((variant) => variant.type === model)).map((named) => named.name);
+}
+
+function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType, q: (code: string) => string): void {
+  const name = typeName(named.name);
+  node.fields.forEach((item) => {
+    if (RESERVED.has(propertyName(named.name, item.name))) throw new Error(`types.${named.name}.${item.name}: the C# name ${pascal(item.name)} is reserved; rename the field`);
+  });
+  doc(writer, [named.doc ?? name, "", "Fields the server adds later are kept in ExtraFields and sent back unchanged."]);
+  deprecation(named).forEach((line) => writer.line(line));
+  const implemented = ["IToJson", ...unionsOf(ir, named.name).map(unionInterface)];
+  writer.line(`public sealed class ${name} : ${implemented.join(", ")}`).line("{").indent((body) => {
+    node.fields.forEach((item) => {
+      doc(body, item.doc === undefined ? [] : [item.doc]);
+      deprecation(item).forEach((line) => body.line(line));
+      body.line(`public ${fieldType(ir, item)} ${propertyName(named.name, item.name)} { get; set; }${initializer(ir, item)}`).line();
+    });
+    doc(body, ["Fields this SDK version does not know."]);
+    body.line("public IReadOnlyList<KeyValuePair<string, Json>> ExtraFields { get; set; } = Array.Empty<KeyValuePair<string, Json>>();").line();
+    doc(body, [`Reads a ${name} from JSON; path names it in errors, e.g. "$".`]);
+    body.line(`public static ${name} FromJson(Json json, string path)`).line("{").indent((fn) => {
+      fn.line("Decode.Object(json, path);");
+      fn.line(`return new ${name}`).line("{").indent((fields) => {
+        node.fields.forEach((item) => fields.line(`${propertyName(named.name, item.name)} = ${q(fieldDecoder(ir, item, `${named.name}.${item.name}`))},`));
+        fields.line(`ExtraFields = Decode.Extra(json${node.fields.map((item) => `, ${str(item.name)}`).join("")}),`);
+      });
+      fn.line("};");
+    });
+    body.line("}").line();
+    doc(body, ["The JSON form; absent optional fields are left out."]);
+    // Properties may be named like a model or union, so generated types are named with global:: in expressions.
+    const fields = node.fields.map((item) => `(${str(item.name)}, ${q(fieldEncoder(ir, item, "\u0000")).replaceAll("\u0000", propertyName(named.name, item.name))})`);
+    body.line(`public Json ToJson() => Encode.Object(ExtraFields${fields.map((field) => `, ${field}`).join("")});`);
+  });
+  writer.line("}").line();
+}
+
+function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void {
+  const name = typeName(named.name);
+  const marker = unionInterface(named.name);
+  const unknown = `Unknown${name}`;
+  doc(writer, [named.doc ?? name, "", `One of: ${node.variants.map((variant) => typeName(variant.type)).join(", ")}, or ${unknown} for a variant this SDK version does not know. Match with a switch that has a default case: later versions may add variants.`]);
+  deprecation(named).forEach((line) => writer.line(line));
+  writer.line(`public interface ${marker}`).line("{").line("}").line();
+
+  doc(writer, [`A ${name} variant this SDK version does not know, kept as it came.`]);
+  writer.line(`public sealed class ${unknown} : ${marker}`).line("{").indent((body) => {
+    body.line(`public ${unknown}(string tag, Json raw)`).line("{").indent((fn) => fn.line("Tag = tag;").line("Raw = raw;")).line("}").line();
+    doc(body, [`The ${str(node.discriminator)} value.`]);
+    body.line("public string Tag { get; }").line();
+    body.line("public Json Raw { get; }");
+  });
+  writer.line("}").line();
+
+  doc(writer, [`Reads and writes ${marker} values by their ${str(node.discriminator)} tag.`]);
+  writer.line(`public static class ${name}`).line("{").indent((body) => {
+    body.line(`public static ${marker} FromJson(Json json, string path)`).line("{").indent((fn) => {
+      fn.line("Decode.Object(json, path);");
+      fn.line(`var tag = Decode.String(json.Get(${str(node.discriminator)}) ?? Json.Null, path + ${str(`.${node.discriminator}`)});`);
+      fn.line("switch (tag)").line("{").indent((arms) => {
+        node.variants.forEach((variant) => arms.line(`case ${str(variant.tag)}:`).indent((arm) => arm.line(`return ${typeName(variant.type)}.FromJson(json, path);`)));
+        arms.line("default:").indent((arm) => arm.line(`return new ${unknown}(tag, json);`));
+      });
+      fn.line("}");
+    });
+    body.line("}").line();
+    doc(body, [`The JSON form, with the ${str(node.discriminator)} tag.`]);
+    body.line(`public static Json ToJson(${marker} value)`).line("{").indent((fn) => {
+      fn.line("switch (value)").line("{").indent((arms) => {
+        node.variants.forEach((variant) => arms.line(`case ${typeName(variant.type)} variant:`).indent((arm) => arm.line(`return variant.ToJson().With(${str(node.discriminator)}, ${str(variant.tag)});`)));
+        arms.line(`case ${unknown} other:`).indent((arm) => arm.line("return other.Raw;"));
+        arms.line("default:").indent((arm) => arm.line(`throw new ArgumentException("not a ${name} variant: " + value, nameof(value));`));
+      });
+      fn.line("}");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+}
+
+export function emitModels(ir: Ir, header: string, namespace: string): string {
+  const writer = csharp().line(header).line("#pragma warning disable CS0618 // models refer to their own deprecated members").line();
+  writer.line("using System;").line("using System.Collections.Generic;").line(`using ${namespace}.Runtime;`).line();
+  writer.line(`namespace ${namespace}`).line("{").indent((body) => {
+    const q = qualifier(ir, namespace);
+    ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(body, ir, named, named.type as ObjectType, q));
+    ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(body, named, named.type as UnionType));
+  });
+  writer.line("}");
+  return writer.toString().replace(/\n\n(\s*)}\n/g, "\n$1}\n");
+}

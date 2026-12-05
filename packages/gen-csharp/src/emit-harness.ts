@@ -1,0 +1,227 @@
+// The program `sdkloom test` runs against a generated C# SDK: it reads a plan on stdin and prints observations.
+// Scenarios: a local TcpListener server answers as the scenario says and the program calls the operation with the
+// scenario's arguments. Round-trips: every schema sample is decoded and encoded again.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
+import { camel, csharp, decoder, encoder, pascal, str, typeName } from "./names.ts";
+
+function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  writer.line(`case ${str(operation.name)}:`).line("{").indent((body) => {
+    const call: string[] = [];
+    operation.params
+      .filter((param) => param.in === "path")
+      .forEach((param) => {
+        body.line(`var ${camel(param.name)} = Arg(args, ${str(param.name)}, ${decoder(ir, param.type, "args")});`);
+        call.push(camel(param.name));
+      });
+    const kind = kindOf(operation.body);
+    if (kind === "json") {
+      body.line(`var body = Arg(args, "body", ${decoder(ir, operation.body as TypeNode, "args")});`);
+      call.push("body");
+    } else if (kind !== undefined) {
+      body.line('var body = Js.Utf8(Arg(args, "body", Decode.String));');
+      call.push("body");
+    }
+    const named = operation.params.filter((param) => param.in !== "path");
+    if (named.length > 0) {
+      body.line(`var parameters = new ${paramsType(operation)}();`);
+      named.forEach((param) => {
+        body.line(`if (args.Get(${str(param.name)}) != null)`).line("{").indent((branch) => branch.line(`parameters.${pascal(param.name)} = Arg(args, ${str(param.name)}, ${decoder(ir, param.type, "args")});`)).line("}");
+      });
+      call.push("parameters");
+    }
+    const invoke = `await client.${methodName(operation)}(${call.join(", ")})`;
+    const result = kindOf(operation.returns);
+    if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
+    else if (result !== "json") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(${invoke}));`);
+    else body.line(`var result = ${invoke};`).line(`return ${encoder(ir, operation.returns as TypeNode, "result")};`);
+  });
+  writer.line("}");
+}
+
+const SERVER = `
+private static (string Url, Func<Json?> Received, Action Stop) Serve(Json respond)
+{
+    var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    var url = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
+    var gate = new object();
+    Json? received = null;
+    var stop = new CancellationTokenSource();
+    _ = Task.Run(async () =>
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            TcpClient client;
+            try
+            {
+                client = await listener.AcceptTcpClientAsync(stop.Token);
+            }
+            catch (Exception)
+            {
+                return;
+            }
+
+            using (client)
+            {
+                var stream = client.GetStream();
+                var head = new List<byte>();
+                while (head.Count < 4 || head[head.Count - 4] != 13 || head[head.Count - 3] != 10 || head[head.Count - 2] != 13 || head[head.Count - 1] != 10)
+                {
+                    var next = stream.ReadByte();
+                    if (next < 0)
+                    {
+                        break;
+                    }
+
+                    head.Add((byte)next);
+                }
+
+                var lines = Encoding.ASCII.GetString(head.ToArray()).Split("\\r\\n");
+                var start = lines[0].Split(' ');
+                var headers = new List<KeyValuePair<string, Json>>();
+                var length = 0;
+                foreach (var line in lines.Skip(1).Where(line => line.Length > 0))
+                {
+                    var colon = line.IndexOf(':');
+                    var name = line.Substring(0, colon).Trim().ToLowerInvariant();
+                    var value = line.Substring(colon + 1).Trim();
+                    if (name == "content-length")
+                    {
+                        length = int.Parse(value);
+                    }
+
+                    headers.Add(new KeyValuePair<string, Json>(name, value));
+                }
+
+                var body = new byte[length];
+                var read = 0;
+                while (read < length)
+                {
+                    read += await stream.ReadAsync(body, read, length - read);
+                }
+
+                lock (gate)
+                {
+                    received = Json.Object(("method", start[0]), ("url", start.Length > 1 ? start[1] : ""), ("headers", Json.Object(headers)), ("body", Encoding.UTF8.GetString(body)));
+                }
+
+                var status = respond.Get("status")?.AsLong() ?? 200;
+                var payload = respond.Get("json")?.ToJsonString() ?? "";
+                var bytes = Encoding.UTF8.GetBytes(payload);
+                var text = new StringBuilder("HTTP/1.1 " + status + " X\\r\\ncontent-length: " + bytes.Length + "\\r\\nconnection: close\\r\\n");
+                if (respond.Get("json") != null)
+                {
+                    text.Append("content-type: application/json\\r\\n");
+                }
+
+                foreach (var extra in (respond.Get("headers") ?? Json.Object()).Fields)
+                {
+                    text.Append(extra.Key + ": " + extra.Value.AsString() + "\\r\\n");
+                }
+
+                text.Append("\\r\\n");
+                var answer = Encoding.ASCII.GetBytes(text.ToString()).Concat(bytes).ToArray();
+                await stream.WriteAsync(answer, 0, answer.Length);
+            }
+        }
+    });
+    return (url, () => { lock (gate) { return received; } }, () => { stop.Cancel(); listener.Stop(); });
+}
+`;
+
+export function emitHarness(ir: Ir, namespace: string): string {
+  const writer = csharp().line("// Generated by sdkloom for `sdkloom test`; not part of the SDK.").line("#pragma warning disable CS0618").line();
+  ["System", "System.Collections.Generic", "System.Linq", "System.Net", "System.Net.Sockets", "System.Text", "System.Threading", "System.Threading.Tasks", namespace, `${namespace}.Runtime`].forEach((name) =>
+    writer.line(`using ${name};`),
+  );
+  writer.line().line("namespace SdkloomHarness").line("{").indent((ns) => {
+    ns.line("public static class Program").line("{").indent((body) => {
+      SERVER.trim()
+        .split("\n")
+        .forEach((line) => body.line(line));
+      body.line();
+      body.line("private static T Arg<T>(Json args, string name, Func<Json, string, T> decode)").line("{").indent((fn) => {
+        fn.line("try").line("{").indent((inner) => inner.line('return decode(args.Get(name) ?? Json.Null, "$.args." + name);')).line("}");
+        fn.line("catch (DecodeException error)").line("{").indent((inner) => inner.line('throw new SdkException("HarnessError: " + error.Message);')).line("}");
+      });
+      body.line("}").line();
+
+      body.line("private static Options Configure(Json config)").line("{").indent((fn) => {
+        fn.line("var options = new Options();");
+        configFields(ir).forEach((item) => {
+          fn.line(`if (config.Get(${str(item.name)}) != null)`).line("{").indent((branch) => branch.line(`options.${pascal(item.name)} = Arg(config, ${str(item.name)}, ${decoder(ir, item.type, "config")});`)).line("}");
+        });
+        fn.line("return options;");
+      });
+      body.line("}").line();
+
+      body.line("private static async Task<Json> Invoke(Client client, string op, Json args)").line("{").indent((fn) => {
+        fn.line("switch (op)").line("{").indent((arms) => {
+          ir.operations.forEach((operation) => emitCall(arms, ir, operation));
+          arms.line("default:").indent((arm) => arm.line('throw new SdkException("UnknownOperation: " + op);'));
+        });
+        fn.line("}");
+      });
+      body.line("}").line();
+
+      body.line("private static Json RoundTrip(string name, Json value)").line("{").indent((fn) => {
+        fn.line("switch (name)").line("{").indent((arms) => {
+          ir.types.forEach((named) => {
+            if (named.type.kind === "object") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
+            if (named.type.kind === "union") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.ToJson(${typeName(named.name)}.FromJson(value, "$"));`));
+          });
+          arms.line("default:").indent((arm) => arm.line('throw new SdkException("MissingDecoder: " + name);'));
+        });
+        fn.line("}");
+      });
+      body.line("}").line();
+
+      body.line("private static Json Failure(Exception error)").line("{").indent((fn) => {
+        fn.line('var name = error.Message.StartsWith("HarnessError", StringComparison.Ordinal) ? "HarnessError" : error is SdkException known ? known.Name : error.GetType().Name;');
+        fn.line('return Json.Object(("ok", false), ("error", name), ("message", error.Message));');
+      });
+      body.line("}").line();
+
+      body.line("private static async Task<Json> Scenario(Json plan)").line("{").indent((fn) => {
+        fn.line('var (url, received, stop) = Serve(plan.Get("respond") ?? Json.Null);');
+        fn.line("Json outcome;");
+        fn.line("try").line("{").indent((inner) => {
+          inner.line('var options = Configure(plan.Get("config") ?? Json.Object());');
+          inner.line("options.BaseUrl = url;").line("options.TimeoutMs = 5000;");
+          inner.line('var value = await Invoke(new Client(options), plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object());');
+          inner.line('outcome = Json.Object(("ok", true), ("value", value));');
+        });
+        fn.line("}").line("catch (Exception error)").line("{").indent((inner) => inner.line("outcome = Failure(error);")).line("}");
+        fn.line("stop();");
+        fn.line('var observation = Json.Object(("id", plan.Get("id") ?? Json.Null), ("outcome", outcome));');
+        fn.line("var seen = received();");
+        fn.line('return seen == null ? observation : observation.With("received", seen);');
+      });
+      body.line("}").line();
+
+      body.line("public static async Task Main()").line("{").indent((fn) => {
+        fn.line("var plan = Json.Parse(Console.In.ReadToEnd());");
+        fn.line('var roundtrip = plan.Get("mode")?.AsString() == "roundtrip";');
+        fn.line("var results = new List<Json>();");
+        fn.line('foreach (var item in (plan.Get("cases") ?? Json.Array()).Items)').line("{").indent((loop) => {
+          loop.line("if (roundtrip)").line("{").indent((branch) => {
+            branch.line("Json outcome;");
+            branch.line("try").line("{").indent((inner) => inner.line('outcome = Json.Object(("ok", true), ("value", RoundTrip(item.Get("type")?.AsString() ?? "", item.Get("value") ?? Json.Null)));')).line("}");
+            branch.line("catch (Exception error)").line("{").indent((inner) => inner.line("outcome = Failure(error);")).line("}");
+            branch.line('results.Add(Json.Object(("id", item.Get("id") ?? Json.Null), ("outcome", outcome)));');
+          });
+          loop.line("}").line("else").line("{").indent((branch) => branch.line("results.Add(await Scenario(item));")).line("}");
+        });
+        fn.line("}");
+        fn.line("Console.Out.Write(Json.Array(results).ToJsonString());");
+      });
+      body.line("}");
+    });
+    ns.line("}");
+  });
+  writer.line("}");
+  return writer.toString();
+}

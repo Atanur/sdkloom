@@ -1,0 +1,17 @@
+{
+  "name": "@sdkloom/gen-csharp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Generates a dependency-free C# (netstandard2.1) SDK from the sdkloom IR and the C# kit.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/codegen": "0.0.0",
+    "@sdkloom/ir": "0.0.0",
+    "@sdkloom/kit": "0.0.0",
+    "@sdkloom/transpile": "0.0.0"
+  }
+}

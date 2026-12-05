@@ -1,0 +1,275 @@
+// Client.cs: Options, Client (one async method per operation), RawClient, the params classes, the operation specs and an
+// exception class per declared error.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { csharpName } from "@sdkloom/transpile";
+import { camel, csharp, csType, decode, doc, encoder, fieldType, initializer, paramEncoder, pascal, str } from "./names.ts";
+
+/** Options every client has besides middleware configuration. */
+export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
+
+export function configFields(ir: Ir): Field[] {
+  const fields = new Map<string, Field>();
+  for (const middleware of ir.middlewares) {
+    for (const item of middleware.config) {
+      if (CLIENT_OPTIONS.includes(pascal(item.name))) throw new Error(`config field ${item.name} of middleware ${middleware.name} collides with a client option`);
+      if (!fields.has(item.name)) fields.set(item.name, item);
+    }
+  }
+  return [...fields.values()];
+}
+
+type Kind = "json" | "bytes" | "stream" | undefined;
+
+export function kindOf(node: TypeNode | undefined): Kind {
+  if (node === undefined) return undefined;
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+}
+
+/** What an operation's data is: byte[] for bytes and streams, the decoded type, or nothing. */
+export function resultType(ir: Ir, operation: Operation): string | undefined {
+  const kind = kindOf(operation.returns);
+  if (kind === undefined) return undefined;
+  return kind === "json" ? csType(ir, operation.returns as TypeNode) : "byte[]";
+}
+
+export function paramsType(operation: Operation): string {
+  return `${pascal(operation.name)}Params`;
+}
+
+export function methodName(operation: Operation): string {
+  return `${pascal(operation.name)}Async`;
+}
+
+export function exceptionName(error: string): string {
+  return `${pascal(error)}Exception`;
+}
+
+function named(operation: Operation): Operation["params"] {
+  return operation.params.filter((param) => param.in !== "path");
+}
+
+/** Path parameters, the body, then the params object (optional when every named parameter is). */
+export function signature(ir: Ir, operation: Operation): { parameters: string[]; call: string[] } {
+  const path = operation.params.filter((param) => param.in === "path");
+  const parameters = path.map((param) => `${csType(ir, param.type)} ${camel(param.name)}`);
+  const call = path.map((param) => camel(param.name));
+  if (operation.body !== undefined) {
+    parameters.push(`${kindOf(operation.body) === "json" ? csType(ir, operation.body) : "byte[]"} body`);
+    call.push("body");
+  }
+  if (named(operation).length > 0) {
+    const optional = named(operation).every((param) => param.optional);
+    parameters.push(`${paramsType(operation)}${optional ? "? parameters = null" : " parameters"}`);
+    call.push("parameters");
+  }
+  return { parameters, call };
+}
+
+function emitParams(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  if (named(operation).length === 0) return;
+  doc(writer, [`The query and header parameters of ${methodName(operation)}.`]);
+  writer.line(`public sealed class ${paramsType(operation)}`).line("{").indent((body) => {
+    named(operation).forEach((param, index) => {
+      if (index > 0) body.line();
+      doc(body, param.doc === undefined ? [] : [param.doc]);
+      const presence = { type: param.type, optional: param.optional, nullable: false };
+      body.line(`public ${fieldType(ir, presence)} ${pascal(param.name)} { get; set; }${initializer(ir, presence)}`);
+    });
+  });
+  writer.line("}").line();
+}
+
+const KIND: Readonly<Record<"json" | "bytes" | "stream", string>> = { json: "BodyKind.Json", bytes: "BodyKind.Bytes", stream: "BodyKind.Stream" };
+
+function specName(operation: Operation): string {
+  return `${pascal(operation.name)}Spec`;
+}
+
+function emitSpec(writer: CodeWriter, operation: Operation): void {
+  const body = kindOf(operation.body);
+  const result = kindOf(operation.returns);
+  const errors = operation.errors.map((error) => `[${error.status}] = (status, body, response) => new ${exceptionName(error.name)}(status, body, response)`);
+  writer.line(`private static readonly OperationSpec ${specName(operation)} = new OperationSpec(`).indent((spec) => {
+    spec.line(`${str(operation.name)},`);
+    spec.line(`${str(operation.method)},`);
+    spec.line(`${str(operation.path)},`);
+    spec.line(`${body === undefined ? "null" : KIND[body]},`);
+    spec.line(`${result === undefined ? "null" : KIND[result]},`);
+    spec.line(`new Dictionary<int, ErrorFactory> {${errors.length === 0 ? "" : ` ${errors.join(", ")} `}},`);
+    spec.line(`new string[] {${operation.use.length === 0 ? "" : ` ${operation.use.map(str).join(", ")} `}});`);
+  });
+  writer.line();
+}
+
+function operationDoc(operation: Operation): string[] {
+  return [
+    operation.doc ?? pascal(operation.name),
+    "",
+    `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
+    ...operation.errors.map((error) => `Throws ${exceptionName(error.name)} for HTTP ${error.status}.`),
+    "Throws ApiException for any other non-2xx response, TransportException when there is no response.",
+  ];
+}
+
+function pairs(entries: readonly string[]): string {
+  return entries.length === 0 ? "None" : `new[] { ${entries.join(", ")} }`;
+}
+
+function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const type = resultType(ir, operation);
+  const { parameters } = signature(ir, operation);
+  const returns = type === undefined ? "Task<HttpResponse>" : `Task<RawResult<${type}>>`;
+  doc(writer, [`${methodName(operation)} with the response, so the HTTP status and headers are available; options change this call.`]);
+  if (operation.deprecated !== undefined) writer.line(`[Obsolete(${str(operation.deprecated)})]`);
+  const all = [...parameters, "CallOptions? options = null", "CancellationToken cancellationToken = default"];
+  writer.line(`public async ${returns} ${methodName(operation)}(${all.join(", ")})`).line("{").indent((fn) => {
+    if (named(operation).length > 0) fn.line(`var named = parameters ?? new ${paramsType(operation)}();`);
+    const value = (param: Operation["params"][number]): string => `P(${str(param.name)}, ${paramEncoder(ir, param, `named.${pascal(param.name)}`)})`;
+    const path = operation.params.filter((param) => param.in === "path").map((param) => `P(${str(param.name)}, ${encoder(ir, param.type, camel(param.name))})`);
+    const query = operation.params.filter((param) => param.in === "query").map(value);
+    const headers = operation.params.filter((param) => param.in === "header").map(value);
+    const kind = kindOf(operation.body);
+    const body = kind === undefined ? "null" : kind === "json" ? `Js.Utf8(${encoder(ir, operation.body as TypeNode, "body")}.ToJsonString())` : "body";
+    fn.line(`var args = new CallArgs(${pairs(path)}, ${pairs(query)}, ${pairs(headers)}, ${body});`);
+    fn.line(`var response = await Call.Send(_runtime, ${specName(operation)}, args, options, cancellationToken).ConfigureAwait(false);`);
+    const result = kindOf(operation.returns);
+    if (result === undefined) fn.line("return response;");
+    else if (result !== "json") fn.line(`return new RawResult<byte[]>(response.Body, response);`);
+    else fn.line(`return new RawResult<${type ?? ""}>(${decode(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, "response.Json()", '"$"')}, response);`);
+  });
+  writer.line("}").line();
+}
+
+function emitMethod(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const type = resultType(ir, operation);
+  const { parameters, call } = signature(ir, operation);
+  doc(writer, operationDoc(operation));
+  if (operation.deprecated !== undefined) writer.line(`[Obsolete(${str(operation.deprecated)})]`);
+  const all = [...parameters, "CancellationToken cancellationToken = default"];
+  const raw = `Raw.${methodName(operation)}(${[...call, "null", "cancellationToken"].join(", ")})`;
+  if (type === undefined) {
+    writer.line(`public Task ${methodName(operation)}(${all.join(", ")}) => ${raw};`).line();
+    return;
+  }
+  writer.line(`public async Task<${type}> ${methodName(operation)}(${all.join(", ")}) => (await ${raw}.ConfigureAwait(false)).Data;`).line();
+}
+
+function configEntry(ir: Ir, name: string): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  const config = middleware.config.map((item) => `P(${str(item.name)}, ${paramEncoder(ir, item, `settings.${pascal(item.name)}`)})`);
+  return `MiddlewareEntry.Of(${str(name)}, Middlewares.${csharpName(name)}, ${pairs(config)})`;
+}
+
+function emitOptions(writer: CodeWriter, ir: Ir): void {
+  doc(writer, ["How a Client is configured; set what you need."]);
+  writer.line("public sealed class Options").line("{").indent((body) => {
+    configFields(ir).forEach((item) => {
+      doc(body, item.doc === undefined ? [] : [item.doc]);
+      const presence = { type: item.type, optional: item.optional, nullable: false };
+      body.line(`public ${fieldType(ir, presence)} ${pascal(item.name)} { get; set; }${initializer(ir, presence)}`).line();
+    });
+    const option = (lines: string[], declaration: string): void => {
+      doc(body, lines);
+      body.line(declaration).line();
+    };
+    option(["A key of Client.Servers; Client.DefaultServer when null."], "public string? Server { get; set; }");
+    option(["Replaces the server's URL, e.g. for a proxy or a test server."], "public string? BaseUrl { get; set; }");
+    option(["Sends requests; one shared HttpClient (no redirects) when null. Wrap your own HttpClient in HttpClientTransport to change proxies or TLS."], "public ITransport? Transport { get; set; }");
+    option(["Limits each call; Client.DefaultTimeoutMs when null."], "public long? TimeoutMs { get; set; }");
+    option(["Runs after the SDK's own middleware, in order."], "public IReadOnlyList<MiddlewareEntry> Middleware { get; set; } = Array.Empty<MiddlewareEntry>();");
+    option(["Receives every event middleware emits."], "public EventListener? OnEvent { get; set; }");
+    doc(body, ["Measures time and waits; the system clock when null."]);
+    body.line("public IClock? Clock { get; set; }");
+  });
+  writer.line("}").line();
+}
+
+function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }): void {
+  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it."]);
+  writer.line("public sealed class Client").line("{").indent((body) => {
+    body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();").line();
+    doc(body, ["The API's servers by name."]);
+    body.line(`public static readonly IReadOnlyDictionary<string, string> Servers = new Dictionary<string, string> { ${ir.servers.map((server) => `[${str(server.name)}] = ${str(server.url)}`).join(", ")} };`).line();
+    doc(body, ["Used when Options.Server is null."]);
+    body.line(`public const string DefaultServer = ${str(ir.defaultServer)};`).line();
+    doc(body, ["Limits a call when Options.TimeoutMs is null."]);
+    body.line("public const long DefaultTimeoutMs = 60000;").line();
+    doc(body, ["Builds a client; throws SdkException for an unknown server."]);
+    body.line("public Client(Options? options = null)").line("{").indent((fn) => {
+      fn.line("var settings = options ?? new Options();");
+      fn.line("var server = settings.Server ?? DefaultServer;");
+      fn.line('var baseUrl = settings.BaseUrl ?? (Servers.TryGetValue(server, out var url) ? url : throw new SdkException("unknown server " + server));');
+      fn.line("var clock = settings.Clock ?? new SystemClock();");
+      fn.line("var runtime = new ClientRuntime(").indent((args) => {
+        args.line("baseUrl,");
+        args.line("settings.Transport ?? new HttpClientTransport(),");
+        args.line("clock,");
+        args.line(`new MiddlewareEntry[] {${ir.use.length === 0 ? "" : ` ${ir.use.map((name) => configEntry(ir, name)).join(", ")} `}},`);
+        args.line(`new Dictionary<string, MiddlewareEntry> {${opLevel.length === 0 ? "" : ` ${opLevel.map((name) => `[${str(name)}] = ${configEntry(ir, name)}`).join(", ")} `}},`);
+        args.line("settings.Middleware,");
+        args.line("settings.OnEvent == null ? Array.Empty<EventListener>() : new[] { settings.OnEvent },");
+        args.line("settings.TimeoutMs ?? DefaultTimeoutMs,");
+        args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"));`);
+      });
+      fn.line("Raw = new RawClient(runtime);");
+    });
+    body.line("}").line();
+    doc(body, ["The operations that also return the response and take per-call options."]);
+    body.line("public RawClient Raw { get; }").line();
+    ir.operations.forEach((operation) => emitMethod(body, ir, operation));
+    body.line("private static KeyValuePair<string, Json> P(string name, Json value) => new KeyValuePair<string, Json>(name, value);");
+  });
+  writer.line("}").line();
+
+  doc(writer, ["The same operations, returning the response too and taking per-call options."]);
+  writer.line("public sealed class RawClient").line("{").indent((body) => {
+    body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();");
+    body.line("private readonly ClientRuntime _runtime;").line();
+    body.line("internal RawClient(ClientRuntime runtime)").line("{").indent((fn) => fn.line("_runtime = runtime;")).line("}").line();
+    ir.operations.forEach((operation) => emitSpec(body, operation));
+    ir.operations.forEach((operation) => emitRaw(body, ir, operation));
+    body.line("private static KeyValuePair<string, Json> P(string name, Json value) => new KeyValuePair<string, Json>(name, value);");
+  });
+  writer.line("}");
+}
+
+export function emitErrors(ir: Ir, header: string, namespace: string): string {
+  const declared = [...new Map(ir.operations.flatMap((operation) => operation.errors).map((error) => [error.name, error])).values()].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const writer = csharp().line(header).line().line(`using ${namespace}.Runtime;`).line();
+  writer.line(`namespace ${namespace}`).line("{").indent((body) => {
+    declared.forEach((error, index) => {
+      if (index > 0) body.line();
+      doc(body, [`The declared ${error.name} error.`]);
+      body.line(`public sealed class ${exceptionName(error.name)} : ApiException`).line("{").indent((cls) => {
+        cls.line(`public ${exceptionName(error.name)}(int status, Json body, HttpResponse response)`).indent((base) => base.line(`: base(${str(error.name)}, status, body, response)`));
+        cls.line("{").line("}");
+      });
+      body.line("}");
+    });
+  });
+  writer.line("}");
+  return writer.toString();
+}
+
+/** Method names a Client already has. */
+const TAKEN = ["Raw", "Servers", "DefaultServer", "DefaultTimeoutMs"];
+
+export function emitClientFile(ir: Ir, header: string, namespace: string, sdk: { readonly name: string; readonly version: string }): string {
+  ir.operations.forEach((operation) => {
+    if (TAKEN.includes(pascal(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${pascal(operation.name)} member; rename the operation`);
+  });
+  const writer = csharp().line(header).line("#pragma warning disable CS0618 // the client calls its own deprecated operations").line();
+  ["System", "System.Collections.Generic", "System.Threading", "System.Threading.Tasks", `${namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));
+  writer.line().line(`namespace ${namespace}`).line("{").indent((body) => {
+    emitOptions(body, ir);
+    ir.operations.forEach((operation) => emitParams(body, ir, operation));
+    emitClient(body, ir, sdk);
+  });
+  writer.line("}");
+  return writer.toString().replace(/\n\n(\s*)}\n/g, "\n$1}\n");
+}
