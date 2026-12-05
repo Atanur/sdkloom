@@ -4,6 +4,9 @@
 // @requirement SDKL-JSON-004
 package dev.sdkloom.runtime;
 
+import static dev.sdkloom.runtime.TestData.setOf;
+import static dev.sdkloom.runtime.TestData.mapOf;
+import static dev.sdkloom.runtime.TestData.listOf;
 import static dev.sdkloom.runtime.Assert.assertEquals;
 import static dev.sdkloom.runtime.Assert.assertNull;
 import static dev.sdkloom.runtime.Assert.assertThrows;
@@ -33,7 +36,7 @@ public class JsonTest {
 
     @Test
     public void rejectsMalformedJson() {
-        for (String text : List.of("", "{", "[1,]", "{\"a\" 1}", "01", "tru", "\"x", "1 2")) {
+        for (String text : listOf("", "{", "[1,]", "{\"a\" 1}", "01", "tru", "\"x", "1 2")) {
             assertThrows(DecodeException.class, () -> Json.parse(text));
         }
     }
@@ -60,7 +63,7 @@ public class JsonTest {
         Map<String, Object> obj = Decode.object(Json.parse("{\"status\":\"disputed\",\"brandNew\":1}"), "$");
 
         assertEquals("disputed", Decode.enumOf("pending", "paid").decode(obj.get("status"), "$.status"));
-        assertEquals(Map.of("brandNew", new BigDecimal("1")), Decode.extra(obj, Set.of("status")));
+        assertEquals(mapOf("brandNew", new BigDecimal("1")), Decode.extra(obj, setOf("status")));
     }
 
     @Test
@@ -78,7 +81,7 @@ public class JsonTest {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("a", "x");
 
-        assertEquals(Map.of("a", "x"), Decode.mapOf(Decode.STRING).decode(source, "$"));
-        assertEquals(List.of(List.of("x")), Decode.listOf(Decode.listOf(Decode.STRING)).decode(List.of(List.of("x")), "$"));
+        assertEquals(mapOf("a", "x"), Decode.mapOf(Decode.STRING).decode(source, "$"));
+        assertEquals(listOf(listOf("x")), Decode.listOf(Decode.listOf(Decode.STRING)).decode(listOf(listOf("x")), "$"));
     }
 }

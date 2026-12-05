@@ -3,7 +3,7 @@ package dev.sdkloom.runtime;
 
 // @block       testing.fake_clock
 // @summary     A clock for tests that moves only when slept or advanced, so retries and expiries run instantly.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()
 // @quote       [1] "This method can only be used to measure elapsed time and is not related to any other notion of system or wall-clock time."
 // @retrieved   2026-12-05

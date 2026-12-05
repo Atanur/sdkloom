@@ -15,6 +15,10 @@ export interface JavaKit {
   readonly supports: string;
   /** Files of the kit's runtime package, e.g. { path: "HttpRequest.java", text }. */
   readonly files: readonly { readonly path: string; readonly text: string }[];
+  /** The Java release the SDK is compiled for, e.g. "11" or "8". */
+  readonly release: string;
+  /** The runtime class the client uses when given no transport, e.g. "JdkTransport". */
+  readonly transport: string;
 }
 
 export interface JavaInput {
@@ -141,7 +145,7 @@ function emitPom(input: JavaInput): string {
         .line(`<description>${xml(input.ir.doc ?? input.ir.name)}</description>`)
         .line("<properties>")
         .indent((properties) =>
-          properties.line("<maven.compiler.release>11</maven.compiler.release>").line("<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>"),
+          properties.line(`<maven.compiler.release>${input.kit.release}</maven.compiler.release>`).line("<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>"),
         )
         .line("</properties>"),
     )
@@ -164,7 +168,7 @@ function emitReadme(input: JavaInput): string {
     .line(`${client} client = ${client}.builder()...build();`)
     .line("```")
     .line()
-    .line(`JDK only, Java ${input.kit.supports}. Test helpers: \`${input.javaPackage}.testing.${input.ir.name}Mock\` and \`${input.ir.name}Examples\`.`)
+    .line(`JDK only, compiled for Java ${input.kit.release} and runs on Java ${input.kit.release} or later. Test helpers: \`${input.javaPackage}.testing.${input.ir.name}Mock\` and \`${input.ir.name}Examples\`.`)
     .toString();
 }
 
@@ -198,7 +202,7 @@ export function generateJava(input: JavaInput): JavaOutput {
   const transpiled = emitTranspiled(ir, input.middlewareSources, native, header, pkg);
   if (transpiled !== undefined) add(`${src}/TranspiledMiddlewares.java`, transpiled, ir.middlewares.filter((entry) => !native.has(entry.name)).map((entry) => `middleware:${entry.name}`));
   if (input.middleware !== undefined) add(`${src}/Middlewares.java`, emitCustom(input.middleware, header, pkg), [...native].map((name) => `middleware:${name}`));
-  add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native, { name: input.artifactId, version: input.version }), ["ir:servers", ...operations]);
+  add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native, { name: input.artifactId, version: input.version }, input.kit.transport), ["ir:servers", ...operations]);
   add(`${src}/testing/${ir.name}Mock.java`, emitMock(ir, header, pkg), operations);
   add(`${src}/testing/${ir.name}Examples.java`, emitExamples(ir, header, pkg), types);
   add("pom.xml", emitPom(input), ["config"]);

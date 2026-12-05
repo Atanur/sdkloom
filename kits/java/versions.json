@@ -1,3 +1,16 @@
 {
-  "default": { "range": ">=11", "test": ["11", "21"] }
+  "default": {
+    "range": ">=11",
+    "test": ["11", "21"],
+    "strategies": { "release": "11", "transport": "JdkTransport" },
+    "exclude": ["UrlConnectionTransport.java"]
+  },
+  "variants": {
+    "jdk8": {
+      "range": ">=8 <11",
+      "test": ["8"],
+      "strategies": { "release": "8", "transport": "UrlConnectionTransport" },
+      "exclude": ["JdkTransport.java"]
+    }
+  }
 }

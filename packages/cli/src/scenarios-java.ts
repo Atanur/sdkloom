@@ -13,9 +13,9 @@ const ROUND_TRIP = join(import.meta.dirname, "java", "SchemaRoundTrip.java");
 const SCENARIO_TIMEOUT_MS = 5_000;
 
 /** The harness is compiled once per run, then started with every JDK under test. */
-function compileOnce(source: string, classes: string, sdkClasses: string): JavaResult {
+function compileOnce(source: string, classes: string, sdkClasses: string, release: string): JavaResult {
   const compiledClass = join(classes, basename(source).replace(/\.java$/, ".class"));
-  return existsSync(compiledClass) ? { ok: true, output: "" } : compileJava([source], classes, [sdkClasses]);
+  return existsSync(compiledClass) ? { ok: true, output: "" } : compileJava([source], classes, [sdkClasses], release);
 }
 
 function planCase(scenario: Scenario, operation: Operation, pkg: string): Record<string, unknown> {
@@ -37,7 +37,7 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
 }
 
 /** Compiles the harness against the compiled SDK classes and runs every scenario in one JVM. */
-export function observeJava(java: string, sdkClasses: string, harnessClasses: string, pkg: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+export function observeJava(java: string, sdkClasses: string, harnessClasses: string, pkg: string, ir: Ir, scenarios: readonly Scenario[], release: string): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
@@ -49,7 +49,7 @@ export function observeJava(java: string, sdkClasses: string, harnessClasses: st
   });
   if (runnable.length === 0) return observations;
 
-  const compiled = compileOnce(HARNESS, harnessClasses, sdkClasses);
+  const compiled = compileOnce(HARNESS, harnessClasses, sdkClasses, release);
   if (!compiled.ok) throw new Error(`could not compile the Java scenario harness:\n${compiled.output}`);
   const plan = JSON.stringify({ client: `${pkg}.${ir.name}Client`, scenarios: runnable });
   const run = runJava([sdkClasses, harnessClasses], "ScenarioHarness", [`${pkg}.runtime.Json`], plan, java);
@@ -60,8 +60,8 @@ export function observeJava(java: string, sdkClasses: string, harnessClasses: st
 }
 
 /** Decodes and re-encodes every schema sample with the compiled Java SDK. */
-export function roundTripJava(java: string, sdkClasses: string, toolClasses: string, pkg: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
-  const compiled = compileOnce(ROUND_TRIP, toolClasses, sdkClasses);
+export function roundTripJava(java: string, sdkClasses: string, toolClasses: string, pkg: string, samples: readonly SchemaSample[], release: string): Map<string, CallOutcome> {
+  const compiled = compileOnce(ROUND_TRIP, toolClasses, sdkClasses, release);
   if (!compiled.ok) throw new Error(`could not compile the Java schema round-trip:\n${compiled.output}`);
   const plan = JSON.stringify({ package: pkg, cases: samples.map(({ id, type, union, value }) => ({ id, type, union, value })) });
   const run = runJava([sdkClasses, toolClasses], "SchemaRoundTrip", [`${pkg}.runtime.Json`], plan, java);

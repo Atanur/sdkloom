@@ -2,6 +2,8 @@
 // @requirement SDKL-MOCK-002
 package dev.sdkloom.runtime;
 
+import static dev.sdkloom.runtime.TestData.mapOf;
+import static dev.sdkloom.runtime.TestData.listOf;
 import static dev.sdkloom.runtime.Assert.assertEquals;
 import static dev.sdkloom.runtime.Assert.assertThrows;
 import static dev.sdkloom.runtime.Assert.assertTrue;
@@ -29,7 +31,7 @@ public class TestingTest {
 
     @Test
     public void routesMatchPathTemplatesAndRecordCalls() {
-        MockRoute route = transport.route("GET", "/orders/{id}").replyJson(200, Map.of("id", "1"));
+        MockRoute route = transport.route("GET", "/orders/{id}").replyJson(200, mapOf("id", "1"));
 
         assertEquals(200, send("GET", "https://a.test/orders/1?x=1").status());
         assertThrows(AssertionError.class, () -> send("GET", "https://a.test/orders/1/items"));
@@ -58,8 +60,8 @@ public class TestingTest {
     public void operationMocksValidateFailRaiseAndRecord() {
         OperationMock mock = new OperationMock("getOrder", transport.route("GET", "/orders/{id}"), Decode.mapOf(Decode.STRING));
 
-        assertThrows(DecodeException.class, () -> mock.returns(Map.of("id", 1)));
-        mock.fails(404, Map.of("message", "no")).then().raises(new TransportException("timeout", null)).then().returns(Map.of("id", "1"));
+        assertThrows(DecodeException.class, () -> mock.returns(mapOf("id", 1)));
+        mock.fails(404, mapOf("message", "no")).then().raises(new TransportException("timeout", null)).then().returns(mapOf("id", "1"));
 
         assertEquals(404, send("GET", "https://a.test/orders/1").status());
         assertThrows(TransportException.class, () -> send("GET", "https://a.test/orders/1"));
@@ -70,21 +72,21 @@ public class TestingTest {
 
     @Test
     public void anEncoderTurnsValuesIntoTheirWireFormBeforeTheyAreCheckedAndSent() {
-        Function<Object, Object> addTag = (value) -> value instanceof Map ? Map.of("kind", "leaf", "value", ((Map<?, ?>) value).get("value")) : value;
+        Function<Object, Object> addTag = (value) -> value instanceof Map ? mapOf("kind", "leaf", "value", ((Map<?, ?>) value).get("value")) : value;
         OperationMock mock = new OperationMock("getShape", transport.route("GET", "/shape"), Decode.mapOf(Decode.STRING), addTag);
 
-        mock.returns(Map.of("value", "v"));
+        mock.returns(mapOf("value", "v"));
 
         assertEquals(Json.parse("{\"kind\":\"leaf\",\"value\":\"v\"}"), send("GET", "https://a.test/shape").json());
-        mock.when((request) -> true).returns(Map.of("value", "w"));
+        mock.when((request) -> true).returns(mapOf("value", "w"));
         assertEquals(Json.parse("{\"kind\":\"leaf\",\"value\":\"w\"}"), send("GET", "https://a.test/shape").json());
     }
 
     @Test
     public void whenAnswersOnlyMatchingRequests() {
         OperationMock mock = new OperationMock("getOrder", transport.route("GET", "/orders/{id}"), null);
-        mock.returns(Map.of("who", "anyone"));
-        mock.when((request) -> request.url().endsWith("/vip")).returns(Map.of("who", "vip"));
+        mock.returns(mapOf("who", "anyone"));
+        mock.when((request) -> request.url().endsWith("/vip")).returns(mapOf("who", "vip"));
 
         assertEquals("{\"who\":\"vip\"}", send("GET", "https://a.test/orders/vip").text());
         assertEquals("{\"who\":\"anyone\"}", send("GET", "https://a.test/orders/1").text());
@@ -104,7 +106,7 @@ public class TestingTest {
         clock.advance(5);
 
         assertEquals(20L, clock.now());
-        assertEquals("retry {a=1}", new RecordedEvent("retry", Map.of("a", 1)).toString());
+        assertEquals("retry {a=1}", new RecordedEvent("retry", mapOf("a", 1)).toString());
     }
 
     /** Used by theRunnerReportsPassesAndFailures. */
@@ -120,13 +122,13 @@ public class TestingTest {
     }
 
     @Test
-    public void theRunnerReportsPassesAndFailures() {
+    public void theRunnerReportsPassesAndFailures() throws java.io.UnsupportedEncodingException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
 
-        int failures = TestRunner.run(List.of(Sample.class), new PrintStream(out, true, StandardCharsets.UTF_8));
+        int failures = TestRunner.run(listOf(Sample.class), new PrintStream(out, true, "UTF-8"));
 
         assertEquals(1, failures);
-        String text = out.toString(StandardCharsets.UTF_8);
+        String text = out.toString("UTF-8");
         assertTrue(text.contains("FAIL Sample.fails: java.lang.AssertionError: expected 1 but got 2"), text);
         assertTrue(text.contains("ok Sample.passes"), text);
         assertTrue(text.endsWith("Ran 2 tests\nFAILED (failures=1)\n"), text);

@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 // @block       context.state
 // @summary     Per-client storage shared by all calls, e.g. for a cached token, with optional expiry. Thread-safe.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
 // @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()

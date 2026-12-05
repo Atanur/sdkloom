@@ -3,6 +3,9 @@
 // @requirement SDKL-PIPE-002
 package dev.sdkloom.runtime;
 
+import static dev.sdkloom.runtime.TestData.entry;
+import static dev.sdkloom.runtime.TestData.mapOf;
+import static dev.sdkloom.runtime.TestData.listOf;
 import static dev.sdkloom.runtime.Assert.assertEquals;
 import static dev.sdkloom.runtime.Assert.assertNull;
 import static dev.sdkloom.runtime.Assert.assertThrows;
@@ -33,11 +36,11 @@ public class ClientTest {
 
     private ClientRuntime runtime(List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry, List<MiddlewareEntry> user) {
         return new ClientRuntime("https://api.test/v1", transport, clock, middleware, registry, user,
-            List.of((name, fields) -> events.add(name)), 1000L);
+            listOf((name, fields) -> events.add(name)), 1000L);
     }
 
     private ClientRuntime runtime() {
-        return runtime(List.of(), Map.of(), List.of());
+        return runtime(listOf(), mapOf(), listOf());
     }
 
     private static Map<String, Object> args(Object... pairs) {
@@ -58,9 +61,9 @@ public class ClientTest {
         OperationSpec spec = OperationSpec.builder("op", "GET", "/op").build();
         transport.route("GET", "/v1/op").replyJson(204, null);
 
-        new ClientRuntime("https://api.test/v1", transport, clock, List.of(MiddlewareEntry.of("spy", spy)), Map.of(), List.of(), List.of(), 1000L,
+        new ClientRuntime("https://api.test/v1", transport, clock, listOf(MiddlewareEntry.of("spy", spy)), mapOf(), listOf(), listOf(), 1000L,
             new SdkInfo("payments", "1.2.3", "java")).call(spec, args());
-        runtime(List.of(MiddlewareEntry.of("spy", spy)), Map.of(), List.of()).call(spec, args());
+        runtime(listOf(MiddlewareEntry.of("spy", spy)), mapOf(), listOf()).call(spec, args());
 
         assertEquals("payments 1.2.3 java", seen.get(0).name() + " " + seen.get(0).version() + " " + seen.get(0).language());
         assertEquals(" java", seen.get(1).name() + seen.get(1).version() + " " + seen.get(1).language());
@@ -68,11 +71,11 @@ public class ClientTest {
 
     @Test
     public void buildsTheRequestAndDecodesTheResult() {
-        transport.route("GET", "/v1/items/{id}").replyJson(200, Map.of("name", "a"));
+        transport.route("GET", "/v1/items/{id}").replyJson(200, mapOf("name", "a"));
 
-        RawResult<Map<String, String>> result = runtime().call(GET_ITEM, args("id", "a 1", "expand", List.of("x", "y"), "x-trace", "t1"));
+        RawResult<Map<String, String>> result = runtime().call(GET_ITEM, args("id", "a 1", "expand", listOf("x", "y"), "x-trace", "t1"));
 
-        assertEquals(Map.of("name", "a"), result.data());
+        assertEquals(mapOf("name", "a"), result.data());
         HttpRequest sent = transport.calls().get(0);
         assertEquals("https://api.test/v1/items/a%201?expand=x&expand=y", sent.url());
         assertEquals("t1", sent.header("x-trace"));
@@ -84,7 +87,7 @@ public class ClientTest {
         OperationSpec spec = OperationSpec.builder("create", "POST", "/items").body("json").build();
         transport.route("POST", "/v1/items").replyJson(201, null);
 
-        runtime().call(spec, args("body", Map.of("name", "ş")));
+        runtime().call(spec, args("body", mapOf("name", "ş")));
 
         HttpRequest sent = transport.calls().get(0);
         assertEquals("{\"name\":\"ş\"}", new String(sent.body(), StandardCharsets.UTF_8));
@@ -93,7 +96,7 @@ public class ClientTest {
 
     @Test
     public void mapsStatusesToErrors() {
-        transport.route("GET", "/v1/items/{id}").replyJson(404, Map.of("message", "no"));
+        transport.route("GET", "/v1/items/{id}").replyJson(404, mapOf("message", "no"));
         transport.route("GET", "/v1/items/busy").replyJson(503, null);
         transport.route("GET", "/v1/items/teapot").replyText(418, "not json");
 
@@ -112,7 +115,7 @@ public class ClientTest {
 
     @Test
     public void errorsCarryTheRequestId() {
-        HttpResponse response = new HttpResponse(500, List.of(Map.entry("X-Request-Id", "req_1")), new byte[0]);
+        HttpResponse response = new HttpResponse(500, listOf(entry("X-Request-Id", "req_1")), new byte[0]);
 
         assertEquals("req_1", new ApiException(500, null, response).requestId());
         assertNull(new ApiException(500, null, null).requestId());
@@ -120,7 +123,7 @@ public class ClientTest {
 
     @Test
     public void aResultWithTheWrongShapeFailsWithItsPath() {
-        transport.route("GET", "/v1/items/{id}").replyJson(200, Map.of("name", 1));
+        transport.route("GET", "/v1/items/{id}").replyJson(200, mapOf("name", 1));
 
         DecodeException error = assertThrows(DecodeException.class, () -> runtime().call(GET_ITEM, args("id", "x")));
 
@@ -137,9 +140,9 @@ public class ClientTest {
         OperationSpec spec = OperationSpec.builder("op", "GET", "/op").use("operation").build();
         transport.route("GET", "/v1/op").replyJson(200, null);
 
-        runtime(List.of(MiddlewareEntry.of("sdk", tag, Map.of("label", "sdk"))),
-                Map.of("operation", MiddlewareEntry.of("operation", tag, Map.of("label", "operation"))),
-                List.of(MiddlewareEntry.of("user", tag, Map.of("label", "user"))))
+        runtime(listOf(MiddlewareEntry.of("sdk", tag, mapOf("label", "sdk"))),
+                mapOf("operation", MiddlewareEntry.of("operation", tag, mapOf("label", "operation"))),
+                listOf(MiddlewareEntry.of("user", tag, mapOf("label", "user"))))
             .call(spec, args());
 
         assertEquals("sdk,operation,user", transport.calls().get(0).header("x-order"));
@@ -147,28 +150,28 @@ public class ClientTest {
 
     @Test
     public void middlewareMayCallNextTwiceAndSeesTheOperation() {
-        transport.route("GET", "/v1/items/{id}").replyJson(503, null).replyJson(200, Map.of("name", "ok"));
+        transport.route("GET", "/v1/items/{id}").replyJson(503, null).replyJson(200, mapOf("name", "ok"));
         Middleware retryOnce = (request, next, ctx) -> {
             HttpResponse first = next.call(request);
             if (first.status() != 503) {
                 return first;
             }
-            ctx.emit("retry", Map.of("operation", ctx.operation().name()));
+            ctx.emit("retry", mapOf("operation", ctx.operation().name()));
             return next.call(request);
         };
 
-        RawResult<Map<String, String>> result = runtime(List.of(MiddlewareEntry.of("retry", retryOnce)), Map.of(), List.of()).call(GET_ITEM, args("id", "x"));
+        RawResult<Map<String, String>> result = runtime(listOf(MiddlewareEntry.of("retry", retryOnce)), mapOf(), listOf()).call(GET_ITEM, args("id", "x"));
 
         assertEquals("ok", result.data().get("name"));
         assertEquals(2, transport.calls().size());
-        assertEquals(List.of("retry"), events);
+        assertEquals(listOf("retry"), events);
     }
 
     @Test
     public void aMiddlewareMayAnswerWithoutCallingNext() {
-        Middleware cached = (request, next, ctx) -> new HttpResponse(200, List.of(), "{\"name\":\"cached\"}".getBytes(StandardCharsets.UTF_8));
+        Middleware cached = (request, next, ctx) -> new HttpResponse(200, listOf(), "{\"name\":\"cached\"}".getBytes(StandardCharsets.UTF_8));
 
-        RawResult<Map<String, String>> result = runtime(List.of(MiddlewareEntry.of("cache", cached)), Map.of(), List.of()).call(GET_ITEM, args("id", "x"));
+        RawResult<Map<String, String>> result = runtime(listOf(MiddlewareEntry.of("cache", cached)), mapOf(), listOf()).call(GET_ITEM, args("id", "x"));
 
         assertEquals("cached", result.data().get("name"));
         assertEquals(0, transport.calls().size());
@@ -177,15 +180,15 @@ public class ClientTest {
     @Test
     public void aThrowingListenerNeverBreaksTheCall() {
         List<String> seen = new ArrayList<>();
-        Emitter emitter = new Emitter(List.of(
+        Emitter emitter = new Emitter(listOf(
             (name, fields) -> {
                 throw new IllegalStateException("boom");
             },
             (name, fields) -> seen.add(name + " " + fields.getOrDefault("error", ""))));
 
-        emitter.emit("http.request", Map.of());
+        emitter.emit("http.request", mapOf());
 
-        assertEquals(List.of("http.request ", "sdkloom.listener_error boom"), seen);
+        assertEquals(listOf("http.request ", "sdkloom.listener_error boom"), seen);
     }
 
     @Test
@@ -197,7 +200,7 @@ public class ClientTest {
         OperationSpec upload = OperationSpec.builder("upload", "POST", "/upload").body("stream").build();
 
         assertEquals(new byte[] {1, 2}, runtime().<byte[]>call(bytes, args()).data());
-        assertEquals(new byte[] {1, 2}, runtime().<InputStream>call(stream, args()).data().readAllBytes());
+        assertEquals(new byte[] {1, 2}, TestData.readAll(runtime().<InputStream>call(stream, args()).data()));
         runtime().call(upload, args("body", new ByteArrayInputStream(new byte[] {7})));
         assertEquals(new byte[] {7}, transport.calls().get(2).body());
         assertEquals("*/*", transport.calls().get(0).header("accept"));

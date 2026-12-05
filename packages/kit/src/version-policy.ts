@@ -5,6 +5,10 @@ import { compareVersions, parseRange, parseVersion, rangesOverlap, type Interval
 export interface VersionLine {
   readonly range: string;
   readonly test: readonly string[];
+  /** Strategies a generator reads (docs/06-language-versions.md §2), e.g. { "release": "8", "transport": "UrlConnectionTransport" }. */
+  readonly strategies?: Readonly<Record<string, string>>;
+  /** Kit files (paths relative to the runtime directory) left out of this line, with their tests. */
+  readonly exclude?: readonly string[];
 }
 
 export interface VersionPolicy {
@@ -37,6 +41,14 @@ function checkLine(value: unknown, path: string, issues: string[]): Interval | n
   }
   const range = value["range"];
   const tests: unknown[] = value["test"];
+  const strategies = value["strategies"];
+  if (strategies !== undefined && (!isRecord(strategies) || !Object.values(strategies).every((item) => typeof item === "string"))) {
+    issues.push(`${path}.strategies: must map names to strings`);
+  }
+  const exclude = value["exclude"];
+  if (exclude !== undefined && (!Array.isArray(exclude) || !exclude.every((item) => typeof item === "string"))) {
+    issues.push(`${path}.exclude: must list file paths`);
+  }
 
   let interval: Interval;
   try {

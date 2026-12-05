@@ -48,3 +48,13 @@ test("reports a variant that overlaps the default or another variant", () => {
 test("reports an unknown eol level", () => {
   assert.deepEqual(checkVersionPolicy({ ...VALID, eol: { "8": "block" } }), ['eol.8: must be "info"']);
 });
+
+test("accepts strategies and excluded files, and reports malformed ones", () => {
+  const line = { range: ">=11", test: ["11"], strategies: { release: "11" }, exclude: ["Old.java"] };
+  assert.deepEqual(checkVersionPolicy({ default: line }), []);
+
+  assert.deepEqual(checkVersionPolicy({ default: { ...line, strategies: { release: 11 }, exclude: "Old.java" } }), [
+    "default.strategies: must map names to strings",
+    "default.exclude: must list file paths",
+  ]);
+});

@@ -1,10 +1,11 @@
 // sdkloom Java kit: building request URLs.
 package dev.sdkloom.runtime;
 
+import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -12,7 +13,7 @@ import java.util.regex.Pattern;
 
 // @block       http.url
 // @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript and Python kits.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/net/URLEncoder.html
@@ -39,7 +40,11 @@ public final class Urls {
 
     /** application/x-www-form-urlencoded as browsers write it: space is "+", "~" is encoded, "*" is not. */
     static String form(String text) {
-        return URLEncoder.encode(text, StandardCharsets.UTF_8);
+        try {
+            return URLEncoder.encode(text, "UTF-8");
+        } catch (UnsupportedEncodingException error) {
+            throw new IllegalStateException("UTF-8 is always supported", error);
+        }
     }
 
     /** Like encodeURIComponent: also keeps ! ' ( ) ~ and writes space as %20. */
@@ -55,7 +60,7 @@ public final class Urls {
 
     public static String build(String base, String template, Map<String, ?> pathParams, List<Map.Entry<String, ?>> query) {
         Matcher matcher = PLACEHOLDER.matcher(template);
-        StringBuilder path = new StringBuilder();
+        StringBuffer path = new StringBuffer();
         while (matcher.find()) {
             String name = matcher.group(1);
             if (!pathParams.containsKey(name) || pathParams.get(name) == null) {
@@ -71,7 +76,7 @@ public final class Urls {
             if (value == null) {
                 continue;
             }
-            List<?> items = value instanceof List ? (List<?>) value : List.of(value);
+            List<?> items = value instanceof List ? (List<?>) value : Collections.singletonList(value);
             for (Object item : items) {
                 pairs.add(form(entry.getKey()) + "=" + form(scalar(item)));
             }

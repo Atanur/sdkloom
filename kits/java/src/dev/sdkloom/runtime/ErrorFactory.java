@@ -3,7 +3,7 @@ package dev.sdkloom.runtime;
 
 // @block       errors.factory
 // @summary     Creates the error class an SDK definition declares for one status code.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
 // @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6

@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 // @block       lang.js
 // @summary     String(value), Number(text), btoa(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 // @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
 // @source      [2] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
@@ -33,6 +33,8 @@ public final class Js {
     private static final double MIN_PLAIN = 1e-6;
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
     private static final Pattern HEX = Pattern.compile("0[xX][0-9a-fA-F]+");
+    /** What String.prototype.trim removes: white space and line terminators, including no-break and BOM. */
+    private static final Pattern EDGE_SPACE = Pattern.compile("^[\\s\\u00A0\\uFEFF\\p{Zs}\\u2028\\u2029]+|[\\s\\u00A0\\uFEFF\\p{Zs}\\u2028\\u2029]+$");
 
     private Js() {
     }
@@ -86,7 +88,7 @@ public final class Js {
 
     /** Number(text) as JavaScript parses it: trimmed, "" is 0, hex is allowed, anything else is NaN. */
     public static double number(Object text) {
-        String trimmed = str(text).strip();
+        String trimmed = EDGE_SPACE.matcher(str(text)).replaceAll("");
         if (trimmed.isEmpty()) {
             return 0;
         }

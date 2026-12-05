@@ -12,6 +12,16 @@ import java.util.List;
 import java.util.Map;
 
 public final class SchemaRoundTrip {
+
+    /** InputStream.readAllBytes needs Java 9; the harness also runs Java 8 variants. */
+    private static byte[] readAll(java.io.InputStream stream) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        for (int read = stream.read(chunk); read != -1; read = stream.read(chunk)) {
+            out.write(chunk, 0, read);
+        }
+        return out.toByteArray();
+    }
     private SchemaRoundTrip() {
     }
 
@@ -19,7 +29,7 @@ public final class SchemaRoundTrip {
     public static void main(String[] args) throws Exception {
         Class<?> json = Class.forName(args[0]);
         Map<String, Object> plan = (Map<String, Object>) json.getMethod("parse", String.class)
-            .invoke(null, new String(System.in.readAllBytes(), StandardCharsets.UTF_8));
+            .invoke(null, new String(readAll(System.in), StandardCharsets.UTF_8));
         List<Object> results = new ArrayList<>();
         for (Object item : (List<?>) plan.get("cases")) {
             Map<String, Object> scenario = (Map<String, Object>) item;

@@ -2,13 +2,14 @@
 package dev.sdkloom.runtime;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 // @block       client.spec
 // @summary     Everything the runtime needs to call one operation: method, path, parameters, body and result kinds, the result decoder, named errors and operation middleware.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
 // @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
@@ -44,12 +45,12 @@ public final class OperationSpec {
         this.name = builder.name;
         this.method = builder.method;
         this.path = builder.path;
-        this.params = List.copyOf(builder.params);
+        this.params = Collections.unmodifiableList(new ArrayList<>(builder.params));
         this.body = builder.body;
         this.result = builder.result;
         this.decode = builder.decode;
-        this.errors = Map.copyOf(builder.errors);
-        this.use = List.copyOf(builder.use);
+        this.errors = Collections.unmodifiableMap(new LinkedHashMap<>(builder.errors));
+        this.use = Collections.unmodifiableList(new ArrayList<>(builder.use));
     }
 
     public static Builder builder(String name, String method, String path) {

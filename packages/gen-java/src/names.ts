@@ -184,9 +184,9 @@ export function example(ir: Ir, node: TypeNode, path: string): string {
     case "enum":
       return str(node.values[0] ?? "");
     case "list":
-      return "List.of()";
+      return "Collections.emptyList()";
     case "map":
-      return "Map.of()";
+      return "Collections.emptyMap()";
     case "ref":
       return kindOf(ir, node.name) === "union" ? `${camel(node.name)}()` : `${camel(node.name)}().build()`;
     case "object":

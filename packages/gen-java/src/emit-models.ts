@@ -12,11 +12,11 @@ const RESERVED = new Set([
 /** Simple names every model file imports; a model with one of these names would not compile. */
 const IMPORTED = new Map([
   ...[
-    "java.math.BigDecimal", "java.util.ArrayList", "java.util.Collections", "java.util.LinkedHashMap", "java.util.List", "java.util.Map", "java.util.Objects",
+    "java.math.BigDecimal", "java.util.ArrayList", "java.util.Arrays", "java.util.Collections", "java.util.HashSet", "java.util.LinkedHashMap", "java.util.List", "java.util.Map", "java.util.Objects",
     "java.util.Optional", "java.util.Set", "java.util.stream.Collectors", "java.util.HashMap", "java.io.InputStream", "java.net.ProxySelector",
     "javax.net.ssl.SSLContext", "java.util.function.Consumer", "java.util.concurrent.CopyOnWriteArrayList",
   ].map((name): [string, string] => [name.slice(name.lastIndexOf(".") + 1), name]),
-  ...["ApiException", "Clock", "ClientRuntime", "Decode", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
+  ...["ApiException", "Clock", "ClientRuntime", "Decode", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
     (name): [string, string] => [name, `the runtime class ${name}`],
   ),
 ]);
@@ -33,7 +33,9 @@ export function checkTypeNames(ir: Ir): void {
 export const MODEL_IMPORTS = [
   "java.math.BigDecimal",
   "java.util.ArrayList",
+  "java.util.Arrays",
   "java.util.Collections",
+  "java.util.HashSet",
   "java.util.LinkedHashMap",
   "java.util.List",
   "java.util.Map",
@@ -143,7 +145,7 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
   javadoc(writer, [named.doc ?? name, "", "Immutable. Fields the server adds later are kept in extraFields() and sent back unchanged."], tags);
   if (tags.length > 0) writer.line("@Deprecated");
   writer.line(`public final class ${name} implements ${["JsonValue", ...unions].join(", ")} {`).indent((body) => {
-    body.line(`private static final Set<String> KEYS = Set.of(${node.fields.map((item) => str(item.name)).join(", ")});`).line();
+    body.line(`private static final Set<String> KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.<String>asList(${node.fields.map((item) => str(item.name)).join(", ")})));`).line();
     fields.forEach((info) => {
       body.line(`private final ${info.type} ${info.name};`);
       if (info.field.optional) body.line(`private final boolean ${info.has};`);

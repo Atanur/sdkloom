@@ -5,7 +5,7 @@ import java.util.Map;
 
 // @block       context.listener
 // @summary     Receives named events with their fields; a listener that throws never breaks the call.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
 // @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()

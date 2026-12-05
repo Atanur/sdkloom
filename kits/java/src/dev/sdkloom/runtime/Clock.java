@@ -3,7 +3,7 @@ package dev.sdkloom.runtime;
 
 // @block       context.clock
 // @summary     Milliseconds for measuring and waiting; tests swap in a FakeClock so retries and expiries run instantly.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
 // @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()

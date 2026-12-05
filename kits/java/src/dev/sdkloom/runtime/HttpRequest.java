@@ -1,6 +1,7 @@
 // sdkloom Java kit: an HTTP request value.
 package dev.sdkloom.runtime;
 
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -9,7 +10,7 @@ import java.util.Objects;
 
 // @block       http.request
 // @summary     An immutable HTTP request whose header names are matched case-insensitively.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
 // @quote       [1] "Field names are case-insensitive"
 // @retrieved   2026-12-05
@@ -29,7 +30,7 @@ public final class HttpRequest {
     }
 
     public HttpRequest(String method, String url) {
-        this(method, url, List.of(), null);
+        this(method, url, Collections.<Map.Entry<String, String>>emptyList(), null);
     }
 
     public String method() {
@@ -57,7 +58,7 @@ public final class HttpRequest {
 
     public HttpRequest withHeader(String name, String value) {
         List<Map.Entry<String, String>> next = Headers.without(headers, name);
-        next.add(Map.entry(name, value));
+        next.add(new AbstractMap.SimpleImmutableEntry<>(name, value));
         return new HttpRequest(method, url, next, body);
     }
 

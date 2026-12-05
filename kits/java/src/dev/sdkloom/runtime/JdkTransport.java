@@ -22,7 +22,7 @@ import javax.net.ssl.SSLContext;
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.net.http/java/net/http/HttpRequest.Builder.html
 // @quote       [2] "If the response is not received within the specified timeout then an HttpTimeoutException is thrown from HttpClient::send"
 // @retrieved   2026-12-05
-// @tests       tests/dev/sdkloom/runtime/TransportTest.java
+// @tests       tests/dev/sdkloom/runtime/JdkTransportTest.java
 // @requirement SDKL-HTTP-004
 public final class JdkTransport implements Transport {
     /** Headers java.net.http sets itself and refuses to take from callers. */

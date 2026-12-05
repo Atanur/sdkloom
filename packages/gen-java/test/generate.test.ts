@@ -43,7 +43,7 @@ function input(middleware: string | null = MIDDLEWARE): JavaInput {
     .map((path) => ({ path, text: readFileSync(join(RUNTIME_DIR, path), "utf8") }));
   return {
     ir,
-    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files },
+    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files, release: "11", transport: "JdkTransport" },
     javaPackage: "com.acme.payments",
     groupId: "com.acme",
     artifactId: "payments",

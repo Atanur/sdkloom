@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 
 // @block       testing.mock_transport
 // @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
 // @quote       [1] "The path component contains data, usually organized in hierarchical form, that, along with data in the non-hierarchical query component (Section 3.4), serves to identify a resource within the scope of the URI's scheme and naming authority (if any)."
 // @retrieved   2026-12-05

@@ -12,7 +12,7 @@ import java.util.List;
 
 // @block       testing.runner
 // @summary     Runs every public @Test method of the given classes on a fresh instance, prints one line per test and a summary, and exits non-zero on failure.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/reflect/Method.html#invoke(java.lang.Object,java.lang.Object...)
 // @quote       [1] "Invokes the underlying method represented by this Method object, on the specified object with the specified parameters."
 // @retrieved   2026-12-05

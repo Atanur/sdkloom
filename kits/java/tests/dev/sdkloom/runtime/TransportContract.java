@@ -1,6 +1,8 @@
 // @requirement SDKL-HTTP-004
 package dev.sdkloom.runtime;
 
+import static dev.sdkloom.runtime.TestData.entry;
+import static dev.sdkloom.runtime.TestData.listOf;
 import static dev.sdkloom.runtime.Assert.assertEquals;
 import static dev.sdkloom.runtime.Assert.assertThrows;
 
@@ -8,16 +10,41 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.ProxySelector;
+import java.net.SocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import javax.net.ssl.SSLContext;
 
-public class TransportTest {
-    private static String serve(HttpServer server) {
+/** What every transport must do; JdkTransportTest and UrlConnectionTransportTest run it against their transport. */
+public abstract class TransportContract {
+    protected abstract Transport transport(ProxySelector proxy, SSLContext sslContext);
+
+    private Transport transport() {
+        return transport(null, null);
+    }
+
+    /** A proxy selector that always answers the given local server (ProxySelector.of needs Java 9). */
+    private static ProxySelector proxyTo(final InetSocketAddress address) {
+        return new ProxySelector() {
+            @Override
+            public List<Proxy> select(URI uri) {
+                return Collections.singletonList(new Proxy(Proxy.Type.HTTP, address));
+            }
+
+            @Override
+            public void connectFailed(URI uri, SocketAddress socket, IOException error) {
+            }
+        };
+    }
+
+    static String serve(HttpServer server) {
         server.createContext("/", (exchange) -> {
-            byte[] request = exchange.getRequestBody().readAllBytes();
+            byte[] request = TestData.readAll(exchange.getRequestBody());
             String path = exchange.getRequestURI().toString();
             int status = 200;
             byte[] body;
@@ -31,7 +58,7 @@ public class TransportTest {
             } else if (path.equals("/missing")) {
                 status = 404;
                 body = "{\"message\":\"no\"}".getBytes(StandardCharsets.UTF_8);
-            } else if (exchange.getRequestMethod().equals("POST")) {
+            } else if (!exchange.getRequestMethod().equals("GET")) {
                 status = 201;
                 exchange.getResponseHeaders().add("x-echo", String.valueOf(exchange.getRequestHeaders().getFirst("x-test")));
                 exchange.getResponseHeaders().add("x-method", exchange.getRequestMethod());
@@ -50,7 +77,7 @@ public class TransportTest {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
-    private static HttpServer server() throws IOException {
+    static HttpServer server() throws IOException {
         return HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     }
 
@@ -59,9 +86,9 @@ public class TransportTest {
         HttpServer server = server();
         try {
             String base = serve(server);
-            HttpRequest request = new HttpRequest("POST", base + "/echo", List.of(Map.entry("x-test", "1")), "hi".getBytes(StandardCharsets.UTF_8));
+            HttpRequest request = new HttpRequest("POST", base + "/echo", listOf(entry("x-test", "1")), "hi".getBytes(StandardCharsets.UTF_8));
 
-            HttpResponse response = new JdkTransport().send(request, new SendOptions(null));
+            HttpResponse response = transport().send(request, new SendOptions(null));
 
             assertEquals(201, response.status());
             assertEquals("1", response.header("x-echo"));
@@ -76,7 +103,7 @@ public class TransportTest {
     public void anErrorStatusIsAResponseNotAFailure() throws IOException {
         HttpServer server = server();
         try {
-            HttpResponse response = new JdkTransport().send(new HttpRequest("GET", serve(server) + "/missing"), new SendOptions(null));
+            HttpResponse response = transport().send(new HttpRequest("GET", serve(server) + "/missing"), new SendOptions(null));
 
             assertEquals(404, response.status());
             assertEquals(Json.parse("{\"message\":\"no\"}"), response.json());
@@ -91,7 +118,7 @@ public class TransportTest {
         try {
             String base = serve(server);
             TransportException error = assertThrows(TransportException.class,
-                () -> new JdkTransport().send(new HttpRequest("GET", base + "/slow"), new SendOptions(50L)));
+                () -> transport().send(new HttpRequest("GET", base + "/slow"), new SendOptions(50L)));
 
             assertEquals("timeout", error.reason());
             assertEquals("TransportError", error.name());
@@ -103,7 +130,7 @@ public class TransportTest {
     @Test
     public void reportsANetworkFailure() {
         TransportException error = assertThrows(TransportException.class,
-            () -> new JdkTransport().send(new HttpRequest("GET", "http://127.0.0.1:1/"), new SendOptions(null)));
+            () -> transport().send(new HttpRequest("GET", "http://127.0.0.1:1/"), new SendOptions(null)));
 
         assertEquals("network", error.reason());
     }
@@ -113,9 +140,9 @@ public class TransportTest {
         HttpServer server = server();
         try {
             String base = serve(server);
-            ProxySelector proxy = ProxySelector.of(new InetSocketAddress("127.0.0.1", server.getAddress().getPort()));
+            ProxySelector proxy = proxyTo(new InetSocketAddress("127.0.0.1", server.getAddress().getPort()));
 
-            HttpResponse response = new JdkTransport(proxy, SSLContext.getDefault()).send(new HttpRequest("GET", "http://api.example.invalid/proxied"), new SendOptions(null));
+            HttpResponse response = transport(proxy, SSLContext.getDefault()).send(new HttpRequest("GET", "http://api.example.invalid/proxied"), new SendOptions(null));
 
             assertEquals("http://api.example.invalid/proxied", response.text());
         } finally {

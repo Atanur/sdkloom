@@ -14,6 +14,16 @@ export interface PythonTarget {
   readonly module?: string;
   /** Output directory relative to the config file. Defaults to "generated/python". */
   readonly outDir?: string;
+  /** Extra packages for Python versions below the default range, keyed by the kit's variant name (`sdkloom variants python`). */
+  readonly variants?: Readonly<Record<string, PythonVariant>>;
+}
+
+/** A variant has the same API and version as the default package, under its own name. */
+export interface PythonVariant {
+  /** Distribution name. Defaults to "<package>-<variant>". */
+  readonly package?: string;
+  /** Defaults to "<outDir>-<variant>". */
+  readonly outDir?: string;
 }
 
 export interface JavaTarget {
@@ -24,6 +34,16 @@ export interface JavaTarget {
   /** Maven artifactId. Defaults to the last segment of the package, e.g. "payments". */
   readonly artifactId?: string;
   /** Output directory relative to the config file. Defaults to "generated/java". */
+  readonly outDir?: string;
+  /** Extra artifacts for Java versions below the default range, keyed by the kit's variant name (`sdkloom variants java`), e.g. { jdk8: {} }. */
+  readonly variants?: Readonly<Record<string, JavaVariant>>;
+}
+
+/** A variant has the same API, package and version as the default artifact, under its own artifactId. */
+export interface JavaVariant {
+  /** Defaults to "<artifactId>-<variant>". */
+  readonly artifactId?: string;
+  /** Defaults to "<outDir>-<variant>". */
   readonly outDir?: string;
 }
 

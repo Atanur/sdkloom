@@ -138,3 +138,31 @@ test("Java tests that do not compile or fail fail the run", async () => {
   assert.equal(broken.code, 1);
   assert.ok(broken.out.some((line) => /BrokenTest\.java:4: error: incompatible types/.test(line)), broken.out.join("\n"));
 });
+
+test("a variant named in the config is built next to the default artifact with its own name and release", async () => {
+  const restore = edit("sdkloom.config.ts", (text) => text.replace('java: { package: "com.example.petstore" }', 'java: { package: "com.example.petstore", variants: { jdk8: {} } }'));
+  try {
+    const result = await sdkloom("build");
+
+    assert.equal(result.code, 0, result.err.join("\n"));
+    assert.ok(result.out.some((line) => /^built generated\/java-jdk8 \(\d+ files\)$/.test(line)), result.out.join("\n"));
+    const pom = readFileSync(join(root, "generated", "java-jdk8", "pom.xml"), "utf8");
+    assert.match(pom, /<artifactId>petstore-jdk8<\/artifactId>/);
+    assert.match(pom, /<maven\.compiler\.release>8<\/maven\.compiler\.release>/);
+    const runtime = join(root, "generated", "java-jdk8", "src", "main", "java", "com", "example", "petstore", "runtime");
+    assert.ok(existsSync(join(runtime, "UrlConnectionTransport.java")) && !existsSync(join(runtime, "JdkTransport.java")));
+    const lock = JSON.parse(readFileSync(join(root, "sdkloom.lock.json"), "utf8")) as { targets: Record<string, { profile: string }> };
+    assert.equal(lock.targets["java-jdk8"]?.profile, "java@>=8 <11");
+  } finally {
+    restore();
+  }
+});
+
+test("an unknown variant names the ones the kit has", async () => {
+  const restore = edit("sdkloom.config.ts", (text) => text.replace('java: { package: "com.example.petstore" }', 'java: { package: "com.example.petstore", variants: { jdk7: {} } }'));
+  const result = await sdkloom("build");
+  restore();
+
+  assert.equal(result.code, 1);
+  assert.match(result.err.join("\n"), /targets\.java\.variants\.jdk7: the java kit has no such variant; available: jdk8/);
+});

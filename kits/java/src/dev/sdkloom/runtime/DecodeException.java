@@ -3,7 +3,7 @@ package dev.sdkloom.runtime;
 
 // @block       json.decode_error
 // @summary     Thrown when JSON is malformed or does not match the expected type; the message names the JSON path.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-2
 // @quote       [1] "A JSON text is a sequence of tokens."
 // @retrieved   2026-12-05

@@ -3,6 +3,7 @@ package dev.sdkloom.runtime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,7 +12,7 @@ import java.util.Set;
 
 // @block       json.decode
 // @summary     Checked conversions used by generated models; a mismatch names the JSON path, the expected type and the value found. Unknown enum values are kept.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-2
 // @quote       [1] "A JSON text is a sequence of tokens."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/math/BigDecimal.html
@@ -127,7 +128,7 @@ public final class Decode {
     }
 
     public static Decoder<String> enumOf(String... known) {
-        List<String> values = List.of(known);
+        List<String> values = Collections.unmodifiableList(Arrays.asList(known.clone()));
         return (value, path) -> enumValue(value, path, values);
     }
 

@@ -7,6 +7,6 @@ export default defineConfig({
   targets: {
     typescript: { package: "@example/payments" },
     python: { package: "example-payments", module: "payments" },
-    java: { package: "com.example.payments" },
+    java: { package: "com.example.payments", variants: { jdk8: {} } },
   },
 });

@@ -2,7 +2,7 @@
 // then the usual install locations (PATH, uv, sdkman, /Library/Java, fnm, nvm). Nothing is downloaded here.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Language } from "./build.ts";
@@ -97,12 +97,4 @@ export function resolveToolchain(language: Language, version: string): Toolchain
   }
   cache.set(key, result);
   return result;
-}
-
-/** The versions a kit tests, from kits/<lang>/versions.json. */
-export function testedVersions(kitDir: string): string[] {
-  const path = join(kitDir, "versions.json");
-  if (!existsSync(path)) return [];
-  const policy = JSON.parse(readFileSync(path, "utf8")) as { readonly default?: { readonly test?: readonly string[] } };
-  return [...(policy.default?.test ?? [])];
 }

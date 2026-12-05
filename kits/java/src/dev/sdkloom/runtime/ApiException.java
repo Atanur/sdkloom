@@ -3,7 +3,7 @@ package dev.sdkloom.runtime;
 
 // @block       errors.api_error
 // @summary     The error for a non-2xx response; carries status, decoded body and request id, and marks 429 and 5xx as retryable.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
 // @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6

@@ -9,7 +9,7 @@ import java.util.Map;
 
 // @block       http.response
 // @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-2
 // @quote       [1] "A JSON text is a sequence of tokens."
 // @retrieved   2026-12-05

@@ -2,16 +2,19 @@
 package dev.sdkloom.runtime;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 // @block       client.call
 // @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
 // @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
@@ -47,9 +50,9 @@ public final class ClientRuntime {
         this.transport = transport;
         this.clock = clock;
         this.state = new State(clock);
-        this.middleware = List.copyOf(middleware);
-        this.registry = Map.copyOf(registry);
-        this.userMiddleware = List.copyOf(userMiddleware);
+        this.middleware = Collections.unmodifiableList(new ArrayList<>(middleware));
+        this.registry = Collections.unmodifiableMap(new LinkedHashMap<>(registry));
+        this.userMiddleware = Collections.unmodifiableList(new ArrayList<>(userMiddleware));
         this.emitter = new Emitter(listeners);
         this.timeoutMs = timeoutMs;
     }
@@ -63,7 +66,12 @@ public final class ClientRuntime {
             return (byte[]) value;
         }
         try (InputStream stream = (InputStream) value) {
-            return stream.readAllBytes();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            for (int read = stream.read(chunk); read != -1; read = stream.read(chunk)) {
+                out.write(chunk, 0, read);
+            }
+            return out.toByteArray();
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }
@@ -91,7 +99,7 @@ public final class ClientRuntime {
             contentType = "json".equals(spec.body) ? JSON : BYTES;
         }
         String accept = "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
-        HttpRequest request = new HttpRequest(spec.method, Urls.build(baseUrl, spec.path, pathParams, query), List.of(), body).withHeader("accept", accept);
+        HttpRequest request = new HttpRequest(spec.method, Urls.build(baseUrl, spec.path, pathParams, query), Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
         if (contentType != null) {
             request = request.withHeader("content-type", contentType);
         }

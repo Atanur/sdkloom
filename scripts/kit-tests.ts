@@ -1,48 +1,57 @@
-// Runs the Python and Java kits' own tests on every version the kit tests (kits/<lang>/versions.json) that is installed.
-// The Java kit is compiled once for Java 11 and run on each JDK.
+// Runs the Python and Java kits' own tests on every version each kit line tests (kits/<lang>/versions.json): the default
+// line and every variant, each with its own files and, for Java, its own release. Versions not installed are reported.
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { profilesOf } from "../packages/cli/src/build.ts";
 import { listFiles } from "../packages/cli/src/io.ts";
 import { className, compileJava, javaSources, runJava } from "../packages/cli/src/java.ts";
-import { installed, runtimesFor } from "../packages/cli/src/runtimes.ts";
+import { included, type KitProfile } from "../packages/cli/src/profiles.ts";
+import { installed, runtimesFor, type Runtime } from "../packages/cli/src/runtimes.ts";
 
 const KITS = join(import.meta.dirname, "..", "kits");
 
-function missing(language: "python" | "java"): void {
-  runtimesFor(language)
-    .filter((runtime) => runtime.command === undefined)
-    .forEach((runtime) => console.log(`${runtime.label} not run: not installed; ${runtime.hint}`));
+function lines(language: "python" | "java"): { readonly label: string; readonly profile: KitProfile }[] {
+  const { base, variants } = profilesOf(language);
+  return [{ label: language, profile: base }, ...[...variants].map(([name, profile]) => ({ label: `${language}-${name}`, profile }))];
+}
+
+function available(language: "python" | "java", label: string, profile: KitProfile): Runtime[] {
+  const runtimes = runtimesFor(language, label, profile);
+  runtimes.filter((runtime) => runtime.command === undefined).forEach((runtime) => console.log(`${runtime.label} not run: not installed; ${runtime.hint}`));
+  return installed(runtimes);
 }
 
 function pythonKit(): boolean {
-  missing("python");
-  return installed(runtimesFor("python"))
-    .map((runtime) => {
-      console.log(`python kit tests on ${runtime.label}`);
-      const result = spawnSync(runtime.command, ["-m", "unittest", "discover", "-s", join(KITS, "python", "tests")], {
-        stdio: "inherit",
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
-      });
-      return result.status === 0;
-    })
-    .every(Boolean);
+  return lines("python").every(({ label, profile }) =>
+    available("python", label, profile)
+      .map((runtime) => {
+        console.log(`python kit tests on ${runtime.label}`);
+        const result = spawnSync(runtime.command ?? "", ["-m", "unittest", "discover", "-s", join(KITS, "python", "tests")], {
+          stdio: "inherit",
+          env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
+        });
+        return result.status === 0;
+      })
+      .every(Boolean),
+  );
 }
 
-function javaKit(): boolean {
-  missing("java");
+function javaLine(label: string, profile: KitProfile): boolean {
   const tests = join(KITS, "java", "tests");
+  const sources = join(KITS, "java", "src");
   const classes = mkdtempSync(join(tmpdir(), "sdkloom-java-kit-"));
   try {
-    const compiled = compileJava(javaSources(join(KITS, "java", "src"), tests), classes);
+    const files = [...javaSources(sources), ...javaSources(tests)].filter((path) => included(profile, path));
+    const compiled = compileJava(files, classes, [], profile.strategies["release"]);
     if (!compiled.ok) {
       console.error(compiled.output);
       return false;
     }
-    const names = listFiles(tests).filter((path) => path.endsWith("Test.java")).map(className);
-    return installed(runtimesFor("java"))
+    const names = listFiles(tests).filter((path) => path.endsWith("Test.java") && included(profile, path)).map(className);
+    return available("java", label, profile)
       .map((runtime) => {
         console.log(`java kit tests on ${runtime.label}`);
         const run = runJava([classes], "dev.sdkloom.runtime.TestRunner", names, undefined, runtime.command);
@@ -53,6 +62,10 @@ function javaKit(): boolean {
   } finally {
     rmSync(classes, { recursive: true, force: true });
   }
+}
+
+function javaKit(): boolean {
+  return lines("java").map(({ label, profile }) => javaLine(label, profile)).every(Boolean);
 }
 
 const which = process.argv[2];

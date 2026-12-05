@@ -209,7 +209,8 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
   writer.line("}");
 }
 
-export function emitClient(ir: Ir, header: string, pkg: string, native: ReadonlySet<string>, sdk: { readonly name: string; readonly version: string }): string {
+/** transport: the runtime class used when the builder gets none (JdkTransport, or UrlConnectionTransport for Java 8). */
+export function emitClient(ir: Ir, header: string, pkg: string, native: ReadonlySet<string>, sdk: { readonly name: string; readonly version: string }, transport: string): string {
   checkOperationNames(ir);
   const client = clientName(ir);
   const registry = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
@@ -219,7 +220,8 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.net.ProxySelector",
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
-    ...["Clock", "EventListener", "JdkTransport", "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    "java.util.Arrays",
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {
@@ -233,8 +235,8 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
 
     body.line(`private ${client}(Builder builder) {`).indent((fn) => {
       fn.line("Clock clock = builder.clock == null ? Clock.system() : builder.clock;");
-      fn.line("Transport transport = builder.transport == null ? new JdkTransport(builder.proxy, builder.sslContext) : builder.transport;");
-      fn.line(`List<MiddlewareEntry> sdk = List.of(${ir.use.map((name) => entryFor(ir, name, native)).join(", ")});`);
+      fn.line(`Transport transport = builder.transport == null ? new ${transport}(builder.proxy, builder.sslContext) : builder.transport;`);
+      fn.line(`List<MiddlewareEntry> sdk = Arrays.asList(${ir.use.map((name) => entryFor(ir, name, native)).join(", ")});`);
       fn.line("Map<String, MiddlewareEntry> registry = new HashMap<>();");
       registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name, native)});`));
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");

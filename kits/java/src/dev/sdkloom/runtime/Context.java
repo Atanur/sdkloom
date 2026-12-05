@@ -1,11 +1,12 @@
 // sdkloom Java kit: the capabilities a middleware receives.
 package dev.sdkloom.runtime;
 
+import java.util.Collections;
 import java.util.Map;
 
 // @block       context.create
 // @summary     What a middleware gets as ctx: its config, the operation, a clock, per-client state, events and a way to send extra requests.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
 // @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()
@@ -23,7 +24,7 @@ public final class Context {
     private final SdkInfo sdk;
 
     public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send, SdkInfo sdk) {
-        this.config = config == null ? Map.of() : config;
+        this.config = config == null ? Collections.<String, Object>emptyMap() : config;
         this.operation = operation;
         this.clock = clock;
         this.state = state;

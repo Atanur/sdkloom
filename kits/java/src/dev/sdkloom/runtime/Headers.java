@@ -8,7 +8,7 @@ import java.util.Map;
 
 // @block       http.headers
 // @summary     Finds and removes header fields by name, ignoring case.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
 // @quote       [1] "Field names are case-insensitive"
 // @retrieved   2026-12-05

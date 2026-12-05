@@ -9,6 +9,7 @@ import { generatePython, type PythonKit } from "@sdkloom/gen-python";
 import { generateTypeScript, type Kit } from "@sdkloom/gen-typescript";
 import { apiSurface, type Ir } from "@sdkloom/ir";
 import { listFiles } from "./io.ts";
+import { DEFAULT_PROFILE, included, kitProfiles, type KitProfile } from "./profiles.ts";
 import { ProjectError, type Project } from "./project.ts";
 
 export const SDKLOOM_VERSION = "0.1.0";
@@ -29,29 +30,45 @@ interface KitFiles {
   readonly files: readonly { readonly path: string; readonly text: string }[];
 }
 
-function loadKit(language: Language, dir: string, extension: string): KitFiles {
+function manifest(language: Language): { name: string; version: string; supports: string } {
+  return JSON.parse(readFileSync(join(KITS_DIR, language, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
+}
+
+/** The default line and variants of a language's kit (kits/<lang>/versions.json). */
+export function profilesOf(language: Language): ReturnType<typeof kitProfiles> {
+  return kitProfiles(join(KITS_DIR, language), manifest(language).supports);
+}
+
+function loadKit(language: Language, dir: string, extension: string, profile: KitProfile): KitFiles {
   const root = join(KITS_DIR, language);
-  const manifest = JSON.parse(readFileSync(join(root, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
+  const { name, version, supports } = manifest(language);
   const files = listFiles(join(root, dir))
-    .filter((path) => path.endsWith(extension))
+    .filter((path) => path.endsWith(extension) && included(profile, path))
     .map((path) => ({ path, text: readFileSync(join(root, dir, path), "utf8") }));
-  return { name: manifest.name, version: manifest.version, supports: manifest.supports, files };
+  // The default line keeps the manifest's range; a variant states its own.
+  return { name, version, supports: profile.name === DEFAULT_PROFILE ? supports : profile.range, files };
 }
 
 export function loadTypeScriptKit(): Kit {
-  return loadKit("typescript", "src", ".ts");
+  return loadKit("typescript", "src", ".ts", profilesOf("typescript").base);
 }
 
-export function loadPythonKit(): PythonKit {
-  return loadKit("python", PYTHON_RUNTIME, ".py");
+export function loadPythonKit(profile: KitProfile = profilesOf("python").base): PythonKit {
+  return loadKit("python", PYTHON_RUNTIME, ".py", profile);
 }
 
-export function loadJavaKit(): JavaKit {
-  return loadKit("java", JAVA_RUNTIME, ".java");
+export function loadJavaKit(profile: KitProfile = profilesOf("java").base): JavaKit {
+  return { ...loadKit("java", JAVA_RUNTIME, ".java", profile), release: profile.strategies["release"] ?? "11", transport: profile.strategies["transport"] ?? "JdkTransport" };
 }
 
 export interface TargetBuild {
   readonly language: Language;
+  /** The language, or "<language>-<variant>" for a variant, e.g. "java-jdk8"; the key in sdkloom.lock.json. */
+  readonly name: string;
+  /** The kit line this target was generated for: its tested versions and strategies. */
+  readonly profile: KitProfile;
+  /** npm or PyPI name, or "groupId:artifactId". */
+  readonly packageName: string;
   readonly outDir: string;
   readonly files: FileTree;
   readonly lockFile: LockFile;
@@ -102,46 +119,93 @@ function buildTypeScript(project: Project, ir: Ir, middlewareSources: ReturnType
     sdkloomVersion: SDKLOOM_VERSION,
     source: project.config.source,
   });
-  return { language: "typescript", outDir: target.outDir ?? "generated/typescript", files: output.files, lockFile: lockOf("typescript", ir, kit, output) };
+  return {
+    language: "typescript",
+    name: "typescript",
+    profile: profilesOf("typescript").base,
+    packageName: target.package,
+    outDir: target.outDir ?? "generated/typescript",
+    files: output.files,
+    lockFile: lockOf("typescript", ir, kit, output),
+  };
 }
 
 type Sources = ReturnType<typeof extract>["middlewareSources"];
 
-function buildPython(project: Project, ir: Ir, middlewareSources: Sources, target: PythonTarget): TargetBuild {
-  const kit = loadPythonKit();
+/** The kit line of a variant named in the config, or a clear error listing the ones that exist. */
+function variantProfile(language: Language, variant: string): KitProfile {
+  const { variants } = profilesOf(language);
+  const found = variants.get(variant);
+  if (found === undefined) {
+    const known = [...variants.keys()];
+    throw new ProjectError(`targets.${language}.variants.${variant}: the ${language} kit has no such variant${known.length === 0 ? "" : `; available: ${known.join(", ")}`}`);
+  }
+  return found;
+}
+
+function buildPython(project: Project, ir: Ir, middlewareSources: Sources, target: PythonTarget, variant?: string): TargetBuild {
+  const profile = variant === undefined ? profilesOf("python").base : variantProfile("python", variant);
+  const kit = loadPythonKit(profile);
+  const settings = variant === undefined ? undefined : target.variants?.[variant];
+  const packageName = variant === undefined ? target.package : (settings?.package ?? `${target.package}-${variant}`);
   const module = target.module ?? defaultModule(target.package);
   const middlewarePath = join(project.root, PYTHON_MIDDLEWARE_FILE);
   const output = generatePython({
     ir,
     middlewareSources,
     kit,
-    packageName: target.package,
+    packageName,
     module,
     version: project.config.version,
     sdkloomVersion: SDKLOOM_VERSION,
     source: project.config.source,
     ...(existsSync(middlewarePath) ? { middleware: readFileSync(middlewarePath, "utf8") } : {}),
   });
-  return { language: "python", outDir: target.outDir ?? "generated/python", files: output.files, lockFile: lockOf("python", ir, kit, output), module };
+  const outDir = target.outDir ?? "generated/python";
+  return {
+    language: "python",
+    name: variant === undefined ? "python" : `python-${variant}`,
+    profile,
+    packageName,
+    outDir: variant === undefined ? outDir : (settings?.outDir ?? `${outDir}-${variant}`),
+    files: output.files,
+    lockFile: lockOf("python", ir, kit, output),
+    module,
+  };
 }
 
-function buildJava(project: Project, ir: Ir, middlewareSources: Sources, target: JavaTarget): TargetBuild {
-  const kit = loadJavaKit();
+function buildJava(project: Project, ir: Ir, middlewareSources: Sources, target: JavaTarget, variant?: string): TargetBuild {
+  const profile = variant === undefined ? profilesOf("java").base : variantProfile("java", variant);
+  const kit = loadJavaKit(profile);
+  const settings = variant === undefined ? undefined : target.variants?.[variant];
   const segments = target.package.split(".");
+  const groupId = target.groupId ?? (segments.slice(0, -1).join(".") || target.package);
+  const baseArtifact = target.artifactId ?? segments.at(-1) ?? target.package;
+  const artifactId = variant === undefined ? baseArtifact : (settings?.artifactId ?? `${baseArtifact}-${variant}`);
   const middlewarePath = join(project.root, JAVA_MIDDLEWARE_FILE);
   const output = generateJava({
     ir,
     middlewareSources,
     kit,
     javaPackage: target.package,
-    groupId: target.groupId ?? (segments.slice(0, -1).join(".") || target.package),
-    artifactId: target.artifactId ?? segments.at(-1) ?? target.package,
+    groupId,
+    artifactId,
     version: project.config.version,
     sdkloomVersion: SDKLOOM_VERSION,
     source: project.config.source,
     ...(existsSync(middlewarePath) ? { middleware: readFileSync(middlewarePath, "utf8") } : {}),
   });
-  return { language: "java", outDir: target.outDir ?? "generated/java", files: output.files, lockFile: lockOf("java", ir, kit, output), module: target.package };
+  const outDir = target.outDir ?? "generated/java";
+  return {
+    language: "java",
+    name: variant === undefined ? "java" : `java-${variant}`,
+    profile,
+    packageName: `${groupId}:${artifactId}`,
+    outDir: variant === undefined ? outDir : (settings?.outDir ?? `${outDir}-${variant}`),
+    files: output.files,
+    lockFile: lockOf("java", ir, kit, output),
+    module: target.package,
+  };
 }
 
 export function buildInMemory(project: Project): BuildResult {
@@ -153,13 +217,14 @@ export function buildInMemory(project: Project): BuildResult {
   const { ir, middlewareSources } = extract(project.definition);
   const targets = [
     ...(typescript === undefined ? [] : [buildTypeScript(project, ir, middlewareSources, typescript)]),
-    ...(python === undefined ? [] : [buildPython(project, ir, middlewareSources, python)]),
-    ...(java === undefined ? [] : [buildJava(project, ir, middlewareSources, java)]),
+    // Variants named in the config are built with the default package: same API, same version, own name.
+    ...(python === undefined ? [] : [undefined, ...Object.keys(python.variants ?? {})].map((variant) => buildPython(project, ir, middlewareSources, python, variant))),
+    ...(java === undefined ? [] : [undefined, ...Object.keys(java.variants ?? {})].map((variant) => buildJava(project, ir, middlewareSources, java, variant))),
   ];
   return {
     ir,
     targets,
-    lock: canonicalJson({ targets: Object.fromEntries(targets.map((target) => [target.language, target.lockFile])) }),
+    lock: canonicalJson({ targets: Object.fromEntries(targets.map((target) => [target.name, target.lockFile])) }),
     api: canonicalJson(apiSurface(ir)),
   };
 }

@@ -2,12 +2,14 @@
 package dev.sdkloom.runtime;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 // @block       context.emitter
 // @summary     Delivers events to every listener; a listener that throws is reported to the others as sdkloom.listener_error, never propagated.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
 // @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()
@@ -20,7 +22,7 @@ public final class Emitter {
     private final List<EventListener> listeners;
 
     public Emitter(List<EventListener> listeners) {
-        this.listeners = List.copyOf(listeners);
+        this.listeners = Collections.unmodifiableList(new ArrayList<>(listeners));
     }
 
     public void emit(String name, Map<String, Object> fields) {
@@ -44,7 +46,10 @@ public final class Emitter {
         }
         for (Object[] failure : failures) {
             String message = String.valueOf(((RuntimeException) failure[1]).getMessage());
-            deliver(LISTENER_ERROR, Map.of("event", name, "error", message), (EventListener) failure[0]);
+            Map<String, Object> report = new LinkedHashMap<>();
+            report.put("event", name);
+            report.put("error", message);
+            deliver(LISTENER_ERROR, Collections.unmodifiableMap(report), (EventListener) failure[0]);
         }
     }
 }

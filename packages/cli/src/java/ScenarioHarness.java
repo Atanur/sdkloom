@@ -19,12 +19,22 @@ import java.util.List;
 import java.util.Map;
 
 public final class ScenarioHarness {
+
+    /** InputStream.readAllBytes needs Java 9; the harness also runs Java 8 variants. */
+    private static byte[] readAll(java.io.InputStream stream) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] chunk = new byte[8192];
+        for (int read = stream.read(chunk); read != -1; read = stream.read(chunk)) {
+            out.write(chunk, 0, read);
+        }
+        return out.toByteArray();
+    }
     private ScenarioHarness() {
     }
 
     public static void main(String[] args) throws Exception {
         Class<?> json = Class.forName(args[0]);
-        Map<String, Object> plan = asMap(call(json, "parse", new String(System.in.readAllBytes(), StandardCharsets.UTF_8)));
+        Map<String, Object> plan = asMap(call(json, "parse", new String(readAll(System.in), StandardCharsets.UTF_8)));
         List<Object> observations = new ArrayList<>();
         for (Object scenario : (List<?>) plan.get("scenarios")) {
             observations.add(observe(json, plan, asMap(scenario)));
@@ -51,7 +61,7 @@ public final class ScenarioHarness {
         Map<String, Object> respond = asMap(scenario.get("respond"));
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", (exchange) -> {
-            byte[] body = exchange.getRequestBody().readAllBytes();
+            byte[] body = readAll(exchange.getRequestBody());
             Map<String, Object> headers = new LinkedHashMap<>();
             exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(java.util.Locale.ROOT), String.join(", ", values)));
             received.put("method", exchange.getRequestMethod());

@@ -11,7 +11,7 @@ import java.util.Map;
 
 // @block       json.codec
 // @summary     Parses JSON into maps (keeping key order), lists, strings, BigDecimal numbers, booleans and null, and writes such trees back as compact UTF-8 JSON.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-7
 // @quote       [1] "All Unicode characters may be placed within the quotation marks, except for the characters that MUST be escaped: quotation mark, reverse solidus, and the control characters (U+0000 through U+001F)."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/math/BigDecimal.html

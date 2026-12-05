@@ -9,7 +9,7 @@ import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
 import { apiCoverage, renderCoverage, type TestSource } from "../coverage.ts";
 import { listFiles, toPosix, type Io } from "../io.ts";
-import { className, compileJava, javaSources, runJava } from "../java.ts";
+import { className, compileJava, JAVA_RELEASE, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
 import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
 import { installed, runtimesFor, type InstalledRuntime, type Runtime } from "../runtimes.ts";
@@ -36,18 +36,18 @@ interface Workspace {
 
 function workspace(root: string, io: Io): Workspace {
   const dir = mkdtempSync(join(tmpdir(), "sdkloom-test-"));
-  let compiled: boolean | undefined;
+  const compiled = new Map<string, boolean>();
   let written: string | undefined;
-  const sdk = join(dir, "java-sdk");
   return {
     path: (name) => join(dir, name),
     javaClasses: (target) => {
-      if (compiled === undefined) {
-        const result = compileJava(javaSources(join(root, target.outDir, "src", "main", "java")), sdk);
-        if (!result.ok) io.out(`the generated Java SDK does not compile:\n${result.output.trimEnd()}`);
-        compiled = result.ok;
+      const sdk = join(dir, `${target.name}-classes`);
+      if (!compiled.has(target.name)) {
+        const result = compileJava(javaSources(join(root, target.outDir, "src", "main", "java")), sdk, [], releaseOf(target));
+        if (!result.ok) io.out(`the generated Java SDK (${target.name}) does not compile:\n${result.output.trimEnd()}`);
+        compiled.set(target.name, result.ok);
       }
-      return compiled ? sdk : undefined;
+      return compiled.get(target.name) === true ? sdk : undefined;
     },
     javaScript: (target) => {
       written ??= writeJavaScript(target, join(dir, "js-sdk"));
@@ -57,6 +57,10 @@ function workspace(root: string, io: Io): Workspace {
   };
 }
 
+function releaseOf(target: TargetBuild): string {
+  return target.profile.strategies["release"] ?? JAVA_RELEASE;
+}
+
 /** One matrix column: a target on one runtime version. */
 interface Column {
   readonly target: TargetBuild;
@@ -64,8 +68,8 @@ interface Column {
 }
 
 function columnsOf(targets: readonly TargetBuild[]): { columns: Column[]; runtimes: Runtime[] } {
-  const runtimes = targets.flatMap((target) => runtimesFor(target.language));
-  const columns = targets.flatMap((target) => installed(runtimes.filter((runtime) => runtime.language === target.language)).map((runtime) => ({ target, runtime })));
+  const runtimes = targets.flatMap((target) => runtimesFor(target.language, target.name, target.profile));
+  const columns = targets.flatMap((target) => installed(runtimes.filter((runtime) => runtime.target === target.name)).map((runtime) => ({ target, runtime })));
   return { columns, runtimes };
 }
 
@@ -74,7 +78,7 @@ function observe(root: string, column: Column, ir: Ir, scenarios: readonly Scena
   if (target.language === "typescript") return observeJavaScript(runtime.command, ws.javaScript(target), ir, scenarios);
   if (target.language === "python") return observePython(runtime.command, root, target.outDir, target.module ?? "", ir, scenarios);
   const classes = ws.javaClasses(target);
-  return classes === undefined ? new Map() : observeJava(runtime.command, classes, ws.path("harness"), target.module ?? "", ir, scenarios);
+  return classes === undefined ? new Map() : observeJava(runtime.command, classes, ws.path(`harness-${releaseOf(target)}`), target.module ?? "", ir, scenarios, releaseOf(target));
 }
 
 function roundTrip(root: string, column: Column, samples: readonly SchemaSample[], ws: Workspace): Map<string, CallOutcome> {
@@ -82,7 +86,7 @@ function roundTrip(root: string, column: Column, samples: readonly SchemaSample[
   if (target.language === "typescript") return roundTripJavaScript(runtime.command, ws.javaScript(target), samples);
   if (target.language === "python") return roundTripPython(runtime.command, root, target.outDir, target.module ?? "", samples);
   const classes = ws.javaClasses(target);
-  return classes === undefined ? new Map() : roundTripJava(runtime.command, classes, ws.path("schema"), target.module ?? "", samples);
+  return classes === undefined ? new Map() : roundTripJava(runtime.command, classes, ws.path(`schema-${releaseOf(target)}`), target.module ?? "", samples, releaseOf(target));
 }
 
 /** Runs one column, turning a harness that cannot start (an interpreter too old, say) into a problem for that column. */
@@ -220,9 +224,11 @@ function runJavaTests(root: string, dir: string, target: TargetBuild, sdk: strin
     .every(Boolean);
 }
 
+/** Author tests run on the default packages; variants share their API and are checked by scenarios and round-trips. */
 function runAuthorTests(root: string, dir: string, target: TargetBuild, ir: Ir, runtimes: readonly Runtime[], ws: Workspace, io: Io): boolean {
+  if (target.name !== target.language) return true;
   if (target.language === "typescript") return runTypeScriptTests(root, dir, io);
-  const mine = runtimes.filter((runtime) => runtime.language === target.language);
+  const mine = runtimes.filter((runtime) => runtime.target === target.name);
   if (target.language === "python") {
     const native = runPythonTests(root, dir, target, installed(mine), io);
     return runTranspiledPython(root, dir, ir, target, ws.path("python"), mine, io) && native;

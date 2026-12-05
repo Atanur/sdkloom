@@ -72,7 +72,7 @@ test("the wheel installs with pip and imports", () => {
 });
 
 test("the Maven bundle has every file Central needs, and its jar compiles a consumer", () => {
-  const kit = { name: "java", version: "0.1.0", supports: ">=11", files: kitFiles(join(KITS, "java", "src", "dev", "sdkloom", "runtime"), ".java") };
+  const kit = { name: "java", version: "0.1.0", supports: ">=11", files: kitFiles(join(KITS, "java", "src", "dev", "sdkloom", "runtime"), ".java"), release: "11", transport: "JdkTransport" };
   const generated = generateJava({ ir, middlewareSources, kit, javaPackage: "com.acme.payments", groupId: "com.acme", artifactId: "payments", version: "1.2.3", sdkloomVersion: "0.1.0", source: "sdk/index.ts" }).files;
   const src = join(root, "java-src");
   writeTree(src, generated);

@@ -56,22 +56,20 @@ function packageTarget(project: Project, target: TargetBuild, metadata: PackageM
     return { target, artifact, upload: npmUpload(artifact, manifest), name: manifest.name };
   }
   if (target.language === "python") {
-    const name = project.config.targets.python?.package ?? target.module ?? "";
+    const name = target.packageName;
     const supports = target.lockFile.profile.slice(target.lockFile.profile.indexOf("@") + 1);
     const artifact = pythonWheel(files, { name, module: target.module ?? "", version, requiresPython: supports, generator: `sdkloom ${SDKLOOM_VERSION}` }, metadata);
     return { target, artifact, upload: pypiUpload(artifact, name, version), name };
   }
-  const java = project.config.targets.java;
   const javaPackage = target.module ?? "";
-  const segments = javaPackage.split(".");
-  const groupId = java?.groupId ?? (segments.slice(0, -1).join(".") || javaPackage);
-  const artifactId = java?.artifactId ?? segments.at(-1) ?? javaPackage;
+  const [groupId = "", artifactId = ""] = target.packageName.split(":");
+  const release = target.profile.strategies["release"];
   const sourceRoot = join(project.root, target.outDir, "src", "main", "java");
   const classes = join(workspace, "classes");
-  const compiled = compileJava(javaSources(sourceRoot), classes);
+  const compiled = compileJava(javaSources(sourceRoot), classes, [], release);
   if (!compiled.ok) throw new Error(`the generated Java SDK does not compile:\n${compiled.output}`);
   const docs = join(workspace, "javadoc");
-  const documented = javadoc(sourceRoot, javaPackage, docs);
+  const documented = javadoc(sourceRoot, javaPackage, docs, release);
   if (!documented.ok) throw new Error(`javadoc failed:\n${documented.output}`);
   const input = {
     groupId,
@@ -98,9 +96,9 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
     const metadata: PackageMetadata = { ...(result.ir.doc === undefined ? {} : { description: result.ir.doc }), ...(project.config.publish ?? {}) };
-    const packaged = result.targets.map((target) => packageTarget(project, target, metadata, join(workspace, target.language)));
+    const packaged = result.targets.map((target) => packageTarget(project, target, metadata, join(workspace, target.name)));
     for (const item of packaged) {
-      const dir = join(io.cwd, DIST, item.target.language);
+      const dir = join(io.cwd, DIST, item.target.name);
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, item.artifact.fileName), item.artifact.bytes);
@@ -117,7 +115,7 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
           sdkloomVersion: SDKLOOM_VERSION,
         }),
       );
-      io.out(`${DIST}/${item.target.language}/${item.artifact.fileName} (${plural(item.artifact.contents.length, "file")}) → ${item.upload.registry}`);
+      io.out(`${DIST}/${item.target.name}/${item.artifact.fileName} (${plural(item.artifact.contents.length, "file")}) → ${item.upload.registry}`);
       if (item.artifact.missing.length > 0) io.out(`  missing for ${item.upload.registry}: ${item.artifact.missing.join(", ")}`);
     }
     if (dryRun) {
@@ -129,8 +127,8 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
       return 1;
     }
     const problems = packaged.flatMap((item) => [
-      ...item.artifact.missing.map((field) => `${item.target.language}: ${field === "signatures" ? "unsigned; set SDKLOOM_GPG_KEY to sign with gpg" : `add publish.${field} to sdkloom.config.ts`}`),
-      ...(process.env[item.upload.tokenVariable] === undefined ? [`${item.target.language}: set ${item.upload.tokenVariable}`] : []),
+      ...item.artifact.missing.map((field) => `${item.target.name}: ${field === "signatures" ? "unsigned; set SDKLOOM_GPG_KEY to sign with gpg" : `add publish.${field} to sdkloom.config.ts`}`),
+      ...(process.env[item.upload.tokenVariable] === undefined ? [`${item.target.name}: set ${item.upload.tokenVariable}`] : []),
     ]);
     if (problems.length > 0) {
       problems.forEach((problem) => io.err(problem));

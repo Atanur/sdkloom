@@ -5,7 +5,7 @@ import java.util.Map;
 
 // @block       testing.recorded_event
 // @summary     An event a mock client recorded: its name and fields.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
 // @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
 // @retrieved   2026-12-05

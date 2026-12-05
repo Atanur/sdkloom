@@ -7,7 +7,7 @@ import { listFiles } from "./io.ts";
 
 export const JAVAC = process.env["SDKLOOM_JAVAC"] ?? "javac";
 export const JAVA = process.env["SDKLOOM_JAVA"] ?? "java";
-/** Generated SDKs support Java 11+, so they are always compiled for 11 whatever JDK runs the build. */
+/** The default package supports Java 11+, so it is compiled for 11 whatever JDK runs the build; variants pass their own release. */
 export const JAVA_RELEASE = "11";
 const PATH_SEPARATOR = sep === "\\" ? ";" : ":";
 const RUN_TIMEOUT_MS = 300_000;
@@ -36,10 +36,11 @@ function result(spawned: ReturnType<typeof spawnSync>, tool: string): JavaResult
   return { ok: spawned.status === 0, output: `${spawned.stdout}${spawned.stderr}` };
 }
 
-/** Compiles sources for Java 11 into the classes directory. */
-export function compileJava(sources: readonly string[], classes: string, extraClasspath: readonly string[] = []): JavaResult {
+/** Compiles sources for the given Java release (default 11) into the classes directory. */
+export function compileJava(sources: readonly string[], classes: string, extraClasspath: readonly string[] = [], release: string = JAVA_RELEASE): JavaResult {
   mkdirSync(classes, { recursive: true });
-  const args = ["--release", JAVA_RELEASE, "-encoding", "UTF-8", "-d", classes, ...(extraClasspath.length > 0 ? ["-cp", classpath(extraClasspath)] : []), ...sources];
+  // Recent JDKs warn that release 8 is obsolete; the warning is not news to someone building a Java 8 variant.
+  const args = ["--release", release, "-Xlint:-options", "-encoding", "UTF-8", "-d", classes, ...(extraClasspath.length > 0 ? ["-cp", classpath(extraClasspath)] : []), ...sources];
   return result(spawnSync(JAVAC, args, { encoding: "utf8", timeout: RUN_TIMEOUT_MS }), JAVAC);
 }
 
@@ -57,8 +58,8 @@ export function runJava(cp: readonly string[], mainClass: string, args: readonly
 export const JAVADOC = process.env["SDKLOOM_JAVADOC"] ?? "javadoc";
 
 /** HTML documentation for a package tree, as Maven Central requires next to every jar. */
-export function javadoc(sourceRoot: string, javaPackage: string, out: string): JavaResult {
-  const spawned = spawnSync(JAVADOC, ["-quiet", "-Xdoclint:none", "--release", JAVA_RELEASE, "-encoding", "UTF-8", "-d", out, "-sourcepath", sourceRoot, "-subpackages", javaPackage], {
+export function javadoc(sourceRoot: string, javaPackage: string, out: string, release: string = JAVA_RELEASE): JavaResult {
+  const spawned = spawnSync(JAVADOC, ["-quiet", "-Xdoclint:none", "--release", release, "-encoding", "UTF-8", "-d", out, "-sourcepath", sourceRoot, "-subpackages", javaPackage], {
     encoding: "utf8",
     timeout: RUN_TIMEOUT_MS,
   });

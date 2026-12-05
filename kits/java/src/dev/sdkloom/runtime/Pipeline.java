@@ -5,7 +5,7 @@ import java.util.List;
 
 // @block       pipeline.run
 // @summary     Runs middleware in order around the transport; each middleware may call next zero or more times.
-// @versions    >=11
+// @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
 // @retrieved   2026-12-05

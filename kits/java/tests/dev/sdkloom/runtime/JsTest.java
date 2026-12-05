@@ -1,12 +1,15 @@
 // @requirement SDKL-XPILE-001
 package dev.sdkloom.runtime;
 
+import static dev.sdkloom.runtime.TestData.mapOf;
+import static dev.sdkloom.runtime.TestData.listOf;
 import static dev.sdkloom.runtime.Assert.assertEquals;
 import static dev.sdkloom.runtime.Assert.assertNull;
 import static dev.sdkloom.runtime.Assert.assertThrows;
 import static dev.sdkloom.runtime.Assert.assertTrue;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +21,7 @@ public class JsTest {
             {null, "null"}, {true, "true"}, {2L, "2"}, {2.0, "2"}, {-0.0, "0"}, {0.5, "0.5"}, {1e21, "1e+21"}, {1e-7, "1e-7"}, {1e-5, "0.00001"},
             {-2.5e-6, "-0.0000025"}, {123456789012.5, "123456789012.5"}, {0.1 + 0.2, "0.30000000000000004"}, {Double.NaN, "NaN"},
             {Double.POSITIVE_INFINITY, "Infinity"}, {Double.NEGATIVE_INFINITY, "-Infinity"}, {"ş", "ş"}, {new BigDecimal("12.50"), "12.5"},
-            {Arrays.asList(1L, "a", null), "1,a,"}, {Map.of("a", 1), "[object Object]"},
+            {Arrays.asList(1L, "a", null), "1,a,"}, {mapOf("a", 1), "[object Object]"},
         };
         for (Object[] item : cases) {
             assertEquals(item[1], Js.str(item[0]));
@@ -56,21 +59,21 @@ public class JsTest {
 
     @Test
     public void readsJsonFieldsAndFailsOnNullLikeJavaScript() {
-        assertEquals("t", Js.get(Map.of("token", "t"), "token"));
-        assertNull(Js.get(Map.of("token", "t"), "other"));
-        assertNull(Js.get(List.of(1), "token"));
+        assertEquals("t", Js.get(mapOf("token", "t"), "token"));
+        assertNull(Js.get(mapOf("token", "t"), "other"));
+        assertNull(Js.get(listOf(1), "token"));
         assertEquals("Cannot read properties of null (reading 'token')", assertThrows(IllegalStateException.class, () -> Js.get(null, "token")).getMessage());
     }
 
     @Test
     public void buildsMapsAndListsThatAcceptNull() {
         Map<String, Object> map = Js.map("a", 1L, "b", null);
-        assertEquals(Arrays.asList("a", "b"), List.copyOf(map.keySet()));
+        assertEquals(Arrays.asList("a", "b"), new ArrayList<>(map.keySet()));
         assertNull(map.get("b"));
         assertEquals(Arrays.asList(1L, null), Js.list(1L, null));
-        assertEquals(Arrays.asList(1L, 2L), Js.iterate(List.of(1L, 2L)));
+        assertEquals(Arrays.asList(1L, 2L), Js.iterate(listOf(1L, 2L)));
         assertEquals(map, Js.asMap(map));
         assertThrows(IllegalStateException.class, () -> Js.iterate("x"));
-        assertThrows(IllegalStateException.class, () -> Js.asMap(List.of()));
+        assertThrows(IllegalStateException.class, () -> Js.asMap(listOf()));
     }
 }
