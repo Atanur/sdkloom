@@ -9,7 +9,7 @@ using System.Threading;
 namespace Sdkloom.Runtime
 {
     // @block       lang.js
-    // @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+    // @summary     String(value), Number(text), btoa(text), randomUUID(), hmacSha256Hex and hmacSha256Base64 (UTF-8 key and text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
     // @versions    >=3
     // @source      [1] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
     // @quote       [1] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
@@ -19,6 +19,8 @@ namespace Sdkloom.Runtime
     // @quote       [3] "The sign of the result is the sign of the dividend."
     // @source      [4] https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa
     // @quote       [4] "The string contained a character that did not fit in a single byte."
+    // @source      [5] https://learn.microsoft.com/en-us/dotnet/api/system.guid.newguid
+    // @quote       [5] "Initializes a new instance of the Guid structure."
     // @retrieved   2026-12-05
     // @tests       tests/LangTests.cs
     // @requirement SDKL-XPILE-001
@@ -188,6 +190,22 @@ namespace Sdkloom.Runtime
 
         /// <summary>A UTF-8 string as bytes, for request bodies.</summary>
         public static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);
+
+        /// <summary>randomUUID(): a random version 4 UUID in lower case.</summary>
+        public static string RandomUuid() => Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture);
+
+        private static byte[] HmacSha256(string key, string text)
+        {
+            using var hmac = new System.Security.Cryptography.HMACSHA256(Encoding.UTF8.GetBytes(key));
+            return hmac.ComputeHash(Encoding.UTF8.GetBytes(text));
+        }
+
+        /// <summary>hmacSha256Hex(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in lower-case hex.</summary>
+        public static string HmacSha256Hex(string key, string text) =>
+            string.Concat(HmacSha256(key, text).Select(value => value.ToString("x2", CultureInfo.InvariantCulture)));
+
+        /// <summary>hmacSha256Base64(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in Base64.</summary>
+        public static string HmacSha256Base64(string key, string text) => Convert.ToBase64String(HmacSha256(key, text));
     }
 
     // @end

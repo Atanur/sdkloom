@@ -74,6 +74,12 @@ public final class HttpRequest {
         return new HttpRequest(method, url, headers, newBody);
     }
 
+    /** The body as UTF-8 text, "" without one. */
+    public String text() {
+        byte[] current = body();
+        return current == null ? "" : new String(current, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     @Override
     public String toString() {
         return method + " " + url;

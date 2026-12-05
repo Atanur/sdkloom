@@ -245,3 +245,52 @@ pub fn to_list(value: &Json) -> Result<Vec<Json>, Error> {
 }
 
 // @end
+
+// @block       middleware.helpers
+// @summary     js_random_uuid makes a version 4 UUID from /dev/urandom where it exists, else from SipHash keyed by the standard library's random per-process keys (not for secrets); the HMAC helpers sign UTF-8 text with a UTF-8 key, in hex or Base64.
+// @versions    >=1.70
+// @source      [1] https://doc.rust-lang.org/std/collections/hash_map/struct.RandomState.html
+// @quote       [1] "A particular instance RandomState will create the same instances of Hasher, but the hashers created by two different RandomState instances are unlikely to produce the same result for the same values."
+// @source      [2] https://www.rfc-editor.org/rfc/rfc9562#section-5.4
+// @quote       [2] "UUIDv4 is meant for generating UUIDs from truly random or pseudorandom numbers."
+// @retrieved   2026-12-06
+// @tests       tests/lang.rs
+// @requirement SDKL-HELP-001
+
+fn random_bytes() -> [u8; 16] {
+    use std::io::Read;
+    let mut bytes = [0u8; 16];
+    if std::fs::File::open("/dev/urandom").and_then(|mut file| file.read_exact(&mut bytes)).is_ok() {
+        return bytes;
+    }
+    use std::hash::{BuildHasher, Hasher};
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    for half in 0..2 {
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_u64(COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        hasher.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or(0));
+        bytes[half * 8..half * 8 + 8].copy_from_slice(&hasher.finish().to_be_bytes());
+    }
+    bytes
+}
+
+/// randomUUID(): a random version 4 UUID in lower case.
+pub fn js_random_uuid() -> String {
+    let mut bytes = random_bytes();
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let text = super::webhooks::hex(&bytes);
+    format!("{}-{}-{}-{}-{}", &text[..8], &text[8..12], &text[12..16], &text[16..20], &text[20..])
+}
+
+/// hmacSha256Hex(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in lower-case hex.
+pub fn js_hmac_sha256_hex(key: &str, text: &str) -> String {
+    super::webhooks::hex(&super::crypto::hmac_sha256(key.as_bytes(), text.as_bytes()))
+}
+
+/// hmacSha256Base64(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in Base64.
+pub fn js_hmac_sha256_base64(key: &str, text: &str) -> String {
+    super::webhooks::base64_encode(&super::crypto::hmac_sha256(key.as_bytes(), text.as_bytes()))
+}
+
+// @end

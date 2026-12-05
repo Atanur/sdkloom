@@ -61,6 +61,11 @@ class HttpRequest(Record):
         # type: (Optional[bytes]) -> HttpRequest
         return replace(self, body=body)
 
+    def text(self):
+        # type: () -> str
+        """The body as UTF-8 text, "" without one."""
+        return self.body.decode("utf-8") if self.body else ""
+
 # @end
 
 # @block       http.response

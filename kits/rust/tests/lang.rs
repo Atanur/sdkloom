@@ -1,4 +1,5 @@
 // @requirement SDKL-XPILE-001
+// @requirement SDKL-HELP-001
 use sdkruntime::runtime::lang::{js_btoa, js_div, js_get, js_number, js_pow, js_rem, js_same, js_str};
 use sdkruntime::runtime::Json;
 
@@ -53,4 +54,21 @@ fn random_numbers_stay_in_range() {
         let value = sdkruntime::runtime::lang::js_random();
         assert!((0.0..1.0).contains(&value));
     }
+}
+
+#[test]
+fn middleware_helpers_make_uuids_and_hmacs_and_read_request_bodies() {
+    use sdkruntime::runtime::lang::{js_hmac_sha256_base64, js_hmac_sha256_hex, js_random_uuid};
+    let ids: std::collections::HashSet<String> = (0..100).map(|_| js_random_uuid()).collect();
+    assert_eq!(ids.len(), 100);
+    for id in &ids {
+        let bytes = id.as_bytes();
+        assert_eq!((id.len(), bytes[8], bytes[14], bytes[23]), (36, b'-', b'4', b'-'), "{}", id);
+        assert!(matches!(bytes[19], b'8' | b'9' | b'a' | b'b'), "{}", id);
+    }
+    assert_eq!(js_hmac_sha256_hex("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+    assert_eq!(js_hmac_sha256_base64("Jefe", "what do ya want for nothing?"), "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=");
+    let request = sdkruntime::runtime::Request::new("POST", "https://a.example").with_body(Some("{\"\u{e9}\":1}".as_bytes().to_vec()));
+    assert_eq!(request.text(), "{\"\u{e9}\":1}");
+    assert_eq!(sdkruntime::runtime::Request::new("GET", "https://a.example").text(), "");
 }

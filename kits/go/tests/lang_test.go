@@ -1,9 +1,11 @@
 // @requirement SDKL-XPILE-001
+// @requirement SDKL-HELP-001
 package sdkruntime
 
 import (
 	"errors"
 	"math"
+	"regexp"
 	"testing"
 )
 
@@ -72,5 +74,25 @@ func TestBase64AndFieldReads(t *testing.T) {
 	}
 	if JsMessage(errors.New("boom")) != "boom" {
 		t.Error("message")
+	}
+}
+
+func TestMiddlewareHelpers(t *testing.T) {
+	seen := map[string]bool{}
+	for i := 0; i < 100; i++ {
+		id := RandomUUID()
+		if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(id) || seen[id] {
+			t.Fatalf("bad or repeated UUID %q", id)
+		}
+		seen[id] = true
+	}
+	if got := HmacSha256Hex("Jefe", "what do ya want for nothing?"); got != "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843" {
+		t.Fatal(got)
+	}
+	if got := HmacSha256Base64("Jefe", "what do ya want for nothing?"); got != "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=" {
+		t.Fatal(got)
+	}
+	if got := NewRequest("POST", "https://a.example").WithBody([]byte(`{"é":1}`)).Text(); got != `{"é":1}` {
+		t.Fatal(got)
 	}
 }

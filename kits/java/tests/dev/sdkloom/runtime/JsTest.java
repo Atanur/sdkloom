@@ -1,4 +1,5 @@
 // @requirement SDKL-XPILE-001
+// @requirement SDKL-HELP-001
 package dev.sdkloom.runtime;
 
 import static dev.sdkloom.runtime.TestData.mapOf;
@@ -77,5 +78,25 @@ public class JsTest {
         assertEquals(map, Js.asMap(map));
         assertThrows(IllegalStateException.class, () -> Js.iterate("x"));
         assertThrows(IllegalStateException.class, () -> Js.asMap(listOf()));
+    }
+
+    @Test
+    public void randomUuidMakesDistinctVersion4Uuids() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            ids.add(Js.randomUUID());
+        }
+        assertEquals(100, ids.size());
+        for (String id : ids) {
+            assertEquals(true, id.matches("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"));
+        }
+    }
+
+    @Test
+    public void hmacHelpersMatchRfc4231TestCase2AndARequestReadsItsBodyAsText() {
+        assertEquals("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", Js.hmacSha256Hex("Jefe", "what do ya want for nothing?"));
+        assertEquals("W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=", Js.hmacSha256Base64("Jefe", "what do ya want for nothing?"));
+        assertEquals("{\"\u00e9\":1}", new HttpRequest("POST", "https://a.example").withBody(Js.utf8("{\"\u00e9\":1}")).text());
+        assertEquals("", new HttpRequest("GET", "https://a.example").text());
     }
 }

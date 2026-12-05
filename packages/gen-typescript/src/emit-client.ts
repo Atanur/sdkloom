@@ -83,7 +83,11 @@ export function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, hea
   const writer = createCodeWriter().line(header).line();
   if (ir.middlewares.length === 0) return writer.line("export {};").toString();
 
-  writer.line('import type { Middleware } from "./runtime/client.ts";').line();
+  writer.line('import type { Middleware } from "./runtime/client.ts";');
+  // Helpers a middleware imported from @sdkloom/core come from the vendored kit.
+  const helpers = usedNames([...sources.values()].join("\n"), ["hmacSha256Base64", "hmacSha256Hex", "randomUUID"]);
+  if (helpers.length > 0) writer.line(`import { ${helpers.join(", ")} } from "./runtime/helpers.ts";`);
+  writer.line();
   for (const middleware of ir.middlewares) {
     const source = sources.get(middleware.name);
     if (source === undefined) throw new Error(`middleware ${middleware.name} has no source`);

@@ -59,6 +59,11 @@ impl Request {
     pub fn with_body(&self, body: Option<Vec<u8>>) -> Request {
         Request { body, ..self.clone() }
     }
+
+    /// The body as UTF-8 text (invalid bytes become U+FFFD), "" without one.
+    pub fn text(&self) -> String {
+        self.body.as_deref().map(|body| String::from_utf8_lossy(body).into_owned()).unwrap_or_default()
+    }
 }
 
 // @end

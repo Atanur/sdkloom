@@ -283,6 +283,8 @@ class JavaEmitter {
         return `${target()}.${method}(${args.join(", ")})`;
       case "req.withBody":
         return `${target()}.withBody(Js.utf8(${args[0] ?? '""'}))`;
+      case "req.text":
+        return `${target()}.text()`;
       case "ctx.clock.now":
         return `${ctx}.clock().now()`;
       case "ctx.clock.sleep":
@@ -326,6 +328,12 @@ class JavaEmitter {
         return `Js.btoa(${args.join(", ")})`;
       case "encodeURIComponent":
         return `Js.encodeURIComponent(${args.join(", ")})`;
+      case "randomUUID":
+        return "Js.randomUUID()";
+      case "hmacSha256Hex":
+        return `Js.hmacSha256Hex(${args.join(", ")})`;
+      case "hmacSha256Base64":
+        return `Js.hmacSha256Base64(${args.join(", ")})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

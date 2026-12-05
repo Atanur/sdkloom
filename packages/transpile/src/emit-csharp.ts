@@ -381,6 +381,8 @@ class CSharpEmitter {
         return `${target()}.WithUrl(${args[0] ?? ""})`;
       case "req.withBody":
         return `${target()}.WithBody(Js.Utf8(${args[0] ?? '""'}))`;
+      case "req.text":
+        return `${target()}.Text()`;
       case "res.text":
         return `${target()}.Text()`;
       case "res.json":
@@ -431,6 +433,12 @@ class CSharpEmitter {
         return `Js.Btoa(${args[0] ?? ""})`;
       case "encodeURIComponent":
         return `Url.PathSegment(${args[0] ?? ""})`;
+      case "randomUUID":
+        return "Js.RandomUuid()";
+      case "hmacSha256Hex":
+        return `Js.HmacSha256Hex(${args.join(", ")})`;
+      case "hmacSha256Base64":
+        return `Js.HmacSha256Base64(${args.join(", ")})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

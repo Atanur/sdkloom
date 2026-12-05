@@ -15,7 +15,7 @@ export interface Answer {
 
 export interface TestMiddlewareOptions {
   readonly config?: Readonly<Record<string, unknown>>;
-  readonly request?: { readonly method?: string; readonly url?: string; readonly headers?: readonly HeaderPair[] };
+  readonly request?: { readonly method?: string; readonly url?: string; readonly headers?: readonly HeaderPair[]; readonly body?: string };
   /** Answers for next(), in order; the last one repeats. */
   readonly answers?: readonly Answer[];
   /** Answers for ctx.send(), in order; the last one repeats. */
@@ -78,6 +78,10 @@ class TestRequest implements SdkRequest {
 
   withBody(body: string): SdkRequest {
     return new TestRequest(this.method, this.url, this.headers, body);
+  }
+
+  text(): string {
+    return this.body ?? "";
   }
 }
 
@@ -153,7 +157,7 @@ export async function testMiddleware(definition: MiddlewareDef, options: TestMid
     requests.push(request);
     return nextAnswer();
   };
-  const request = new TestRequest(options.request?.method ?? "GET", options.request?.url ?? "https://api.test/resource", options.request?.headers ?? []);
+  const request = new TestRequest(options.request?.method ?? "GET", options.request?.url ?? "https://api.test/resource", options.request?.headers ?? [], options.request?.body);
   let response: SdkResponse | undefined;
   let error: unknown;
   try {

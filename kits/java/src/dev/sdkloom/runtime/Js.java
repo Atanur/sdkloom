@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 // @block       lang.js
-// @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), randomUUID(), hmacSha256Hex and hmacSha256Base64 (UTF-8 key and text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 // @versions    >=8
 // @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 // @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
 // @quote       [4] "The string contained a character that did not fit in a single byte."
 // @source      [5] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/Base64.html
 // @quote       [5] "This class consists exclusively of static methods for obtaining encoders and decoders for the Base64 encoding scheme."
+// @source      [6] https://docs.oracle.com/javase/8/docs/api/java/util/UUID.html#randomUUID--
+// @quote       [6] "The UUID is generated using a cryptographically strong pseudo random number generator."
 // @retrieved   2026-12-05
 // @tests       tests/dev/sdkloom/runtime/JsTest.java
 // @requirement SDKL-XPILE-001
@@ -185,6 +187,35 @@ public final class Js {
             throw new IllegalStateException(str(value) + " is not iterable");
         }
         return (List<?>) value;
+    }
+
+    /** randomUUID(): a random version 4 UUID in lower case. */
+    public static String randomUUID() {
+        return java.util.UUID.randomUUID().toString();
+    }
+
+    private static byte[] hmacSha256(String key, String text) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return mac.doFinal(text.getBytes(StandardCharsets.UTF_8));
+        } catch (java.security.GeneralSecurityException impossible) {
+            throw new IllegalStateException("HmacSHA256 is not available", impossible);
+        }
+    }
+
+    /** hmacSha256Hex(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in lower-case hex. */
+    public static String hmacSha256Hex(String key, String text) {
+        StringBuilder out = new StringBuilder();
+        for (byte value : hmacSha256(key, text)) {
+            out.append(Character.forDigit((value >> 4) & 0xf, 16)).append(Character.forDigit(value & 0xf, 16));
+        }
+        return out.toString();
+    }
+
+    /** hmacSha256Base64(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in Base64. */
+    public static String hmacSha256Base64(String key, String text) {
+        return Base64.getEncoder().encodeToString(hmacSha256(key, text));
     }
 
     /** A JSON object used as event fields. */

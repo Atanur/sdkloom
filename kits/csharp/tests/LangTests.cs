@@ -1,3 +1,7 @@
+// @requirement SDKL-XPILE-001
+// @requirement SDKL-HELP-001
+using System.Linq;
+
 namespace Sdkloom.Runtime.Tests
 {
     public static class LangTests
@@ -39,6 +43,15 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("TypeError: expected an integer, got \"x\"", Check.Throws<SdkException>(() => Js.ToLong("x")).Message);
             var random = Js.Random();
             Check.True(random >= 0 && random < 1, "random in [0, 1)");
+        }
+
+        public static void MiddlewareHelpersMakeUuidsAndHmacs()
+        {
+            var ids = Enumerable.Range(0, 100).Select(_ => Js.RandomUuid()).ToList();
+            Check.Equal(100, ids.Distinct().Count());
+            Check.True(ids.All(id => System.Text.RegularExpressions.Regex.IsMatch(id, "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")), string.Join(",", ids.Take(3)));
+            Check.Equal("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", Js.HmacSha256Hex("Jefe", "what do ya want for nothing?"));
+            Check.Equal("W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=", Js.HmacSha256Base64("Jefe", "what do ya want for nothing?"));
         }
     }
 }

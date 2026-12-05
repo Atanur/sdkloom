@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # @requirement SDKL-XPILE-001
+# @requirement SDKL-HELP-001
 from __future__ import absolute_import, division, unicode_literals
 
 import math
@@ -7,7 +8,7 @@ import unittest
 
 import support  # noqa: E402,F401 - puts the kit on the path
 
-from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str  # noqa: E402
+from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_mod, js_number, js_pow, js_random_uuid, js_same, js_str  # noqa: E402
 
 INF = float("inf")  # math.inf needs Python 3.5
 
@@ -76,6 +77,27 @@ class FieldTests(unittest.TestCase):
         self.assertIsNone(js_get([1], "token"))
         with self.assertRaisesRegex(TypeError, "Cannot read properties of null \\(reading 'token'\\)"):
             js_get(None, "token")
+
+
+
+class HelpersTest(unittest.TestCase):
+    def test_random_uuid_makes_distinct_version_4_uuids(self):
+        import re
+
+        ids = set(js_random_uuid() for _ in range(100))
+        self.assertEqual(len(ids), 100)
+        for value in ids:
+            self.assertTrue(re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", value), value)
+
+    def test_hmac_helpers_match_rfc_4231_test_case_2(self):
+        self.assertEqual(js_hmac_sha256_hex("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+        self.assertEqual(js_hmac_sha256_base64("Jefe", "what do ya want for nothing?"), "W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=")
+
+    def test_a_request_text_is_its_utf8_body(self):
+        from sdkloom_runtime.http import HttpRequest
+
+        self.assertEqual(HttpRequest("POST", "https://a.example", (), '{"\u00e9":1}'.encode("utf-8")).text(), '{"\u00e9":1}')
+        self.assertEqual(HttpRequest("GET", "https://a.example").text(), "")
 
 
 if __name__ == "__main__":

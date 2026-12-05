@@ -15,12 +15,13 @@ export interface Type {
 /** What a call or member read means; emitters translate these instead of re-deriving them. */
 export type Builtin =
   | "next"
-  | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl" | "req.withBody"
+  | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl" | "req.withBody" | "req.text"
   | "res.status" | "res.header" | "res.text" | "res.json"
   | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path" | "ctx.sdk.name" | "ctx.sdk.version" | "ctx.sdk.language"
   | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
   | "json.get" | "error.message"
-  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent";
+  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent"
+  | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64";
 
 export interface Checked {
   readonly fn: MiddlewareFunction;
@@ -39,7 +40,7 @@ const t = (base: Base, nullable = false): Type => ({ base, nullable });
 export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>> = {
   "req.header": [0], "req.withHeader": [0, 1], "req.withoutHeader": [0], "req.withUrl": [0], "res.header": [0], "ctx.request": [0, 1],
   "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0], btoa: [0],
-  "req.withBody": [0], encodeURIComponent: [0],
+  "req.withBody": [0], encodeURIComponent: [0], hmacSha256Hex: [0, 1], hmacSha256Base64: [0, 1],
 };
 const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
 const DESCRIBE: Readonly<Record<Base, string>> = {
@@ -467,6 +468,9 @@ class Checker {
       if (callee.name === "Number") return { id: "Number", label: "Number", returns: t("float"), arity: [1], args: ["string"] };
       if (callee.name === "btoa") return { id: "btoa", label: "btoa", returns: t("string"), arity: [1], args: ["string"] };
       if (callee.name === "encodeURIComponent") return { id: "encodeURIComponent", label: "encodeURIComponent", returns: t("string"), arity: [1], args: ["string"] };
+      // Helpers from @sdkloom/core: a random UUID (version 4) and HMAC-SHA256 of UTF-8 text with a UTF-8 key.
+      if (callee.name === "randomUUID") return { id: "randomUUID", label: "randomUUID", returns: t("string"), arity: [0], args: [] };
+      if (callee.name === "hmacSha256Hex" || callee.name === "hmacSha256Base64") return { id: callee.name, label: callee.name, returns: t("string"), arity: [2], args: ["string", "string"] };
       if (this.lookup(callee.name) === undefined) this.fail(expr.line, `${callee.name} is not available`, "SL-T010");
       return this.fail(expr.line, `${callee.name} cannot be called`, "SL-T011");
     }
@@ -514,6 +518,7 @@ class Checker {
         withoutHeader: { id: "req.withoutHeader", returns: t("request"), arity: [1], args: ["string"] },
         withUrl: { id: "req.withUrl", returns: t("request"), arity: [1], args: ["string"] },
         withBody: { id: "req.withBody", returns: t("request"), arity: [1], args: ["string"] },
+        text: { id: "req.text", returns: t("string"), arity: [0], args: [] },
       };
       const found = calls[name];
       if (found === undefined) this.fail(expr.line, `a request has no member ${name}`, "SL-T011");

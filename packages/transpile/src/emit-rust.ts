@@ -409,6 +409,8 @@ class RustEmitter {
         return `${target()}.with_url(&${args[0] ?? ""})`;
       case "req.withBody":
         return `${target()}.with_body(Some(${args[0] ?? "String::new()"}.into_bytes()))`;
+      case "req.text":
+        return `${target()}.text()`;
       case "res.text":
         return `${target()}.text()`;
       case "res.json":
@@ -458,6 +460,12 @@ class RustEmitter {
         return `js_btoa(&${args[0] ?? ""})?`;
       case "encodeURIComponent":
         return `js_encode_uri_component(&${args[0] ?? ""})`;
+      case "randomUUID":
+        return "js_random_uuid()";
+      case "hmacSha256Hex":
+        return `js_hmac_sha256_hex(&${args[0] ?? ""}, &${args[1] ?? ""})`;
+      case "hmacSha256Base64":
+        return `js_hmac_sha256_base64(&${args[0] ?? ""}, &${args[1] ?? ""})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

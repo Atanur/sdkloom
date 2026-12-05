@@ -16,6 +16,8 @@ export interface SdkRequest {
   withUrl(url: string): SdkRequest;
   /** A copy with another body; text is sent as UTF-8. */
   withBody(body: string): SdkRequest;
+  /** The body as UTF-8 text, "" without one (to sign it, say). */
+  text(): string;
 }
 
 /** A JSON body as middleware reads it: fields by name, each any JSON value. */

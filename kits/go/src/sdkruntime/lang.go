@@ -2,7 +2,11 @@
 package sdkruntime
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -412,6 +416,47 @@ func AbsInt(value int64) int64 {
 		return -value
 	}
 	return value
+}
+
+// @end
+
+// @block       middleware.helpers
+// @summary     RandomUUID makes a version 4 UUID from crypto/rand; the HMAC helpers sign UTF-8 text with a UTF-8 key, in hex or Base64.
+// @versions    >=1.18
+// @source      [1] https://pkg.go.dev/crypto/rand
+// @quote       [1] "Package rand implements a cryptographically secure random number generator."
+// @source      [2] https://www.rfc-editor.org/rfc/rfc9562#section-5.4
+// @quote       [2] "UUIDv4 is meant for generating UUIDs from truly random or pseudorandom numbers."
+// @retrieved   2026-12-06
+// @tests       tests/lang_test.go
+// @requirement SDKL-HELP-001
+
+// RandomUUID is randomUUID(): a random version 4 UUID in lower case.
+func RandomUUID() string {
+	var bytes [16]byte
+	if _, err := rand.Read(bytes[:]); err != nil {
+		panic(err)
+	}
+	bytes[6] = bytes[6]&0x0f | 0x40
+	bytes[8] = bytes[8]&0x3f | 0x80
+	text := hex.EncodeToString(bytes[:])
+	return text[:8] + "-" + text[8:12] + "-" + text[12:16] + "-" + text[16:20] + "-" + text[20:]
+}
+
+func hmacSha256(key, text string) []byte {
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(text))
+	return mac.Sum(nil)
+}
+
+// HmacSha256Hex is hmacSha256Hex(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in lower-case hex.
+func HmacSha256Hex(key, text string) string {
+	return hex.EncodeToString(hmacSha256(key, text))
+}
+
+// HmacSha256Base64 is hmacSha256Base64(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in Base64.
+func HmacSha256Base64(key, text string) string {
+	return base64.StdEncoding.EncodeToString(hmacSha256(key, text))
 }
 
 // @end

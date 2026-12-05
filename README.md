@@ -38,7 +38,7 @@ sdkloom build          # generated/<language>/ + sdkloom.lock.json + api.json
 sdkloom build --check  # fails if anything was edited by hand or is out of date
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
-sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, userAgent, apiVersionHeader)
+sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config '{"apiKey":"…"}'   # one real call saved as a scenario, secrets masked
 ```
 

@@ -4,7 +4,7 @@ import { emitWebhooks, webhookFunction } from "./emit-webhooks.ts";
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
-import { pythonName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { PYTHON_HELPERS, pythonName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { clientName, emitClient } from "./emit-client.ts";
 import { emitErrors, emitModels, errorClass, python } from "./emit-models.ts";
 import { emitTesting } from "./emit-testing.ts";
@@ -108,7 +108,7 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
     .line()
-    .line("from ._runtime.lang import js_btoa, js_div, js_get, js_message, js_mod, js_number, js_pow, js_same, js_str  # noqa: F401");
+    .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`);
   for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
     writer.line().line();
     transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));

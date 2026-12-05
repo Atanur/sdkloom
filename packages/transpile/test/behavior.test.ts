@@ -10,6 +10,7 @@ import { join } from "node:path";
 import type { Field } from "@sdkloom/ir";
 import { HttpRequest, HttpResponse } from "../../../kits/typescript/src/http.ts";
 import { createState } from "../../../kits/typescript/src/context.ts";
+import { hmacSha256Base64, hmacSha256Hex, randomUUID } from "../../../kits/typescript/src/helpers.ts";
 import { pythonName, transpileMiddleware } from "../src/index.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- middleware here is written exactly as an SDK author would */
@@ -68,6 +69,23 @@ const SAMPLES: readonly Sample[] = [
     fn: async (req, next, ctx) => next(req.withHeader("authorization", `Bearer ${ctx.config.apiKey}`)),
     config: [field("apiKey", "secret")],
     values: { apiKey: "sk_ş" },
+    runs: 1,
+    advanceBetweenRuns: 0,
+    answers: [{ status: 200 }],
+    sendAnswers: [],
+  },
+  {
+    // The helpers from @sdkloom/core: HMAC-SHA256 of the request body, a random UUID (only its shape is the same).
+    name: "signing",
+    fn: async (req, next, ctx) => {
+      const withJson = req.withBody('{"amount":"10.00","note":"é ü"}');
+      const signature = hmacSha256Hex(ctx.config.signingSecret, withJson.method + "\n" + withJson.text());
+      // Random each time: compare that two differ (their format is checked in each kit's tests).
+      const fresh = randomUUID() !== randomUUID();
+      return next(withJson.withHeader("x-signature", signature).withHeader("x-signature-b64", hmacSha256Base64(ctx.config.signingSecret, withJson.text())).withHeader("x-fresh-id", String(fresh)));
+    },
+    config: [field("signingSecret", "secret")],
+    values: { signingSecret: "ключ-s3cret" },
     runs: 1,
     advanceBetweenRuns: 0,
     answers: [{ status: 200 }],
@@ -268,7 +286,7 @@ function pythonProgram(): string {
     `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
     "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
-    "from sdkloom_runtime.lang import js_btoa, js_div, js_encode_uri_component, js_get, js_message, js_mod, js_number, js_pow, js_same, js_str",
+    "from sdkloom_runtime.lang import js_btoa, js_div, js_encode_uri_component, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_message, js_mod, js_number, js_pow, js_random_uuid, js_same, js_str",
     "from sdkloom_runtime.testing import FakeClock",
     "",
     functions,

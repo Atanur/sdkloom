@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { extract, get, sdk, testMiddleware, type MiddlewareDef } from "@sdkloom/core";
+import { extract, get, hmacSha256Hex, sdk, testMiddleware, type MiddlewareDef } from "@sdkloom/core";
 import { transpileMiddleware } from "@sdkloom/transpile";
 import { apiKeyHeader } from "../recipes/apiKeyHeader.ts";
 import { apiVersionHeader } from "../recipes/apiVersionHeader.ts";
 import { basic } from "../recipes/basic.ts";
 import { bearer } from "../recipes/bearer.ts";
+import { hmacSign } from "../recipes/hmacSign.ts";
+import { idempotencyKey } from "../recipes/idempotencyKey.ts";
 import { oauthClientCredentials } from "../recipes/oauthClientCredentials.ts";
 import { retry } from "../recipes/retry.ts";
 import { timing } from "../recipes/timing.ts";
@@ -116,7 +118,7 @@ test("recipe list shows every recipe; recipe add copies one into sdk/recipes and
 
     const unknown = await sdkloom("recipe", "add", "nope");
     assert.equal(unknown.code, 1);
-    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, oauthClientCredentials, retry, timing, userAgent/);
+    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, hmacSign, idempotencyKey, oauthClientCredentials, retry, timing, userAgent/);
     assert.equal(existsSync(join(root, "sdk", "recipes", "nope.ts")), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -151,4 +153,31 @@ test("oauthClientCredentials fetches a token with Basic client authentication, r
   const refused = await testMiddleware(oauthClientCredentials, { config: { ...config, scope: undefined }, answers: [{ status: 200 }], sendAnswers: [{ status: 400, json: { error: "invalid_client" } }] });
   assert.match(String(refused.error), /token endpoint answered 400: \{"error":"invalid_client"\}/);
   assert.equal((refused.sent[0] as { body?: string } | undefined)?.body, "grant_type=client_credentials");
+});
+
+test("idempotencyKey gives POST and PATCH a random key once, keeps a given key and leaves other methods alone", async () => {
+  const key = async (method: string, headers: readonly (readonly [string, string])[] = [], config: Record<string, unknown> = {}): Promise<string | undefined> =>
+    (await testMiddleware(idempotencyKey, { config, request: { method, headers }, answers: [{ status: 200 }] })).requests[0]?.header(String(config["idempotencyHeader"] ?? "idempotency-key"));
+  const first = await key("POST");
+  const second = await key("POST");
+
+  assert.match(first ?? "", /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.ok(first !== second);
+  assert.match((await key("PATCH", [], { idempotencyHeader: "x-request-key" })) ?? "", /^[0-9a-f-]{36}$/);
+  assert.equal(await key("POST", [["Idempotency-Key", "mine"]]), "mine");
+  assert.equal(await key("GET"), undefined);
+});
+
+test("hmacSign signs timestamp, method, URL and body with HMAC-SHA256", async () => {
+  const run = await testMiddleware(hmacSign, {
+    config: { signingSecret: "s3cret" },
+    request: { method: "POST", url: "https://api.test/payments", body: '{"amount":"10.00"}' },
+    advanceMs: 1_764_928_800_000,
+    answers: [{ status: 200 }],
+  });
+  const sent = run.requests[0];
+
+  assert.equal(sent?.header("x-timestamp"), "1764928800");
+  assert.equal(sent?.header("x-signature"), hmacSha256Hex("s3cret", '1764928800\nPOST\nhttps://api.test/payments\n{"amount":"10.00"}'));
+  assert.match(sent?.header("x-signature") ?? "", /^[0-9a-f]{64}$/);
 });

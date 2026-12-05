@@ -86,6 +86,11 @@ func (r Request) WithBody(body []byte) Request {
 	return r
 }
 
+// Text returns the body as text, "" without one.
+func (r Request) Text() string {
+	return string(r.Body)
+}
+
 // @end
 
 // @block       http.response

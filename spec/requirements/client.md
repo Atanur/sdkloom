@@ -35,3 +35,6 @@ A webhook is read only after its HMAC-SHA256 signature is verified as the defini
 
 ### SDKL-SSE-001 (MUST) — status: stable
 An operation that streams server-sent events returns an iterator over them that yields each event as soon as its blank line arrives, without waiting for the response to end. Lines end in CRLF, LF or CR, also when split across reads; a leading byte order mark and comment lines are ignored; data lines join with LF; the event type is "message" unless the server named one; the last event ID carries over to later events; an event without data is not dispatched and an unfinished event at the end is dropped. Typed data is read as JSON (a DecodeError otherwise), string data stays text. Error responses are read whole and raise their declared errors.
+
+### SDKL-HELP-001 (MUST) — status: stable
+Middleware helpers behave the same in every language: randomUUID() returns a version 4 UUID in lower case from the platform's cryptographic random source where it has one; hmacSha256Hex and hmacSha256Base64 return HMAC-SHA256 of the UTF-8 text with the UTF-8 key, in lower-case hex or standard Base64; a request's text() is its body decoded as UTF-8, "" without a body.

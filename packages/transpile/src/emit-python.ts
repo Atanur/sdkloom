@@ -20,7 +20,7 @@ export function pythonName(name: string): string {
 }
 
 /** Names the emitted code needs from the runtime's lang module and the standard library. */
-export const PYTHON_HELPERS = ["js_btoa", "js_div", "js_encode_uri_component", "js_get", "js_mod", "js_number", "js_pow", "js_same", "js_str"] as const;
+export const PYTHON_HELPERS = ["js_btoa", "js_div", "js_encode_uri_component", "js_get", "js_hmac_sha256_base64", "js_hmac_sha256_hex", "js_mod", "js_number", "js_pow", "js_random_uuid", "js_same", "js_str"] as const;
 
 class PythonEmitter {
   private readonly lines: string[] = [];
@@ -251,6 +251,8 @@ class PythonEmitter {
         return `${target()}.with_url(${args.join(", ")})`;
       case "req.withBody":
         return `${target()}.with_body((${args[0] ?? '""'}).encode("utf-8"))`;
+      case "req.text":
+        return `${target()}.text()`;
       case "ctx.clock.now":
         return `${ctx}.clock.now()`;
       case "ctx.clock.sleep":
@@ -290,6 +292,12 @@ class PythonEmitter {
         return `js_btoa(${args.join(", ")})`;
       case "encodeURIComponent":
         return `js_encode_uri_component(${args.join(", ")})`;
+      case "randomUUID":
+        return "js_random_uuid()";
+      case "hmacSha256Hex":
+        return `js_hmac_sha256_hex(${args.join(", ")})`;
+      case "hmacSha256Base64":
+        return `js_hmac_sha256_base64(${args.join(", ")})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

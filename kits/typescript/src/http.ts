@@ -54,6 +54,13 @@ export class HttpRequest {
   withBody(body: RequestBody | string | undefined): HttpRequest {
     return new HttpRequest(this.method, this.url, this.headers, typeof body === "string" ? new TextEncoder().encode(body) : body);
   }
+
+  /** The body as UTF-8 text, "" without one; a streamed body cannot be read without consuming it, so it fails. */
+  text(): string {
+    if (this.body === undefined) return "";
+    if (this.body instanceof Uint8Array) return new TextDecoder().decode(this.body);
+    throw new Error("the request body is a stream; it cannot be read as text");
+  }
 }
 // @end
 

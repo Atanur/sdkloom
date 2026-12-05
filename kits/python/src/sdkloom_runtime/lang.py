@@ -2,8 +2,12 @@
 from __future__ import absolute_import, division, unicode_literals
 
 import base64
+import binascii
+import hashlib
+import hmac
 import math
 import re
+import uuid
 from decimal import Decimal
 
 from .compat import integer_types, is_text, message_of, number_text, quote, text_type, to_text
@@ -165,4 +169,39 @@ def js_get(value, name):
     if isinstance(value, dict):
         return value.get(name)
     return None
+# @end
+
+# @block       middleware.helpers
+# @summary     random_uuid makes a version 4 UUID from the operating system's random source; the HMAC helpers sign UTF-8 text with a UTF-8 key, in hex or Base64.
+# @versions    >=2.7
+# @source      [1] https://docs.python.org/3/library/uuid.html#uuid.uuid4
+# @quote       [1] "uuid4() creates a random UUID."
+# @source      [2] https://docs.python.org/3/library/hmac.html#hmac.new
+# @quote       [2] "Return a new hmac object."
+# @retrieved   2026-12-06
+# @tests       tests/test_lang.py
+# @requirement SDKL-HELP-001
+
+
+def js_random_uuid():
+    # type: () -> str
+    """randomUUID(): a random version 4 UUID in lower case."""
+    return text_type(uuid.uuid4())
+
+
+def _hmac_sha256(key, text):
+    # type: (str, str) -> bytes
+    return hmac.new(to_text(key).encode("utf-8"), to_text(text).encode("utf-8"), hashlib.sha256).digest()
+
+
+def js_hmac_sha256_hex(key, text):
+    # type: (str, str) -> str
+    """hmacSha256Hex(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in lower-case hex."""
+    return text_type(binascii.hexlify(_hmac_sha256(key, text)).decode("ascii"))
+
+
+def js_hmac_sha256_base64(key, text):
+    # type: (str, str) -> str
+    """hmacSha256Base64(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in Base64."""
+    return base64.b64encode(_hmac_sha256(key, text)).decode("ascii")
 # @end
