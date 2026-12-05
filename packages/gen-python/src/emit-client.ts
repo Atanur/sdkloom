@@ -3,6 +3,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
+import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
 
 export function clientName(ir: Ir): string {
@@ -98,7 +99,7 @@ function operationDoc(operation: Operation): string[] {
 function configValue(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
-  return `entry(${str(name)}, _middleware.${snake(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
+  return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
 }
 
 function emitClass(writer: CodeWriter, ir: Ir): void {

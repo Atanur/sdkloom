@@ -300,15 +300,6 @@
         },
         {
           "from": [
-            "middleware:bearer",
-            "middleware:retry",
-            "middleware:timing"
-          ],
-          "path": "src/main/java/com/example/payments/Middlewares.java",
-          "sha256": "5ef2a60f623e2adaa858e6bfe97888bddc48a23e715642ee45abc6729b1a348d"
-        },
-        {
-          "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
@@ -439,7 +430,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "d949b0c03059e6d603b0bf38f5c362ca04bedf2ac605bed34e2648486f573b4e"
+          "sha256": "241caa270b62e88b27fe279ef1c0c947afce3db4d5445bbaaebfa409c4c36718"
         },
         {
           "from": [
@@ -460,6 +451,15 @@
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
           "sha256": "50956d08fd720ef09b1f6a03974c13103518176a6593c625556d1462e91e7207"
+        },
+        {
+          "from": [
+            "middleware:bearer",
+            "middleware:retry",
+            "middleware:timing"
+          ],
+          "path": "src/main/java/com/example/payments/TranspiledMiddlewares.java",
+          "sha256": "e608f5f51739bc7094bc9985ce932b39f500b7163899cbdfefe716eb8d326a5b"
         },
         {
           "from": [
@@ -778,7 +778,7 @@
         }
       ],
       "output": {
-        "sha256": "c87eb86774b095cbbca3529ef5a02d585fe240a360966d2308aebc286b884268"
+        "sha256": "04853d450302cf2da2044d422b52a35b2971ad0842f36811ce60578b0ee79910"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -985,7 +985,7 @@
             "middleware:timing"
           ],
           "path": "payments/middleware.py",
-          "sha256": "1165d0fb91bbb9a35319f43afa9d1a6c4f4d8be71fa1cdef90a2a096355e3716"
+          "sha256": "3b9e594b659368ac03855316ec0a4922626d59f433febcaab7f95a2f57ec4b05"
         },
         {
           "from": [
@@ -1046,7 +1046,7 @@
         }
       ],
       "output": {
-        "sha256": "3620e1e505e579f8e1a14cec05d240a343293888020fd5acf9ca7d73e3d9a523"
+        "sha256": "3be1c57ce37315f1c13d8eb3cf9cb97da62615627386fe7b987c6c259161fc5a"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

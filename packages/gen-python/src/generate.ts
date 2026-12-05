@@ -3,6 +3,7 @@
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
+import { pythonName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { clientName, emitClient } from "./emit-client.ts";
 import { emitErrors, emitModels, errorClass, python } from "./emit-models.ts";
 import { emitTesting } from "./emit-testing.ts";
@@ -26,7 +27,9 @@ export interface PythonInput {
   readonly version: string;
   readonly sdkloomVersion: string;
   readonly source: string;
-  /** Text of custom/python/middleware.py: native implementations until middleware is transpiled. */
+  /** Middleware name → TypeScript source (Function.prototype.toString), transpiled to Python. */
+  readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Text of custom/python/middleware.py: native functions that replace transpiled ones of the same name. */
   readonly middleware?: string;
 }
 
@@ -72,14 +75,37 @@ function vendor(file: { readonly path: string; readonly text: string }, kit: Pyt
   return { text: writer.toString(), blocks: parsed.blocks };
 }
 
-function emitMiddleware(ir: Ir, source: string | undefined, header: string): string {
-  for (const middleware of ir.middlewares) {
-    const name = snake(middleware.name);
-    if (source === undefined || !new RegExp(`^def ${name}\\(`, "m").test(source)) {
-      throw new Error(`middleware ${middleware.name} has no Python implementation: add def ${name}(request, call_next, ctx) to custom/python/middleware.py (until middleware is transpiled automatically)`);
-    }
+const CUSTOM_FILE = "custom/python/middleware.py";
+
+function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  const source = sources.get(name);
+  if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
+  try {
+    return transpileMiddleware({ name, source, config: middleware.config }, "python", { configKey: snake });
+  } catch (error: unknown) {
+    if (!(error instanceof TranspileError)) throw error;
+    throw new Error(`${error.message}\nTo keep this middleware as written, write def ${pythonName(name)}(request, call_next, ctx) in ${CUSTOM_FILE}; it replaces the transpiled one.`);
   }
-  return `${python().line(header).line("# Copied from custom/python/middleware.py.").line().toString()}${source ?? ""}`;
+}
+
+/** Transpiled middleware first, then the author's native functions, which replace transpiled ones of the same name. */
+function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: string | undefined, header: string): string {
+  const native = (name: string): boolean => custom !== undefined && new RegExp(`^def ${pythonName(name)}\\(`, "m").test(custom);
+  const writer = python()
+    .line(header)
+    .line("# Middleware transpiled from the TypeScript definition (spec/subset.md).")
+    .line(`# Functions in ${CUSTOM_FILE} replace transpiled ones of the same name.`)
+    .line("import math  # noqa: F401")
+    .line("import random  # noqa: F401")
+    .line()
+    .line("from ._runtime.lang import js_get, js_mod, js_number, js_str  # noqa: F401");
+  for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
+    writer.line().line();
+    transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));
+  }
+  if (custom === undefined) return writer.toString();
+  return `${writer.line().line().line(`# Copied from ${CUSTOM_FILE}.`).toString()}${custom}`;
 }
 
 function emitInit(ir: Ir, header: string): string {
@@ -149,7 +175,7 @@ export function generatePython(input: PythonInput): PythonOutput {
   }
   add(`${input.module}/models.py`, emitModels(ir, header), types);
   add(`${input.module}/errors.py`, emitErrors(ir, header), operations);
-  add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middleware, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
+  add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   add(`${input.module}/client.py`, emitClient(ir, header), ["ir:servers", ...operations]);
   add(`${input.module}/testing.py`, emitTesting(ir, header), [...types, ...operations]);
   add(`${input.module}/__init__.py`, emitInit(ir, header), ["ir"]);

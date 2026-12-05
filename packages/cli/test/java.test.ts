@@ -82,11 +82,11 @@ test("setup: an initialised project", async () => {
   edit("sdkloom.config.ts", (text) => text.replace('typescript: { package: "petstore-sdk" } }', 'typescript: { package: "petstore-sdk" }, java: { package: "com.example.petstore" } }'));
 });
 
-test("a Java target without native middleware fails with a clear next step", async () => {
+test("without native middleware the Java SDK gets the middleware transpiled from TypeScript", async () => {
   const result = await sdkloom("build");
 
-  assert.equal(result.code, 1);
-  assert.match(result.err.join("\n"), /middleware bearer has no Java implementation: add static HttpResponse bearer\(HttpRequest request, Next next, Context ctx\) to custom\/java\/Middlewares\.java/);
+  assert.equal(result.code, 0, result.err.join("\n"));
+  assert.match(readFileSync(join(root, "generated", "java", "src", "main", "java", "com", "example", "petstore", "TranspiledMiddlewares.java"), "utf8"), /static HttpResponse bearer\(HttpRequest req, Next next, Context ctx\)/);
 });
 
 test("build writes the Java SDK in Maven layout and locks it", async () => {

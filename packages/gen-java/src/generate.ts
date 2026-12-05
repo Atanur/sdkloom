@@ -3,10 +3,11 @@
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
+import { javaName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { clientName, emitClient, emitParams, paramsClass } from "./emit-client.ts";
 import { emitModels } from "./emit-models.ts";
 import { emitExamples, emitMock } from "./emit-testing.ts";
-import { camel, java } from "./names.ts";
+import { java } from "./names.ts";
 
 export interface JavaKit {
   readonly name: string;
@@ -26,7 +27,9 @@ export interface JavaInput {
   readonly version: string;
   readonly sdkloomVersion: string;
   readonly source: string;
-  /** Text of custom/java/Middlewares.java: native implementations until middleware is transpiled. */
+  /** Middleware name → TypeScript source (Function.prototype.toString), transpiled to Java. */
+  readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Text of custom/java/Middlewares.java: native methods that replace transpiled ones of the same name. */
   readonly middleware?: string;
 }
 
@@ -75,18 +78,48 @@ function vendor(file: { readonly path: string; readonly text: string }, kit: Jav
   return { text: writer.toString(), blocks: parsed.blocks };
 }
 
-function emitMiddleware(ir: Ir, source: string | undefined, header: string, pkg: string): string {
-  for (const middleware of ir.middlewares) {
-    const name = camel(middleware.name);
-    if (source === undefined || !new RegExp(`\\bstatic\\s+HttpResponse\\s+${name}\\s*\\(`).test(source)) {
-      throw new Error(
-        `middleware ${middleware.name} has no Java implementation: add static HttpResponse ${name}(HttpRequest request, Next next, Context ctx) to custom/java/Middlewares.java (until middleware is transpiled automatically)`,
-      );
-    }
+const CUSTOM_FILE = "custom/java/Middlewares.java";
+
+/** Middleware the author wrote natively in custom/java/Middlewares.java. */
+export function nativeMiddleware(ir: Ir, custom: string | undefined): Set<string> {
+  return new Set(ir.middlewares.map((entry) => entry.name).filter((name) => custom !== undefined && new RegExp(`\\bstatic\\s+HttpResponse\\s+${javaName(name)}\\s*\\(`).test(custom)));
+}
+
+function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  const source = sources.get(name);
+  if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
+  try {
+    return transpileMiddleware({ name, source, config: middleware.config }, "java");
+  } catch (error: unknown) {
+    if (!(error instanceof TranspileError)) throw error;
+    throw new Error(
+      `${error.message}\nTo keep this middleware as written, write static HttpResponse ${javaName(name)}(HttpRequest request, Next next, Context ctx) in ${CUSTOM_FILE}; it replaces the transpiled one.`,
+    );
   }
-  const writer = java().line(header).line("// Copied from custom/java/Middlewares.java.").line(`package ${pkg};`).line();
-  ["Context", "HttpRequest", "HttpResponse", "Next"].forEach((name) => writer.line(`import ${pkg}.runtime.${name};`));
-  return `${writer.line().toString()}${source ?? "final class Middlewares {\n    private Middlewares() {\n    }\n}\n"}`;
+}
+
+const MIDDLEWARE_IMPORTS = ["Context", "HttpRequest", "HttpResponse", "Js", "Next"];
+
+function emitTranspiled(ir: Ir, sources: ReadonlyMap<string, string>, native: ReadonlySet<string>, header: string, pkg: string): string | undefined {
+  const names = ir.middlewares.map((entry) => entry.name).filter((name) => !native.has(name));
+  if (names.length === 0) return undefined;
+  const writer = java().line(header).line(`package ${pkg};`).line();
+  ["java.util.List", "java.util.Map", ...MIDDLEWARE_IMPORTS.map((name) => `${pkg}.runtime.${name}`)].sort().forEach((name) => writer.line(`import ${name};`));
+  writer.line().line("/** Middleware transpiled from the TypeScript definition (spec/subset.md); methods in custom/java/Middlewares.java replace these. */").line("final class TranspiledMiddlewares {").indent((body) => {
+    body.line("private TranspiledMiddlewares() {").line("}");
+    names.forEach((name) => {
+      body.line();
+      transpile(ir, name, sources).trimEnd().split("\n").forEach((line) => body.line(line));
+    });
+  });
+  return writer.line("}").toString();
+}
+
+function emitCustom(custom: string, header: string, pkg: string): string {
+  const writer = java().line(header).line(`// Copied from ${CUSTOM_FILE}.`).line(`package ${pkg};`).line();
+  MIDDLEWARE_IMPORTS.forEach((name) => writer.line(`import ${pkg}.runtime.${name};`));
+  return `${writer.line().toString()}${custom}`;
 }
 
 function xml(text: string): string {
@@ -161,8 +194,11 @@ export function generateJava(input: JavaInput): JavaOutput {
   ir.operations
     .filter((operation) => operation.params.some((param) => param.in !== "path"))
     .forEach((operation) => add(`${src}/${paramsClass(operation)}.java`, emitParams(operation, header, pkg), [`ir:operations.${operation.name}`]));
-  add(`${src}/Middlewares.java`, emitMiddleware(ir, input.middleware, header, pkg), ir.middlewares.map((entry) => `middleware:${entry.name}`));
-  add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg), ["ir:servers", ...operations]);
+  const native = nativeMiddleware(ir, input.middleware);
+  const transpiled = emitTranspiled(ir, input.middlewareSources, native, header, pkg);
+  if (transpiled !== undefined) add(`${src}/TranspiledMiddlewares.java`, transpiled, ir.middlewares.filter((entry) => !native.has(entry.name)).map((entry) => `middleware:${entry.name}`));
+  if (input.middleware !== undefined) add(`${src}/Middlewares.java`, emitCustom(input.middleware, header, pkg), [...native].map((name) => `middleware:${name}`));
+  add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native), ["ir:servers", ...operations]);
   add(`${src}/testing/${ir.name}Mock.java`, emitMock(ir, header, pkg), operations);
   add(`${src}/testing/${ir.name}Examples.java`, emitExamples(ir, header, pkg), types);
   add("pom.xml", emitPom(input), ["config"]);

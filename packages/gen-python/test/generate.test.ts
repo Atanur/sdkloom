@@ -26,7 +26,7 @@ const MIDDLEWARE = [
 ].join("\n");
 
 function input(middleware: string | null = MIDDLEWARE): PythonInput {
-  const { ir } = extract(definition);
+  const { ir, middlewareSources } = extract(definition);
   const manifest = JSON.parse(readFileSync(join(KIT_DIR, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
   const files = readdirSync(join(KIT_DIR, "src", "sdkloom_runtime"))
     .filter((path) => path.endsWith(".py"))
@@ -40,6 +40,7 @@ function input(middleware: string | null = MIDDLEWARE): PythonInput {
     version: "1.2.3",
     sdkloomVersion: "0.1.0",
     source: "sdk/index.ts",
+    middlewareSources,
     ...(middleware === null ? {} : { middleware }),
   };
 }
@@ -72,22 +73,41 @@ test("generation is deterministic", () => {
   assert.deepEqual([...generatePython(input()).files], [...generatePython(input()).files]);
 });
 
-test("a middleware without a Python implementation stops the build", () => {
-  assert.throws(() => generatePython(input(null)), /middleware bearer has no Python implementation: add def bearer\(request, call_next, ctx\) to custom\/python\/middleware\.py/);
-  assert.throws(() => generatePython(input("def bearer(request, call_next, ctx):\n    return call_next(request)\n")), /middleware retryOnce has no Python implementation: add def retry_once/);
+test("middleware is transpiled from TypeScript; functions in custom/python/middleware.py replace it", () => {
+  const transpiled = generatePython(input(null)).files.get("acme_payments/middleware.py") ?? "";
+  const mixed = generatePython(input("def bearer(request, call_next, ctx):\n    return call_next(request)\n")).files.get("acme_payments/middleware.py") ?? "";
+
+  assert.match(transpiled, /^def bearer\(req, next, ctx\):\n    return next\(req\.with_header\("authorization", \("Bearer " \+ ctx\.config\["api_key"\]\)\)\)$/m);
+  assert.match(transpiled, /^def retry_once\(req, next, ctx\):$/m);
+  assert.doesNotMatch(mixed, /^def bearer\(req, next, ctx\):$/m);
+  assert.match(mixed, /^def retry_once\(req, next, ctx\):$/m);
+  assert.match(mixed, /# Copied from custom\/python\/middleware\.py\.\ndef bearer\(request, call_next, ctx\):/);
+});
+
+test("a middleware outside the subset stops the build with the rule and the way out", () => {
+  const { middlewareSources } = input(null);
+  const broken = new Map([...(middlewareSources ?? new Map<string, string>())].map(([name, source]) => [name, name === "retryOnce" ? "async (req, next, ctx) => { const t = Date.now(); return next(req); }" : source]));
+
+  assert.throws(
+    () => generatePython({ ...input(null), middlewareSources: broken }),
+    /middleware retryOnce, line 1: SL-T010 Date is not available[\s\S]*write def retry_once\(request, call_next, ctx\) in custom\/python\/middleware\.py/,
+  );
+  assert.doesNotThrow(() => generatePython({ ...input("def retry_once(request, call_next, ctx):\n    return call_next(request)\n"), middlewareSources: broken }));
 });
 
 const root = mkdtempSync(join(tmpdir(), "sdkloom-py-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
-test("the generated SDK runs against its mocks", () => {
-  for (const [path, text] of generatePython(input()).files) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
+for (const [label, middleware] of [["native", MIDDLEWARE], ["transpiled", null]] as const) {
+test(`the generated SDK runs against its mocks (${label} middleware)`, () => {
+  const dir = join(root, label);
+  for (const [path, text] of generatePython(input(middleware)).files) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
   }
   const script = [
     "import sys",
-    `sys.path.insert(0, ${JSON.stringify(root)})`,
+    `sys.path.insert(0, ${JSON.stringify(dir)})`,
     "from decimal import Decimal",
     "from acme_payments import ApiError, InvalidError, NotFoundError, NewOrder, UnknownPaymentMethod, DecodeError",
     "from acme_payments.testing import examples, mock_client",
@@ -143,11 +163,12 @@ test("the generated SDK runs against its mocks", () => {
     "    pass",
     "print('OK')",
   ].join("\n");
-  writeFileSync(join(root, "check.py"), script);
-  const result = spawnSync("python3", ["-I", join(root, "check.py")], { encoding: "utf8" });
+  writeFileSync(join(dir, "check.py"), script);
+  const result = spawnSync("python3", ["-I", join(dir, "check.py")], { encoding: "utf8" });
 
   assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
 });
+}
 
 const EDGE_CHECK = [
   "import sys, json",

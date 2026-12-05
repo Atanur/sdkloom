@@ -11,6 +11,7 @@
   "dependencies": {
     "@sdkloom/codegen": "0.0.0",
     "@sdkloom/ir": "0.0.0",
-    "@sdkloom/kit": "0.0.0"
+    "@sdkloom/kit": "0.0.0",
+    "@sdkloom/transpile": "0.0.0"
   }
 }

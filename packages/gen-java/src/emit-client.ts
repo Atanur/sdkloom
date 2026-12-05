@@ -2,6 +2,7 @@
 
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Operation, Param, TypeNode } from "@sdkloom/ir";
+import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
 
@@ -160,11 +161,11 @@ function configType(item: Field): string {
   return javaType(item.type, `config.${item.name}`);
 }
 
-function entryFor(ir: Ir, name: string): string {
+function entryFor(ir: Ir, name: string, native: ReadonlySet<string>): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
   const pairs = middleware.config.flatMap((item) => [str(item.name), `builder.${camel(item.name)}`]);
-  return `MiddlewareEntry.of(${str(name)}, Middlewares::${camel(name)}, config$(${pairs.join(", ")}))`;
+  return `MiddlewareEntry.of(${str(name)}, ${native.has(name) ? "Middlewares" : "TranspiledMiddlewares"}::${javaName(name)}, config$(${pairs.join(", ")}))`;
 }
 
 function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
@@ -208,7 +209,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
   writer.line("}");
 }
 
-export function emitClient(ir: Ir, header: string, pkg: string): string {
+export function emitClient(ir: Ir, header: string, pkg: string, native: ReadonlySet<string> = new Set()): string {
   checkOperationNames(ir);
   const client = clientName(ir);
   const registry = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
@@ -233,9 +234,9 @@ export function emitClient(ir: Ir, header: string, pkg: string): string {
     body.line(`private ${client}(Builder builder) {`).indent((fn) => {
       fn.line("Clock clock = builder.clock == null ? Clock.system() : builder.clock;");
       fn.line("Transport transport = builder.transport == null ? new JdkTransport(builder.proxy, builder.sslContext) : builder.transport;");
-      fn.line(`List<MiddlewareEntry> sdk = List.of(${ir.use.map((name) => entryFor(ir, name)).join(", ")});`);
+      fn.line(`List<MiddlewareEntry> sdk = List.of(${ir.use.map((name) => entryFor(ir, name, native)).join(", ")});`);
       fn.line("Map<String, MiddlewareEntry> registry = new HashMap<>();");
-      registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name)});`));
+      registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name, native)});`));
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
       fn.line("this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs);");
     });

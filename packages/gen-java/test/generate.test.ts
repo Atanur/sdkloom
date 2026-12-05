@@ -35,7 +35,7 @@ const MIDDLEWARE = [
 ].join("\n");
 
 function input(middleware: string | null = MIDDLEWARE): JavaInput {
-  const { ir } = extract(definition);
+  const { ir, middlewareSources } = extract(definition);
   const manifest = JSON.parse(readFileSync(join(KIT_DIR, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
   const files = readdirSync(RUNTIME_DIR)
     .filter((path) => path.endsWith(".java"))
@@ -50,6 +50,7 @@ function input(middleware: string | null = MIDDLEWARE): JavaInput {
     version: "1.2.3",
     sdkloomVersion: "0.1.0",
     source: "sdk/index.ts",
+    middlewareSources,
     ...(middleware === null ? {} : { middleware }),
   };
 }
@@ -100,9 +101,26 @@ test("generation is deterministic", () => {
   assert.deepEqual([...generateJava(input()).files], [...generateJava(input()).files]);
 });
 
-test("a middleware without a Java implementation stops the build", () => {
-  assert.throws(() => generateJava(input(null)), /middleware bearer has no Java implementation: add static HttpResponse bearer\(HttpRequest request, Next next, Context ctx\) to custom\/java\/Middlewares\.java/);
-  assert.throws(() => generateJava(input(MIDDLEWARE.replace("retryOnce(", "other("))), /middleware retryOnce has no Java implementation/);
+test("middleware is transpiled from TypeScript; methods in custom/java/Middlewares.java replace it", () => {
+  const transpiled = generateJava(input(null)).files;
+  const onlyBearer = "final class Middlewares {\n    static HttpResponse bearer(HttpRequest request, Next next, Context ctx) {\n        return next.call(request);\n    }\n}\n";
+  const mixed = generateJava(input(onlyBearer)).files;
+
+  assert.equal(transpiled.get(`${SRC}/Middlewares.java`), undefined);
+  assert.match(transpiled.get(`${SRC}/TranspiledMiddlewares.java`) ?? "", /static HttpResponse bearer\(HttpRequest req, Next next, Context ctx\) \{\n\s+return next\.call\(req\.withHeader\("authorization", \("Bearer " \+ \(\(String\) ctx\.config\(\)\.get\("apiKey"\)\)\)\)\);/);
+  assert.doesNotMatch(mixed.get(`${SRC}/TranspiledMiddlewares.java`) ?? "", /static HttpResponse bearer\(/);
+  assert.match(mixed.get(`${SRC}/PaymentsClient.java`) ?? "", /MiddlewareEntry\.of\("bearer", Middlewares::bearer/);
+  assert.match(mixed.get(`${SRC}/PaymentsClient.java`) ?? "", /MiddlewareEntry\.of\("retryOnce", TranspiledMiddlewares::retryOnce/);
+});
+
+test("a middleware outside the subset stops the build with the rule and the way out", () => {
+  const { middlewareSources } = input(null);
+  const broken = new Map([...middlewareSources].map(([name, source]) => [name, name === "retryOnce" ? "async (req, next, ctx) => { const t = Date.now(); return next(req); }" : source]));
+
+  assert.throws(
+    () => generateJava({ ...input(null), middlewareSources: broken }),
+    /middleware retryOnce, line 1: SL-T010 Date is not available[\s\S]*write static HttpResponse retryOnce\(HttpRequest request, Next next, Context ctx\) in custom\/java\/Middlewares\.java/,
+  );
 });
 
 const root = mkdtempSync(join(tmpdir(), "sdkloom-java-"));
@@ -213,14 +231,15 @@ function listJava(dir: string): string[] {
   return readdirSync(dir, { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(dir, path));
 }
 
-test("the generated SDK compiles for Java 11 without warnings and runs against its mocks", () => {
-  const sdk = join(root, "sdk");
-  for (const [path, text] of generateJava(input()).files) {
+for (const [label, middleware] of [["native", MIDDLEWARE], ["transpiled", null]] as const) {
+test(`the generated SDK compiles for Java 11 without warnings and runs against its mocks (${label} middleware)`, () => {
+  const sdk = join(root, `sdk-${label}`);
+  for (const [path, text] of generateJava(input(middleware)).files) {
     mkdirSync(dirname(join(sdk, path)), { recursive: true });
     writeFileSync(join(sdk, path), text);
   }
   writeFileSync(join(root, "Check.java"), CHECK);
-  const classes = join(root, "classes");
+  const classes = join(root, `classes-${label}`);
 
   const compiled = spawnSync("javac", ["--release", "11", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-d", classes, ...listJava(join(sdk, "src")), join(root, "Check.java")], { encoding: "utf8" });
   assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}`);
@@ -228,6 +247,7 @@ test("the generated SDK compiles for Java 11 without warnings and runs against i
 
   assert.equal(`${run.stdout}${run.stderr}`.trim(), "OK");
 });
+}
 
 const EDGE_CHECK = `
 import com.acme.edge.*;

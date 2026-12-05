@@ -105,12 +105,15 @@ function buildTypeScript(project: Project, ir: Ir, middlewareSources: ReturnType
   return { language: "typescript", outDir: target.outDir ?? "generated/typescript", files: output.files, lockFile: lockOf("typescript", ir, kit, output) };
 }
 
-function buildPython(project: Project, ir: Ir, target: PythonTarget): TargetBuild {
+type Sources = ReturnType<typeof extract>["middlewareSources"];
+
+function buildPython(project: Project, ir: Ir, middlewareSources: Sources, target: PythonTarget): TargetBuild {
   const kit = loadPythonKit();
   const module = target.module ?? defaultModule(target.package);
   const middlewarePath = join(project.root, PYTHON_MIDDLEWARE_FILE);
   const output = generatePython({
     ir,
+    middlewareSources,
     kit,
     packageName: target.package,
     module,
@@ -122,12 +125,13 @@ function buildPython(project: Project, ir: Ir, target: PythonTarget): TargetBuil
   return { language: "python", outDir: target.outDir ?? "generated/python", files: output.files, lockFile: lockOf("python", ir, kit, output), module };
 }
 
-function buildJava(project: Project, ir: Ir, target: JavaTarget): TargetBuild {
+function buildJava(project: Project, ir: Ir, middlewareSources: Sources, target: JavaTarget): TargetBuild {
   const kit = loadJavaKit();
   const segments = target.package.split(".");
   const middlewarePath = join(project.root, JAVA_MIDDLEWARE_FILE);
   const output = generateJava({
     ir,
+    middlewareSources,
     kit,
     javaPackage: target.package,
     groupId: target.groupId ?? (segments.slice(0, -1).join(".") || target.package),
@@ -149,8 +153,8 @@ export function buildInMemory(project: Project): BuildResult {
   const { ir, middlewareSources } = extract(project.definition);
   const targets = [
     ...(typescript === undefined ? [] : [buildTypeScript(project, ir, middlewareSources, typescript)]),
-    ...(python === undefined ? [] : [buildPython(project, ir, python)]),
-    ...(java === undefined ? [] : [buildJava(project, ir, java)]),
+    ...(python === undefined ? [] : [buildPython(project, ir, middlewareSources, python)]),
+    ...(java === undefined ? [] : [buildJava(project, ir, middlewareSources, java)]),
   ];
   return {
     ir,

@@ -213,13 +213,6 @@
         },
         {
           "from": [
-            "middleware:bearer"
-          ],
-          "path": "src/main/java/com/example/petstore/Middlewares.java",
-          "sha256": "88a7cf0b970f4a206f8bfdc8ef6323630b4661819ee216002bce97475eb8fd7c"
-        },
-        {
-          "from": [
             "ir:operations.createPet",
             "ir:operations.getPet",
             "ir:operations.listPets",
@@ -259,7 +252,14 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/petstore/PetstoreClient.java",
-          "sha256": "02a5637f87937f752df63d54596060757e83ddfcde40a15b1ab2d402bff7f2e1"
+          "sha256": "022962fd0f004aa68a1c2c3a0f35a4815de3740e145dc52c4063d3a769a6bf40"
+        },
+        {
+          "from": [
+            "middleware:bearer"
+          ],
+          "path": "src/main/java/com/example/petstore/TranspiledMiddlewares.java",
+          "sha256": "7969b72f382b13491cad29c954e6657fd5c1b5725f4f1f844b7cfdc3e2dc2d7d"
         },
         {
           "from": [
@@ -549,7 +549,7 @@
         }
       ],
       "output": {
-        "sha256": "b9df81f5c65b2e13e88e7bdb954003a0b8a4696b3881a44e1d8717f6ef68a040"
+        "sha256": "cf1b151ced241b27273344853704bdca7a5c3ef97e6bb249a4db9c1c813fd774"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -746,7 +746,7 @@
             "middleware:bearer"
           ],
           "path": "petstore_sdk/middleware.py",
-          "sha256": "ed59c0b52c8b623b65b064ad0b354f988b6bca8be502cb105f667b04d2c3c83c"
+          "sha256": "6dc09c2d8b8b2f681fd3942314d73f8940cbf7775749a56792db9e708ffd098c"
         },
         {
           "from": [
@@ -793,7 +793,7 @@
         }
       ],
       "output": {
-        "sha256": "a159687fdcdaa06f7dbdb49c04f8a072affde890b63817f921dfa273fadb9ae1"
+        "sha256": "02ab1f3663c0cde7674f36388ab2d2fb2d38a120b98adbbaafafb1d2345829eb"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

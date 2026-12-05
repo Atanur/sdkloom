@@ -67,11 +67,20 @@ test("setup: an initialised project", async () => {
   edit("sdkloom.config.ts", (text) => text.replace('typescript: { package: "petstore-sdk" } }', 'typescript: { package: "petstore-sdk" }, python: { package: "petstore-sdk" } }'));
 });
 
-test("a Python target without native middleware fails with a clear next step", async () => {
+test("without native middleware the Python SDK gets the middleware transpiled from TypeScript", async () => {
   const result = await sdkloom("build");
 
+  assert.equal(result.code, 0, result.err.join("\n"));
+  assert.match(readFileSync(join(root, "generated", "python", "petstore_sdk", "middleware.py"), "utf8"), /^def bearer\(req, next, ctx\):$/m);
+});
+
+test("a middleware outside the subset fails the build with the rule and the way out", async () => {
+  const restore = edit("sdk/index.ts", (text) => text.replace("${ctx.config.apiKey}", "${Date.now()}"));
+  const result = await sdkloom("build");
+  restore();
+
   assert.equal(result.code, 1);
-  assert.match(result.err.join("\n"), /middleware bearer has no Python implementation: add def bearer\(request, call_next, ctx\) to custom\/python\/middleware\.py/);
+  assert.match(result.err.join("\n"), /middleware bearer, line \d+: SL-T010 Date is not available[\s\S]*custom\/python\/middleware\.py/);
 });
 
 test("build writes both SDKs and one lock covering them", async () => {

@@ -75,7 +75,7 @@ public class PaymentsTest {
         assertEquals(List.of("retry", "retry", "http.request"), mock.events().stream().map((event) -> event.name()).collect(Collectors.toList()));
         Map<String, Object> last = new LinkedHashMap<>();
         last.put("operation", "getPayment");
-        last.put("status", 200);
+        last.put("status", 200L);
         last.put("ms", 300L);
         assertEquals(last, mock.events().get(2).fields());
     }
