@@ -3,7 +3,7 @@
 // capturing the caller's SynchronizationContext, so a caller that blocks on the task cannot deadlock.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, logicArgs, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 
 const KEYWORDS = new Set([
   "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue", "decimal", "default",
@@ -78,8 +78,11 @@ class CSharpEmitter {
   private readonly param: (index: 0 | 1 | 2) => string;
   private temps = 0;
 
-  constructor(checked: Checked) {
+  private readonly logicName: (name: string) => string;
+
+  constructor(checked: Checked, logicName: (name: string) => string) {
     this.checked = checked;
+    this.logicName = logicName;
     this.param = (index) => csharpName(checked.fn.params[index]);
   }
 
@@ -370,6 +373,7 @@ class CSharpEmitter {
   private call(expr: Extract<Expr, { kind: "call" }>): string {
     const builtin = this.checked.builtins.get(expr);
     if (builtin === undefined) throw new Error(`internal: unresolved call at line ${expr.line}`);
+    if (builtin === "logic") return `${this.logicName(this.checked.logicCalls.get(expr)?.name ?? "")}(${logicArgs(this.checked, expr).map(({ value, type }) => this.coerce(value, type)).join(", ")})`;
     const args = this.args(expr, builtin);
     const ctx = this.param(2);
     const callee = expr.callee;
@@ -441,6 +445,8 @@ class CSharpEmitter {
         return `Js.Btoa(${args[0] ?? ""})`;
       case "encodeURIComponent":
         return `Url.PathSegment(${args[0] ?? ""})`;
+      case "JSON.parse":
+        return `Json.Parse(${args.join(", ")})`;
       case "randomUUID":
         return "Js.RandomUuid()";
       case "hmacSha256Hex":
@@ -458,6 +464,6 @@ function pascal(name: string): string {
 }
 
 /** The C# source of one middleware: `public static async Task<HttpResponse> name(HttpRequest req, Next next, Context ctx)`. */
-export function emitCSharp(checked: Checked): string {
-  return new CSharpEmitter(checked).run();
+export function emitCSharp(checked: Checked, logicName: (name: string) => string = (name) => name): string {
+  return new CSharpEmitter(checked, logicName).run();
 }

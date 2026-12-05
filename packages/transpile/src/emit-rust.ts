@@ -4,7 +4,7 @@
 // ownership never differs from the TypeScript source.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, logicArgs, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 import { TranspileError } from "./errors.ts";
 
 const KEYWORDS = new Set([
@@ -83,8 +83,11 @@ class RustEmitter {
   private tries = 0;
   private loopsOutsideTry = 0;
 
-  constructor(checked: Checked) {
+  private readonly logicName: (name: string) => string;
+
+  constructor(checked: Checked, logicName: (name: string) => string) {
     this.checked = checked;
+    this.logicName = logicName;
     this.param = (index) => rustName(checked.fn.params[index]);
   }
 
@@ -399,6 +402,7 @@ class RustEmitter {
   private call(expr: Extract<Expr, { kind: "call" }>): string {
     const builtin = this.checked.builtins.get(expr);
     if (builtin === undefined) throw new Error(`internal: unresolved call at line ${expr.line}`);
+    if (builtin === "logic") return `${this.logicName(this.checked.logicCalls.get(expr)?.name ?? "")}(${logicArgs(this.checked, expr).map(({ value, type }) => (type.base === "string" ? `&${this.coerce(value, type)}` : this.coerce(value, type))).join(", ")})?`;
     const args = this.args(expr, builtin);
     const ctx = this.param(2);
     const callee = expr.callee;
@@ -475,6 +479,8 @@ class RustEmitter {
         return `js_btoa(&${args[0] ?? ""})?`;
       case "encodeURIComponent":
         return `js_encode_uri_component(&${args[0] ?? ""})`;
+      case "JSON.parse":
+        return `Json::parse(&${args.join(", ")}).map_err(Error::thrown)?`;
       case "randomUUID":
         return "js_random_uuid()";
       case "hmacSha256Hex":
@@ -488,6 +494,6 @@ class RustEmitter {
 }
 
 /** The Rust source of one middleware: `pub fn name(req: Request, next: Next, ctx: &Context) -> Result<Response, Error>`. */
-export function emitRust(checked: Checked): string {
-  return new RustEmitter(checked).run();
+export function emitRust(checked: Checked, logicName: (name: string) => string = (name) => name): string {
+  return new RustEmitter(checked, logicName).run();
 }

@@ -1,0 +1,8 @@
+{
+  "id": "0022-logic-calls-logic",
+  "name": "feeLabel calls the feeCents and formatAmount logic functions, in every language",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-LOGIC"],
+  "logic": { "name": "feeLabel", "args": { "amountCents": 500, "country": "DE" } },
+  "expect": { "equals": "fee: EUR 0.50" }
+}

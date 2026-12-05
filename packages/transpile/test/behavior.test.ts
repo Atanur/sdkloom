@@ -213,6 +213,31 @@ const SAMPLES: readonly Sample[] = [
     answers: [{ status: 200, body: '{"one":1,"items":[{"name":"a","size":"1.5"},{"name":"b","size":2}]}' }, { status: 201 }],
     sendAnswers: [],
   },
+  {
+    // JSON.parse: JSON text from a state value (or a header, or a body) read like a json() result.
+    name: "parsesJson",
+    fn: async (req, next, ctx) => {
+      if (ctx.state.get("meta") === undefined) ctx.state.set("meta", '{"count": 2, "name": "\u00fcber", "tags": ["a", "b"], "nested": {"ok": true}, "none": null}');
+      const meta = JSON.parse(String(ctx.state.get("meta")));
+      let tags = "";
+      for (const tag of meta.tags) tags += String(tag);
+      const count = Number(meta.count) + 1;
+      let broken = "no";
+      try {
+        JSON.parse("{not json");
+      } catch (error) {
+        broken = "yes";
+      }
+      ctx.emit("meta", { count, name: meta.name, tags, ok: meta.nested.ok === true, missing: meta.missing === undefined, broken });
+      return next(req.withHeader("x-count", String(count)));
+    },
+    config: [],
+    values: {},
+    runs: 1,
+    advanceBetweenRuns: 0,
+    answers: [{ status: 200 }],
+    sendAnswers: [],
+  },
 ];
 
 interface Observed {
@@ -286,6 +311,7 @@ function pythonProgram(): string {
     `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
     "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
+    "from sdkloom_runtime.compat import json_loads",
     "from sdkloom_runtime.lang import js_btoa, js_div, js_encode_uri_component, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_message, js_mod, js_number, js_pow, js_random_uuid, js_same, js_str",
     "from sdkloom_runtime.testing import FakeClock",
     "",

@@ -87,6 +87,9 @@ export function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, hea
   // Helpers a middleware imported from @sdkloom/core come from the vendored kit.
   const helpers = usedNames([...sources.values()].join("\n"), ["hmacSha256Base64", "hmacSha256Hex", "randomUUID"]);
   if (helpers.length > 0) writer.line(`import { ${helpers.join(", ")} } from "./runtime/helpers.ts";`);
+  // Middleware may call the project's logic functions.
+  const logic = usedNames([...sources.values()].join("\n"), (ir.logic ?? []).map((entry) => entry.name));
+  if (logic.length > 0) writer.line(`import { ${logic.join(", ")} } from "./logic.ts";`);
   writer.line();
   for (const middleware of ir.middlewares) {
     const source = sources.get(middleware.name);

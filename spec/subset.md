@@ -45,7 +45,9 @@ becomes text: JavaScript prints it as `undefined`, Python and Java as `null`.
 ## What a middleware can use
 
 **SL-T010** Only these names exist: the three parameters, local variables, `Math.min`, `Math.max`, `Math.floor`,
-`Math.ceil`, `Math.abs`, `Math.random`, `String(value)`, `Number(text)`, `btoa(text)` (Base64 of text whose
+`Math.ceil`, `Math.abs`, `Math.random`, `String(value)`, `Number(text)`, `JSON.parse(text)` (JSON text, from a
+header, a state value or a body, as a JSON value read like the result of `json()`; text that is not JSON fails like a
+`throw`), `btoa(text)` (Base64 of text whose
 characters each fit in one byte; anything else fails, as in JavaScript) and `encodeURIComponent(text)` (for form bodies
 and query strings a middleware builds itself), and three helpers imported from `@sdkloom/core`: `randomUUID()` (a random
 version 4 UUID), `hmacSha256Hex(key, text)` and `hmacSha256Base64(key, text)` (HMAC-SHA256 of UTF-8 text with a UTF-8
@@ -88,6 +90,11 @@ function, and Java, Go and C# do not let a local shadow a parameter.
 
 **SL-L005** `throw new Error(message)` fails the call: an exception in TypeScript, Python, Java and C#, an `error`
 result in Go and an `Err` in Rust.
+
+**SL-L006** Middleware and logic functions may call the project's logic functions (those in the definition's `logic`
+list), imported from any module of the project: `feeCents({ amountCents: 100, country, express: false })`, one object
+literal with every input once and nothing else. Each value has the input's type (an integer where a number is declared
+is fine). The call gives the declared result; a failure inside it fails the caller like a `throw`.
 
 ## Tests (v0)
 

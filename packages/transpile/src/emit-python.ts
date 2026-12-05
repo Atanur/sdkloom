@@ -1,7 +1,7 @@
 // Checked subset AST → a Python function. Every subexpression is parenthesized, so precedence never differs.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { logicArgs, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 import { TranspileError } from "./errors.ts";
 
 const KEYWORDS = new Set([
@@ -26,10 +26,12 @@ class PythonEmitter {
   private readonly lines: string[] = [];
   private readonly checked: Checked;
   private readonly configKey: (name: string) => string;
+  private readonly logicName: (name: string) => string;
 
-  constructor(checked: Checked, configKey: (name: string) => string) {
+  constructor(checked: Checked, configKey: (name: string) => string, logicName: (name: string) => string) {
     this.checked = checked;
     this.configKey = configKey;
+    this.logicName = logicName;
   }
 
   private type(expr: Expr): Type {
@@ -235,6 +237,7 @@ class PythonEmitter {
   private call(expr: Extract<Expr, { kind: "call" }>): string {
     const builtin = this.checked.builtins.get(expr);
     if (builtin === undefined) throw new Error(`internal: unresolved call at line ${expr.line}`);
+    if (builtin === "logic") return `${this.logicName(this.checked.logicCalls.get(expr)?.name ?? "")}(${logicArgs(this.checked, expr).map(({ value }) => this.expr(value)).join(", ")})`;
     const args = this.args(expr, builtin);
     const ctx = pythonName(this.checked.fn.params[2]);
     const callee = expr.callee;
@@ -296,6 +299,8 @@ class PythonEmitter {
         return `js_btoa(${args.join(", ")})`;
       case "encodeURIComponent":
         return `js_encode_uri_component(${args.join(", ")})`;
+      case "JSON.parse":
+        return `json_loads(${args.join(", ")})`;
       case "randomUUID":
         return "js_random_uuid()";
       case "hmacSha256Hex":
@@ -309,6 +314,6 @@ class PythonEmitter {
 }
 
 /** The Python source of one middleware: `def name(req, next, ctx): …`. configKey maps a config field to its key in ctx.config. */
-export function emitPython(checked: Checked, configKey: (name: string) => string): string {
-  return new PythonEmitter(checked, configKey).run();
+export function emitPython(checked: Checked, configKey: (name: string) => string, logicName: (name: string) => string = pythonName): string {
+  return new PythonEmitter(checked, configKey, logicName).run();
 }

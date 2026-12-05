@@ -98,7 +98,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   const source = sources.get(name);
   if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
   try {
-    return transpileMiddleware({ name, source, config: middleware.config }, "go");
+    return transpileMiddleware({ name, source, config: middleware.config }, "go", { functions: ir.logic ?? [], logicName: exported });
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     throw new Error(
@@ -133,7 +133,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
     const name = exported(logic.name);
     writer.line();
     writer.line(`// ${name} ${logic.doc === undefined ? "is a function of the API, transpiled from its definition." : `implements: ${logic.doc}`}`);
-    transpileLogic(logic, source, "go")
+    transpileLogic(logic, source, "go", { functions: ir.logic ?? [], logicName: exported })
       .trimEnd()
       .split("\n")
       .forEach((line, index) => writer.line(index === 0 ? line.replace(`func ${goName(logic.name)}(`, `func ${name}(`) : line));

@@ -311,7 +311,7 @@
             "middleware:timing"
           ],
           "path": "src/main/java/com/example/petstore/TranspiledMiddlewares.java",
-          "sha256": "e2aabf57aff41dc7fb47f27d8c6d07293199555992f68dfdbb8971db3815a448"
+          "sha256": "db92825cd31baa826caf504d55112df17b5fa2af309fc6c60d2e60e04796f215"
         },
         {
           "from": [
@@ -671,7 +671,7 @@
         }
       ],
       "output": {
-        "sha256": "be7f71529b070b2fc7ea3b87edc8840957c8ff44a1edfdfa256eb9ef1b6fc437"
+        "sha256": "89d70171f74121923635fa6a1237862876142561f12347647176471f9502c249"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -954,7 +954,7 @@
             "middleware:timing"
           ],
           "path": "petstore_sdk/middleware.py",
-          "sha256": "3a85a85fba4c442e17b58caeebb82a652c2a4736d42caa288192bef06a41dac7"
+          "sha256": "51e411be867217cb15b49c60627c7aeaba5fc4b4f4a9af055c41cff5075652ba"
         },
         {
           "from": [
@@ -1001,7 +1001,7 @@
         }
       ],
       "output": {
-        "sha256": "dedb35ff7a47d0cd98e8181bda9551ccac792fe363af2e01c9665d8504b4e65c"
+        "sha256": "a06fae4e5c9553facc2ea92788bfdfd0e2776afb1fa9f60470c781b1c668192f"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

@@ -40,6 +40,9 @@ sdkloom test           # scenarios and schema round-trips in every language, you
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config '{"apiKey":"…"}'   # one real call saved as a scenario, secrets masked
+sdkloom contract --base-url https://staging.example.com/v1 --config '{"apiKey":"…"}' --args '{"getPet":{"id":"p1"}}'
+                       # every read operation against a real API: answers must fit the definition; extra fields are listed
+sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
 ```
 
 Releasing:
@@ -125,7 +128,8 @@ Business rules the SDK should offer on their own (a fee, a label, a check) are `
 definition's `logic: [...]` list. They follow the same subset as middleware ([spec/subset.md](spec/subset.md#logic-functions)),
 take int, number, string and bool inputs, and every SDK exports them: `feeCents({ amountCents, country })` in TypeScript,
 `fee_cents(amount_cents, country)` in Python and Rust, `PaymentsLogic.feeCents(…)` in Java, `FeeCents(…)` (with an
-`error`) in Go and `PaymentsLogic.FeeCents(…)` in C#. A scenario with `"logic": { "name", "args" }` checks that all six
+`error`) in Go and `PaymentsLogic.FeeCents(…)` in C#. Middleware and other logic functions call them too, imported from
+any module of the project. A scenario with `"logic": { "name", "args" }` checks that all six
 compute the same result.
 
 Middleware is written once, in TypeScript, and transpiled to Python, Java, Go, Rust and C#; a differential test runs

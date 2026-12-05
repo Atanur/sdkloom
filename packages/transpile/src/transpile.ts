@@ -22,20 +22,24 @@ export type Target = "python" | "java" | "go" | "rust" | "csharp";
 export interface TranspileOptions {
   /** Python only: the key a config field has in ctx.config (the generated client passes snake_case keys). */
   readonly configKey?: (name: string) => string;
+  /** The project's logic functions, which middleware and logic may call. */
+  readonly functions?: readonly LogicFunction[];
+  /** How a call names a logic function in the target, e.g. PaymentsLogic.feeCents or crate::logic::fee_cents. */
+  readonly logicName?: (name: string) => string;
 }
 
 /** Transpiles one middleware; throws TranspileError (with a subset rule number) when it is outside the subset. */
 export function transpileMiddleware(middleware: MiddlewareSource, target: Target, options: TranspileOptions = {}): string {
-  return emit(checkMiddleware(parseMiddleware(middleware.name, middleware.source), middleware.config), target, options);
+  return emit(checkMiddleware(parseMiddleware(middleware.name, middleware.source), middleware.config, options.functions ?? []), target, options);
 }
 
 /**
  * Transpiles one logic function to a function of the same name whose parameters are its inputs, in order; throws
  * TranspileError when it is outside the subset. Go and Rust results also carry an error, Java and C# throw.
  */
-export function transpileLogic(logic: LogicFunction, source: string, target: Target): string {
+export function transpileLogic(logic: LogicFunction, source: string, target: Target, options: TranspileOptions = {}): string {
   try {
-    return emit(checkLogic(parseLogic(logic.name, source), logic.input, logic.returns), target, {});
+    return emit(checkLogic(parseLogic(logic.name, source), logic.input, logic.returns, options.functions ?? []), target, options);
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     const renamed = new TranspileError(logic.name, error.line, "", error.rule);
@@ -45,8 +49,9 @@ export function transpileLogic(logic: LogicFunction, source: string, target: Tar
 }
 
 function emit(checked: Checked, target: Target, options: TranspileOptions): string {
-  if (target === "python") return emitPython(checked, options.configKey ?? ((name) => name));
-  if (target === "rust") return emitRust(checked);
-  if (target === "csharp") return emitCSharp(checked);
-  return target === "go" ? emitGo(checked) : emitJava(checked);
+  const name = options.logicName;
+  if (target === "python") return emitPython(checked, options.configKey ?? ((key) => key), name);
+  if (target === "rust") return emitRust(checked, name);
+  if (target === "csharp") return emitCSharp(checked, name);
+  return target === "go" ? emitGo(checked, name) : emitJava(checked, name);
 }

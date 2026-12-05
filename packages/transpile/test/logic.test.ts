@@ -47,3 +47,25 @@ test("logic functions follow the SL-L rules", () => {
   fails("(input) => String(input)", /SL-L001 input is not a value; read one input as input\.<name>/);
   fails("(input) => { if (input.amountCents > 1) return 1; }", /every path must end with return or throw/);
 });
+
+test("middleware and logic call the project's logic functions, inputs in declared order (SL-L006)", async () => {
+  const { transpileMiddleware } = await import("../src/index.ts");
+  const backoff: LogicFunction = { name: "backoffMs", input: [field("attempt", "int"), field("base", "number")], returns: { kind: "primitive", name: "int" } };
+  const middleware = { name: "retry", config: [], source: "async (req, next, ctx) => {\n  await ctx.clock.sleep(backoffMs({ base: 100, attempt: 2 }));\n  return next(req);\n}" };
+  const options = { functions: [backoff, FEE] };
+  assert.match(transpileMiddleware(middleware, "python", options), /ctx\.clock\.sleep\(backoff_ms\(2, 100\)\)/);
+  assert.match(transpileMiddleware(middleware, "java", { ...options, logicName: (name: string) => `ShopLogic.${name}` }), /ShopLogic\.backoffMs\(2L, \(\(double\) 100L\)\)/);
+  assert.match(transpileMiddleware(middleware, "go", { ...options, logicName: (name: string) => name.toUpperCase() }), /sdkruntime\.Must\(BACKOFFMS\(int64\(2\), /);
+  assert.match(transpileMiddleware(middleware, "rust", { ...options, logicName: (name: string) => `crate::logic::${name}` }), /crate::logic::backoffMs\(2_i64, \(100_i64 as f64\)\)\?/);
+  assert.match(transpileMiddleware(middleware, "csharp", options), /backoffMs\(2L, /);
+
+  const label: LogicFunction = { name: "label", input: [field("country", "string")], returns: { kind: "primitive", name: "string" } };
+  assert.match(transpileLogic(label, '(input) => "fee " + String(feeCents({ amountCents: 1, country: input.country }))', "rust", options), /feeCents\(1_i64, &country\.to_string\(\)\)\?/);
+
+  const fails = (source: string, pattern: RegExp): void => assert.throws(() => transpileLogic(label, source, "java", options), pattern);
+  fails('(input) => String(feeCents(1, "DE"))', /SL-L006 feeCents takes one object with its inputs: feeCents\(\{ amountCents, country \}\)/);
+  fails('(input) => String(feeCents({ amountCents: 1 }))', /SL-L006 feeCents needs its input country/);
+  fails('(input) => String(feeCents({ amountCents: 1, country: "DE", extra: 1 }))', /SL-L006 feeCents has no input extra/);
+  fails('(input) => String(feeCents({ amountCents: "1", country: "DE" }))', /SL-L006 input amountCents of feeCents is a number; this is a string/);
+  fails("(input) => unknownFn({ a: 1 })", /unknownFn is not available/);
+});

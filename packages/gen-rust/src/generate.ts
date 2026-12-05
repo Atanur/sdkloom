@@ -94,7 +94,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   const source = sources.get(name);
   if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
   try {
-    return transpileMiddleware({ name, source, config: middleware.config }, "rust");
+    return transpileMiddleware({ name, source, config: middleware.config }, "rust", logicOptions(ir));
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     throw new Error(
@@ -117,6 +117,11 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
   return `${writer.line().line(`// Copied from ${CUSTOM_FILE}.`).toString()}${custom}`;
 }
 
+/** Middleware and logic call the project's logic functions through their public snake_case wrappers. */
+function logicOptions(ir: Ir): { readonly functions: Ir["logic"] & object; readonly logicName: (name: string) => string } {
+  return { functions: ir.logic ?? [], logicName: (name) => `crate::logic::${rustName(snake(name))}` };
+}
+
 /**
  * logic.rs: the definition's logic functions, transpiled into a private module and exported as snake_case functions
  * with the same inputs (strings as &str).
@@ -129,7 +134,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string)
       const source = sources.get(logic.name);
       if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
       module.line();
-      transpileLogic(logic, source, "rust").trimEnd().split("\n").forEach((line) => module.line(line));
+      transpileLogic(logic, source, "rust", logicOptions(ir)).trimEnd().split("\n").forEach((line) => module.line(line));
     }
   });
   writer.line("}");

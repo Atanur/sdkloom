@@ -4,7 +4,7 @@
 // JavaScript meaning.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, logicArgs, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 import { TranspileError } from "./errors.ts";
 
 const KEYWORDS = new Set([
@@ -69,8 +69,11 @@ class GoEmitter {
   /** How deep in loops; a break inside a try closure cannot reach its loop. */
   private loopsOutsideTry = 0;
 
-  constructor(checked: Checked) {
+  private readonly logicName: (name: string) => string;
+
+  constructor(checked: Checked, logicName: (name: string) => string) {
     this.checked = checked;
+    this.logicName = logicName;
     this.param = (index) => goName(checked.fn.params[index]);
   }
 
@@ -428,6 +431,7 @@ class GoEmitter {
   private call(expr: Extract<Expr, { kind: "call" }>): string {
     const builtin = this.checked.builtins.get(expr);
     if (builtin === undefined) throw new Error(`internal: unresolved call at line ${expr.line}`);
+    if (builtin === "logic") return `sdkruntime.Must(${this.logicName(this.checked.logicCalls.get(expr)?.name ?? "")}(${logicArgs(this.checked, expr).map(({ value, type }) => this.coerce(value, type)).join(", ")}))`;
     const args = this.args(expr, builtin);
     const ctx = this.param(2);
     const callee = expr.callee;
@@ -499,6 +503,8 @@ class GoEmitter {
         return `sdkruntime.Must(sdkruntime.JsBtoa(${args.join(", ")}))`;
       case "encodeURIComponent":
         return `sdkruntime.PathSegment(${args.join(", ")})`;
+      case "JSON.parse":
+        return `sdkruntime.Must(sdkruntime.ParseJSON([]byte(${args.join(", ")})))`;
       case "randomUUID":
         return "sdkruntime.RandomUUID()";
       case "hmacSha256Hex":
@@ -518,6 +524,6 @@ class GoEmitter {
 }
 
 /** The Go source of one middleware: `func name(req sdkruntime.Request, next sdkruntime.Next, ctx sdkruntime.Context) (sdkruntime.Response, error)`. */
-export function emitGo(checked: Checked): string {
-  return new GoEmitter(checked).run();
+export function emitGo(checked: Checked, logicName: (name: string) => string = (name) => name): string {
+  return new GoEmitter(checked, logicName).run();
 }

@@ -71,6 +71,51 @@
         "kind": "primitive",
         "name": "string"
       }
+    },
+    {
+      "input": [
+        {
+          "name": "amountCents",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "name": "country",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "name": "feeLabel",
+      "returns": {
+        "kind": "primitive",
+        "name": "string"
+      }
+    },
+    {
+      "input": [
+        {
+          "name": "attempt",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        }
+      ],
+      "name": "backoffMs",
+      "returns": {
+        "kind": "primitive",
+        "name": "int"
+      }
     }
   ],
   "middlewares": [

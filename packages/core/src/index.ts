@@ -16,7 +16,7 @@ export {
   type SdkResponse,
   type State,
 } from "./middleware.ts";
-export { logic, type LogicDef, type LogicOptions } from "./logic.ts";
+export { logic, type LogicDef, type LogicInfo, type LogicOptions } from "./logic.ts";
 export { hmacSha256Base64, hmacSha256Hex, randomUUID } from "./helpers.ts";
 export { del, get, page, patch, poll, post, put, type ErrorSpec, type OperationDef, type OperationSpec } from "./operations.ts";
 export { sdk, type SdkDef, type SdkOptions } from "./sdk.ts";

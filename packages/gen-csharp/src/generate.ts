@@ -103,13 +103,18 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   const source = sources.get(name);
   if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
   try {
-    return transpileMiddleware({ name, source, config: middleware.config }, "csharp");
+    return transpileMiddleware({ name, source, config: middleware.config }, "csharp", logicOptions(ir));
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     throw new Error(
       `${error.message}\nTo keep this middleware as written, write public static async Task<HttpResponse> ${csharpName(name)}(HttpRequest req, Next next, Context ctx) in ${CUSTOM_FILE}; it replaces the transpiled one.`,
     );
   }
+}
+
+/** Middleware and logic call the project's logic functions as <Name>Logic.<Name>. */
+function logicOptions(ir: Ir): { readonly functions: Ir["logic"] & object; readonly logicName: (name: string) => string } {
+  return { functions: ir.logic ?? [], logicName: (name) => `${logicClass(ir)}.${pascal(name)}` };
 }
 
 /** The class of the SDK's logic functions, e.g. PaymentsLogic. */
@@ -131,7 +136,7 @@ function emitLogic(input: CSharpInput, header: string): string {
         if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
         if (index > 0) body.line();
         if (logic.doc !== undefined) doc(body, [logic.doc]);
-        transpileLogic(logic, source, "csharp")
+        transpileLogic(logic, source, "csharp", logicOptions(ir))
           .trimEnd()
           .split("\n")
           .forEach((line, lineIndex) => body.line(lineIndex === 0 ? line.replace(` ${csharpName(logic.name)}(`, ` ${pascal(logic.name)}(`) : line));

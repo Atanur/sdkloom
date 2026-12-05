@@ -94,7 +94,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   const source = sources.get(name);
   if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
   try {
-    return transpileMiddleware({ name, source, config: middleware.config }, "python", { configKey: snake });
+    return transpileMiddleware({ name, source, config: middleware.config }, "python", { configKey: snake, functions: ir.logic ?? [] });
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     throw new Error(`${error.message}\nTo keep this middleware as written, write def ${pythonName(name)}(request, call_next, ctx) in ${CUSTOM_FILE}; it replaces the transpiled one.`);
@@ -110,7 +110,10 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
     .line()
-    .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`);
+    .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`)
+    .line("from ._runtime.compat import json_loads  # noqa: F401");
+  // Middleware may call the project's logic functions.
+  if ((ir.logic ?? []).length > 0) writer.line(`from .logic import ${(ir.logic ?? []).map((entry) => pythonName(entry.name)).join(", ")}  # noqa: F401`);
   for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
     writer.line().line();
     transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));
@@ -126,11 +129,12 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
     .line()
-    .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`);
+    .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`)
+    .line("from ._runtime.compat import json_loads  # noqa: F401");
   for (const logic of ir.logic ?? []) {
     const source = sources.get(logic.name);
     if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
-    const [signature, ...body] = transpileLogic(logic, source, "python").trimEnd().split("\n");
+    const [signature, ...body] = transpileLogic(logic, source, "python", { functions: ir.logic ?? [] }).trimEnd().split("\n");
     writer.line().line().line(signature ?? "");
     if (logic.doc !== undefined) writer.line(`    """${logic.doc.replace(/\\/g, "\\\\").replace(/"""/g, '\\"""')}"""`);
     body.forEach((line) => writer.line(line));

@@ -1,6 +1,6 @@
 // sdk(): the root of a definition.
 
-import type { LogicDef } from "./logic.ts";
+import type { LogicInfo } from "./logic.ts";
 import type { MiddlewareDef } from "./middleware.ts";
 import type { OperationDef } from "./operations.ts";
 import type { WebhookDef } from "./webhooks.ts";
@@ -17,7 +17,7 @@ export interface SdkOptions {
   /** Requests the API sends to its users; SDKs verify and read them. */
   readonly webhooks?: Readonly<Record<string, WebhookDef>>;
   /** Pure functions the SDK exports, written with logic() and transpiled to every language. */
-  readonly logic?: readonly LogicDef[];
+  readonly logic?: readonly LogicInfo[];
   /**
    * API versions a client can pin, oldest first, sent in `header` on every request; clients default to the newest. An
    * operation's `since` names the first version that has it.

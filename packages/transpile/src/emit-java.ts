@@ -1,7 +1,7 @@
 // Checked subset AST → a static Java method. Integers are long, other numbers double; JSON values are Object.
 
 import type { Expr, Stmt } from "./ast.ts";
-import { inputType, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+import { inputType, logicArgs, STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
 
 const KEYWORDS = new Set([
   "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum",
@@ -47,8 +47,11 @@ class JavaEmitter {
   private readonly checked: Checked;
   private readonly param: (index: 0 | 1 | 2) => string;
 
-  constructor(checked: Checked) {
+  private readonly logicName: (name: string) => string;
+
+  constructor(checked: Checked, logicName: (name: string) => string) {
     this.checked = checked;
+    this.logicName = logicName;
     this.param = (index) => javaName(checked.fn.params[index]);
   }
 
@@ -273,6 +276,7 @@ class JavaEmitter {
   private call(expr: Extract<Expr, { kind: "call" }>): string {
     const builtin = this.checked.builtins.get(expr);
     if (builtin === undefined) throw new Error(`internal: unresolved call at line ${expr.line}`);
+    if (builtin === "logic") return `${this.logicName(this.checked.logicCalls.get(expr)?.name ?? "")}(${logicArgs(this.checked, expr).map(({ value, type }) => this.coerce(value, type)).join(", ")})`;
     const args = this.args(expr, builtin);
     const ctx = this.param(2);
     const callee = expr.callee;
@@ -336,6 +340,8 @@ class JavaEmitter {
         return `Js.btoa(${args.join(", ")})`;
       case "encodeURIComponent":
         return `Js.encodeURIComponent(${args.join(", ")})`;
+      case "JSON.parse":
+        return `Json.parse(${args.join(", ")})`;
       case "randomUUID":
         return "Js.randomUUID()";
       case "hmacSha256Hex":
@@ -349,6 +355,6 @@ class JavaEmitter {
 }
 
 /** The Java source of one middleware: `static HttpResponse name(HttpRequest req, Next next, Context ctx) { … }`. */
-export function emitJava(checked: Checked): string {
-  return new JavaEmitter(checked).run();
+export function emitJava(checked: Checked, logicName: (name: string) => string = (name) => name): string {
+  return new JavaEmitter(checked, logicName).run();
 }

@@ -97,7 +97,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   const source = sources.get(name);
   if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
   try {
-    return transpileMiddleware({ name, source, config: middleware.config }, "java");
+    return transpileMiddleware({ name, source, config: middleware.config }, "java", logicOptions(ir));
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     throw new Error(
@@ -106,7 +106,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   }
 }
 
-const MIDDLEWARE_IMPORTS = ["Context", "HttpRequest", "HttpResponse", "Js", "Next"];
+const MIDDLEWARE_IMPORTS = ["Context", "HttpRequest", "HttpResponse", "Js", "Json", "Next"];
 
 function emitTranspiled(ir: Ir, sources: ReadonlyMap<string, string>, native: ReadonlySet<string>, header: string, pkg: string): string | undefined {
   const names = ir.middlewares.map((entry) => entry.name).filter((name) => !native.has(name));
@@ -123,6 +123,11 @@ function emitTranspiled(ir: Ir, sources: ReadonlyMap<string, string>, native: Re
   return writer.line("}").toString();
 }
 
+/** Middleware and logic call the project's logic functions as <Name>Logic.<name>. */
+function logicOptions(ir: Ir): { readonly functions: Ir["logic"] & object; readonly logicName: (name: string) => string } {
+  return { functions: ir.logic ?? [], logicName: (name) => `${logicClass(ir)}.${javaName(name)}` };
+}
+
 /** The class of the SDK's logic functions, e.g. PaymentsLogic. */
 export function logicClass(ir: Ir): string {
   return `${ir.name}Logic`;
@@ -131,7 +136,7 @@ export function logicClass(ir: Ir): string {
 /** <Name>Logic.java: the definition's logic functions as public static methods, transpiled. */
 function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string, pkg: string): string {
   const writer = java().line(header).line(`package ${pkg};`).line();
-  writer.line(`import ${pkg}.runtime.Js;`).line();
+  writer.line(`import ${pkg}.runtime.Js;`).line(`import ${pkg}.runtime.Json;`).line();
   javadoc(writer, [`Functions of the ${ir.name} API, transpiled from its definition (spec/subset.md).`]);
   writer.line(`public final class ${logicClass(ir)} {`).indent((body) => {
     body.line(`private ${logicClass(ir)}() {`).line("}");
@@ -140,7 +145,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
       if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
       body.line();
       if (logic.doc !== undefined) javadoc(body, [logic.doc]);
-      transpileLogic(logic, source, "java").trimEnd().split("\n").forEach((line, index) => body.line(index === 0 ? `public ${line}` : line));
+      transpileLogic(logic, source, "java", logicOptions(ir)).trimEnd().split("\n").forEach((line, index) => body.line(index === 0 ? `public ${line}` : line));
     }
   });
   return writer.line("}").toString();

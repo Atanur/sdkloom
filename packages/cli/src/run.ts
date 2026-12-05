@@ -5,6 +5,7 @@ import { buildCommand } from "./commands/build.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
 import { diffCommand } from "./commands/diff.ts";
 import { publishCommand } from "./commands/publish.ts";
+import { contractCommand } from "./commands/contract.ts";
 import { importOpenApiCommand } from "./commands/import-openapi.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck, kitSources } from "./commands/kit-check.ts";
@@ -37,6 +38,8 @@ const USAGE = [
   "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
   "  record <operation> [--args <json>] [--config <json>] [--base-url <url>]",
   "                                               Call the real API once and save the answer as a scenario",
+  "  contract --base-url <url> [--args <json>] [--config <json>]",
+  "                                               Call every read operation of a real API and check its answers fit the definition",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  import openapi <file.json> [--out <file>]    Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document",
   "  recipe list                                  Show ready-made middleware",
@@ -95,6 +98,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return variantsCommand(subcommand, io);
     case "publish":
       return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
+    case "contract": {
+      const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
+      return contractCommand(io, { args: text("args"), config: text("config"), baseUrl: text("base-url") });
+    }
     case "record": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), baseUrl: text("base-url") });

@@ -106,3 +106,9 @@ test("review: names that collide in Python are rejected", async () => {
   const builtins = emitPython(checkMiddleware(parseMiddleware("m", "async (req, next, ctx) => {\n  const max = 3;\n  const str = Math.max(max, 2);\n  return next(req);\n}"), CONFIG), (name) => name);
   assert.match(builtins, /max_ = 3\n    str_ = max\(max_, 2\)/);
 });
+
+test("JSON.parse reads JSON text as a JSON value; other JSON members are not available", () => {
+  check(['  const meta = JSON.parse(req.header("x-meta") ?? "{}");', '  return next(req.withHeader("x-count", String(Number(meta.count) + 1)));'].join("\n"));
+  fails('  const text = JSON.stringify({ a: 1 });\n  return next(req);', /SL-T010 JSON\.stringify is not available; use JSON\.parse/);
+  fails('  const meta = JSON.parse("{}", "x");\n  return next(req);', /JSON\.parse takes 1 argument/);
+});

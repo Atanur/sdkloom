@@ -1,6 +1,6 @@
 // Type-checks a middleware against the subset rules and records what every expression is, for the emitters.
 
-import type { Field, TypeNode } from "@sdkloom/ir";
+import type { Field, LogicFunction, TypeNode } from "@sdkloom/ir";
 import type { Expr, MiddlewareFunction, Stmt } from "./ast.ts";
 import { TranspileError } from "./errors.ts";
 
@@ -19,9 +19,9 @@ export type Builtin =
   | "res.status" | "res.header" | "res.text" | "res.json"
   | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path" | "ctx.sdk.name" | "ctx.sdk.version" | "ctx.sdk.language"
   | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
-  | "input" | "json.get" | "error.message"
+  | "input" | "logic" | "json.get" | "error.message"
   | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent"
-  | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64";
+  | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64" | "JSON.parse";
 
 export interface Checked {
   readonly fn: MiddlewareFunction;
@@ -32,6 +32,8 @@ export interface Checked {
   readonly configFields: ReadonlyMap<Expr, Field>;
   /** Type of every declared variable, keyed by its declaration (let/for-of/catch). */
   readonly declarations: ReadonlyMap<Stmt, Type>;
+  /** The project's logic function behind each call of one (keyed by the call). */
+  readonly logicCalls: ReadonlyMap<Expr, LogicFunction>;
   /** A logic function's inputs (its parameters, in order) and declared result; undefined for middleware. */
   readonly logic?: { readonly input: readonly Field[]; readonly returns: Type };
 }
@@ -42,7 +44,7 @@ const t = (base: Base, nullable = false): Type => ({ base, nullable });
 export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>> = {
   "req.header": [0], "req.withHeader": [0, 1], "req.withoutHeader": [0], "req.withUrl": [0], "res.header": [0], "ctx.request": [0, 1],
   "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0], btoa: [0],
-  "req.withBody": [0], encodeURIComponent: [0], hmacSha256Hex: [0, 1], hmacSha256Base64: [0, 1],
+  "req.withBody": [0], encodeURIComponent: [0], hmacSha256Hex: [0, 1], hmacSha256Base64: [0, 1], "JSON.parse": [0],
 };
 const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
 const DESCRIBE: Readonly<Record<Base, string>> = {
@@ -51,6 +53,18 @@ const DESCRIBE: Readonly<Record<Base, string>> = {
 };
 
 const isNumber = (type: Type): boolean => type.base === "int" || type.base === "float";
+
+/** The inputs of a checked logic call, in the called function's order, with the expression given for each. */
+export function logicArgs(checked: Checked, expr: Extract<Expr, { kind: "call" }>): { readonly field: Field; readonly type: Type; readonly value: Expr }[] {
+  const logic = checked.logicCalls.get(expr);
+  const arg = expr.args[0];
+  if (logic === undefined || arg?.kind !== "object") throw new Error(`internal: unchecked logic call at line ${expr.line}`);
+  return logic.input.map((field) => {
+    const value = arg.entries.find((entry) => entry.key === field.name)?.value;
+    if (value === undefined) throw new Error(`internal: missing input ${field.name} at line ${expr.line}`);
+    return { field, type: inputType(field), value };
+  });
+}
 
 /** The type a logic input has as a parameter. */
 export function inputType(field: Field): Type {
@@ -91,10 +105,13 @@ class Checker {
   private readonly fn: MiddlewareFunction;
   private readonly config: readonly Field[];
   private readonly returns: Type | undefined;
+  private readonly functions: readonly LogicFunction[];
+  readonly logicCalls = new Map<Expr, LogicFunction>();
 
-  constructor(fn: MiddlewareFunction, config: readonly Field[], returns?: Type) {
+  constructor(fn: MiddlewareFunction, config: readonly Field[], functions: readonly LogicFunction[], returns?: Type) {
     this.fn = fn;
     this.config = config;
+    this.functions = functions;
     this.returns = returns;
   }
 
@@ -109,7 +126,7 @@ class Checker {
       : [new Map([[req, { type: t("request"), constant: true }], [next, { type: t("next"), constant: true }], [ctx, { type: t("ctx"), constant: true }]])];
     this.block(this.fn.body);
     if (!this.terminates(this.fn.body)) this.fail(1, "every path must end with return or throw", "SL-T003");
-    const checked = { fn: this.fn, types: this.types, builtins: this.builtins, configFields: this.configFields, declarations: this.declarations };
+    const checked = { fn: this.fn, types: this.types, builtins: this.builtins, configFields: this.configFields, declarations: this.declarations, logicCalls: this.logicCalls };
     return this.returns === undefined ? checked : { ...checked, logic: { input: this.config, returns: this.returns } };
   }
 
@@ -460,7 +477,33 @@ class Checker {
     return type;
   }
 
+  /** A call of one of the project's logic functions: `feeCents({ amountCents: 100, country })`, every input once. */
+  private logicCall(expr: Extract<Expr, { kind: "call" }>, logic: LogicFunction, awaited: boolean): Type {
+    if (awaited) this.fail(expr.line, "await is only used on next(…), ctx.send(…), ctx.clock.sleep(…), text() and json()", "SL-T012");
+    const arg = expr.args[0];
+    if (expr.args.length !== 1 || arg?.kind !== "object") this.fail(expr.line, `${logic.name} takes one object with its inputs: ${logic.name}({ ${logic.input.map((field) => field.name).join(", ")} })`, "SL-L006");
+    const given = new Map(arg.entries.map((entry) => [entry.key, entry.value]));
+    if (given.size !== arg.entries.length) this.fail(arg.line, `an input of ${logic.name} is given twice`, "SL-L006");
+    for (const key of given.keys()) {
+      if (!logic.input.some((field) => field.name === key)) this.fail(arg.line, `${logic.name} has no input ${key}; its inputs are ${logic.input.map((field) => field.name).join(", ")}`, "SL-L006");
+    }
+    for (const field of logic.input) {
+      const value = given.get(field.name);
+      if (value === undefined) this.fail(arg.line, `${logic.name} needs its input ${field.name}`, "SL-L006");
+      const expected = inputType(field);
+      const actual = this.expr(value);
+      const fits = !actual.nullable && (actual.base === expected.base || (actual.base === "int" && expected.base === "float"));
+      if (!fits) this.fail(value.line, `input ${field.name} of ${logic.name} is ${DESCRIBE[expected.base]}; this is ${actual.nullable ? "possibly undefined" : DESCRIBE[actual.base]}`, "SL-L006");
+    }
+    this.builtins.set(expr, "logic");
+    this.logicCalls.set(expr, logic);
+    return inputType({ name: logic.name, type: logic.returns, optional: false, nullable: false });
+  }
+
   private call(expr: Extract<Expr, { kind: "call" }>, awaited: boolean): Type {
+    const callee = expr.callee;
+    const logic = callee.kind === "name" && this.lookup(callee.name) === undefined ? this.functions.find((candidate) => candidate.name === callee.name) : undefined;
+    if (logic !== undefined) return this.logicCall(expr, logic, awaited);
     const builtin = this.resolveCall(expr);
     this.builtins.set(expr, builtin.id);
     const label = builtin.label;
@@ -510,6 +553,11 @@ class Checker {
     }
     if (callee.kind !== "member") return this.fail(expr.line, "this cannot be called", "SL-T011");
     const path = memberPath(callee);
+    // JSON text (a header, a state value, a request body) as a JSON value, read like the result of json().
+    if (path?.[0] === "JSON") {
+      if (path[1] !== "parse" || path.length !== 2) this.fail(expr.line, `JSON.${path.slice(1).join(".")} is not available; use JSON.parse`, "SL-T010");
+      return { id: "JSON.parse", label: "JSON.parse", returns: t("json", true), arity: [1], args: ["any"] };
+    }
     if (path?.[0] === "Math") {
       const math: Readonly<Record<string, { id: Builtin; returns: Type; arity?: readonly number[]; args?: readonly ("number" | "any")[] }>> = {
         min: { id: "Math.min", returns: t("float") },
@@ -593,11 +641,12 @@ function describeExpr(expr: Expr): string {
   return memberPath(expr)?.join(".") ?? "this value";
 }
 
-export function checkMiddleware(fn: MiddlewareFunction, config: readonly Field[]): Checked {
-  return new Checker(fn, config).run();
+/** functions: the project's logic functions, which the middleware may call. */
+export function checkMiddleware(fn: MiddlewareFunction, config: readonly Field[], functions: readonly LogicFunction[] = []): Checked {
+  return new Checker(fn, config, functions).run();
 }
 
 /** Checks a logic function: its input fields are read as input.<name>, and every return gives the declared type. */
-export function checkLogic(fn: MiddlewareFunction, input: readonly Field[], returns: TypeNode): Checked {
-  return new Checker(fn, input, configType(returns, false, false)).run();
+export function checkLogic(fn: MiddlewareFunction, input: readonly Field[], returns: TypeNode, functions: readonly LogicFunction[] = []): Checked {
+  return new Checker(fn, input, functions, configType(returns, false, false)).run();
 }

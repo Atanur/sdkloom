@@ -1782,7 +1782,7 @@
         {
           "from": [],
           "path": "shop/middleware.py",
-          "sha256": "f81fb476a7caa52911569277c0443dcfce53fb134fd2be3e514e8ccdefb97bf0"
+          "sha256": "e5579549fd03bb9e694308f88c93e6691e0882a0c2b277707a15ddfc41260697"
         },
         {
           "from": [
@@ -1838,7 +1838,7 @@
         }
       ],
       "output": {
-        "sha256": "1e45cc111e531e9774b99203765fbf1b4652dc8c9dab037114eb8606c12b6874"
+        "sha256": "9193b2fe03cb2fd589912d23a6043e3c462586a12938ee570bde6c2e78f739dd"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
