@@ -1,0 +1,16 @@
+{
+  "name": "@sdkloom/gen-typescript",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Generates a dependency-free TypeScript SDK from the sdkloom IR and the TypeScript kit.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/codegen": "0.0.0",
+    "@sdkloom/ir": "0.0.0",
+    "@sdkloom/kit": "0.0.0"
+  }
+}

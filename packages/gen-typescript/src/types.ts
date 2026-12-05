@@ -1,0 +1,125 @@
+// Maps IR types to TypeScript types, decoders and example values.
+
+import type { PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { quote } from "./naming.ts";
+
+/** Discriminator value used for union variants the SDK does not know yet. */
+export const UNKNOWN_VARIANT = "$unknown";
+
+const TS_TYPE: Readonly<Record<PrimitiveName, string>> = {
+  string: "string",
+  secret: "string",
+  datetime: "string",
+  decimal: "string",
+  int: "number",
+  number: "number",
+  bool: "boolean",
+  bytes: "Uint8Array",
+  stream: "AsyncIterable<Uint8Array>",
+};
+
+const JSON_DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: "asString",
+  secret: "asString",
+  datetime: "asString",
+  decimal: "asDecimal",
+  int: "asInteger",
+  number: "asNumber",
+  bool: "asBoolean",
+};
+
+const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: quote("string"),
+  secret: quote("secret"),
+  datetime: quote("2026-01-01T00:00:00Z"),
+  decimal: quote("1.00"),
+  int: "1",
+  number: "1.5",
+  bool: "true",
+};
+
+function onlyAtTopLevel(name: string, path: string): never {
+  throw new Error(`${path}: ${name} values are only supported as an operation body or result`);
+}
+
+function inline(path: string): never {
+  throw new Error(`${path}: inline object and union types are not supported; use model() or union()`);
+}
+
+function wrap(type: string): string {
+  return type.includes(" | ") ? `(${type})` : type;
+}
+
+export function tsType(node: TypeNode): string {
+  switch (node.kind) {
+    case "primitive":
+      return TS_TYPE[node.name];
+    case "enum":
+      return [...node.values.map(quote), "(string & {})"].join(" | ");
+    case "list":
+      return `readonly ${wrap(tsType(node.item))}[]`;
+    case "map":
+      return `Readonly<Record<string, ${tsType(node.value)}>>`;
+    case "ref":
+      return node.name;
+    case "object":
+    case "union":
+      return inline("type");
+  }
+}
+
+/** A decoder expression `(value, path) => T` for a JSON value of this type. */
+export function decoderExpr(node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return JSON_DECODER[node.name] ?? onlyAtTopLevel(node.name, path);
+    case "enum":
+      return `(value: unknown, path: string) => asEnum(value, path, [${node.values.map(quote).join(", ")}])`;
+    case "list":
+      return `(value: unknown, path: string) => asArray(value, path, ${decoderExpr(node.item, path)})`;
+    case "map":
+      return `(value: unknown, path: string) => asMap(value, path, ${decoderExpr(node.value, path)})`;
+    case "ref":
+      return `decode${node.name}`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}
+
+/** A small, valid, deterministic example value. Lists and maps start empty. */
+export function exampleExpr(node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return EXAMPLE[node.name] ?? onlyAtTopLevel(node.name, path);
+    case "enum":
+      return quote(node.values[0] ?? "");
+    case "list":
+      return "[]";
+    case "map":
+      return "{}";
+    case "ref":
+      return `examples.${node.name}()`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}
+
+export type BodyKind = "json" | "bytes" | "stream";
+
+export function bodyKind(node: TypeNode | undefined): BodyKind | undefined {
+  if (node === undefined) return undefined;
+  if (node.kind === "primitive" && (node.name === "stream" || node.name === "bytes")) return node.name;
+  return "json";
+}
+
+/** TypeScript type of an operation result. */
+export function resultType(node: TypeNode | undefined): string {
+  return node === undefined ? "undefined" : tsType(node);
+}
+
+/** TypeScript type accepted as an operation body. */
+export function bodyType(node: TypeNode): string {
+  return node.kind === "primitive" && node.name === "stream" ? "Uint8Array | AsyncIterable<Uint8Array>" : tsType(node);
+}

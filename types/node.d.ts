@@ -5,6 +5,7 @@
 declare module "node:test" {
   type TestFn = () => void | Promise<void>;
   export function test(name: string, fn: TestFn): Promise<void>;
+  export function after(fn: TestFn): void;
 }
 
 declare module "node:assert/strict" {
@@ -14,6 +15,7 @@ declare module "node:assert/strict" {
     equal(actual: unknown, expected: unknown, message?: string): void;
     deepEqual(actual: unknown, expected: unknown, message?: string): void;
     match(value: string, pattern: RegExp, message?: string): void;
+    doesNotMatch(value: string, pattern: RegExp, message?: string): void;
     throws(fn: () => unknown, expected?: RegExp | ((error: unknown) => boolean), message?: string): void;
     rejects(value: Promise<unknown> | (() => Promise<unknown>), expected?: RegExp | ((error: unknown) => boolean), message?: string): Promise<void>;
   }
@@ -138,6 +140,15 @@ declare class TextDecoder {
 declare class URLSearchParams {
   append(name: string, value: string): void;
   toString(): string;
+}
+
+declare module "node:url" {
+  export function pathToFileURL(path: string): { readonly href: string };
+}
+
+interface ImportMeta {
+  readonly dirname: string;
+  readonly url: string;
 }
 
 declare function structuredClone<T>(value: T): T;

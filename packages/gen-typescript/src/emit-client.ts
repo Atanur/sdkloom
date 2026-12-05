@@ -1,0 +1,278 @@
+// src/client.ts, src/errors.ts and src/middleware.ts.
+
+import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, Middleware, Operation } from "@sdkloom/ir";
+import { MODEL_HELPERS } from "./emit-models.ts";
+import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
+import { bodyKind, bodyType, decoderExpr, resultType, tsType } from "./types.ts";
+
+const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock"];
+
+export function clientName(ir: Ir): string {
+  return `${ir.name}Client`;
+}
+
+export function specName(operation: Operation): string {
+  return `${constantName(operation.name)}_SPEC`;
+}
+
+export function argsName(operation: Operation): string {
+  return `${pascal(operation.name)}Args`;
+}
+
+export function hasArgs(operation: Operation): boolean {
+  return operation.params.length > 0 || operation.body !== undefined;
+}
+
+function fieldType(field: Field): string {
+  return `${tsType(field.type)}${field.nullable ? " | null" : ""}`;
+}
+
+/** Config fields of every middleware become client options; names must not clash with built-in options. */
+export function configFields(ir: Ir): Field[] {
+  const fields = new Map<string, Field>();
+  for (const middleware of ir.middlewares) {
+    for (const field of middleware.config) {
+      if (CLIENT_OPTIONS.includes(field.name)) {
+        throw new Error(`config field ${field.name} of middleware ${middleware.name} collides with a client option`);
+      }
+      if (!fields.has(field.name)) fields.set(field.name, field);
+    }
+  }
+  return [...fields.values()];
+}
+
+/** The result type a caller sees: void for operations without a result. */
+function returnType(operation: Operation): string {
+  const type = resultType(operation.returns);
+  return type === "undefined" ? "void" : type;
+}
+
+export function emitErrors(ir: Ir, header: string): string {
+  const statuses = new Map<string, number[]>();
+  ir.operations.forEach((operation) =>
+    operation.errors.forEach((error) => statuses.set(error.name, [...(statuses.get(error.name) ?? []), error.status])),
+  );
+  const writer = createCodeWriter().line(header).line();
+  if (statuses.size === 0) return writer.line("export {};").toString();
+
+  writer.line('import { ApiError } from "./runtime/errors.ts";').line();
+  [...statuses.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .forEach(([name, codes]) => {
+      docComment(writer, [`Thrown for HTTP ${[...new Set(codes)].sort().join(", ")} (${name}).`]);
+      writer.line(`export class ${errorClassName(name)} extends ApiError {}`).line();
+    });
+  return writer.toString();
+}
+
+function configType(middleware: Middleware): string {
+  if (middleware.config.length === 0) return "Record<string, never>";
+  return `{ ${middleware.config.map((field) => `readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${fieldType(field)}`).join("; ")} }`;
+}
+
+export function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, header: string): string {
+  const writer = createCodeWriter().line(header).line();
+  if (ir.middlewares.length === 0) return writer.line("export {};").toString();
+
+  writer.line('import type { Middleware } from "./runtime/client.ts";').line();
+  for (const middleware of ir.middlewares) {
+    const source = sources.get(middleware.name);
+    if (source === undefined) throw new Error(`middleware ${middleware.name} has no source`);
+    const lines = source.split("\n");
+    docComment(writer, memberDoc(middleware.doc, undefined));
+    lines.forEach((line, index) => {
+      const prefix = index === 0 ? `export const ${middleware.name}: Middleware<${configType(middleware)}> = ` : "";
+      writer.line(`${prefix}${line}${index === lines.length - 1 ? ";" : ""}`);
+    });
+    writer.line();
+  }
+  return writer.toString();
+}
+
+function configValue(middleware: Middleware): string {
+  if (middleware.config.length === 0) return "{}";
+  const parts = middleware.config.map((field) =>
+    field.optional
+      ? `...(options.${field.name} === undefined ? {} : { ${propertyKey(field.name)}: options.${field.name} })`
+      : `${propertyKey(field.name)}: options.${field.name}`,
+  );
+  return `{ ${parts.join(", ")} }`;
+}
+
+function entryExpr(ir: Ir, name: string): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  return `entry(${quote(name)}, middleware.${name}, ${configValue(middleware)})`;
+}
+
+function emitOptions(writer: CodeWriter, ir: Ir): void {
+  docComment(writer, [`Options for ${clientName(ir)}.`]);
+  writer
+    .line(`export interface ${ir.name}Options {`)
+    .indent((body) => {
+      configFields(ir).forEach((field) => {
+        docComment(body, memberDoc(field.doc, field.deprecated));
+        body.line(`readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${fieldType(field)};`);
+      });
+      docComment(body, [`Named server. Defaults to ${quote(ir.defaultServer)}.`]);
+      body.line("readonly server?: ServerName;");
+      docComment(body, ["Overrides the server URL, e.g. for a proxy or a local mock server."]);
+      body.line("readonly baseUrl?: string;");
+      docComment(body, ["Sends requests. Defaults to fetch()."]);
+      body.line("readonly transport?: Transport;");
+      docComment(body, ["Per-request timeout in milliseconds. Defaults to 60000."]);
+      body.line("readonly timeoutMs?: number;");
+      docComment(body, ["Your own middleware, run after the SDK's middleware and before the transport."]);
+      body.line("readonly middleware?: readonly MiddlewareEntry[];");
+      docComment(body, ["Receives events emitted by middleware. A listener that throws never breaks a call."]);
+      body.line("readonly onEvent?: EventListener;");
+      body.line("readonly clock?: Clock;");
+    })
+    .line("}")
+    .line();
+}
+
+function emitArgs(writer: CodeWriter, operation: Operation): void {
+  if (!hasArgs(operation)) return;
+  docComment(writer, [`Arguments of ${operation.name}.`]);
+  writer
+    .line(`export type ${argsName(operation)} = {`)
+    .indent((body) => {
+      operation.params.forEach((param) => {
+        docComment(body, memberDoc(param.doc, undefined));
+        body.line(`readonly ${propertyKey(param.name)}${param.optional ? "?" : ""}: ${tsType(param.type)};`);
+      });
+      if (operation.body !== undefined) body.line(`readonly body: ${bodyType(operation.body)};`);
+    })
+    .line("};")
+    .line();
+}
+
+function emitSpec(writer: CodeWriter, operation: Operation): void {
+  const result = bodyKind(operation.returns);
+  writer
+    .line(`const ${specName(operation)}: OperationSpec<${resultType(operation.returns)}> = {`)
+    .indent((body) => {
+      body.line(`name: ${quote(operation.name)},`);
+      body.line(`method: ${quote(operation.method)},`);
+      body.line(`path: ${quote(operation.path)},`);
+      body.line(`params: [${operation.params.map((param) => `{ name: ${quote(param.name)}, in: ${quote(param.in)} }`).join(", ")}],`);
+      const kind = bodyKind(operation.body);
+      if (kind !== undefined) body.line(`body: ${quote(kind)},`);
+      if (result !== undefined) body.line(`result: ${quote(result)},`);
+      if (result === "json" && operation.returns !== undefined) body.line(`decode: ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)},`);
+      body.line("errors: {").indent((errors) =>
+        operation.errors.forEach((error) =>
+          errors.line(`${error.status}: (status, body, response) => new ${errorClassName(error.name)}(status, body, response, ${quote(error.name)}),`),
+        ),
+      );
+      body.line("},");
+      body.line(`use: [${operation.use.map(quote).join(", ")}],`);
+    })
+    .line("};")
+    .line();
+}
+
+function operationDoc(operation: Operation): string[] {
+  return [
+    ...(operation.doc === undefined ? [] : [operation.doc, ""]),
+    `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
+    ...operation.errors.map((error) => `@throws {${errorClassName(error.name)}} ${error.status}`),
+    "@throws {ApiError} for any other non-2xx response",
+    ...(operation.deprecated === undefined ? [] : [`@deprecated ${operation.deprecated}`]),
+  ];
+}
+
+function signature(operation: Operation): string {
+  return hasArgs(operation) ? `args: ${argsName(operation)}, options?: CallOptions` : "options?: CallOptions";
+}
+
+function emitClass(writer: CodeWriter, ir: Ir): void {
+  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  writer.line(`export interface ${ir.name}Raw {`).indent((body) =>
+    ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<RawResult<${resultType(operation.returns)}>>;`)),
+  );
+  writer.line("}").line();
+
+  docComment(writer, memberDoc(ir.doc, undefined));
+  writer.line(`export class ${clientName(ir)} {`).indent((body) => {
+    docComment(body, ["The same operations, resolving to { data, response } so the HTTP status and headers are available."]);
+    body.line(`readonly raw: ${ir.name}Raw;`).line();
+    body.line(`constructor(options: ${ir.name}Options) {`).indent((ctor) => {
+      if (ir.operations.length === 0) {
+        ctor.line("this.raw = {};");
+        return;
+      }
+      ctor.line("const clock = options.clock ?? systemClock;");
+      ctor.line("const runtime: ClientRuntime = {").indent((runtime) => {
+        runtime.line("baseUrl: options.baseUrl ?? SERVERS[options.server ?? DEFAULT_SERVER],");
+        runtime.line("transport: options.transport ?? fetchTransport(),");
+        runtime.line(`middleware: [${ir.use.map((name) => entryExpr(ir, name)).join(", ")}],`);
+        runtime.line("registry: {").indent((registry) => opLevel.forEach((name) => registry.line(`${propertyKey(name)}: ${entryExpr(ir, name)},`)));
+        runtime.line("},");
+        runtime.line("userMiddleware: options.middleware ?? [],");
+        runtime.line("clock,");
+        runtime.line("state: createState(clock),");
+        runtime.line("listeners: options.onEvent === undefined ? [] : [options.onEvent],");
+        runtime.line("timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,");
+      });
+      ctor.line("};");
+      ctor.line("this.raw = {").indent((raw) =>
+        ir.operations.forEach((operation) =>
+          raw.line(
+            hasArgs(operation)
+              ? `${operation.name}: (args, callOptions) => callOperation(runtime, ${specName(operation)}, args, callOptions),`
+              : `${operation.name}: (callOptions) => callOperation(runtime, ${specName(operation)}, {}, callOptions),`,
+          ),
+        ),
+      );
+      ctor.line("};");
+    });
+    body.line("}");
+
+    ir.operations.forEach((operation) => {
+      body.line();
+      docComment(body, operationDoc(operation));
+      const call = `this.raw.${operation.name}(${hasArgs(operation) ? "args, options" : "options"})`;
+      body.line(`async ${operation.name}(${signature(operation)}): Promise<${returnType(operation)}> {`).indent((method) =>
+        method.line(returnType(operation) === "void" ? `await ${call};` : `return (await ${call}).data;`),
+      );
+      body.line("}");
+    });
+  });
+  writer.line("}");
+}
+
+const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+  ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "MiddlewareEntry", "OperationSpec", "RawResult"]],
+  ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
+  ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
+  ["./runtime/models.ts", MODEL_HELPERS, []],
+];
+
+export function emitClient(ir: Ir, header: string): string {
+  const body = createCodeWriter();
+  body.line("export const SERVERS = {").indent((servers) => ir.servers.forEach((server) => servers.line(`${propertyKey(server.name)}: ${quote(server.url)},`)));
+  body.line("} as const;").line();
+  body.line("export type ServerName = keyof typeof SERVERS;").line();
+  body.line(`const DEFAULT_SERVER: ServerName = ${quote(ir.defaultServer)};`);
+  body.line("const DEFAULT_TIMEOUT_MS = 60_000;").line();
+  emitOptions(body, ir);
+  ir.operations.forEach((operation) => emitArgs(body, operation));
+  ir.operations.forEach((operation) => emitSpec(body, operation));
+  emitClass(body, ir);
+  const text = body.toString();
+
+  const writer = createCodeWriter().line(header).line();
+  RUNTIME_IMPORTS.forEach(([from, values, types]) => importLine(writer, from, usedNames(text, values), usedNames(text, types)));
+  const typeNames = ir.types.map((named) => named.name);
+  importLine(writer, "./models.ts", usedNames(text, typeNames.map((name) => `decode${name}`)), usedNames(text, typeNames));
+  const errorNames = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClassName(error.name))))].sort();
+  importLine(writer, "./errors.ts", usedNames(text, errorNames), []);
+  if (ir.middlewares.length > 0 && text.includes("middleware.")) writer.line('import * as middleware from "./middleware.ts";');
+  writer.line();
+  text.split("\n").forEach((line) => writer.line(line));
+  return writer.toString();
+}
