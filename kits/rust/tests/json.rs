@@ -1,0 +1,57 @@
+// @requirement SDKL-JSON-001
+// @requirement SDKL-JSON-002
+// @requirement SDKL-JSON-003
+// @requirement SDKL-JSON-004
+use sdkruntime::runtime::models::{as_decimal, as_enum, as_integer, as_list, as_string, extra, nullable, optional, required, Decimal, ToJson};
+use sdkruntime::runtime::Json;
+
+fn parse(text: &str) -> Json {
+    Json::parse(text).unwrap()
+}
+
+#[test]
+fn parsing_keeps_numbers_exact_and_fields_in_order() {
+    let value = parse(r#"{"b":9007199254740993,"a":"şç😀","c":[true,null,1.50]}"#);
+    assert_eq!(value.to_json_string(), r#"{"b":9007199254740993,"a":"şç😀","c":[true,null,1.50]}"#);
+    for bad in ["", "{", "[1,]", "{\"a\" 1}", "01", "tru", "\"x", "1 2"] {
+        assert!(Json::parse(bad).is_err(), "{} must not parse", bad);
+    }
+}
+
+#[test]
+fn decoders_check_types_and_name_paths() {
+    let object = parse(r#"{"n":2.0,"big":9007199254740993,"d":"10.50","e":"brand_new","x":"s"}"#);
+    assert_eq!(required(&object, "n", "$", as_integer).unwrap(), 2);
+    assert_eq!(required(&object, "big", "$", as_integer).unwrap(), 9007199254740993);
+    assert_eq!(required(&object, "d", "$", as_decimal).unwrap(), Decimal::new("10.50"));
+    assert_eq!(required(&object, "e", "$", |v, p| as_enum(v, p, &["a", "b"])).unwrap(), "brand_new");
+    let error = required(&object, "x", "$", as_integer).unwrap_err();
+    assert_eq!(format!("{}: {}", error.path, error.message), r#"$.x: expected an integer, got string "s""#);
+    let missing = required(&object, "missing", "$", as_string).unwrap_err();
+    assert_eq!((missing.path.as_str(), missing.message.as_str()), ("$.missing", "is required"));
+    let list = as_list(&parse(r#"["1"]"#), "$.items", as_integer).unwrap_err();
+    assert_eq!(list.path, "$.items[0]");
+}
+
+#[test]
+fn optional_nullable_and_extra_fields() {
+    let object = parse(r#"{"a":null,"b":"x"}"#);
+    assert_eq!(optional(&object, "missing", "$", as_string).unwrap(), None);
+    assert_eq!(required(&object, "a", "$", |v, p| nullable(v, p, as_string)).unwrap(), None);
+    assert_eq!(optional(&object, "b", "$", |v, p| nullable(v, p, as_string)).unwrap(), Some(Some("x".to_string())));
+    assert_eq!(extra(&object, &["a"]), vec![("b".to_string(), Json::str("x"))]);
+}
+
+#[test]
+fn decimals_are_plain_and_exact() {
+    for (text, want) in [("1E+3", "1000"), ("1.5e-2", "0.015"), ("-0.0", "0.0"), ("12.30", "12.30")] {
+        assert_eq!(as_decimal(&parse(text), "$").unwrap(), Decimal::new(want), "{}", text);
+    }
+}
+
+#[test]
+fn values_write_back_as_json_like_javascript() {
+    let tenth = 0.1_f64;
+    let value = Json::object(vec![("a", 1_i64.to_json()), ("c", "ş<&>".to_json()), ("d", Decimal::new("1.50").to_json()), ("e", Option::<String>::None.to_json()), ("f", (tenth + 0.2).to_json()), ("g", vec![1e21, 1e-7].to_json())]);
+    assert_eq!(value.to_json_string(), r#"{"a":1,"c":"ş<&>","d":"1.50","e":null,"f":0.30000000000000004,"g":[1e+21,1e-7]}"#);
+}

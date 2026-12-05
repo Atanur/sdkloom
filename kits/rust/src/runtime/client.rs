@@ -1,0 +1,163 @@
+// sdkloom Rust kit: calling one operation.
+
+use super::context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State};
+use super::errors::{Error, ErrorFactory};
+use super::http::{build_url, scalar, Request, Response};
+use super::json::Json;
+use super::transport::{SendOptions, Transport};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+// @block       client.call
+// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @versions    >=1.70
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
+// @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
+// @source      [2] https://doc.rust-lang.org/std/sync/struct.Arc.html
+// @quote       [2] "A thread-safe reference-counting pointer."
+// @retrieved   2026-12-05
+// @tests       tests/client.rs
+// @requirement SDKL-ERR-001
+// @requirement SDKL-PIPE-001
+
+/// Sends a request on to the rest of the chain.
+pub type Next<'a> = &'a dyn Fn(Request) -> Result<Response, Error>;
+
+/// Wraps every call: change the request, call next zero or more times, change the response.
+pub type Middleware = Arc<dyn Fn(Request, Next, &Context) -> Result<Response, Error> + Send + Sync>;
+
+/// A middleware with its configuration bound.
+#[derive(Clone)]
+pub struct MiddlewareEntry {
+    pub name: String,
+    pub run: Middleware,
+}
+
+/// Binds a middleware function to its configuration.
+pub fn entry(name: &str, middleware: fn(Request, Next, &Context) -> Result<Response, Error>, config: Vec<(String, Json)>) -> MiddlewareEntry {
+    MiddlewareEntry { name: name.to_string(), run: Arc::new(move |request, next, ctx| middleware(request, next, &ctx.with_config(config.clone()))) }
+}
+
+/// What a request body or result is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Json,
+    Bytes,
+    Stream,
+}
+
+/// What generated code knows about one operation.
+pub struct OperationSpec {
+    pub name: &'static str,
+    pub method: &'static str,
+    pub path: &'static str,
+    pub body: Option<Kind>,
+    pub result: Option<Kind>,
+    pub errors: &'static [(u16, ErrorFactory)],
+    pub uses: &'static [&'static str],
+}
+
+/// One call's parameters; Null query and header values are left out.
+#[derive(Default)]
+pub struct Args<'a> {
+    pub path: Vec<(&'a str, Json)>,
+    pub query: Vec<(&'a str, Json)>,
+    pub headers: Vec<(&'a str, Json)>,
+    pub body: Option<Vec<u8>>,
+}
+
+/// Changes one call.
+#[derive(Clone, Debug, Default)]
+pub struct CallOptions {
+    pub timeout_ms: Option<i64>,
+    pub headers: Vec<(String, String)>,
+    pub base_url: Option<String>,
+}
+
+/// Everything a client shares between calls. Thread-safe.
+#[derive(Clone)]
+pub struct Runtime {
+    pub base_url: String,
+    pub transport: Arc<dyn Transport>,
+    pub clock: Arc<dyn Clock>,
+    pub state: Arc<State>,
+    pub middleware: Vec<MiddlewareEntry>,
+    pub registry: HashMap<String, MiddlewareEntry>,
+    pub user_middleware: Vec<MiddlewareEntry>,
+    pub listeners: Vec<EventListener>,
+    pub timeout_ms: Option<i64>,
+    pub sdk: SdkInfo,
+}
+
+/// A call's decoded data and the response it came from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RawResult<T> {
+    pub data: T,
+    pub response: Response,
+}
+
+fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Request, Error> {
+    let base = options.base_url.as_deref().unwrap_or(&runtime.base_url);
+    let url = build_url(base, spec.path, &args.path, &args.query)?;
+    let accept = if matches!(spec.result, Some(Kind::Bytes) | Some(Kind::Stream)) { "*/*" } else { "application/json" };
+    let mut request = Request::new(spec.method, &url).with_header("accept", accept);
+    if let Some(kind) = spec.body {
+        if args.body.is_some() {
+            request = request.with_header("content-type", if kind == Kind::Json { "application/json" } else { "application/octet-stream" });
+        }
+    }
+    for (name, value) in &args.headers {
+        if !value.is_null() {
+            request = request.with_header(name, &scalar(value));
+        }
+    }
+    for (name, value) in &options.headers {
+        request = request.with_header(name, value);
+    }
+    Ok(request.with_body(args.body))
+}
+
+fn error_for(spec: &OperationSpec, response: Response) -> Error {
+    let body = response.json().unwrap_or_else(|_| Json::String(response.text()));
+    match spec.errors.iter().find(|(status, _)| *status == response.status) {
+        Some((status, factory)) => factory(*status, body, response),
+        None => Error::api_error("ApiError", response.status, body, response),
+    }
+}
+
+fn run_chain(handlers: &[Middleware], index: usize, request: Request, ctx: &Context, last: Next) -> Result<Response, Error> {
+    match handlers.get(index) {
+        None => last(request),
+        Some(handler) => handler(request, &|next| run_chain(handlers, index + 1, next, ctx, last), ctx),
+    }
+}
+
+/// Sends one operation through the middleware chain; returns the 2xx response, or the error for any other.
+pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Response, Error> {
+    let request = build_request(runtime, spec, args, options)?;
+    let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms) };
+    let transport = runtime.transport.clone();
+    let send = move |current: Request| transport.send(&current, &send_options);
+    let ctx = Context {
+        config: Vec::new(),
+        operation: OperationInfo { name: spec.name.to_string(), method: spec.method.to_string(), path: spec.path.to_string() },
+        clock: runtime.clock.clone(),
+        state: runtime.state.clone(),
+        sdk: runtime.sdk.clone(),
+        listeners: runtime.listeners.clone(),
+        send: Arc::new(send.clone()),
+    };
+    let mut handlers: Vec<Middleware> = runtime.middleware.iter().map(|entry| entry.run.clone()).collect();
+    for name in spec.uses {
+        let found = runtime.registry.get(*name).ok_or_else(|| Error::thrown(format!("unknown middleware {}", name)))?;
+        handlers.push(found.run.clone());
+    }
+    handlers.extend(runtime.user_middleware.iter().map(|entry| entry.run.clone()));
+    let response = run_chain(&handlers, 0, request, &ctx, &send)?;
+    if !(200..=299).contains(&response.status) {
+        return Err(error_for(spec, response));
+    }
+    Ok(response)
+}
+
+// @end

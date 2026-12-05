@@ -1,0 +1,67 @@
+// @requirement SDKL-MOCK-001
+// @requirement SDKL-MOCK-002
+use sdkruntime::runtime::models::{as_string, required};
+use sdkruntime::runtime::*;
+use std::sync::Arc;
+
+fn get(transport: &MockTransport, url: &str) -> Result<Response, Error> {
+    transport.send(&Request::new("GET", url), &SendOptions::default())
+}
+
+#[test]
+fn routes_match_path_templates_and_record_calls() {
+    let transport = MockTransport::new();
+    let route = transport.route("GET", "/orders/{id}", None);
+    route.reply_json(200, &Json::object(vec![("id", Json::str("1"))]));
+    assert_eq!(get(&transport, "https://a.test/orders/42?x=1").unwrap().text(), r#"{"id":"1"}"#);
+    assert_eq!(route.calls().len(), 1);
+    assert!(get(&transport, "https://a.test/orders/42/items").unwrap_err().to_string().contains("no mock for GET /orders/42/items"));
+}
+
+fn decode(value: &Json, path: &str) -> Result<Json, DecodeError> {
+    required(value, "id", path, as_string)?;
+    Ok(value.clone())
+}
+
+fn encode(value: &Json) -> Json {
+    value.clone()
+}
+
+#[test]
+fn operation_mocks_check_values_and_answer_in_order() {
+    let transport = MockTransport::new();
+    let mock = OperationMock::new("getOrder", transport.route("GET", "/orders/{id}", None), Some(decode), Some(encode));
+    mock.fails(404, Some(Json::object(vec![("message", Json::str("no"))]))).then().raises(Error::transport("network", "down")).then().returns(Json::object(vec![("id", Json::str("1"))]));
+
+    assert_eq!(get(&transport, "https://a.test/orders/1").unwrap().status, 404);
+    assert!(matches!(get(&transport, "https://a.test/orders/1"), Err(Error::Transport(_))));
+    assert_eq!(get(&transport, "https://a.test/orders/1").unwrap().text(), r#"{"id":"1"}"#);
+    assert_eq!(get(&transport, "https://a.test/orders/1").unwrap().text(), r#"{"id":"1"}"#);
+    assert_eq!(mock.calls().len(), 4);
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        mock.returns(Json::object(vec![("name", Json::str("x"))]));
+    }));
+    assert!(refused.is_err(), "a value that does not decode is refused");
+}
+
+#[test]
+fn when_narrows_a_mock_to_matching_requests() {
+    let transport = MockTransport::new();
+    let mock = OperationMock::new("who", transport.route("GET", "/who/{id}", None), None, Some(encode));
+    mock.returns(Json::object(vec![("who", Json::str("anyone"))]));
+    mock.when(|request: &Request| request.url.ends_with("/vip")).returns(Json::object(vec![("who", Json::str("vip"))]));
+    assert_eq!(get(&transport, "https://a.test/who/vip").unwrap().text(), r#"{"who":"vip"}"#);
+    assert_eq!(get(&transport, "https://a.test/who/x").unwrap().text(), r#"{"who":"anyone"}"#);
+}
+
+#[test]
+fn bytes_and_the_fake_clock() {
+    let transport = MockTransport::new();
+    OperationMock::<Vec<u8>>::new("download", transport.route("GET", "/f", None), None, None).returns_bytes(vec![1, 2]);
+    assert_eq!(get(&transport, "https://a.test/f").unwrap().body, vec![1, 2]);
+    let clock = FakeClock::new(5);
+    clock.sleep(10);
+    clock.advance(1);
+    assert_eq!(clock.now(), 16);
+    let _shared: Arc<dyn Clock> = clock;
+}
