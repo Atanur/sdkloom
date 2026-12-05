@@ -2,8 +2,10 @@
 package dev.sdkloom.runtime;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +13,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 // @block       lang.js
-// @summary     String(value), Number(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @summary     String(value), Number(text), btoa(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 // @versions    >=11
 // @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 // @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -19,6 +21,10 @@ import java.util.regex.Pattern;
 // @quote       [2] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
 // @source      [3] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-stringtonumber
 // @quote       [3] "The abstract operation StringToNumber specifies how to convert a String value to a Number value, using the following grammar."
+// @source      [4] https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa
+// @quote       [4] "The string contained a character that did not fit in a single byte."
+// @source      [5] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/Base64.html
+// @quote       [5] "This class consists exclusively of static methods for obtaining encoders and decoders for the Base64 encoding scheme."
 // @retrieved   2026-12-05
 // @tests       tests/dev/sdkloom/runtime/JsTest.java
 // @requirement SDKL-XPILE-001
@@ -94,6 +100,16 @@ public final class Js {
             return Double.NEGATIVE_INFINITY;
         }
         return DECIMAL.matcher(trimmed).matches() ? Double.parseDouble(trimmed) : Double.NaN;
+    }
+
+    /** btoa(text): Base64 of a string whose characters each fit in one byte, like JavaScript. */
+    public static String btoa(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) > 0xFF) {
+                throw new IllegalStateException("InvalidCharacterError: the string contains a character that does not fit in a single byte");
+            }
+        }
+        return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
     /** a === b in the subset: numbers compare by value, null equals null, nothing is coerced. */

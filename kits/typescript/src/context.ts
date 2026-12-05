@@ -85,9 +85,17 @@ export interface OperationInfo {
   readonly path: string;
 }
 
+/** Which generated SDK a middleware runs in, e.g. for a User-Agent such as "acme-python/1.2.0". */
+export interface SdkInfo {
+  readonly name: string;
+  readonly version: string;
+  readonly language: string;
+}
+
 export interface Context<C> {
   readonly config: C;
   readonly operation: OperationInfo;
+  readonly sdk: SdkInfo;
   readonly clock: Clock;
   readonly state: State;
   emit(name: string, fields: EventFields): void;

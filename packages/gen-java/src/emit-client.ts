@@ -209,7 +209,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
   writer.line("}");
 }
 
-export function emitClient(ir: Ir, header: string, pkg: string, native: ReadonlySet<string> = new Set()): string {
+export function emitClient(ir: Ir, header: string, pkg: string, native: ReadonlySet<string>, sdk: { readonly name: string; readonly version: string }): string {
   checkOperationNames(ir);
   const client = clientName(ir);
   const registry = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
@@ -219,7 +219,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.net.ProxySelector",
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
-    ...["Clock", "EventListener", "JdkTransport", "MiddlewareEntry", "OperationSpec", "RawResult", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", "JdkTransport", "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {
@@ -238,7 +238,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
       fn.line("Map<String, MiddlewareEntry> registry = new HashMap<>();");
       registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name, native)});`));
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
-      fn.line("this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs);");
+      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java"));`);
     });
     body.line("}");
     body.line();

@@ -102,7 +102,7 @@ function configValue(ir: Ir, name: string): string {
   return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
 }
 
-function emitClass(writer: CodeWriter, ir: Ir): void {
+function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }): void {
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   writer.line("class _Raw:").indent((body) => {
     docstring(body, ["The same operations, returning RawResult(data, response) so the HTTP status and headers are available."]);
@@ -141,6 +141,7 @@ function emitClass(writer: CodeWriter, ir: Ir): void {
         args.line("user_middleware=tuple(middleware),");
         args.line("listeners=(on_event,) if on_event else (),");
         args.line("timeout_ms=timeout_ms,");
+        args.line(`sdk=SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "python"),`);
       });
       fn.line(")");
       fn.line("self.raw = _Raw(runtime)");
@@ -159,7 +160,7 @@ function emitClass(writer: CodeWriter, ir: Ir): void {
 /** Client and mock attributes besides the operations; an operation with one of these names would shadow them. */
 const TAKEN = ["raw", "transport", "clock", "events"];
 
-export function emitClient(ir: Ir, header: string): string {
+export function emitClient(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }): string {
   ir.operations.forEach((operation) => {
     if (TAKEN.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would shadow the ${snake(operation.name)} attribute of the client or its mock; rename the operation`);
   });
@@ -168,7 +169,7 @@ export function emitClient(ir: Ir, header: string): string {
   body.line("}").line(`DEFAULT_SERVER = ${str(ir.defaultServer)}`).line("DEFAULT_TIMEOUT_MS = 60000").line();
   ir.operations.forEach((operation) => emitSpec(body, ir, operation));
   body.line();
-  emitClass(body, ir);
+  emitClass(body, ir, sdk);
   const text = body.toString();
 
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
@@ -178,7 +179,7 @@ export function emitClient(ir: Ir, header: string): string {
   writer.line("from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Union  # noqa: F401").line();
   writer.line("from . import middleware as _middleware  # noqa: F401");
   writer.line("from ._runtime.client import CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
-  writer.line("from ._runtime.context import EventListener, State, SystemClock");
+  writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);

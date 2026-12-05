@@ -89,6 +89,18 @@ class OperationInfo:
 
 
 @dataclass(frozen=True)
+class SdkInfo:
+    """Which generated SDK a middleware runs in, e.g. for a User-Agent such as "acme-python/1.2.0"."""
+
+    name: str
+    version: str
+    language: str = "python"
+
+
+UNKNOWN_SDK = SdkInfo("", "", "python")
+
+
+@dataclass(frozen=True)
 class Context:
     config: Any
     operation: OperationInfo
@@ -96,6 +108,7 @@ class Context:
     state: State
     emit: Callable[[str, EventFields], None]
     send: Callable[[HttpRequest], HttpResponse]
+    sdk: SdkInfo = UNKNOWN_SDK
 
     def request(self, method: str, url: str) -> HttpRequest:
         return HttpRequest(method, url)

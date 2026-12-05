@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
 from sdkloom_runtime.client import CallOptions, ClientRuntime, OperationSpec, ParamSpec, call_operation, entry  # noqa: E402
-from sdkloom_runtime.context import SystemClock, State  # noqa: E402
+from sdkloom_runtime.context import SdkInfo, SystemClock, State  # noqa: E402
 from sdkloom_runtime.errors import ApiError  # noqa: E402
 from sdkloom_runtime.http import HttpResponse  # noqa: E402
 from sdkloom_runtime.models import DecodeError, as_object, as_string  # noqa: E402
@@ -57,6 +57,22 @@ def runtime(transport, **overrides):
     values = dict(base_url="https://api.test/v1", transport=transport, clock=clock, state=State(clock), timeout_ms=30000)
     values.update(overrides)
     return ClientRuntime(**values)
+
+
+class SdkInfoTests(unittest.TestCase):
+    def test_middleware_learns_which_sdk_it_runs_in(self):
+        seen = []
+
+        def spy(request, call_next, ctx):
+            seen.append(ctx.sdk)
+            return call_next(request)
+
+        spec = OperationSpec(name="op", method="GET", path="/op")
+        ok = lambda request, options: answer(204)  # noqa: E731
+        call_operation(runtime(ok, middleware=(entry("spy", spy, {}),), sdk=SdkInfo("acme-payments", "1.2.3", "python")), spec, {})
+        call_operation(runtime(ok, middleware=(entry("spy", spy, {}),)), spec, {})
+
+        self.assertEqual(seen, [SdkInfo("acme-payments", "1.2.3", "python"), SdkInfo("", "", "python")])
 
 
 class CallTests(unittest.TestCase):

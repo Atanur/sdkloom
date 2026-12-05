@@ -244,6 +244,10 @@ class JavaEmitter {
       case "ctx.operation.method":
       case "ctx.operation.path":
         return `${ctx}.operation().${expr.name}()`;
+      case "ctx.sdk.name":
+      case "ctx.sdk.version":
+      case "ctx.sdk.language":
+        return `${ctx}.sdk().${expr.name}()`;
       case "req.method":
       case "req.url":
         return `${this.expr(expr.object)}.${expr.name}()`;
@@ -316,6 +320,8 @@ class JavaEmitter {
         return `Js.str(${args.join(", ")})`;
       case "Number":
         return `Js.number(${args.join(", ")})`;
+      case "btoa":
+        return `Js.btoa(${args.join(", ")})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

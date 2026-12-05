@@ -99,7 +99,7 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
     .line()
-    .line("from ._runtime.lang import js_get, js_mod, js_number, js_str  # noqa: F401");
+    .line("from ._runtime.lang import js_btoa, js_get, js_mod, js_number, js_str  # noqa: F401");
   for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
     writer.line().line();
     transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));
@@ -176,7 +176,7 @@ export function generatePython(input: PythonInput): PythonOutput {
   add(`${input.module}/models.py`, emitModels(ir, header), types);
   add(`${input.module}/errors.py`, emitErrors(ir, header), operations);
   add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
-  add(`${input.module}/client.py`, emitClient(ir, header), ["ir:servers", ...operations]);
+  add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }), ["ir:servers", ...operations]);
   add(`${input.module}/testing.py`, emitTesting(ir, header), [...types, ...operations]);
   add(`${input.module}/__init__.py`, emitInit(ir, header), ["ir"]);
   add(`${input.module}/py.typed`, "", ["config"]);

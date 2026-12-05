@@ -47,6 +47,16 @@ const SAMPLES: readonly Sample[] = [
     sendAnswers: [],
   },
   {
+    name: "userAgent",
+    fn: async (req, next, ctx) => next(req.withHeader("user-agent", `${ctx.sdk.name}-${ctx.sdk.language}/${ctx.sdk.version}`).withHeader("authorization", `Basic ${btoa("user:pässword")}`)),
+    config: [],
+    values: {},
+    runs: 1,
+    advanceBetweenRuns: 0,
+    answers: [{ status: 200 }],
+    sendAnswers: [],
+  },
+  {
     name: "retry",
     fn: async (req, next, ctx) => {
       const maxRetries = ctx.config.maxRetries ?? 2;
@@ -188,6 +198,7 @@ async function runTypeScript(sample: Sample): Promise<Observed> {
   const ctx = {
     config: sample.values,
     operation: { name: "getThing", method: "GET", path: "/things/{id}" },
+    sdk: { name: "acme", version: "1.0.0", language: "same" },
     clock,
     state,
     emit: (name: string, fields: unknown) => events.push([name, fields]),
@@ -224,9 +235,9 @@ function pythonProgram(): string {
   return [
     "import json, math, random, sys",
     `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
-    "from sdkloom_runtime.context import Context, OperationInfo, State",
+    "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
-    "from sdkloom_runtime.lang import js_get, js_mod, js_number, js_str",
+    "from sdkloom_runtime.lang import js_btoa, js_get, js_mod, js_number, js_str",
     "from sdkloom_runtime.testing import FakeClock",
     "",
     functions,
@@ -257,7 +268,7 @@ function pythonProgram(): string {
     "middleware = globals()[__import__('re').sub(r'([a-z0-9])([A-Z])', r'\\1_\\2', plan['name']).lower()]",
     "for field in ['max_retries', 'verbose', 'api_key']:",
     "    config.setdefault(field, None)",
-    "ctx = Context(config, OperationInfo('getThing', 'GET', '/things/{id}'), clock, state, lambda name, fields: events.append([name, fields]), send)",
+    "ctx = Context(config, OperationInfo('getThing', 'GET', '/things/{id}'), clock, state, lambda name, fields: events.append([name, fields]), send, SdkInfo('acme', '1.0.0', 'same'))",
     "for run in range(plan['runs']):",
     "    if run > 0:",
     "        clock.advance(plan['advance'])",
@@ -332,7 +343,7 @@ ${SAMPLES.map((sample) => `            case ${JSON.stringify(sample.name)}: retu
         for (String name : List.of(${ints.map((name) => JSON.stringify(name)).join(", ")})) {
             if (config.get(name) != null) config.put(name, ((BigDecimal) config.get(name)).longValueExact());
         }
-        Context ctx = new Context(config, new OperationInfo("getThing", "GET", "/things/{id}"), clock, state, new Emitter(List.of((name, fields) -> events.add(Js.list(name, fields)))), send);
+        Context ctx = new Context(config, new OperationInfo("getThing", "GET", "/things/{id}"), clock, state, new Emitter(List.of((name, fields) -> events.add(Js.list(name, fields)))), send, new SdkInfo("acme", "1.0.0", "same"));
         Map<String, Object> initial = (Map<String, Object>) plan.get("initial");
         List<Map.Entry<String, String>> headers = new ArrayList<>();
         for (Object pair : (List<Object>) initial.get("headers")) {

@@ -1,6 +1,6 @@
 // sdkloom TypeScript kit: calling one operation.
 
-import { createEmitter, type Clock, type Context, type ContextBase, type EventListener, type State } from "./context.ts";
+import { createEmitter, type Clock, type Context, type ContextBase, type EventListener, type SdkInfo, type State } from "./context.ts";
 import { ApiError, type ErrorFactory } from "./errors.ts";
 import { buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
@@ -60,7 +60,11 @@ export interface ClientRuntime {
   readonly state: State;
   readonly listeners: readonly EventListener[];
   readonly timeoutMs?: number;
+  /** Shown to middleware as ctx.sdk; empty name and version when not given. */
+  readonly sdk?: SdkInfo;
 }
+
+const UNKNOWN_SDK: SdkInfo = { name: "", version: "", language: "typescript" };
 
 export interface CallOptions {
   readonly timeoutMs?: number;
@@ -155,6 +159,7 @@ export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSp
   const send: Next = (current) => runtime.transport(current, sendOptions);
   const base: ContextBase = {
     operation: { name: spec.name, method: spec.method, path: spec.path },
+    sdk: runtime.sdk ?? UNKNOWN_SDK,
     clock: runtime.clock,
     state: runtime.state,
     emit: createEmitter(runtime.listeners),

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Tuple
 
-from .context import Context, EventListener, OperationInfo, State, SystemClock, create_emitter
+from .context import UNKNOWN_SDK, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock, create_emitter
 from .errors import ApiError, ErrorFactory
 from .http import HttpRequest, HttpResponse, build_url, scalar
 from .models import UNSET, Decoder, encode_json
@@ -68,6 +68,7 @@ class ClientRuntime:
     user_middleware: Tuple[MiddlewareEntry, ...] = ()
     listeners: Tuple[EventListener, ...] = ()
     timeout_ms: Optional[int] = None
+    sdk: SdkInfo = UNKNOWN_SDK
 
 
 @dataclass(frozen=True)
@@ -155,6 +156,7 @@ def call_operation(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[st
         state=runtime.state or State(runtime.clock),
         emit=create_emitter(runtime.listeners),
         send=send,
+        sdk=runtime.sdk,
     )
     entries: Iterable[MiddlewareEntry] = list(runtime.middleware) + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
     handlers = [_bind(item, base) for item in entries]

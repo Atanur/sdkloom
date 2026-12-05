@@ -17,10 +17,10 @@ export type Builtin =
   | "next"
   | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl"
   | "res.status" | "res.header" | "res.text" | "res.json"
-  | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path"
+  | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path" | "ctx.sdk.name" | "ctx.sdk.version" | "ctx.sdk.language"
   | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
   | "json.get" | "error.message"
-  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number";
+  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa";
 
 export interface Checked {
   readonly fn: MiddlewareFunction;
@@ -38,7 +38,7 @@ const t = (base: Base, nullable = false): Type => ({ base, nullable });
 /** Argument positions that take a string; a JSON value passed there is converted like String(value) in every target. */
 export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>> = {
   "req.header": [0], "req.withHeader": [0, 1], "req.withoutHeader": [0], "req.withUrl": [0], "res.header": [0], "ctx.request": [0, 1],
-  "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0],
+  "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0], btoa: [0],
 };
 const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
 const DESCRIBE: Readonly<Record<Base, string>> = {
@@ -339,7 +339,14 @@ class Checker {
         this.configFields.set(expr, field);
         return configType(field.type, field.optional, field.nullable);
       }
-      const reads: Readonly<Record<string, Builtin>> = { "operation.name": "ctx.operation.name", "operation.method": "ctx.operation.method", "operation.path": "ctx.operation.path" };
+      const reads: Readonly<Record<string, Builtin>> = {
+        "operation.name": "ctx.operation.name",
+        "operation.method": "ctx.operation.method",
+        "operation.path": "ctx.operation.path",
+        "sdk.name": "ctx.sdk.name",
+        "sdk.version": "ctx.sdk.version",
+        "sdk.language": "ctx.sdk.language",
+      };
       const builtin = reads[rest];
       if (builtin !== undefined) {
         this.builtins.set(expr, builtin);
@@ -427,6 +434,7 @@ class Checker {
       if (callee.name === next) return { id: "next", label: "next", returns: t("response"), arity: [1], args: ["request"] };
       if (callee.name === "String") return { id: "String", label: "String", returns: t("string"), arity: [1], args: ["any"] };
       if (callee.name === "Number") return { id: "Number", label: "Number", returns: t("float"), arity: [1], args: ["string"] };
+      if (callee.name === "btoa") return { id: "btoa", label: "btoa", returns: t("string"), arity: [1], args: ["string"] };
       if (this.lookup(callee.name) === undefined) this.fail(expr.line, `${callee.name} is not available`, "SL-T010");
       return this.fail(expr.line, `${callee.name} cannot be called`, "SL-T011");
     }

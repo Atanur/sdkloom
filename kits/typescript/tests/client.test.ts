@@ -56,6 +56,21 @@ function runtime(transport: Transport, overrides: Partial<ClientRuntime> = {}): 
   };
 }
 
+test("middleware learns which SDK it runs in from ctx.sdk", async () => {
+  const seen: unknown[] = [];
+  const spy = entry("spy", async (request, next, ctx) => {
+    seen.push(ctx.sdk);
+    return next(request);
+  }, {});
+  const spec = { name: "op", method: "GET", path: "/op", params: [], use: [], errors: {} } as const;
+  const ok = async (): Promise<HttpResponse> => new HttpResponse(204, [], new Uint8Array());
+
+  await callOperation(runtime(ok, { middleware: [spy], sdk: { name: "@acme/payments", version: "1.2.3", language: "typescript" } }), spec, {});
+  await callOperation(runtime(ok, { middleware: [spy] }), spec, {});
+
+  assert.deepEqual(seen, [{ name: "@acme/payments", version: "1.2.3", language: "typescript" }, { name: "", version: "", language: "typescript" }]);
+});
+
 test("builds the request from the arguments and decodes the result", async () => {
   const seen: HttpRequest[] = [];
   const transport: Transport = async (request) => {

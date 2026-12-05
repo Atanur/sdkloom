@@ -38,6 +38,13 @@ public class JsTest {
     }
 
     @Test
+    public void encodesSingleByteTextLikeBtoaAndRejectsTheRest() {
+        assertEquals("dXNlcjpwYXNz", Js.btoa("user:pass"));
+        assertEquals("/w==", Js.btoa("\u00ff"));
+        assertTrue(assertThrows(IllegalStateException.class, () -> Js.btoa("\u015f")).getMessage().startsWith("InvalidCharacterError"), "rejects");
+    }
+
+    @Test
     public void comparesValuesLikeStrictEquality() {
         assertTrue(Js.same(null, null), "null === undefined in the subset");
         assertTrue(Js.same(2L, 2.0), "2 === 2.0");

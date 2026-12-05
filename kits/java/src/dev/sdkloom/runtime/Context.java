@@ -20,14 +20,25 @@ public final class Context {
     private final State state;
     private final Emitter emitter;
     private final Next send;
+    private final SdkInfo sdk;
 
-    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send) {
+    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send, SdkInfo sdk) {
         this.config = config == null ? Map.of() : config;
         this.operation = operation;
         this.clock = clock;
         this.state = state;
         this.emitter = emitter;
         this.send = send;
+        this.sdk = sdk;
+    }
+
+    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send) {
+        this(config, operation, clock, state, emitter, send, SdkInfo.UNKNOWN);
+    }
+
+    /** Which generated SDK this runs in. */
+    public SdkInfo sdk() {
+        return sdk;
     }
 
     /** The middleware's configuration by field name, e.g. config().get("apiKey"). Absent optional values are null. */
@@ -61,7 +72,7 @@ public final class Context {
     }
 
     public Context withConfig(Map<String, Object> newConfig) {
-        return new Context(newConfig, operation, clock, state, emitter, send);
+        return new Context(newConfig, operation, clock, state, emitter, send, sdk);
     }
 }
 // @end

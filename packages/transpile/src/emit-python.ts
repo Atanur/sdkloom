@@ -16,7 +16,7 @@ export function pythonName(name: string): string {
 }
 
 /** Names the emitted code needs from the runtime's lang module and the standard library. */
-export const PYTHON_HELPERS = ["js_get", "js_mod", "js_number", "js_str"] as const;
+export const PYTHON_HELPERS = ["js_btoa", "js_get", "js_mod", "js_number", "js_str"] as const;
 
 class PythonEmitter {
   private readonly lines: string[] = [];
@@ -178,6 +178,10 @@ class PythonEmitter {
       case "ctx.operation.method":
       case "ctx.operation.path":
         return `${pythonName(this.checked.fn.params[2])}.operation.${expr.name}`;
+      case "ctx.sdk.name":
+      case "ctx.sdk.version":
+      case "ctx.sdk.language":
+        return `${pythonName(this.checked.fn.params[2])}.sdk.${expr.name}`;
       case "json.get":
         return `js_get(${object()}, ${JSON.stringify(expr.name)})`;
       case "error.message":
@@ -242,6 +246,8 @@ class PythonEmitter {
         return `js_str(${args.join(", ")})`;
       case "Number":
         return `js_number(${args.join(", ")})`;
+      case "btoa":
+        return `js_btoa(${args.join(", ")})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

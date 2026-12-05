@@ -44,9 +44,18 @@ export interface State {
   delete(key: string): void;
 }
 
+/** Which generated SDK the middleware runs in, e.g. for a User-Agent such as "acme-python/1.2.0". */
+export interface SdkInfo {
+  readonly name: string;
+  readonly version: string;
+  /** "typescript", "python" or "java". */
+  readonly language: string;
+}
+
 export interface MiddlewareContext<C> {
   readonly config: C;
   readonly operation: OperationInfo;
+  readonly sdk: SdkInfo;
   readonly clock: Clock;
   readonly state: State;
   /** Publishes a structured event; SDK users connect events to their own logs and metrics. */

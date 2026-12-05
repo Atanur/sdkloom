@@ -49,6 +49,24 @@ public class ClientTest {
     }
 
     @Test
+    public void middlewareLearnsWhichSdkItRunsIn() {
+        List<SdkInfo> seen = new ArrayList<>();
+        Middleware spy = (request, next, ctx) -> {
+            seen.add(ctx.sdk());
+            return next.call(request);
+        };
+        OperationSpec spec = OperationSpec.builder("op", "GET", "/op").build();
+        transport.route("GET", "/v1/op").replyJson(204, null);
+
+        new ClientRuntime("https://api.test/v1", transport, clock, List.of(MiddlewareEntry.of("spy", spy)), Map.of(), List.of(), List.of(), 1000L,
+            new SdkInfo("payments", "1.2.3", "java")).call(spec, args());
+        runtime(List.of(MiddlewareEntry.of("spy", spy)), Map.of(), List.of()).call(spec, args());
+
+        assertEquals("payments 1.2.3 java", seen.get(0).name() + " " + seen.get(0).version() + " " + seen.get(0).language());
+        assertEquals(" java", seen.get(1).name() + seen.get(1).version() + " " + seen.get(1).language());
+    }
+
+    @Test
     public void buildsTheRequestAndDecodesTheResult() {
         transport.route("GET", "/v1/items/{id}").replyJson(200, Map.of("name", "a"));
 

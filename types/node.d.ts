@@ -164,6 +164,8 @@ interface ImportMeta {
 }
 
 declare function structuredClone<T>(value: T): T;
+/** Base64 of a string whose characters each fit in one byte. */
+declare function btoa(data: string): string;
 
 declare const process: {
   exitCode: number | undefined;

@@ -1,6 +1,7 @@
 # sdkloom Python kit: JavaScript semantics that transpiled middleware relies on.
 from __future__ import annotations
 
+import base64
 import math
 import re
 from decimal import Decimal
@@ -9,7 +10,7 @@ from typing import Any, Union
 Number = Union[int, float]
 
 # @block       lang.js
-# @summary     String(value), Number(text), the % remainder and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+# @summary     String(value), Number(text), btoa(text), the % remainder and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 # @versions    >=3.8
 # @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 # @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -19,6 +20,8 @@ Number = Union[int, float]
 # @quote       [3] "The abstract operation StringToNumber specifies how to convert a String value to a Number value, using the following grammar."
 # @source      [4] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-remainder
 # @quote       [4] "The sign of the result is the sign of the dividend."
+# @source      [5] https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa
+# @quote       [5] "The string contained a character that did not fit in a single byte."
 # @retrieved   2026-12-05
 # @tests       tests/test_lang.py
 # @requirement SDKL-XPILE-001
@@ -84,6 +87,13 @@ def js_mod(left: Number, right: Number) -> Number:
         remainder = abs(left) % abs(right)
         return -remainder if left < 0 else remainder
     return math.fmod(left, right)
+
+
+def js_btoa(text: str) -> str:
+    """btoa(text): Base64 of a string whose characters each fit in one byte, like JavaScript."""
+    if any(ord(char) > 0xFF for char in text):
+        raise ValueError("InvalidCharacterError: the string contains a character that does not fit in a single byte")
+    return base64.b64encode(text.encode("latin-1")).decode("ascii")
 
 
 def js_get(value: Any, name: str) -> Any:

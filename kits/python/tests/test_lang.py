@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from sdkloom_runtime.lang import js_get, js_mod, js_number, js_str  # noqa: E402
+from sdkloom_runtime.lang import js_btoa, js_get, js_mod, js_number, js_str  # noqa: E402
 
 
 class StringTests(unittest.TestCase):
@@ -37,6 +37,14 @@ class RemainderTests(unittest.TestCase):
         self.assertEqual(js_mod(7.5, 2), 1.5)
         self.assertIsInstance(js_mod(7, 3), int)
         self.assertTrue(math.isnan(js_mod(1, 0)))
+
+
+class Base64Tests(unittest.TestCase):
+    def test_encodes_single_byte_text_like_btoa_and_rejects_the_rest(self):
+        self.assertEqual(js_btoa("user:pass"), "dXNlcjpwYXNz")
+        self.assertEqual(js_btoa("\u00ff"), "/w==")
+        with self.assertRaisesRegex(ValueError, "InvalidCharacterError"):
+            js_btoa("\u015f")
 
 
 class FieldTests(unittest.TestCase):

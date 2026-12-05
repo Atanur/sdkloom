@@ -33,9 +33,16 @@ public final class ClientRuntime {
     private final List<MiddlewareEntry> userMiddleware;
     private final Emitter emitter;
     private final Long timeoutMs;
+    private final SdkInfo sdk;
 
     public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
             List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs) {
+        this(baseUrl, transport, clock, middleware, registry, userMiddleware, listeners, timeoutMs, SdkInfo.UNKNOWN);
+    }
+
+    public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
+            List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk) {
+        this.sdk = sdk;
         this.baseUrl = baseUrl;
         this.transport = transport;
         this.clock = clock;
@@ -125,7 +132,7 @@ public final class ClientRuntime {
         HttpRequest request = buildRequest(spec, args);
         SendOptions options = new SendOptions(timeoutMs);
         Next send = (current) -> transport.send(current, options);
-        Context base = new Context(null, new OperationInfo(spec.name, spec.method, spec.path), clock, state, emitter, send);
+        Context base = new Context(null, new OperationInfo(spec.name, spec.method, spec.path), clock, state, emitter, send, sdk);
 
         List<MiddlewareEntry> entries = new ArrayList<>(middleware);
         for (String name : spec.use) {

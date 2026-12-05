@@ -39,7 +39,8 @@ string stays a string. `null` and `undefined` are not initializers on their own.
 ## What a middleware can use
 
 **SL-T010** Only these names exist: the three parameters, local variables, `Math.min`, `Math.max`, `Math.floor`,
-`Math.ceil`, `Math.abs`, `Math.random`, `String(value)` and `Number(text)`.
+`Math.ceil`, `Math.abs`, `Math.random`, `String(value)`, `Number(text)` and `btoa(text)` (Base64 of text whose
+characters each fit in one byte; anything else fails, as in JavaScript).
 
 **SL-T011** Only these members exist:
 
@@ -47,7 +48,7 @@ string stays a string. `null` and `undefined` are not initializers on their own.
 |---|---|
 | `req` (a request) | `method`, `url`, `header(name)`, `withHeader(name, value)`, `withoutHeader(name)`, `withUrl(url)` |
 | a response | `status`, `header(name)`, `await text()`, `await json()` |
-| `ctx` | `config.<field>`, `operation.name`, `operation.method`, `operation.path`, `clock.now()`, `await clock.sleep(ms)`, `state.get(key)`, `state.set(key, value)`, `state.set(key, value, { ttlMs })`, `state.delete(key)`, `emit(name, { … })`, `request(method, url)`, `await send(request)` |
+| `ctx` | `config.<field>`, `operation.name`, `operation.method`, `operation.path`, `sdk.name`, `sdk.version`, `sdk.language`, `clock.now()`, `await clock.sleep(ms)`, `state.get(key)`, `state.set(key, value)`, `state.set(key, value, { ttlMs })`, `state.delete(key)`, `emit(name, { … })`, `request(method, url)`, `await send(request)` |
 | `next` | `await next(request)` |
 | JSON from `json()` or `state.get()` | `value.field` (absent fields read as `undefined`) |
 | a caught error | `error.message` |

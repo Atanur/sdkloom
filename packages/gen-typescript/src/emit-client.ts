@@ -197,7 +197,7 @@ function signature(operation: Operation): string {
   return hasArgs(operation) ? `args: ${argsName(operation)}, options?: CallOptions` : "options?: CallOptions";
 }
 
-function emitClass(writer: CodeWriter, ir: Ir): void {
+function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   writer.line(`export interface ${ir.name}Raw {`).indent((body) =>
     ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<RawResult<${resultType(operation.returns)}>>;`)),
@@ -225,6 +225,7 @@ function emitClass(writer: CodeWriter, ir: Ir): void {
         runtime.line("state: createState(clock),");
         runtime.line("listeners: options.onEvent === undefined ? [] : [options.onEvent],");
         runtime.line("timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,");
+        runtime.line(`sdk: { name: ${quote(sdk.name)}, version: ${quote(sdk.version)}, language: "typescript" },`);
       });
       ctor.line("};");
       ctor.line("this.raw = {").indent((raw) =>
@@ -260,7 +261,13 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/models.ts", MODEL_HELPERS, []],
 ];
 
-export function emitClient(ir: Ir, header: string): string {
+/** Identity of the generated SDK, shown to middleware as ctx.sdk. */
+export interface SdkIdentity {
+  readonly name: string;
+  readonly version: string;
+}
+
+export function emitClient(ir: Ir, header: string, sdk: SdkIdentity): string {
   const body = createCodeWriter();
   body.line("export const SERVERS = {").indent((servers) => ir.servers.forEach((server) => servers.line(`${propertyKey(server.name)}: ${quote(server.url)},`)));
   body.line("} as const;").line();
@@ -270,7 +277,7 @@ export function emitClient(ir: Ir, header: string): string {
   emitOptions(body, ir);
   ir.operations.forEach((operation) => emitArgs(body, operation));
   ir.operations.forEach((operation) => emitSpec(body, operation));
-  emitClass(body, ir);
+  emitClass(body, ir, sdk);
   const text = body.toString();
 
   const writer = createCodeWriter().line(header).line();

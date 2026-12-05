@@ -198,7 +198,7 @@ export function generateJava(input: JavaInput): JavaOutput {
   const transpiled = emitTranspiled(ir, input.middlewareSources, native, header, pkg);
   if (transpiled !== undefined) add(`${src}/TranspiledMiddlewares.java`, transpiled, ir.middlewares.filter((entry) => !native.has(entry.name)).map((entry) => `middleware:${entry.name}`));
   if (input.middleware !== undefined) add(`${src}/Middlewares.java`, emitCustom(input.middleware, header, pkg), [...native].map((name) => `middleware:${name}`));
-  add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native), ["ir:servers", ...operations]);
+  add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native, { name: input.artifactId, version: input.version }), ["ir:servers", ...operations]);
   add(`${src}/testing/${ir.name}Mock.java`, emitMock(ir, header, pkg), operations);
   add(`${src}/testing/${ir.name}Examples.java`, emitExamples(ir, header, pkg), types);
   add("pom.xml", emitPom(input), ["config"]);

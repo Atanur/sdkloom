@@ -54,7 +54,7 @@ export function generateTypeScript(input: GenerateInput): GenerateOutput {
   add("src/models.ts", emitModels(ir, header), types);
   add("src/errors.ts", emitErrors(ir, header), operations);
   add("src/middleware.ts", emitMiddleware(ir, input.middlewareSources, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
-  add("src/client.ts", emitClient(ir, header), ["ir:servers", ...operations]);
+  add("src/client.ts", emitClient(ir, header, { name: input.packageName, version: input.version }), ["ir:servers", ...operations]);
   add("src/testing.ts", emitTesting(ir, header), [...types, ...operations]);
   add("src/index.ts", emitIndex(header), ["ir"]);
   add("package.json", emitPackageJson(ir, info), ["config"]);
