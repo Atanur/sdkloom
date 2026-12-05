@@ -1,0 +1,119 @@
+// sdkloom TypeScript kit: decoding and encoding JSON values.
+
+// @block       models.decode
+// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know.
+// @versions    >=18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
+// @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
+// @retrieved   2026-12-05
+// @tests       tests/models.test.ts
+// @requirement SDKL-JSON-001
+// @requirement SDKL-JSON-002
+// @requirement SDKL-JSON-003
+export type JsonObject = { readonly [key: string]: unknown };
+export type Decoder<T> = (value: unknown, path: string) => T;
+
+export class DecodeError extends Error {
+  readonly path: string;
+
+  constructor(path: string, message: string) {
+    super(`${path}: ${message}`);
+    this.name = "DecodeError";
+    this.path = path;
+  }
+}
+
+function describe(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "string") return `string ${JSON.stringify(value)}`;
+  if (typeof value === "object") return "object";
+  return `${typeof value} ${String(value)}`;
+}
+
+function mismatch(path: string, expected: string, value: unknown): DecodeError {
+  return new DecodeError(path, `expected ${expected}, got ${describe(value)}`);
+}
+
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+
+export function asObject(value: unknown, path: string): JsonObject {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw mismatch(path, "an object", value);
+  return value as JsonObject;
+}
+
+export function asString(value: unknown, path: string): string {
+  if (typeof value !== "string") throw mismatch(path, "a string", value);
+  return value;
+}
+
+export function asNumber(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw mismatch(path, "a number", value);
+  return value;
+}
+
+export function asInteger(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value)) throw mismatch(path, "an integer", value);
+  return value;
+}
+
+export function asBoolean(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") throw mismatch(path, "a boolean", value);
+  return value;
+}
+
+/** Decimals travel as strings to keep every digit; plain JSON numbers are accepted too. */
+export function asDecimal(value: unknown, path: string): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string" && DECIMAL.test(value)) return value;
+  throw mismatch(path, "a decimal", value);
+}
+
+/** Any string is accepted so a value added by the server later does not break the SDK. */
+export function asEnum<V extends string>(value: unknown, path: string, known: readonly V[]): V | (string & {}) {
+  if (typeof value !== "string") throw mismatch(path, `one of ${known.join(", ")}`, value);
+  return value;
+}
+
+export function asArray<T>(value: unknown, path: string, item: Decoder<T>): T[] {
+  if (!Array.isArray(value)) throw mismatch(path, "an array", value);
+  return value.map((entry: unknown, index) => item(entry, `${path}[${index}]`));
+}
+
+export function asMap<T>(value: unknown, path: string, item: Decoder<T>): Record<string, T> {
+  const object = asObject(value, path);
+  return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, item(entry, `${path}.${key}`)]));
+}
+
+export interface FieldFlags {
+  readonly optional: boolean;
+  readonly nullable: boolean;
+}
+
+/** Reads one field: absent is allowed only when optional, null only when nullable. */
+export function field<T>(object: JsonObject, name: string, path: string, decode: Decoder<T>, flags: FieldFlags): T | undefined | null {
+  const fieldPath = `${path}.${name}`;
+  const value = object[name];
+  if (value === undefined) {
+    if (flags.optional) return undefined;
+    throw new DecodeError(fieldPath, "is required");
+  }
+  if (value === null && flags.nullable) return null;
+  return decode(value, fieldPath);
+}
+// @end
+
+// @block       models.encode
+// @summary     Serializes a value as UTF-8 JSON; fields set to undefined are left out.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify
+// @quote       [1] "The JSON.stringify() static method converts a JavaScript value to a JSON string, optionally replacing values if a replacer function is specified or optionally including only the specified properties if a replacer array is specified."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/API/TextEncoder
+// @quote       [2] "The TextEncoder interface enables you to encode a JavaScript string using UTF-8."
+// @retrieved   2026-12-05
+// @tests       tests/models.test.ts
+// @requirement SDKL-JSON-004
+export function encodeJson(value: unknown): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify(value));
+}
+// @end

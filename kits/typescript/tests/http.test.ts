@@ -1,0 +1,57 @@
+// @requirement SDKL-HTTP-001
+// @requirement SDKL-HTTP-002
+// @requirement SDKL-HTTP-003
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildUrl, HttpRequest, HttpResponse } from "../src/http.ts";
+
+test("headers are matched case-insensitively and replaced, not duplicated", () => {
+  const request = new HttpRequest("GET", "https://a.test/x").withHeader("Accept", "a").withHeader("accept", "b");
+
+  assert.equal(request.header("ACCEPT"), "b");
+  assert.deepEqual(request.headers, [["accept", "b"]]);
+});
+
+test("requests are immutable", () => {
+  const original = new HttpRequest("GET", "https://a.test/x");
+  const changed = original.withHeader("x", "1").withUrl("https://b.test/").withoutHeader("x").withBody(new Uint8Array([1]));
+
+  assert.deepEqual(original.headers, []);
+  assert.equal(original.url, "https://a.test/x");
+  assert.equal(original.body, undefined);
+  assert.equal(changed.url, "https://b.test/");
+  assert.equal(changed.header("x"), undefined);
+  assert.deepEqual(changed.body, new Uint8Array([1]));
+});
+
+test("buildUrl percent-encodes path parameters and keeps query order", () => {
+  const url = buildUrl("https://api.test/v1/", "/orders/{id}/items", { id: "a b/c" }, [
+    ["b", "2"],
+    ["a", ["x", "y"]],
+    ["skip", undefined],
+    ["flag", true],
+  ]);
+
+  assert.equal(url, "https://api.test/v1/orders/a%20b%2Fc/items?b=2&a=x&a=y&flag=true");
+});
+
+test("buildUrl fails on a missing path parameter", () => {
+  assert.throws(() => buildUrl("https://a.test", "/x/{id}", {}, []), /missing path parameter id/);
+});
+
+test("response bodies can be read more than once as bytes, text or JSON", async () => {
+  async function* chunks(): AsyncGenerator<Uint8Array> {
+    yield new TextEncoder().encode('{"a"');
+    yield new TextEncoder().encode(":1}");
+  }
+  const response = new HttpResponse(200, [["Content-Type", "application/json"]], chunks());
+
+  assert.equal(await response.text(), '{"a":1}');
+  assert.deepEqual(await response.json(), { a: 1 });
+  assert.equal((await response.bytes()).length, 7);
+  assert.equal(response.header("content-type"), "application/json");
+});
+
+test("an empty body has no JSON value", async () => {
+  assert.equal(await new HttpResponse(204, [], new Uint8Array()).json(), undefined);
+});

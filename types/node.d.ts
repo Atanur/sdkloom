@@ -15,6 +15,7 @@ declare module "node:assert/strict" {
     deepEqual(actual: unknown, expected: unknown, message?: string): void;
     match(value: string, pattern: RegExp, message?: string): void;
     throws(fn: () => unknown, expected?: RegExp | ((error: unknown) => boolean), message?: string): void;
+    rejects(value: Promise<unknown> | (() => Promise<unknown>), expected?: RegExp | ((error: unknown) => boolean), message?: string): Promise<void>;
   }
   const assert: Assert;
   export default assert;
@@ -82,6 +83,61 @@ declare module "node:util" {
     readonly allowPositionals: true;
     readonly strict: true;
   }): ParsedArgs;
+}
+
+declare module "node:http" {
+  export interface IncomingMessage {
+    readonly method?: string;
+    readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+    on(event: "data", listener: (chunk: Uint8Array) => void): this;
+    on(event: "end", listener: () => void): this;
+  }
+  export interface ServerResponse {
+    writeHead(status: number, headers?: Readonly<Record<string, string>>): this;
+    end(body?: string | Uint8Array): void;
+  }
+  export interface Server {
+    listen(port: number, host: string, callback: () => void): this;
+    address(): { readonly port: number } | string | null;
+    close(callback: () => void): void;
+    closeAllConnections(): void;
+  }
+  export function createServer(handler: (request: IncomingMessage, response: ServerResponse) => void): Server;
+}
+
+// Web platform globals available in Node 18+ and browsers (used by the TypeScript kit).
+interface FetchInit {
+  readonly method?: string;
+  readonly headers?: [string, string][];
+  readonly body?: Uint8Array;
+  readonly signal?: AbortSignal;
+}
+interface FetchResponse {
+  readonly status: number;
+  readonly headers: Iterable<[string, string]>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+declare function fetch(url: string, init?: FetchInit): Promise<FetchResponse>;
+declare class AbortSignal {
+  readonly aborted: boolean;
+  addEventListener(type: "abort", listener: () => void): void;
+  removeEventListener(type: "abort", listener: () => void): void;
+}
+declare class AbortController {
+  readonly signal: AbortSignal;
+  abort(): void;
+}
+declare function setTimeout(callback: () => void, ms?: number): unknown;
+declare function clearTimeout(handle: unknown): void;
+declare class TextEncoder {
+  encode(input?: string): Uint8Array;
+}
+declare class TextDecoder {
+  decode(input?: Uint8Array): string;
+}
+declare class URLSearchParams {
+  append(name: string, value: string): void;
+  toString(): string;
 }
 
 declare function structuredClone<T>(value: T): T;

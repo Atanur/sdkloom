@@ -1,0 +1,28 @@
+# Client behaviour
+
+### SDKL-JSON-001 (MUST) — status: draft
+Decoding keeps object fields and enum values the SDK does not know about (forward compatibility). A server adding a field or an enum value never breaks an existing SDK.
+
+### SDKL-JSON-002 (MUST) — status: draft
+A value that does not match the expected shape fails with the JSON path of the mismatch, the expected type and the actual value.
+
+### SDKL-JSON-003 (MUST) — status: draft
+`optional` and `nullable` are independent: an absent field is accepted only when it is optional, and null only when it is nullable.
+
+### SDKL-JSON-004 (MUST) — status: draft
+Encoding leaves out fields that are not set and sends text as UTF-8.
+
+### SDKL-ERR-001 (MUST) — status: draft
+Every non-2xx response becomes an error that carries the status, the decoded body and the request id. Statuses the definition declares use their named error. 429 and 5xx responses are marked retryable.
+
+### SDKL-PIPE-001 (MUST) — status: draft
+Middleware runs in this order: SDK-wide `use`, operation `use`, the SDK user's own middleware, then the transport. A middleware may call `next` zero or more times.
+
+### SDKL-PIPE-002 (MUST) — status: draft
+An event listener that throws never breaks the call. The failure is reported to the other listeners as `sdkloom.listener_error`.
+
+### SDKL-MOCK-001 (MUST) — status: draft
+A mock transport fails a request that no route answers, naming the method and the path.
+
+### SDKL-MOCK-002 (MUST) — status: draft
+Operation mocks validate the values they return against the response type, answer in order while repeating the last answer, and record every call.

@@ -1,0 +1,63 @@
+// sdkloom TypeScript kit: errors.
+
+import type { HttpResponse } from "./http.ts";
+
+// @block       errors.api_error
+// @summary     The error for a non-2xx response; carries status, decoded body and request id, and marks 429 and 5xx as retryable.
+// @versions    >=18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
+// @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
+// @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
+// @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
+// @retrieved   2026-12-05
+// @tests       tests/client.test.ts
+// @requirement SDKL-ERR-001
+const TOO_MANY_REQUESTS = 429;
+const FIRST_SERVER_ERROR = 500;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly body: unknown;
+  readonly response: HttpResponse;
+  readonly requestId: string | undefined;
+
+  constructor(status: number, body: unknown, response: HttpResponse, name = "ApiError") {
+    super(`${name}: HTTP ${status}`);
+    this.name = name;
+    this.status = status;
+    this.body = body;
+    this.response = response;
+    this.requestId = response.header("x-request-id");
+  }
+
+  /** True for 429 and 5xx: sending the same request again may succeed. */
+  get retryable(): boolean {
+    return this.status === TOO_MANY_REQUESTS || this.status >= FIRST_SERVER_ERROR;
+  }
+}
+
+export type ErrorFactory = (status: number, body: unknown, response: HttpResponse) => ApiError;
+// @end
+
+// @block       errors.transport_error
+// @summary     The error for a request that got no HTTP response: a network failure, a timeout or a cancellation.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch
+// @quote       [1] "The fetch() method of the Window interface starts the process of fetching a resource from the network, returning a promise that is fulfilled once the response is available."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/API/AbortController
+// @quote       [2] "The AbortController interface represents a controller object that allows you to abort one or more Web requests as and when desired."
+// @retrieved   2026-12-05
+// @tests       tests/transport.test.ts
+// @requirement SDKL-HTTP-004
+export type TransportFailure = "network" | "timeout" | "aborted";
+
+export class TransportError extends Error {
+  readonly reason: TransportFailure;
+
+  constructor(reason: TransportFailure, cause?: unknown) {
+    super(`request failed: ${reason}`, { cause });
+    this.name = "TransportError";
+    this.reason = reason;
+  }
+}
+// @end

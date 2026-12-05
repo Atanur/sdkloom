@@ -1,0 +1,55 @@
+// @requirement SDKL-JSON-001
+// @requirement SDKL-JSON-002
+// @requirement SDKL-JSON-003
+// @requirement SDKL-JSON-004
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { asArray, asBoolean, asDecimal, asEnum, asInteger, asMap, asNumber, asObject, asString, encodeJson, field } from "../src/models.ts";
+
+test("asObject keeps fields it does not know", () => {
+  assert.deepEqual(asObject({ a: 1, extra: "x" }, "$"), { a: 1, extra: "x" });
+});
+
+test("asEnum keeps values it does not know", () => {
+  assert.equal(asEnum("EUR", "$.currency", ["TRY", "USD"]), "EUR");
+});
+
+test("asEnum still requires a string", () => {
+  assert.throws(() => asEnum(1, "$.currency", ["TRY", "USD"]), /\$\.currency: expected one of TRY, USD, got number 1/);
+});
+
+test("primitive decoders report the path, the expected type and the actual value", () => {
+  assert.throws(() => asString(1, "$.id"), /\$\.id: expected a string, got number 1/);
+  assert.throws(() => asInteger(1.5, "$.n"), /\$\.n: expected an integer, got number 1\.5/);
+  assert.throws(() => asNumber("1", "$.n"), /\$\.n: expected a number, got string "1"/);
+  assert.throws(() => asBoolean(null, "$.b"), /\$\.b: expected a boolean, got null/);
+  assert.throws(() => asObject([], "$"), /\$: expected an object, got array/);
+  assert.equal(asNumber(1.5, "$"), 1.5);
+  assert.equal(asBoolean(false, "$"), false);
+});
+
+test("asDecimal accepts strings and JSON numbers", () => {
+  assert.equal(asDecimal("10.50", "$"), "10.50");
+  assert.equal(asDecimal(10.5, "$"), "10.5");
+  assert.throws(() => asDecimal("1e3x", "$.amount"), /\$\.amount: expected a decimal, got string "1e3x"/);
+});
+
+test("asArray and asMap decode every item with its path", () => {
+  assert.deepEqual(asArray([1, 2], "$.l", asInteger), [1, 2]);
+  assert.throws(() => asArray([1, "x"], "$.l", asInteger), /\$\.l\[1\]: expected an integer/);
+  assert.deepEqual(asMap({ a: 1 }, "$.m", asInteger), { a: 1 });
+  assert.throws(() => asMap({ a: "x" }, "$.m", asInteger), /\$\.m\.a: expected an integer/);
+});
+
+test("field enforces optional and nullable separately", () => {
+  const object = asObject({ a: null }, "$");
+
+  assert.equal(field(object, "a", "$", asString, { optional: false, nullable: true }), null);
+  assert.throws(() => field(object, "a", "$", asString, { optional: true, nullable: false }), /\$\.a: expected a string, got null/);
+  assert.equal(field(object, "b", "$", asString, { optional: true, nullable: false }), undefined);
+  assert.throws(() => field(object, "b", "$", asString, { optional: false, nullable: true }), /\$\.b: is required/);
+});
+
+test("encodeJson drops undefined fields and returns UTF-8 bytes", () => {
+  assert.equal(new TextDecoder().decode(encodeJson({ a: 1, b: undefined, c: "ş" })), '{"a":1,"c":"ş"}');
+});

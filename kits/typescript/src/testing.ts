@@ -1,0 +1,195 @@
+// sdkloom TypeScript kit: test helpers shipped inside every generated SDK.
+
+import type { Clock } from "./context.ts";
+import { HttpResponse, type HeaderList, type HttpRequest } from "./http.ts";
+import { encodeJson, type Decoder } from "./models.ts";
+import type { SendOptions } from "./transport.ts";
+
+// @block       testing.mock_transport
+// @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function
+// @quote       [1] "The async function declaration creates a binding of a new async function to a given name."
+// @retrieved   2026-12-05
+// @tests       tests/testing.test.ts
+// @requirement SDKL-MOCK-001
+export interface MockReply {
+  readonly status: number;
+  readonly json?: unknown;
+  readonly body?: Uint8Array;
+  readonly headers?: HeaderList;
+}
+
+export type MockAnswer = MockReply | Error;
+export type RequestPredicate = (request: HttpRequest) => boolean;
+
+function pathOf(url: string): string {
+  return url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+/i, "").split("?")[0] ?? "";
+}
+
+function escapeForRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export class MockRoute {
+  readonly method: string;
+  readonly template: string;
+  readonly #transport: MockTransport;
+  readonly #pattern: RegExp;
+  readonly #predicate: RequestPredicate;
+  readonly #answers: MockAnswer[] = [];
+  readonly #calls: HttpRequest[] = [];
+
+  constructor(transport: MockTransport, method: string, template: string, predicate: RequestPredicate = () => true) {
+    this.#transport = transport;
+    this.method = method;
+    this.template = template;
+    this.#predicate = predicate;
+    this.#pattern = new RegExp(`^${template.split(/\{[^{}]+\}/).map(escapeForRegExp).join("[^/]+")}$`);
+  }
+
+  matches(request: HttpRequest): boolean {
+    return request.method === this.method && this.#pattern.test(pathOf(request.url)) && this.#predicate(request);
+  }
+
+  /** Adds an answer. Answers are used in order; the last one repeats. */
+  reply(answer: MockAnswer): this {
+    this.#answers.push(answer);
+    return this;
+  }
+
+  /** A new route for the same operation that only answers requests matching `predicate`. */
+  narrow(predicate: RequestPredicate): MockRoute {
+    return this.#transport.route(this.method, this.template, predicate);
+  }
+
+  get calls(): readonly HttpRequest[] {
+    return [...this.#calls];
+  }
+
+  answer(request: HttpRequest): MockAnswer {
+    this.#calls.push(request);
+    const answer = this.#answers[Math.min(this.#calls.length, this.#answers.length) - 1];
+    if (answer === undefined) throw new Error(`mock for ${this.method} ${this.template} has no answer`);
+    return answer;
+  }
+}
+
+export class MockTransport {
+  readonly #routes: MockRoute[] = [];
+  readonly #calls: HttpRequest[] = [];
+
+  route(method: string, template: string, predicate?: RequestPredicate): MockRoute {
+    const route = new MockRoute(this, method, template, predicate);
+    this.#routes.push(route);
+    return route;
+  }
+
+  get calls(): readonly HttpRequest[] {
+    return [...this.#calls];
+  }
+
+  /** The Transport function; routes added later take priority. */
+  readonly send = async (request: HttpRequest, _options: SendOptions): Promise<HttpResponse> => {
+    this.#calls.push(request);
+    const route = [...this.#routes].reverse().find((candidate) => candidate.matches(request));
+    if (route === undefined) throw new Error(`no mock for ${request.method} ${pathOf(request.url)}`);
+    const answer = route.answer(request);
+    if (answer instanceof Error) throw answer;
+    const body = answer.body ?? (answer.json === undefined ? new Uint8Array() : encodeJson(answer.json));
+    const headers: HeaderList = [...(answer.json === undefined ? [] : [["content-type", "application/json"] as const]), ...(answer.headers ?? [])];
+    return new HttpResponse(answer.status, headers, body);
+  };
+}
+// @end
+
+// @block       testing.operation_mock
+// @summary     A typed mock for one operation: returns() checks values against the response type, fails() and throws() simulate errors, calls records requests.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify
+// @quote       [1] "The JSON.stringify() static method converts a JavaScript value to a JSON string, optionally replacing values if a replacer function is specified or optionally including only the specified properties if a replacer array is specified."
+// @retrieved   2026-12-05
+// @tests       tests/testing.test.ts
+// @requirement SDKL-MOCK-002
+export class OperationMock<R> {
+  readonly #name: string;
+  readonly #route: MockRoute;
+  readonly #decode: Decoder<R> | undefined;
+
+  constructor(name: string, route: MockRoute, decode?: Decoder<R>) {
+    this.#name = name;
+    this.#route = route;
+    this.#decode = decode;
+  }
+
+  /** Answers with a success; the value is checked against the operation's response type first. */
+  returns(value: R): this {
+    if (value instanceof Uint8Array) {
+      this.#route.reply({ status: 200, body: value });
+      return this;
+    }
+    if (this.#decode !== undefined) this.#decode(JSON.parse(JSON.stringify(value) ?? "null") as unknown, "$");
+    this.#route.reply({ status: 200, json: value });
+    return this;
+  }
+
+  /** Answers with an HTTP error status and an optional JSON body. */
+  fails(status: number, body?: unknown): this {
+    this.#route.reply({ status, ...(body === undefined ? {} : { json: body }) });
+    return this;
+  }
+
+  /** Makes the call fail without a response, e.g. a network error or a timeout. */
+  throws(error: Error): this {
+    this.#route.reply(error);
+    return this;
+  }
+
+  /** Reads naturally between answers: mock.op.fails(503).then.returns(value). */
+  get then(): this {
+    return this;
+  }
+
+  /** A mock for the same operation that only answers requests matching `predicate`. */
+  when(predicate: RequestPredicate): OperationMock<R> {
+    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode);
+  }
+
+  get calls(): readonly HttpRequest[] {
+    return this.#route.calls;
+  }
+
+  get name(): string {
+    return this.#name;
+  }
+}
+// @end
+
+// @block       testing.fake_clock
+// @summary     A clock for tests that moves only when slept or advanced, so retries and expiries run instantly.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/now
+// @quote       [1] "The Date.now() static method returns the number of milliseconds elapsed since the epoch, which is defined as the midnight at the beginning of January 1, 1970, UTC."
+// @retrieved   2026-12-05
+// @tests       tests/testing.test.ts
+// @requirement SDKL-MOCK-002
+export class FakeClock implements Clock {
+  #now: number;
+
+  constructor(start = 0) {
+    this.#now = start;
+  }
+
+  now(): number {
+    return this.#now;
+  }
+
+  async sleep(ms: number): Promise<void> {
+    this.#now += ms;
+  }
+
+  advance(ms: number): void {
+    this.#now += ms;
+  }
+}
+// @end

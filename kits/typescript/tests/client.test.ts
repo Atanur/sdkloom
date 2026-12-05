@@ -1,0 +1,242 @@
+// @requirement SDKL-ERR-001
+// @requirement SDKL-PIPE-001
+// @requirement SDKL-PIPE-002
+// @requirement SDKL-JSON-002
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { callOperation, entry, type ClientRuntime, type OperationSpec } from "../src/client.ts";
+import { createState, systemClock, type Clock } from "../src/context.ts";
+import { ApiError } from "../src/errors.ts";
+import { HttpRequest, HttpResponse } from "../src/http.ts";
+import { asObject, asString, DecodeError } from "../src/models.ts";
+import type { SendOptions, Transport } from "../src/transport.ts";
+
+interface Order {
+  readonly id: string;
+}
+
+class NotFoundError extends ApiError {}
+
+const CLOCK: Clock = { now: () => 0, sleep: async () => undefined };
+
+const GET_ORDER: OperationSpec<Order> = {
+  name: "getOrder",
+  method: "GET",
+  path: "/orders/{id}",
+  params: [
+    { name: "id", in: "path" },
+    { name: "expand", in: "query" },
+    { name: "x-trace", in: "header" },
+  ],
+  result: "json",
+  decode: (value, path) => {
+    const object = asObject(value, path);
+    return { ...object, id: asString(object["id"], `${path}.id`) };
+  },
+  errors: { 404: (status, body, response) => new NotFoundError(status, body, response, "NotFound") },
+  use: [],
+};
+
+function json(status: number, value: unknown, headers: readonly (readonly [string, string])[] = []): HttpResponse {
+  return new HttpResponse(status, headers, new TextEncoder().encode(JSON.stringify(value)));
+}
+
+function runtime(transport: Transport, overrides: Partial<ClientRuntime> = {}): ClientRuntime {
+  return {
+    baseUrl: "https://api.test/v1",
+    transport,
+    middleware: [],
+    registry: {},
+    userMiddleware: [],
+    clock: CLOCK,
+    state: createState(CLOCK),
+    listeners: [],
+    timeoutMs: 30_000,
+    ...overrides,
+  };
+}
+
+test("builds the request from the arguments and decodes the result", async () => {
+  const seen: HttpRequest[] = [];
+  const transport: Transport = async (request) => {
+    seen.push(request);
+    return json(200, { id: "o1", extra: true });
+  };
+  const result = await callOperation(runtime(transport), GET_ORDER, { id: "a b", expand: ["x"], "x-trace": "t1" });
+
+  assert.deepEqual(result.data, { id: "o1", extra: true });
+  assert.equal(result.response.status, 200);
+  assert.equal(seen[0]?.url, "https://api.test/v1/orders/a%20b?expand=x");
+  assert.equal(seen[0]?.header("x-trace"), "t1");
+  assert.equal(seen[0]?.header("accept"), "application/json");
+});
+
+test("sends a JSON body with its content type", async () => {
+  const seen: HttpRequest[] = [];
+  const spec: OperationSpec<undefined> = { name: "createOrder", method: "POST", path: "/orders", params: [], body: "json", errors: {}, use: [] };
+  await callOperation(
+    runtime(async (request) => {
+      seen.push(request);
+      return new HttpResponse(204, [], new Uint8Array());
+    }),
+    spec,
+    { body: { amount: "1.00" } },
+  );
+
+  assert.equal(seen[0]?.header("content-type"), "application/json");
+  assert.equal(new TextDecoder().decode(seen[0]?.body as Uint8Array), '{"amount":"1.00"}');
+});
+
+test("maps declared statuses to named errors and the rest to ApiError", async () => {
+  const answer = (status: number): Transport => async () => json(status, { message: "no" }, [["x-request-id", "req_1"]]);
+
+  await assert.rejects(callOperation(runtime(answer(404)), GET_ORDER, { id: "1" }), (error: unknown) => {
+    assert.ok(error instanceof NotFoundError);
+    assert.equal(error.status, 404);
+    assert.deepEqual(error.body, { message: "no" });
+    assert.equal(error.requestId, "req_1");
+    assert.equal(error.retryable, false);
+    return true;
+  });
+  await assert.rejects(callOperation(runtime(answer(503)), GET_ORDER, { id: "1" }), (error: unknown) => {
+    assert.ok(error instanceof ApiError && !(error instanceof NotFoundError));
+    assert.equal(error.retryable, true);
+    return true;
+  });
+  await assert.rejects(callOperation(runtime(answer(429)), GET_ORDER, { id: "1" }), (error: unknown) => error instanceof ApiError && error.retryable);
+});
+
+test("a result that does not match the type fails with its path", async () => {
+  await assert.rejects(
+    callOperation(
+      runtime(async () => json(200, { id: 7 })),
+      GET_ORDER,
+      { id: "1" },
+    ),
+    (error: unknown) => error instanceof DecodeError && error.path === "$.id",
+  );
+});
+
+test("runs SDK, operation and user middleware in order around the transport", async () => {
+  const order: string[] = [];
+  const trace = (name: string) =>
+    entry<{ readonly label: string }>(name, async (request, next, ctx) => {
+      order.push(`${ctx.config.label}>`);
+      const response = await next(request);
+      order.push(`<${ctx.config.label}`);
+      return response;
+    }, { label: name });
+  const spec: OperationSpec<Order> = { ...GET_ORDER, use: ["b"] };
+  const client = runtime(
+    async () => {
+      order.push("transport");
+      return json(200, { id: "1" });
+    },
+    { middleware: [trace("a")], registry: { b: trace("b") }, userMiddleware: [trace("c")] },
+  );
+  await callOperation(client, spec, { id: "1" });
+
+  assert.deepEqual(order, ["a>", "b>", "c>", "transport", "<c", "<b", "<a"]);
+});
+
+test("a middleware may call next more than once and sees the operation", async () => {
+  let calls = 0;
+  const operations: string[] = [];
+  const retry = entry("retry", async (request, next, ctx) => {
+    operations.push(ctx.operation.name);
+    const first = await next(request);
+    return first.status === 503 ? next(request) : first;
+  }, {});
+  const client = runtime(
+    async () => {
+      calls += 1;
+      return calls === 1 ? json(503, {}) : json(200, { id: "1" });
+    },
+    { middleware: [retry] },
+  );
+  const result = await callOperation(client, GET_ORDER, { id: "1" });
+
+  assert.equal(calls, 2);
+  assert.equal(result.data.id, "1");
+  assert.deepEqual(operations, ["getOrder"]);
+});
+
+test("a throwing event listener never breaks the call", async () => {
+  const events: string[] = [];
+  const emitter = entry("emitter", async (request, next, ctx) => {
+    ctx.emit("custom.event", { ok: true });
+    return next(request);
+  }, {});
+  const client = runtime(async () => json(200, { id: "1" }), {
+    middleware: [emitter],
+    listeners: [
+      () => {
+        throw new Error("listener failed");
+      },
+      (name) => events.push(name),
+    ],
+  });
+  await callOperation(client, GET_ORDER, { id: "1" });
+
+  assert.deepEqual(events, ["custom.event", "sdkloom.listener_error"]);
+});
+
+test("call options override timeout, signal, headers and base URL", async () => {
+  const seen: { request: HttpRequest; options: SendOptions }[] = [];
+  const controller = new AbortController();
+  const client = runtime(async (request, options) => {
+    seen.push({ request, options });
+    return json(200, { id: "1" });
+  });
+  await callOperation(client, GET_ORDER, { id: "1" });
+  await callOperation(client, GET_ORDER, { id: "1" }, { timeoutMs: 5, signal: controller.signal, headers: { "x-extra": "1" }, baseUrl: "https://other.test" });
+
+  assert.equal(seen[0]?.options.timeoutMs, 30_000);
+  assert.equal(seen[1]?.options.timeoutMs, 5);
+  assert.equal(seen[1]?.options.signal, controller.signal);
+  assert.equal(seen[1]?.request.header("x-extra"), "1");
+  assert.equal(seen[1]?.request.url, "https://other.test/orders/1");
+});
+
+test("state entries expire after their time to live", () => {
+  let now = 1_000;
+  const clock: Clock = { now: () => now, sleep: async () => undefined };
+  const state = createState(clock);
+  state.set("token", "a", { ttlMs: 100 });
+  state.set("forever", "b");
+
+  assert.equal(state.get("token"), "a");
+  now = 1_100;
+  assert.equal(state.get("token"), undefined);
+  assert.equal(state.get("forever"), "b");
+  state.delete("forever");
+  assert.equal(state.get("forever"), undefined);
+  assert.equal(state.get("missing"), undefined);
+});
+
+test("the system clock reads real time and sleeps", async () => {
+  const before = systemClock.now();
+  await systemClock.sleep(5);
+  assert.ok(systemClock.now() >= before);
+});
+
+test("returns bytes and stream results and collects stream bodies", async () => {
+  async function* upload(): AsyncGenerator<Uint8Array> {
+    yield new Uint8Array([1]);
+    yield new Uint8Array([2]);
+  }
+  const seen: HttpRequest[] = [];
+  const transport: Transport = async (request) => {
+    seen.push(request);
+    return new HttpResponse(200, [], new Uint8Array([9, 8]));
+  };
+  const bytesSpec: OperationSpec<Uint8Array> = { name: "download", method: "GET", path: "/f", params: [], result: "bytes", errors: {}, use: [] };
+  const streamSpec: OperationSpec<AsyncIterable<Uint8Array>> = { name: "stream", method: "POST", path: "/s", params: [], body: "stream", result: "stream", errors: {}, use: [] };
+
+  assert.deepEqual((await callOperation(runtime(transport), bytesSpec, {})).data, new Uint8Array([9, 8]));
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of (await callOperation(runtime(transport), streamSpec, { body: upload() })).data) chunks.push(chunk);
+  assert.deepEqual(chunks, [new Uint8Array([9, 8])]);
+  assert.deepEqual(seen[1]?.body, new Uint8Array([1, 2]));
+  assert.equal(seen[1]?.header("content-type"), "application/octet-stream");
+});

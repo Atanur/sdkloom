@@ -1,0 +1,150 @@
+// sdkloom TypeScript kit: HTTP request and response values, URL building.
+
+// @block       http.request
+// @summary     An immutable HTTP request whose header names are matched case-insensitively.
+// @versions    >=18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+// @quote       [1] "Field names are case-insensitive"
+// @retrieved   2026-12-05
+// @tests       tests/http.test.ts
+// @requirement SDKL-HTTP-001
+export type HeaderList = readonly (readonly [string, string])[];
+export type RequestBody = Uint8Array | AsyncIterable<Uint8Array>;
+
+export function findHeader(headers: HeaderList, name: string): string | undefined {
+  const key = name.toLowerCase();
+  return headers.find(([candidate]) => candidate.toLowerCase() === key)?.[1];
+}
+
+function withoutHeaderName(headers: HeaderList, name: string): HeaderList {
+  const key = name.toLowerCase();
+  return headers.filter(([candidate]) => candidate.toLowerCase() !== key);
+}
+
+export class HttpRequest {
+  readonly method: string;
+  readonly url: string;
+  readonly headers: HeaderList;
+  readonly body: RequestBody | undefined;
+
+  constructor(method: string, url: string, headers: HeaderList = [], body?: RequestBody) {
+    this.method = method;
+    this.url = url;
+    this.headers = headers;
+    this.body = body;
+  }
+
+  header(name: string): string | undefined {
+    return findHeader(this.headers, name);
+  }
+
+  withHeader(name: string, value: string): HttpRequest {
+    return new HttpRequest(this.method, this.url, [...withoutHeaderName(this.headers, name), [name, value]], this.body);
+  }
+
+  withoutHeader(name: string): HttpRequest {
+    return new HttpRequest(this.method, this.url, withoutHeaderName(this.headers, name), this.body);
+  }
+
+  withUrl(url: string): HttpRequest {
+    return new HttpRequest(this.method, url, this.headers, this.body);
+  }
+
+  withBody(body: RequestBody | undefined): HttpRequest {
+    return new HttpRequest(this.method, this.url, this.headers, body);
+  }
+}
+// @end
+
+// @block       http.response
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder
+// @quote       [1] "A decoder takes an array of bytes as input and returns a JavaScript string."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse
+// @quote       [2] "The JSON.parse() static method parses a JSON string, constructing the JavaScript value or object described by the string."
+// @retrieved   2026-12-05
+// @tests       tests/http.test.ts
+// @requirement SDKL-HTTP-003
+export async function collectBytes(body: RequestBody): Promise<Uint8Array> {
+  if (body instanceof Uint8Array) return body;
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of body) chunks.push(chunk);
+  const result = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
+  chunks.reduce((offset, chunk) => {
+    result.set(chunk, offset);
+    return offset + chunk.length;
+  }, 0);
+  return result;
+}
+
+export class HttpResponse {
+  readonly status: number;
+  readonly headers: HeaderList;
+  readonly #body: RequestBody;
+  #bytes: Promise<Uint8Array> | undefined;
+
+  constructor(status: number, headers: HeaderList, body: RequestBody) {
+    this.status = status;
+    this.headers = headers;
+    this.#body = body;
+  }
+
+  header(name: string): string | undefined {
+    return findHeader(this.headers, name);
+  }
+
+  bytes(): Promise<Uint8Array> {
+    this.#bytes ??= collectBytes(this.#body);
+    return this.#bytes;
+  }
+
+  async text(): Promise<string> {
+    return new TextDecoder().decode(await this.bytes());
+  }
+
+  async json(): Promise<unknown> {
+    const text = await this.text();
+    return text === "" ? undefined : (JSON.parse(text) as unknown);
+  }
+}
+// @end
+
+// @block       http.url
+// @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order.
+// @versions    >=18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+// @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/encodeURIComponent
+// @quote       [2] "Compared to encodeURI(), this function encodes more characters, including those that are part of the URI syntax."
+// @source      [3] https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams
+// @quote       [3] "The URLSearchParams interface defines utility methods to work with the query string of a URL."
+// @retrieved   2026-12-05
+// @tests       tests/http.test.ts
+// @requirement SDKL-HTTP-002
+export type QueryScalar = string | number | boolean;
+export type QueryValue = QueryScalar | readonly QueryScalar[] | undefined;
+
+const PLACEHOLDER = /\{([^{}]+)\}/g;
+
+export function buildUrl(
+  base: string,
+  template: string,
+  pathParams: Readonly<Record<string, QueryScalar>>,
+  query: readonly (readonly [string, QueryValue])[],
+): string {
+  const path = template.replace(PLACEHOLDER, (_match: string, name: string) => {
+    const value = pathParams[name];
+    if (value === undefined) throw new Error(`missing path parameter ${name}`);
+    return encodeURIComponent(String(value));
+  });
+  const search = new URLSearchParams();
+  for (const [name, value] of query) {
+    if (value === undefined) continue;
+    const items: readonly QueryScalar[] = typeof value === "object" ? value : [value];
+    items.forEach((item) => search.append(name, String(item)));
+  }
+  const queryString = search.toString();
+  return `${base.replace(/\/+$/, "")}${path}${queryString === "" ? "" : `?${queryString}`}`;
+}
+// @end

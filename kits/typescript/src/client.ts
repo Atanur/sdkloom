@@ -1,0 +1,171 @@
+// sdkloom TypeScript kit: calling one operation.
+
+import { createEmitter, type Clock, type Context, type ContextBase, type EventListener, type State } from "./context.ts";
+import { ApiError, type ErrorFactory } from "./errors.ts";
+import { buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
+import { encodeJson, type Decoder } from "./models.ts";
+import { runPipeline, type Handler, type Next } from "./pipeline.ts";
+import type { SendOptions, Transport } from "./transport.ts";
+
+// @block       client.call
+// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @versions    >=18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
+// @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
+// @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
+// @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
+// @retrieved   2026-12-05
+// @tests       tests/client.test.ts
+// @requirement SDKL-ERR-001
+// @requirement SDKL-PIPE-001
+export type Middleware<C> = (request: HttpRequest, next: Next, ctx: Context<C>) => Promise<HttpResponse>;
+
+export interface MiddlewareEntry {
+  readonly name: string;
+  readonly run: (request: HttpRequest, next: Next, base: ContextBase) => Promise<HttpResponse>;
+}
+
+/** Binds a middleware to its configuration. */
+export function entry<C>(name: string, middleware: Middleware<C>, config: C): MiddlewareEntry {
+  return { name, run: (request, next, base) => middleware(request, next, { ...base, config }) };
+}
+
+export type BodyKind = "json" | "bytes" | "stream";
+
+export interface ParamSpec {
+  readonly name: string;
+  readonly in: "path" | "query" | "header";
+}
+
+export interface OperationSpec<R> {
+  readonly name: string;
+  readonly method: string;
+  readonly path: string;
+  readonly params: readonly ParamSpec[];
+  readonly body?: BodyKind;
+  readonly result?: BodyKind;
+  readonly decode?: Decoder<R>;
+  readonly errors: Readonly<Record<number, ErrorFactory>>;
+  /** Operation-level middleware names, looked up in the client's registry. */
+  readonly use: readonly string[];
+}
+
+export interface ClientRuntime {
+  readonly baseUrl: string;
+  readonly transport: Transport;
+  readonly middleware: readonly MiddlewareEntry[];
+  readonly registry: Readonly<Record<string, MiddlewareEntry>>;
+  readonly userMiddleware: readonly MiddlewareEntry[];
+  readonly clock: Clock;
+  readonly state: State;
+  readonly listeners: readonly EventListener[];
+  readonly timeoutMs?: number;
+}
+
+export interface CallOptions {
+  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly baseUrl?: string;
+}
+
+export interface RawResult<R> {
+  readonly data: R;
+  readonly response: HttpResponse;
+}
+
+export type Args = Readonly<Record<string, unknown>>;
+
+const JSON_TYPE = "application/json";
+const BYTES_TYPE = "application/octet-stream";
+const FIRST_SUCCESS = 200;
+const LAST_SUCCESS = 299;
+
+async function encodeBody(kind: BodyKind | undefined, value: unknown): Promise<{ content: Uint8Array; type: string } | undefined> {
+  if (kind === undefined || value === undefined) return undefined;
+  if (kind === "json") return { content: encodeJson(value), type: JSON_TYPE };
+  return { content: await collectBytes(value as RequestBody), type: BYTES_TYPE };
+}
+
+async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>, args: Args, options: CallOptions): Promise<HttpRequest> {
+  const params = (location: ParamSpec["in"]): readonly ParamSpec[] => spec.params.filter((param) => param.in === location);
+  const pathParams = Object.fromEntries(params("path").map((param) => [param.name, args[param.name] as QueryScalar]));
+  const query = params("query").map((param): [string, QueryValue] => [param.name, args[param.name] as QueryValue]);
+  const headerParams = params("header").flatMap((param): [string, string][] => {
+    const value = args[param.name];
+    return value === undefined ? [] : [[param.name, String(value)]];
+  });
+
+  const body = await encodeBody(spec.body, args["body"]);
+  const headers: [string, string][] = [
+    ["accept", spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE],
+    ...(body === undefined ? [] : [["content-type", body.type] as [string, string]]),
+    ...headerParams,
+    ...Object.entries(options.headers ?? {}),
+  ];
+  const url = buildUrl(options.baseUrl ?? runtime.baseUrl, spec.path, pathParams, query);
+  return headers.reduce((request, [name, value]) => request.withHeader(name, value), new HttpRequest(spec.method, url, [], body?.content));
+}
+
+async function singleChunk(bytes: Uint8Array): Promise<AsyncIterable<Uint8Array>> {
+  return (async function* chunks(): AsyncGenerator<Uint8Array> {
+    yield bytes;
+  })();
+}
+
+async function readResult<R>(spec: OperationSpec<R>, response: HttpResponse): Promise<R> {
+  switch (spec.result) {
+    case "json": {
+      const value = await response.json();
+      return spec.decode === undefined ? (value as R) : spec.decode(value, "$");
+    }
+    case "bytes":
+      return (await response.bytes()) as R;
+    case "stream":
+      return (await singleChunk(await response.bytes())) as R;
+    default:
+      return undefined as R;
+  }
+}
+
+async function errorFor(spec: OperationSpec<unknown>, response: HttpResponse): Promise<ApiError> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = await response.text();
+  }
+  const factory = spec.errors[response.status];
+  return factory === undefined ? new ApiError(response.status, body, response) : factory(response.status, body, response);
+}
+
+function lookup(registry: Readonly<Record<string, MiddlewareEntry>>, name: string): MiddlewareEntry {
+  const found = registry[name];
+  if (found === undefined) throw new Error(`unknown middleware ${name}`);
+  return found;
+}
+
+export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSpec<R>, args: Args, options: CallOptions = {}): Promise<RawResult<R>> {
+  const request = await buildRequest(runtime, spec as OperationSpec<unknown>, args, options);
+  const timeoutMs = options.timeoutMs ?? runtime.timeoutMs;
+  const sendOptions: SendOptions = {
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  };
+  const send: Next = (current) => runtime.transport(current, sendOptions);
+  const base: ContextBase = {
+    operation: { name: spec.name, method: spec.method, path: spec.path },
+    clock: runtime.clock,
+    state: runtime.state,
+    emit: createEmitter(runtime.listeners),
+    request: (method, url) => new HttpRequest(method, url),
+    send,
+  };
+  const entries = [...runtime.middleware, ...spec.use.map((name) => lookup(runtime.registry, name)), ...runtime.userMiddleware];
+  const handlers: Handler[] = entries.map((item) => (current, next) => item.run(current, next, base));
+
+  const response = await runPipeline(handlers, request, send);
+  if (response.status < FIRST_SUCCESS || response.status > LAST_SUCCESS) throw await errorFor(spec as OperationSpec<unknown>, response);
+  return { data: await readResult(spec, response), response };
+}
+// @end

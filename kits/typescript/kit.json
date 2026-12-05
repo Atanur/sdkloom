@@ -1,0 +1,6 @@
+{
+  "name": "typescript",
+  "language": "typescript",
+  "version": "0.1.0",
+  "supports": ">=18"
+}
