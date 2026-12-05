@@ -1594,78 +1594,83 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "a1d592e34c4b826a1a574df550eb4ebf0109e5ad32664c035ec860901feb6162",
-          "versions": ">=3.8"
+          "sha256": "99a2f82d2f26c159b76baf026666e88558772d99d5aada572bea8e2569a01801",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "compat.py2",
+          "sha256": "f168fb60f506ee2f569e8254909f7c8c325642a00237f545684b163ec55b9d6a",
+          "versions": ">=2.7"
         },
         {
           "id": "context.create",
-          "sha256": "748d10f65c27f037912d9d844d35fb5e60e2107ba4a5c4530410ca292234b196",
-          "versions": ">=3.8"
+          "sha256": "c0e82e7701727d2debca202b6aed7111252601e6bc7ae14444bcf2bf2083603e",
+          "versions": ">=2.7"
         },
         {
           "id": "errors.api_error",
-          "sha256": "c382a2f3384fb9e6c27540ad3c3b61d1730cc4e0cad4e8b5e53750e42426f95a",
-          "versions": ">=3.8"
+          "sha256": "720e5cf8869bb48a9bb1ba9005a488d32e2c5b5e4cfe16cf1d992a9236f0086e",
+          "versions": ">=2.7"
         },
         {
           "id": "errors.transport_error",
-          "sha256": "82c88940630ed122f1e8e52bf1e3e53a8468e8ed84b22d78db222e11f1ad8be2",
-          "versions": ">=3.8"
+          "sha256": "993be11d3dba8e0bfbc87e9f900c4f2dfa36225de457b97477bde1f9c5cd1baa",
+          "versions": ">=2.7"
         },
         {
           "id": "http.request",
-          "sha256": "9fff19dc996c7820874c1ad21e9e4343bb4b5e9130389785fc5d0892ecc3865c",
-          "versions": ">=3.8"
+          "sha256": "dc511ccdb48704fe63e29b8a13250c0081b0f2eeb40a813d1349d869e04a0404",
+          "versions": ">=2.7"
         },
         {
           "id": "http.response",
-          "sha256": "c94ff58a3fc51292d8d4dc9e9f233bb71dad2ec7eb27c6cc64574c7728ee7c55",
-          "versions": ">=3.8"
+          "sha256": "3584b58c3f9391c1db31e047cd0301956defb5ac31488de274f7c781283ff986",
+          "versions": ">=2.7"
         },
         {
           "id": "http.url",
-          "sha256": "2cc538f9293aaf32694e7f7ed1729b5ce36922168de989ca3dfc38dbeb665942",
-          "versions": ">=3.8"
+          "sha256": "e01309f1585e0804353ceb2a6242d3a7ec7921164297daa684fdffafda0c7217",
+          "versions": ">=2.7"
         },
         {
           "id": "lang.js",
-          "sha256": "f2281b8f3267b23e2bf4d1bc69d4da11e14838f45a158f410fab11fae256d2ed",
-          "versions": ">=3.8"
+          "sha256": "c440fedec62c5bfa47d9739c2b56b8bbadfd9b37ba0a2e93dd94941af6327520",
+          "versions": ">=2.7"
         },
         {
           "id": "models.decode",
-          "sha256": "9b14e471fca61abcd84b3a60c94a6a0e0d7a39d018c8e2d10dd6d86b84e7317b",
-          "versions": ">=3.8"
+          "sha256": "c711981020f3b15df5fe694388b8cdbce63f81d734760a94742f3af07b82a8f3",
+          "versions": ">=2.7"
         },
         {
           "id": "models.encode",
-          "sha256": "4b89ac64b8d9713926392171eebe426e0b5c19a5c2ab345f2af5e11e292d55ab",
-          "versions": ">=3.8"
+          "sha256": "10f388b01bdd400aa53838cb461d155852c6abae3b28c92e35b2504b9b5914df",
+          "versions": ">=2.7"
         },
         {
           "id": "pipeline.run",
-          "sha256": "d3b8b04a77cd2086805abbc7cea283df57033506052e1081241497095c823eb7",
-          "versions": ">=3.8"
+          "sha256": "de4da9775019b6ba2862e9795e842517538f6ae46838b8240e2106c32a945e51",
+          "versions": ">=2.7"
         },
         {
           "id": "testing.fake_clock",
-          "sha256": "a6208e228175513f57e52053493cb057cc026a380c9e7d4f9f090e66db4f3c39",
-          "versions": ">=3.8"
+          "sha256": "8b539dfac6c163f1ba5a57a2491b52a3395574b3c1dbae602d1cfecede174e96",
+          "versions": ">=2.7"
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "f0fd951a2a046d3460b152725a79217dd7614a93c41d012083f2b53a1a23852b",
-          "versions": ">=3.8"
+          "sha256": "d695431ae15487a4bbb11b4e47216db1e8bdba825f1d1fb084a3e9fc0e4d8244",
+          "versions": ">=2.7"
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "536eee9f735dd37e95b8dbd391364bb9cf33ae2e8f885c4cac12733fc7909b3a",
-          "versions": ">=3.8"
+          "sha256": "3cdbff9a54b36bfcd68a6736fb30780af46e2a603aef23d0ac97fdd0547e1a2e",
+          "versions": ">=2.7"
         },
         {
           "id": "transport.urllib",
-          "sha256": "59a30aabfff0cec8de8c13fb7c71a9984bcfeb3b6d7907d69f6020fd60e46d7f",
-          "versions": ">=3.8"
+          "sha256": "afaaef5d7e1e37a463609e4b47c380d88beb4c4ff4dc29ba997c00b055e41a2f",
+          "versions": ">=2.7"
         }
       ],
       "files": [
@@ -1687,21 +1692,28 @@
         {
           "from": [],
           "path": "payments/_runtime/__init__.py",
-          "sha256": "9081cfdfbe37226e81b3dfe5d3211ef5e24d51102acd4163973f89c04f50b282"
+          "sha256": "c0a6b07e590c5b93779086e1952735d807b6b84928070bd86240552cf4b4af57"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "payments/_runtime/client.py",
-          "sha256": "1f29af16d40d418b6a8eee9149fc8f00837caa3d2d5935f48dca27aa4c8c36ac"
+          "sha256": "82b795a65b869db96bcb84c4c4d101728ec29c53371f9b012f74a9f9290ffaf3"
+        },
+        {
+          "from": [
+            "block:compat.py2"
+          ],
+          "path": "payments/_runtime/compat.py",
+          "sha256": "7abb53d600176286dc4611799abe87046de409f9fa09d7ef9acb9f22f8f5acf4"
         },
         {
           "from": [
             "block:context.create"
           ],
           "path": "payments/_runtime/context.py",
-          "sha256": "8f0d3f8bd0cc6bf076d454bdd183e354ea7cfb64b0ba3bd744066acd90829be7"
+          "sha256": "6e953433a13b343e0566d123d95725d933e7c0039959076125019ecce73785b0"
         },
         {
           "from": [
@@ -1709,7 +1721,7 @@
             "block:errors.transport_error"
           ],
           "path": "payments/_runtime/errors.py",
-          "sha256": "eb249d6d3ec3b30fd900686bc824e21db352ad574d0afb17e88045e9bb5a071c"
+          "sha256": "7d8cf4e4761a3ac709503dfccdaa647a6d08f3814a5f433685a0b6c61fd03239"
         },
         {
           "from": [
@@ -1718,14 +1730,14 @@
             "block:http.url"
           ],
           "path": "payments/_runtime/http.py",
-          "sha256": "c230d951b8ebe5f5beaf92447f7f899b4a960484197c1400b31168292e76a1bc"
+          "sha256": "0b38513f4ba018516aafc1e67c21086c02b76abcf88a12993d4708845c7b3bd7"
         },
         {
           "from": [
             "block:lang.js"
           ],
           "path": "payments/_runtime/lang.py",
-          "sha256": "6133d42e987ae5da3875d9b68ff63334397a38d9f46b5c704cf367ba9e755600"
+          "sha256": "c5e0f3f188d16fb9b18ee558a006f89946b3b4ae066eaeddb60e1521dd4bc141"
         },
         {
           "from": [
@@ -1733,14 +1745,14 @@
             "block:models.encode"
           ],
           "path": "payments/_runtime/models.py",
-          "sha256": "8371df81a4fb25a7b09525c26ef5430e37f167835d29ae49cbe1e7f76be73f07"
+          "sha256": "364e1f165c176e849c16a80a43e8a270a055688863fe19f81155abfdb2def161"
         },
         {
           "from": [
             "block:pipeline.run"
           ],
           "path": "payments/_runtime/pipeline.py",
-          "sha256": "a21a5d553a46c60f4494f895bdef02df3e781b7ff743ea94eed7798d1fe5c4bb"
+          "sha256": "37836033c34aa839f48c3b8351fd2717d709189ebf9b17e40fb5b8a7d5257dbd"
         },
         {
           "from": [
@@ -1749,14 +1761,14 @@
             "block:testing.operation_mock"
           ],
           "path": "payments/_runtime/testing.py",
-          "sha256": "488ef3153572242c1a0ee0be9ce66cf7378f1ea0bd4ad9d435ab709aac678e35"
+          "sha256": "5a3e2f90dfe07d55572d6022c58b465dce544b6616b72818f4653565c395b297"
         },
         {
           "from": [
             "block:transport.urllib"
           ],
           "path": "payments/_runtime/transport.py",
-          "sha256": "9a0a87e43bf0a65fc181ca914bb2d9c1dac81365228ab5fd26c877f89edc9b97"
+          "sha256": "7434e4ba7e0082a51f28cf1eae3c1f64862cf31e8d7ae6d88708e0a8491c9773"
         },
         {
           "from": [
@@ -1848,12 +1860,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "76c9036e3f4e79ac2c96a87fe288004d3dad6840a84d46a1e208566130a3bcf7",
+          "sha256": "23ccd2f1c15621173e2c466a6b4a441a784ea39f8d5638b3fce7abb4a1aa3d75",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "7667a19ae1c40c751155bf4171ff894d1add46ed986eaec7c6489fd2ecb85fa3"
+        "sha256": "468d3c70f16b7b94922cdfac10e24a100f2c3c374caaa15cdafd1e0a69f9fbf8"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
