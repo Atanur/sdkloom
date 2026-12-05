@@ -1,0 +1,21 @@
+{
+  "name": "sdkloom-monorepo",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test \"packages/*/test/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"packages/*/test/**/*.test.ts\"",
+    "verify": "node scripts/verify.ts"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

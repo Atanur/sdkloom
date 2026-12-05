@@ -1,0 +1,11 @@
+{
+  "name": "@sdkloom/kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Parses and validates sdkloom language kit blocks.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
