@@ -33,7 +33,9 @@ export default defineConfig({
 ```sh
 sdkloom build          # generated/<language>/ + sdkloom.lock.json + api.json
 sdkloom build --check  # fails if anything was edited by hand or is out of date
-sdkloom test           # every scenario in every language, then your tests per language
+sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
+sdkloom serve          # a fake API with example data for every operation, for any SDK or team
+sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, userAgent, apiVersionHeader)
 ```
 
 ```text
@@ -50,13 +52,13 @@ Middleware is written once, in TypeScript, and transpiled to Python and Java. It
 middleware exactly as written in one language, put a native version in `custom/python/middleware.py` or
 `custom/java/Middlewares.java`; it replaces the transpiled one.
 
-| | Your tests |
-|---|---|
-| TypeScript | `tests/*.test.ts` (`node:test`) |
-| Python | `tests/python/test_*.py` (`unittest`) |
-| Java | `tests/java/**/*Test.java` (built-in `@Test` runner) |
+Tests are written once too. `tests/*.test.ts` run in TypeScript and are transpiled to Python `unittest` and to Java
+when `sdkloom test` runs; a test that uses something outside the test subset runs in TypeScript only, and the output
+says which rule it breaks. Native tests in `tests/python/test_*.py` or `tests/java/**/*Test.java` run as well, and
+`testMiddleware()` from `@sdkloom/core` tests one middleware on its own.
 
-See [examples/payments](examples/payments): its timing, bearer and retry middleware exist only in TypeScript.
+See [examples/payments](examples/payments): its middleware and tests exist only in TypeScript and run in all three
+languages.
 
 ## Development
 
