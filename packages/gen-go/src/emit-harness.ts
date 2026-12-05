@@ -106,6 +106,8 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
     fn.line("if errors.As(err, &transport) {").indent((branch) => branch.line('return "TransportError"')).line("}");
     fn.line(`var decode *${RUNTIME}.DecodeError`);
     fn.line("if errors.As(err, &decode) {").indent((branch) => branch.line('return "DecodeError"')).line("}");
+    fn.line(`var argument *${RUNTIME}.ArgumentError`);
+    fn.line("if errors.As(err, &argument) {").indent((branch) => branch.line('return "ArgumentError"')).line("}");
     fn.line("var harness harnessError");
     fn.line("if errors.As(err, &harness) {").indent((branch) => branch.line('return "HarnessError"')).line("}");
     fn.line('return "Error"');

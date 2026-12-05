@@ -67,6 +67,11 @@ export class MockRoute {
     return [...this.#calls];
   }
 
+  /** Whether the route has an answer yet. */
+  get answered(): boolean {
+    return this.#answers.length > 0;
+  }
+
   answer(request: HttpRequest): MockAnswer {
     this.#calls.push(request);
     const answer = this.#answers[Math.min(this.#calls.length, this.#answers.length) - 1];
@@ -89,10 +94,14 @@ export class MockTransport {
     return [...this.#calls];
   }
 
-  /** The Transport function; routes added later take priority. */
+  /**
+   * The Transport function; routes added later take priority, and a route with answers beats one without, so a mock for
+   * /users/me still answers when /users/{id} (registered later, with no answer yet) matches too.
+   */
   readonly send = async (request: HttpRequest, _options: SendOptions): Promise<HttpResponse> => {
     this.#calls.push(request);
-    const route = [...this.#routes].reverse().find((candidate) => candidate.matches(request));
+    const matching = [...this.#routes].reverse().filter((candidate) => candidate.matches(request));
+    const route = matching.find((candidate) => candidate.answered) ?? matching[0];
     if (route === undefined) throw new Error(`no mock for ${request.method} ${pathOf(request.url)}`);
     const answer = route.answer(request);
     if (answer instanceof Error) throw answer;

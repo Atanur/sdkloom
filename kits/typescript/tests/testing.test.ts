@@ -82,3 +82,14 @@ test("the fake clock moves only when slept or advanced", async () => {
   clock.advance(50);
   assert.equal(clock.now(), 150);
 });
+
+test("a route with answers beats a later one without, e.g. /users/me next to /users/{id}", async () => {
+  const transport = new MockTransport();
+  transport.route("GET", "/users/me").reply({ status: 200, json: { me: true } });
+  const byId = transport.route("GET", "/users/{id}");
+
+  assert.equal((await transport.send(get("/users/me"), {})).status, 200);
+  await assert.rejects(transport.send(get("/users/7"), {}), /mock for GET \/users\/\{id\} has no answer/);
+  byId.reply({ status: 204 });
+  assert.equal((await transport.send(get("/users/me"), {})).status, 204, "the later route wins once both have answers");
+});

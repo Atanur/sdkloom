@@ -107,12 +107,14 @@ namespace Sdkloom.Runtime
     // @end
 
     // @block       http.url
-    // @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit.
+    // @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
     // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
     // @source      [2] https://url.spec.whatwg.org/#application-x-www-form-urlencoded-percent-encode-set
     // @quote       [2] "The application/x-www-form-urlencoded percent-encode set contains all code points, except the ASCII alphanumeric, U+002A (*), U+002D (-), U+002E (.), and U+005F (_)."
+    // @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+    // @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
     // @retrieved   2026-12-05
     // @tests       tests/HttpTests.cs
     // @requirement SDKL-HTTP-002
@@ -147,6 +149,13 @@ namespace Sdkloom.Runtime
         /// <summary>encodeURIComponent: letters, digits and - _ . ! ~ * ' ( ) stay.</summary>
         public static string PathSegment(string text) => Percent(text, "-_.!~*'()", false);
 
+        /// <summary>
+        /// A path parameter as one encoded segment. "." and ".." are refused: URL parsers (System.Uri among them) treat
+        /// them, even percent-encoded, as steps up the path, so the request would reach another resource.
+        /// </summary>
+        public static string PathParameter(string name, string text) =>
+            text == "." || text == ".." ? throw new SdkArgumentException("path parameter " + name + " cannot be \"" + text + "\": a URL would read it as a step up the path") : PathSegment(text);
+
         /// <summary>application/x-www-form-urlencoded: space is "+", "*" - . _ stay, everything else is encoded.</summary>
         public static string Form(string text) => Percent(text, "*-._", true);
 
@@ -171,8 +180,8 @@ namespace Sdkloom.Runtime
 
                 filled.Append(rest, 0, start);
                 var name = rest.Substring(start + 1, end - start - 1);
-                var found = path.Where(entry => entry.Key == name).Select(entry => entry.Value).FirstOrDefault() ?? throw new SdkException("missing path parameter " + name);
-                filled.Append(PathSegment(Scalar(found)));
+                var found = path.Where(entry => entry.Key == name).Select(entry => entry.Value).FirstOrDefault() ?? throw new SdkArgumentException("missing path parameter " + name);
+                filled.Append(PathParameter(name, Scalar(found)));
                 rest = rest.Substring(end + 1);
             }
 

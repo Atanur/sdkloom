@@ -13,7 +13,7 @@ import (
 )
 
 // @block       models.decode
-// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are unset, null is nil. Numbers stay exact until a type is chosen.
+// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are unset, null is nil. Numbers stay exact until a type is chosen. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
 // @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
@@ -296,10 +296,17 @@ func Required[T any](object map[string]any, name, path string, decode Decoder[T]
 	return decode(value, path+"."+name)
 }
 
-// Optional reads a field that may be absent.
+// Optional reads a field that may be absent. Many servers send null for a field they leave out: null that the decoder
+// does not accept (the field cannot be null) reads as absent.
 func Optional[T any](object map[string]any, name, path string, decode Decoder[T]) (Opt[T], error) {
 	value, ok := object[name]
 	if !ok {
+		return Opt[T]{}, nil
+	}
+	if value == nil {
+		if decoded, err := decode(nil, path+"."+name); err == nil {
+			return Some(decoded), nil
+		}
 		return Opt[T]{}, nil
 	}
 	decoded, err := decode(value, path+"."+name)

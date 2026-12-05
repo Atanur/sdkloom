@@ -80,7 +80,13 @@ impl Transport for MockTransport {
         self.calls.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(request.clone());
         let mut routes = self.routes.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let path = path_of(&request.url);
-        let found = routes.iter_mut().rev().find(|route| route.method == request.method && matches_template(&route.template, path) && route.predicate.as_ref().map(|test| test(request)).unwrap_or(true));
+        // Routes added later take priority, and a route with answers beats one without.
+        let matching: Vec<usize> = (0..routes.len()).rev().filter(|&index| {
+            let route = &routes[index];
+            route.method == request.method && matches_template(&route.template, path) && route.predicate.as_ref().map(|test| test(request)).unwrap_or(true)
+        }).collect();
+        let chosen = matching.iter().copied().find(|&index| !routes[index].answers.is_empty()).or_else(|| matching.first().copied());
+        let found = chosen.map(|index| &mut routes[index]);
         let route = found.ok_or_else(|| Error::thrown(format!("no mock for {} {}", request.method, path)))?;
         route.calls.push(request.clone());
         if route.answers.is_empty() {

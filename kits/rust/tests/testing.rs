@@ -65,3 +65,15 @@ fn bytes_and_the_fake_clock() {
     assert_eq!(clock.now(), 16);
     let _shared: Arc<dyn Clock> = clock;
 }
+
+#[test]
+fn a_route_with_answers_beats_a_later_one_without() {
+    let transport = MockTransport::new();
+    transport.route("GET", "/users/me", None).reply(200, Vec::new(), Vec::new());
+    let by_id = transport.route("GET", "/users/{id}", None);
+
+    assert_eq!(get(&transport, "http://a.test/users/me").unwrap().status, 200);
+    assert!(get(&transport, "http://a.test/users/7").unwrap_err().to_string().contains("has no answer"));
+    by_id.reply(204, Vec::new(), Vec::new());
+    assert_eq!(get(&transport, "http://a.test/users/me").unwrap().status, 204);
+}

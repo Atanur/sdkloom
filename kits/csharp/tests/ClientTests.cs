@@ -50,7 +50,7 @@ namespace Sdkloom.Runtime.Tests
             var declared = await Check.ThrowsAsync<NotFoundException>(() => Call.Send(Runtime(transport), Spec(), Args(), null, CancellationToken.None));
             var other = await Check.ThrowsAsync<ApiException>(() => Call.Send(Runtime(transport), Spec(), Args(), null, CancellationToken.None));
 
-            Check.Equal("NotFound: HTTP 404", declared.Message);
+            Check.Equal("NotFound: HTTP 404: {\"message\":\"gone\"}", declared.Message);
             Check.Equal("{\"message\":\"gone\"}", declared.Body.ToJsonString());
             Check.Equal(false, declared.Retryable);
             Check.Equal("ApiError", other.Name);

@@ -1,0 +1,51 @@
+{
+  "id": "0006-null-for-an-optional-field",
+  "name": "null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-TOLERANT-READS"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "getPayment",
+    "args": {
+      "id": "pay_10"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/payments/pay_10"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "pay_10",
+      "amount": "1.00",
+      "currency": "EUR",
+      "status": "paid",
+      "method": {
+        "type": "card",
+        "brand": "visa",
+        "last4": "4242"
+      },
+      "metadata": null,
+      "createdAt": "2026-12-05T10:00:00Z"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "pay_10",
+      "amount": "1.00",
+      "currency": "EUR",
+      "status": "paid",
+      "method": {
+        "type": "card",
+        "brand": "visa",
+        "last4": "4242"
+      },
+      "createdAt": "2026-12-05T10:00:00Z"
+    }
+  }
+}

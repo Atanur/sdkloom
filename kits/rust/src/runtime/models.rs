@@ -5,7 +5,7 @@ use super::json::Json;
 use std::collections::BTreeMap;
 
 // @block       models.decode
-// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are None, null is None for nullable ones; optional and nullable together is Option<Option<T>>.
+// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are None, null is None for nullable ones; optional and nullable together is Option<Option<T>>. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
 // @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
@@ -157,8 +157,11 @@ pub fn required<T>(object: &Json, name: &str, path: &str, decode: impl Fn(&Json,
 }
 
 /// A field that may be absent.
+/// Many servers send null for a field they leave out: null that the decoder does not accept (the field cannot be null)
+/// reads as absent.
 pub fn optional<T>(object: &Json, name: &str, path: &str, decode: impl Fn(&Json, &str) -> Result<T, DecodeError>) -> Result<Option<T>, DecodeError> {
     match object.get(name) {
+        Some(Json::Null) => Ok(decode(&Json::Null, &format!("{}.{}", path, name)).ok()),
         Some(value) => decode(value, &format!("{}.{}", path, name)).map(Some),
         None => Ok(None),
     }

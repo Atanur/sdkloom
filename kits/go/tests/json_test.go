@@ -56,6 +56,13 @@ func TestOptionalAndNullableFields(t *testing.T) {
 	if absent.Set || null != nil || !present.Set || *present.Value != "x" {
 		t.Fatalf("absent %v null %v present %v", absent, null, present)
 	}
+	// Many servers send null for a field they leave out: for an optional field that cannot be null it reads as absent,
+	// while a nullable one keeps the null.
+	nullAsAbsent, err := Optional(object, "a", "$", AsString)
+	nullKept, _ := Optional(object, "a", "$", Nullable(AsString))
+	if err != nil || nullAsAbsent.Set || !nullKept.Set || nullKept.Value != nil {
+		t.Fatalf("null as absent %v (%v), kept %v", nullAsAbsent, err, nullKept)
+	}
 	if Some(3).Or(1) != 3 || (Opt[int]{}).Or(1) != 1 {
 		t.Fatal("Or")
 	}

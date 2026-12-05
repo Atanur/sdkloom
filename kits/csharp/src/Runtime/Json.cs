@@ -206,6 +206,7 @@ namespace Sdkloom.Runtime
         /// <summary>Parses JSON text; the whole input must be one value. Fails with an SdkException.</summary>
         public static Json Parse(string text) => new JsonParser(text).Document();
 
+        /// <summary>JSON equality: objects are equal whatever the order of their fields, numbers by value (1.0 equals 1).</summary>
         public bool Equals(Json? other)
         {
             if (other is null || other.Kind != Kind)
@@ -218,7 +219,9 @@ namespace Sdkloom.Runtime
                 case JsonKind.Array:
                     return Items.SequenceEqual(other.Items);
                 case JsonKind.Object:
-                    return Fields.Count == other.Fields.Count && Fields.Zip(other.Fields, (a, b) => a.Key == b.Key && a.Value.Equals(b.Value)).All(same => same);
+                    return Fields.Count == other.Fields.Count && Fields.All(field => other.Get(field.Key) is Json value && field.Value.Equals(value));
+                case JsonKind.Number:
+                    return _text == other._text || NumberKey() == other.NumberKey();
                 default:
                     return _text == other._text;
             }
@@ -226,7 +229,35 @@ namespace Sdkloom.Runtime
 
         public override bool Equals(object? obj) => obj is Json other && Equals(other);
 
-        public override int GetHashCode() => ToJsonString().GetHashCode();
+        public override int GetHashCode()
+        {
+            switch (Kind)
+            {
+                case JsonKind.Array:
+                    return Items.Aggregate(17, (hash, item) => (hash * 31) + item.GetHashCode());
+                case JsonKind.Object:
+                    // Order-independent, like Equals.
+                    return Fields.Aggregate(19, (hash, field) => hash ^ (field.Key.GetHashCode() * 31) ^ field.Value.GetHashCode());
+                case JsonKind.Number:
+                    return NumberKey().GetHashCode();
+                default:
+                    return (_text ?? "").GetHashCode();
+            }
+        }
+
+        /// <summary>A number compared by value: exactly as a decimal when it fits one, else as a double.</summary>
+        private string NumberKey()
+        {
+            var fits = decimal.TryParse(_text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact);
+            // A number too small for decimal parses as 0; it is compared as a double instead.
+            if (fits && (exact != 0m || AsDouble() == 0))
+            {
+                // Dividing by 1.000…0 drops trailing zeros, so 1.50 and 1.5 give the same text.
+                return (exact / 1.000000000000000000000000000000000m).ToString(CultureInfo.InvariantCulture);
+            }
+
+            return (AsDouble() ?? double.NaN).ToString("R", CultureInfo.InvariantCulture);
+        }
 
         private static void WriteString(StringBuilder output, string text)
         {

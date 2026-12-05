@@ -50,6 +50,17 @@ public class TestingTest {
     }
 
     @Test
+    public void aRouteWithAnswersBeatsALaterOneWithout() {
+        transport.route("GET", "/users/me").replyJson(200, null);
+        MockRoute byId = transport.route("GET", "/users/{id}");
+
+        assertEquals(200, send("GET", "https://a.test/users/me").status());
+        assertThrows(AssertionError.class, () -> send("GET", "https://a.test/users/7"));
+        byId.replyJson(204, null);
+        assertEquals(204, send("GET", "https://a.test/users/me").status());
+    }
+
+    @Test
     public void aRouteWithoutAnswersFailsClearly() {
         transport.route("GET", "/orders/{id}");
 

@@ -72,8 +72,10 @@ class DecodeTests(unittest.TestCase):
         obj = as_object({"a": None}, "$")
 
         self.assertIsNone(field(obj, "a", "$", as_string, optional=False, nullable=True))
+        # Many servers send null for a field they leave out: for an optional field that cannot be null it is UNSET.
+        self.assertIs(field(obj, "a", "$", as_string, optional=True, nullable=False), UNSET)
         with self.assertRaisesRegex(DecodeError, r"\$\.a: expected a string, got null"):
-            field(obj, "a", "$", as_string, optional=True, nullable=False)
+            field(obj, "a", "$", as_string, optional=False, nullable=False)
         self.assertIs(field(obj, "b", "$", as_string, optional=True, nullable=False), UNSET)
         with self.assertRaisesRegex(DecodeError, r"\$\.b: is required"):
             field(obj, "b", "$", as_string, optional=False, nullable=True)

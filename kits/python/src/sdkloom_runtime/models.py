@@ -15,7 +15,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       models.decode
-# @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are UNSET, null is None.
+# @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are UNSET, null is None. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
 # @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
@@ -169,7 +169,10 @@ def as_map(value, path, item):
 
 def field(obj, name, path, decode, optional, nullable):
     # type: (Mapping[str, Any], str, str, Decoder[T], bool, bool) -> Any
-    """Reads one field: absent is allowed only when optional (UNSET), null only when nullable (None)."""
+    """Reads one field: absent is allowed only when optional (UNSET), null when nullable (None).
+
+    Many servers send null for a field they leave out, so null for an optional field that cannot be null is UNSET.
+    """
     field_path = path + "." + name
     if name not in obj:
         if optional:
@@ -178,6 +181,8 @@ def field(obj, name, path, decode, optional, nullable):
     value = obj[name]
     if value is None and nullable:
         return None
+    if value is None and optional:
+        return UNSET
     return decode(value, field_path)
 # @end
 

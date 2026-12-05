@@ -1,0 +1,24 @@
+{
+  "id": "0005-dot-path-parameters",
+  "name": "a path parameter of . or .. is refused before any request: URL parsers read it as a step up the path, even percent-encoded",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-SAFE-PATHS"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "getPayment",
+    "args": {
+      "id": ".."
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {}
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

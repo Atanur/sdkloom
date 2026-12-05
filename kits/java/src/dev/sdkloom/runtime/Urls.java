@@ -12,12 +12,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // @block       http.url
-// @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript and Python kits.
+// @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript and Python kits. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
 // @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
 // @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/net/URLEncoder.html
 // @quote       [2] "The special characters ".", "-", "*", and "_" remain the same."
+// @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+// @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
 // @retrieved   2026-12-05
 // @tests       tests/dev/sdkloom/runtime/HttpTest.java
 // @requirement SDKL-HTTP-002
@@ -58,15 +60,26 @@ public final class Urls {
             .replace("%7E", "~");
     }
 
+    /**
+     * A path parameter as one encoded segment. "." and ".." are refused: URL parsers treat them, even percent-encoded, as
+     * steps up the path, so the request would reach another resource.
+     */
+    static String pathParameter(String name, String text) {
+        if (".".equals(text) || "..".equals(text)) {
+            throw new ArgumentException("path parameter " + name + " cannot be \"" + text + "\": a URL would read it as a step up the path");
+        }
+        return pathSegment(text);
+    }
+
     public static String build(String base, String template, Map<String, ?> pathParams, List<Map.Entry<String, ?>> query) {
         Matcher matcher = PLACEHOLDER.matcher(template);
         StringBuffer path = new StringBuffer();
         while (matcher.find()) {
             String name = matcher.group(1);
             if (!pathParams.containsKey(name) || pathParams.get(name) == null) {
-                throw new IllegalArgumentException("missing path parameter " + name);
+                throw new ArgumentException("missing path parameter " + name);
             }
-            matcher.appendReplacement(path, Matcher.quoteReplacement(pathSegment(scalar(pathParams.get(name)))));
+            matcher.appendReplacement(path, Matcher.quoteReplacement(pathParameter(name, scalar(pathParams.get(name)))));
         }
         matcher.appendTail(path);
 

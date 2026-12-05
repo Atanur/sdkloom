@@ -343,6 +343,11 @@ class RustEmitter {
     return `(${equal ? "" : "!"}js_same(&Json::from(${this.expr(expr.left)}), &Json::from(${this.expr(expr.right)})))`;
   }
 
+  /** The object of a member read or a &self method call: a variable is borrowed, not cloned (a request clone copies its body). */
+  private borrowed(expr: Expr): string {
+    return expr.kind === "name" ? rustName(expr.name) : this.expr(expr);
+  }
+
   private member(expr: Extract<Expr, { kind: "member" }>): string {
     const builtin = this.checked.builtins.get(expr);
     const ctx = this.param(2);
@@ -362,13 +367,13 @@ class RustEmitter {
       case "ctx.sdk.language":
         return `${ctx}.sdk.${expr.name}.clone()`;
       case "req.method":
-        return `${this.expr(expr.object)}.method`;
+        return `${this.borrowed(expr.object)}.method.clone()`;
       case "req.url":
-        return `${this.expr(expr.object)}.url`;
+        return `${this.borrowed(expr.object)}.url.clone()`;
       case "res.status":
-        return `i64::from(${this.expr(expr.object)}.status)`;
+        return `i64::from(${this.borrowed(expr.object)}.status)`;
       case "json.get":
-        return `js_get(&${this.expr(expr.object)}, ${literal(expr.name)})?`;
+        return `js_get(&${this.borrowed(expr.object)}, ${literal(expr.name)})?`;
       case "error.message":
         return `js_message(&${this.expr(expr.object)})`;
       default:
@@ -382,7 +387,7 @@ class RustEmitter {
     const args = this.args(expr, builtin);
     const ctx = this.param(2);
     const callee = expr.callee;
-    const target = (): string => (callee.kind === "member" ? this.expr(callee.object) : "");
+    const target = (): string => (callee.kind === "member" ? this.borrowed(callee.object) : "");
     // Milliseconds and TTLs are whole numbers in every target; a fraction is dropped (Java does the same).
     const int = (arg: Expr | undefined): string => {
       if (arg === undefined) return "0";

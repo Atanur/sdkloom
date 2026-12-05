@@ -46,6 +46,17 @@ class MockTransportTests(unittest.TestCase):
 
         self.assertEqual([transport.send(get("/x"), SendOptions()).status for _ in range(3)], [503, 200, 200])
 
+    def test_a_route_with_answers_beats_a_later_one_without(self):
+        transport = MockTransport()
+        transport.route("GET", "/users/me").reply(status=200)
+        by_id = transport.route("GET", "/users/{id}")
+
+        self.assertEqual(transport.send(get("/users/me"), SendOptions()).status, 200)
+        with self.assertRaisesRegex(AssertionError, r"mock for GET /users/\{id\} has no answer"):
+            transport.send(get("/users/7"), SendOptions())
+        by_id.reply(status=204)
+        self.assertEqual(transport.send(get("/users/me"), SendOptions()).status, 204)
+
     def test_a_route_without_answers_fails_clearly(self):
         transport = MockTransport()
         transport.route("GET", "/orders/{id}")

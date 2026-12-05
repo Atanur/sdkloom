@@ -5,6 +5,7 @@ package sdkruntime
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -40,8 +41,8 @@ func TestURLsAreBuiltLikeTheTypeScriptKit(t *testing.T) {
 		}
 	}
 	_, err := BuildURL("https://a.test", "/x/{id}", map[string]any{}, nil)
-	var missing *MissingPathParameterError
-	if !errors.As(err, &missing) || missing.Name != "id" {
+	var missing *ArgumentError
+	if !errors.As(err, &missing) || missing.Message != "missing path parameter id" {
 		t.Fatalf("want a missing path parameter, got %v", err)
 	}
 }
@@ -59,5 +60,19 @@ func TestResponsesReadAsTextAndJSONAnyNumberOfTimes(t *testing.T) {
 	}
 	if empty, err := (Response{Status: 204}).JSON(); empty != nil || err != nil {
 		t.Fatal("an empty body is nil")
+	}
+}
+
+func TestAPathParameterOfDotsIsRefused(t *testing.T) {
+	for _, value := range []string{".", ".."} {
+		_, err := BuildURL("https://a.test", "/f/{id}", map[string]any{"id": value}, nil)
+		var argument *ArgumentError
+		if !errors.As(err, &argument) || !strings.Contains(argument.Message, "cannot be") {
+			t.Fatalf("%q: %v", value, err)
+		}
+	}
+	got, _ := BuildURL("https://a.test", "/f/{id}", map[string]any{"id": "a..b"}, nil)
+	if got != "https://a.test/f/a..b" {
+		t.Fatalf("%q", got)
 	}
 }

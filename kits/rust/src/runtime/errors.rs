@@ -71,6 +71,9 @@ pub enum Error {
     Decode(DecodeError),
     /// An error a middleware threw, with its message.
     Thrown(String),
+    /// A call argument the SDK cannot send (a missing path parameter, a path parameter of "." or ".."), found before
+    /// any request is made.
+    Argument(String),
 }
 
 impl Error {
@@ -94,6 +97,7 @@ impl Error {
             Error::Transport(_) => "TransportError",
             Error::Decode(_) => "DecodeError",
             Error::Thrown(_) => "Error",
+            Error::Argument(_) => "ArgumentError",
         }
     }
 
@@ -118,7 +122,7 @@ impl fmt::Display for Error {
             Error::Transport(error) if error.cause.is_empty() => write!(f, "TransportError: request failed: {}", error.reason),
             Error::Transport(error) => write!(f, "TransportError: request failed: {} ({})", error.reason, error.cause),
             Error::Decode(error) => write!(f, "{}: {}", error.path, error.message),
-            Error::Thrown(message) => f.write_str(message),
+            Error::Thrown(message) | Error::Argument(message) => f.write_str(message),
         }
     }
 }

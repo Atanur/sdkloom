@@ -45,7 +45,9 @@ test("field enforces optional and nullable separately", () => {
   const object = asObject({ a: null }, "$");
 
   assert.equal(field(object, "a", "$", asString, { optional: false, nullable: true }), null);
-  assert.throws(() => field(object, "a", "$", asString, { optional: true, nullable: false }), /\$\.a: expected a string, got null/);
+  // Many servers send null for a field they leave out: for an optional field that cannot be null it reads as absent.
+  assert.equal(field(object, "a", "$", asString, { optional: true, nullable: false }), undefined);
+  assert.throws(() => field(object, "a", "$", asString, { optional: false, nullable: false }), /\$\.a: expected a string, got null/);
   assert.equal(field(object, "b", "$", asString, { optional: true, nullable: false }), undefined);
   assert.throws(() => field(object, "b", "$", asString, { optional: false, nullable: true }), /\$\.b: is required/);
 });

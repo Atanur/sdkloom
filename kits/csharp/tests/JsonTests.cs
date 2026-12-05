@@ -58,6 +58,22 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("{\"a\":3,\"b\":2}", Json.Parse("{\"a\":1,\"b\":2,\"a\":3}").ToJsonString().Replace("{\"b\":2,\"a\":3}", "{\"a\":3,\"b\":2}"));
         }
 
+        public static void EqualityIgnoresFieldOrderAndComparesNumbersByValue()
+        {
+            Check.True(Json.Parse("{\"a\":1,\"b\":[1.50]}").Equals(Json.Parse("{\"b\":[1.5],\"a\":1.0}")), "same JSON");
+            Check.Equal(Json.Parse("{\"a\":1,\"b\":2}").GetHashCode(), Json.Parse("{\"b\":2.0,\"a\":1}").GetHashCode());
+            Check.True(!Json.Parse("[1,2]").Equals(Json.Parse("[2,1]")), "arrays keep their order");
+            Check.True(!Json.Parse("1e-30").Equals(Json.Parse("0")), "a tiny number is not zero");
+        }
+
+        public static void DecimalsThatDoNotFitExactlyFail()
+        {
+            Check.Throws<DecodeException>(() => Decode.Decimal(Json.Parse("1e-30"), "$"));
+            Check.Throws<DecodeException>(() => Decode.Decimal(Json.Str("1.23456789012345678901234567891"), "$"));
+            Check.Equal(0.000m, Decode.Decimal(Json.Str("0.000"), "$"));
+            Check.Equal(-12.30m, Decode.Decimal(Json.Parse("-1.230e1"), "$"));
+        }
+
         public static void ReadsIntegersExactlyAndWholeFloats()
         {
             Check.Equal(9007199254740993L, Json.Parse("9007199254740993").AsLong());
@@ -90,6 +106,9 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("$.b: is required", Check.Throws<DecodeException>(() => Decode.Required(obj, "b", "$", Decode.Integer)).Message);
             Check.Equal(null, Decode.OptionalValue(obj, "b", "$", Decode.Integer));
             Check.Equal(false, Decode.Optional(obj, "b", "$", Decode.NullableValue<long>(Decode.Integer)).IsSet);
+            // Many servers send null for a field they leave out: for an optional field that cannot be null it reads as absent.
+            Check.Equal(null, Decode.OptionalValue(obj, "n", "$", Decode.Integer));
+            Check.Equal(null, Decode.OptionalRef(obj, "n", "$", Decode.String));
             var present = Decode.Optional(obj, "n", "$", Decode.NullableValue<long>(Decode.Integer));
             Check.True(present.IsSet && present.Value == null, "a null field is set to null");
             Check.Equal("x", string.Join(",", ExtraNames(Decode.Extra(obj, "a", "n"))));

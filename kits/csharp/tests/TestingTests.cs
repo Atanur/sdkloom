@@ -46,6 +46,18 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("name mock: $: expected a string, got number 1", Check.Throws<InvalidOperationException>(() => strict.Returns("x")).Message);
         }
 
+        public static async Task ARouteWithAnswersBeatsALaterOneWithout()
+        {
+            var transport = new MockTransport();
+            transport.Route("GET", "/users/me").Reply(200);
+            var byId = transport.Route("GET", "/users/{id}");
+
+            Check.Equal(200, (await Get(transport, "http://x/users/me")).Status);
+            await Check.ThrowsAsync<SdkException>(() => Get(transport, "http://x/users/7"));
+            byId.Reply(204);
+            Check.Equal(204, (await Get(transport, "http://x/users/me")).Status);
+        }
+
         public static async Task FakeClockMovesOnlyWhenToldTo()
         {
             var clock = new FakeClock(5);

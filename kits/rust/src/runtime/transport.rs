@@ -4,10 +4,10 @@ use super::errors::Error;
 use super::http::{Request, Response};
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // @block       transport.std
-// @summary     The default transport: HTTP/1.1 over std::net with connect, read and write timeouts, an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
+// @summary     The default transport: HTTP/1.1 over std::net; the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/net/struct.TcpStream.html#method.connect_timeout
 // @quote       [1] "Opens a TCP connection to a remote host with a timeout."
@@ -96,6 +96,25 @@ fn failure(error: std::io::Error) -> Error {
     match error.kind() {
         ErrorKind::TimedOut | ErrorKind::WouldBlock => Error::transport("timeout", error),
         _ => Error::transport("network", error),
+    }
+}
+
+/// A stream whose reads share one deadline: a server that sends a byte now and then cannot hold a call past its timeout.
+struct DeadlineStream {
+    stream: TcpStream,
+    deadline: Option<Instant>,
+}
+
+impl Read for DeadlineStream {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if let Some(deadline) = self.deadline {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(std::io::Error::new(ErrorKind::TimedOut, "the call's timeout elapsed"));
+            }
+            self.stream.set_read_timeout(Some(left))?;
+        }
+        self.stream.read(buffer)
     }
 }
 
@@ -216,7 +235,7 @@ impl Transport for StdTransport {
         stream.write_all(&body).map_err(failure)?;
         stream.flush().map_err(failure)?;
 
-        let mut reader = BufReader::new(stream);
+        let mut reader = BufReader::new(DeadlineStream { stream, deadline: timeout.map(|limit| Instant::now() + limit) });
         // Interim responses (100 Continue, 103 Early Hints) come before the final one.
         let (status, headers) = loop {
             let (status, headers) = read_head(&mut reader)?;

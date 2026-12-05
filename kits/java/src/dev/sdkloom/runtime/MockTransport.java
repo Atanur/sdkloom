@@ -37,17 +37,21 @@ public final class MockTransport implements Transport {
         return URI.create(url).getRawPath();
     }
 
-    /** Routes added later take priority. */
+    /** Routes added later take priority, and a route with answers beats one without. */
     @Override
     public HttpResponse send(HttpRequest request, SendOptions options) {
         MockRoute match = null;
         synchronized (this) {
             calls.add(request);
+            MockRoute first = null;
             for (int i = routes.size() - 1; i >= 0 && match == null; i--) {
-                if (routes.get(i).matches(request)) {
-                    match = routes.get(i);
+                MockRoute route = routes.get(i);
+                if (route.matches(request)) {
+                    first = first == null ? route : first;
+                    match = route.answered() ? route : null;
                 }
             }
+            match = match == null ? first : match;
         }
         if (match == null) {
             throw new AssertionError("no mock for " + request.method() + " " + pathOf(request.url()));

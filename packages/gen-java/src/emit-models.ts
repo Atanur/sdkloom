@@ -194,7 +194,8 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
       fields.forEach((info) => {
         const call = `Decode.<${info.type}>required(obj, ${str(info.field.name)}, path, ${decoder(ir, info.field.type, info.path)}, ${info.field.nullable})`;
         if (info.field.optional) {
-          fn.line(`if (obj.containsKey(${str(info.field.name)})) {`).indent((branch) => branch.line(`builder.${info.name} = ${call};`).line(`builder.${info.has} = true;`)).line("}");
+          // Many servers send null for a field they leave out: null for an optional field that cannot be null is absent.
+          fn.line(`if (${info.field.nullable ? `obj.containsKey(${str(info.field.name)})` : `obj.get(${str(info.field.name)}) != null`}) {`).indent((branch) => branch.line(`builder.${info.name} = ${call};`).line(`builder.${info.has} = true;`)).line("}");
         } else {
           fn.line(`builder.${info.name} = ${call};`);
         }

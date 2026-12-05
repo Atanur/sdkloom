@@ -49,6 +49,15 @@ public class HttpTest {
     }
 
     @Test
+    public void aPathParameterOfDotsIsRefused() {
+        for (String value : new String[] {".", ".."}) {
+            ArgumentException error = assertThrows(ArgumentException.class, () -> Urls.build("https://a.test", "/f/{id}", mapOf("id", value), TestData.<Map.Entry<String, ?>>listOf()));
+            assertEquals("ArgumentError", error.name());
+        }
+        assertEquals("https://a.test/f/a..b", Urls.build("https://a.test", "/f/{id}", mapOf("id", "a..b"), TestData.<Map.Entry<String, ?>>listOf()));
+    }
+
+    @Test
     public void encodingMatchesTheTypeScriptAndPythonKits() {
         String url = Urls.build("https://a.test", "/p/{v}", mapOf("v", "!'()*~-_."), listOf(entry("q", "a b*~!")));
 

@@ -91,7 +91,7 @@ class HttpResponse(Record):
 # @end
 
 # @block       http.url
-# @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript kit.
+# @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 # @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
@@ -99,6 +99,8 @@ class HttpResponse(Record):
 # @quote       [2] "Replace special characters in string using the %xx escape."
 # @source      [3] https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode
 # @quote       [3] "Convert a mapping object or a sequence of two-element tuples, which may contain str or bytes objects, to a percent-encoded ASCII text string."
+# @source      [4] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+# @quote       [4] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
 # @retrieved   2026-12-05
 # @tests       tests/test_http.py
 # @requirement SDKL-HTTP-002
@@ -127,14 +129,32 @@ def _form(text):
     return quote_plus(text, safe="*").replace("~", "%7E")
 
 
+class ArgumentError(ValueError):
+    """A call argument the SDK cannot send, found before any request is made."""
+
+    name = "ArgumentError"
+
+
+def path_segment(name, value):
+    # type: (str, Any) -> str
+    """A path parameter as one encoded segment.
+
+    "." and ".." are refused: URL parsers treat them, even percent-encoded, as steps up the path.
+    """
+    text = scalar(value)
+    if text in (".", ".."):
+        raise ArgumentError('path parameter ' + name + ' cannot be "' + text + '": a URL would read it as a step up the path')
+    return quote(text, safe=_PATH_SAFE)
+
+
 def build_url(base, template, path_params, query):
     # type: (str, str, Mapping[str, Any], Sequence[Tuple[str, Any]]) -> str
     def substitute(match):
         # type: (Any) -> str
         name = match.group(1)
         if name not in path_params:
-            raise ValueError("missing path parameter " + name)
-        return quote(scalar(path_params[name]), safe=_PATH_SAFE)
+            raise ArgumentError("missing path parameter " + name)
+        return path_segment(name, path_params[name])
 
     path = _PLACEHOLDER.sub(substitute, template)
     pairs = []

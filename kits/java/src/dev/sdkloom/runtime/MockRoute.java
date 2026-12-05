@@ -43,6 +43,11 @@ public final class MockRoute {
         this.pattern = Pattern.compile(regex.append("$").toString());
     }
 
+    /** Whether the route has an answer yet. */
+    synchronized boolean answered() {
+        return !answers.isEmpty();
+    }
+
     boolean matches(HttpRequest request) {
         return request.method().equals(method) && pattern.matcher(MockTransport.pathOf(request.url())).matches() && predicate.test(request);
     }

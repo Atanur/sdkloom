@@ -111,7 +111,7 @@ export class HttpResponse {
 // @end
 
 // @block       http.url
-// @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order.
+// @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
@@ -119,6 +119,8 @@ export class HttpResponse {
 // @quote       [2] "Compared to encodeURI(), this function encodes more characters, including those that are part of the URI syntax."
 // @source      [3] https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams
 // @quote       [3] "The URLSearchParams interface defines utility methods to work with the query string of a URL."
+// @source      [4] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+// @quote       [4] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
 // @retrieved   2026-12-05
 // @tests       tests/http.test.ts
 // @requirement SDKL-HTTP-002
@@ -126,6 +128,24 @@ export type QueryScalar = string | number | boolean;
 export type QueryValue = QueryScalar | readonly QueryScalar[] | undefined;
 
 const PLACEHOLDER = /\{([^{}]+)\}/g;
+
+/** A call argument the SDK cannot send, found before any request is made. */
+export class ArgumentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ArgumentError";
+  }
+}
+
+/**
+ * A path parameter as one encoded segment. "." and ".." are refused: URL parsers treat them, even percent-encoded, as
+ * steps up the path, so the request would reach another resource.
+ */
+export function pathSegment(name: string, value: QueryScalar): string {
+  const text = String(value);
+  if (text === "." || text === "..") throw new ArgumentError(`path parameter ${name} cannot be "${text}": a URL would read it as a step up the path`);
+  return encodeURIComponent(text);
+}
 
 export function buildUrl(
   base: string,
@@ -135,8 +155,8 @@ export function buildUrl(
 ): string {
   const path = template.replace(PLACEHOLDER, (_match: string, name: string) => {
     const value = pathParams[name];
-    if (value === undefined) throw new Error(`missing path parameter ${name}`);
-    return encodeURIComponent(String(value));
+    if (value === undefined) throw new ArgumentError(`missing path parameter ${name}`);
+    return pathSegment(name, value);
   });
   const search = new URLSearchParams();
   for (const [name, value] of query) {

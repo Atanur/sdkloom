@@ -38,8 +38,11 @@ namespace Sdkloom.Runtime
         private const int FirstServerError = 500;
         private readonly string _name;
 
+        /// <summary>How much of the body the message shows; Body has all of it.</summary>
+        private const int MessageBodyLength = 200;
+
         public ApiException(string name, int status, Json body, HttpResponse response)
-            : base(name + ": HTTP " + status)
+            : base(Describe(name, status, body, response))
         {
             _name = name;
             Status = status;
@@ -49,6 +52,15 @@ namespace Sdkloom.Runtime
         }
 
         public override string Name => _name;
+
+        /// <summary>"NotFound: HTTP 404: {"message":"no such payment"} (request id r1)": logs show what the server said.</summary>
+        private static string Describe(string name, int status, Json body, HttpResponse response)
+        {
+            var text = body.IsNull ? "" : body.Kind == JsonKind.String ? body.AsString() ?? "" : body.ToJsonString();
+            var shown = text.Length > MessageBodyLength ? text.Substring(0, MessageBodyLength) + "…" : text;
+            var requestId = response.Header("x-request-id");
+            return name + ": HTTP " + status + (shown.Length == 0 ? "" : ": " + shown) + (requestId == null ? "" : " (request id " + requestId + ")");
+        }
 
         public int Status { get; }
 
@@ -61,6 +73,17 @@ namespace Sdkloom.Runtime
 
         /// <summary>True for 429 and 5xx: sending the same request again may succeed.</summary>
         public bool Retryable => Status == TooManyRequests || Status >= FirstServerError;
+    }
+
+    /// <summary>A call argument the SDK cannot send (a missing path parameter, a path parameter of "." or ".."), found before any request is made.</summary>
+    public sealed class SdkArgumentException : SdkException
+    {
+        public SdkArgumentException(string message)
+            : base(message)
+        {
+        }
+
+        public override string Name => "ArgumentError";
     }
 
     /// <summary>A request that got no response; Reason is "timeout" or "network".</summary>

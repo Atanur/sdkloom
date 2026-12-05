@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import support  # noqa: E402,F401 - puts the kit on the path
 
-from sdkloom_runtime.http import HttpRequest, HttpResponse, build_url  # noqa: E402
+from sdkloom_runtime.http import ArgumentError, HttpRequest, HttpResponse, build_url  # noqa: E402
 
 
 class RequestTests(unittest.TestCase):
@@ -35,6 +35,13 @@ class UrlTests(unittest.TestCase):
         url = build_url("https://api.test/v1/", "/orders/{id}/items", {"id": "a b/c"}, [("b", "2"), ("a", ["x", "y"]), ("skip", None), ("flag", True)])
 
         self.assertEqual(url, "https://api.test/v1/orders/a%20b%2Fc/items?b=2&a=x&a=y&flag=true")
+
+    def test_a_path_parameter_of_dots_is_refused(self):
+        for value in (".", ".."):
+            with self.assertRaisesRegex(ArgumentError, "cannot be"):
+                build_url("https://api.test", "/files/{id}", {"id": value}, [])
+        self.assertEqual(ArgumentError.name, "ArgumentError")
+        self.assertEqual(build_url("https://api.test", "/files/{id}", {"id": "a..b"}, []), "https://api.test/files/a..b")
 
     def test_encoding_matches_the_typescript_kit(self):
         url = build_url("https://a.test", "/p/{v}", {"v": "!'()*~-_."}, [("q", "a b*~!")])

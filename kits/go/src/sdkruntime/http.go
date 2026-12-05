@@ -124,12 +124,14 @@ func (r Response) JSON() (any, error) {
 // @end
 
 // @block       http.url
-// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order, like the TypeScript kit.
+// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
 // @source      [2] https://pkg.go.dev/net/url
 // @quote       [2] "QueryEscape escapes the string so it can be safely placed inside a URL query."
+// @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+// @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
 // @retrieved   2026-12-05
 // @tests       tests/http_test.go
 // @requirement SDKL-HTTP-002
@@ -148,6 +150,7 @@ func Scalar(value any) string {
 	return JsStr(value)
 }
 
+
 // PathSegment percent-encodes like encodeURIComponent: letters, digits and - _ . ! ~ * ' ( ) stay.
 func PathSegment(text string) string {
 	escaped := url.QueryEscape(text)
@@ -163,18 +166,24 @@ func Form(text string) string {
 
 // BuildURL joins base and template, fills {name} placeholders from path and appends the query.
 func BuildURL(base, template string, path map[string]any, query []QueryParam) (string, error) {
-	var missing string
+	var problem error
 	filled := placeholder.ReplaceAllStringFunc(template, func(match string) string {
 		name := match[1 : len(match)-1]
 		value, ok := path[name]
 		if !ok {
-			missing = name
+			problem = &ArgumentError{Message: "missing path parameter " + name}
 			return match
 		}
-		return PathSegment(Scalar(value))
+		text := Scalar(value)
+		// URL parsers treat "." and "..", even percent-encoded, as steps up the path: the request would reach another
+		// resource.
+		if text == "." || text == ".." {
+			problem = &ArgumentError{Message: "path parameter " + name + ` cannot be "` + text + `": a URL would read it as a step up the path`}
+		}
+		return PathSegment(text)
 	})
-	if missing != "" {
-		return "", &MissingPathParameterError{Name: missing}
+	if problem != nil {
+		return "", problem
 	}
 	var pairs []string
 	for _, param := range query {
@@ -212,13 +221,14 @@ func queryItems(value any) []any {
 	}
 }
 
-// MissingPathParameterError reports a path template placeholder without a value.
-type MissingPathParameterError struct {
-	Name string
+// ArgumentError is a call argument the SDK cannot send (a missing path parameter, a path parameter of "." or ".."),
+// reported before any request is made.
+type ArgumentError struct {
+	Message string
 }
 
-func (e *MissingPathParameterError) Error() string {
-	return "missing path parameter " + e.Name
+func (e *ArgumentError) Error() string {
+	return e.Message
 }
 
 // @end

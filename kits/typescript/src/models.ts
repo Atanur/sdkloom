@@ -1,7 +1,7 @@
 // sdkloom TypeScript kit: decoding and encoding JSON values.
 
 // @block       models.decode
-// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know.
+// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
 // @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
@@ -85,12 +85,23 @@ export function asMap<T>(value: unknown, path: string, item: Decoder<T>): Record
   return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, item(entry, `${path}.${key}`)]));
 }
 
+/**
+ * The object without the given keys. Generated decoders keep fields they do not know by spreading the object, then set
+ * the known ones; an optional field read as absent (null where it cannot be null) must not come back through the spread.
+ */
+export function omit(object: JsonObject, keys: readonly string[]): JsonObject {
+  return Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+}
+
 export interface FieldFlags {
   readonly optional: boolean;
   readonly nullable: boolean;
 }
 
-/** Reads one field: absent is allowed only when optional, null only when nullable. */
+/**
+ * Reads one field: absent is allowed only when optional, null when nullable. Many servers send null for a field they
+ * leave out, so null for an optional field that cannot be null reads as absent.
+ */
 export function field<T>(object: JsonObject, name: string, path: string, decode: Decoder<T>, flags: FieldFlags): T | undefined | null {
   const fieldPath = `${path}.${name}`;
   const value = object[name];
@@ -99,6 +110,7 @@ export function field<T>(object: JsonObject, name: string, path: string, decode:
     throw new DecodeError(fieldPath, "is required");
   }
   if (value === null && flags.nullable) return null;
+  if (value === null && flags.optional) return undefined;
   return decode(value, fieldPath);
 }
 // @end

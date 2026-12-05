@@ -84,3 +84,20 @@ func TestTheFakeClockMovesOnlyWhenTold(t *testing.T) {
 		t.Fatalf("now %d", clock.Now())
 	}
 }
+
+func TestARouteWithAnswersBeatsALaterOneWithout(t *testing.T) {
+	transport := NewMockTransport()
+	transport.Route("GET", "/users/me", nil).Reply(200, nil)
+	byID := transport.Route("GET", "/users/{id}", nil)
+
+	if response, err := send(transport, "GET", "https://a.test/users/me"); err != nil || response.Status != 200 {
+		t.Fatalf("%v %v", response, err)
+	}
+	if _, err := send(transport, "GET", "https://a.test/users/7"); err == nil || !strings.Contains(err.Error(), "has no answer") {
+		t.Fatalf("got %v", err)
+	}
+	byID.Reply(204, nil)
+	if response, _ := send(transport, "GET", "https://a.test/users/me"); response.Status != 204 {
+		t.Fatalf("later answered route should win, got %d", response.Status)
+	}
+}

@@ -31,5 +31,14 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("https://api.example.com/v1/orders/a%20b%2F%C3%A7~/items?q=x+y*%7E&tag=a&tag=b&big=2&flag=true", url);
             Check.Throws<SdkException>(() => Url.Build("http://x", "/a/{id}", new KeyValuePair<string, Json>[0], new KeyValuePair<string, Json>[0]));
         }
+
+        public static void APathParameterOfDotsIsRefused()
+        {
+            foreach (var value in new[] { ".", ".." })
+            {
+                Check.Equal("ArgumentError", Check.Throws<SdkArgumentException>(() => Url.Build("https://a.test", "/f/{id}", new[] { P("id", value) }, new KeyValuePair<string, Json>[0])).Name);
+            }
+            Check.Equal("https://a.test/f/a..b", Url.Build("https://a.test", "/f/{id}", new[] { P("id", "a..b") }, new KeyValuePair<string, Json>[0]));
+        }
     }
 }

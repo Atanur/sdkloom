@@ -8,7 +8,7 @@ using System.Linq;
 namespace Sdkloom.Runtime
 {
     // @block       models.decode
-    // @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields and null nullable ones are null; a field both optional and nullable is a Maybe that tells absent from null.
+    // @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields and null nullable ones are null; a field both optional and nullable is a Maybe that tells absent from null. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
     // @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
@@ -75,16 +75,31 @@ namespace Sdkloom.Runtime
             return parts.Length <= 2 && parts.All(part => part.Length > 0 && part.All(c => c >= '0' && c <= '9'));
         }
 
-        /// <summary>A decimal string ("10.50") or a JSON number; the scale is kept ("10.50" stays 10.50m).</summary>
+        /// <summary>
+        /// A decimal string ("10.50") or a JSON number; the scale is kept ("10.50" stays 10.50m). A value System.Decimal
+        /// cannot hold exactly (more than 28 significant digits, or too small) fails instead of being rounded.
+        /// </summary>
         public static decimal Decimal(Json value, string path)
         {
             var text = value.Kind == JsonKind.String && IsDecimalText(value.AsString() ?? "") ? value.AsString() : value.NumberString;
             if (text != null && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var result))
             {
-                return result;
+                if (SignificantDigits(result.ToString(CultureInfo.InvariantCulture)) == SignificantDigits(text))
+                {
+                    return result;
+                }
+
+                throw Mismatch(path, "a decimal with at most 28 significant digits", value);
             }
 
             throw Mismatch(path, "a decimal", value);
+        }
+
+        /// <summary>The digits that carry the value: "-001.2300e2" → "123" (sign, point, exponent, outer zeros dropped).</summary>
+        private static string SignificantDigits(string text)
+        {
+            var mantissa = text.Split('e', 'E')[0];
+            return new string(mantissa.Where(char.IsDigit).ToArray()).Trim('0');
         }
 
         public static IReadOnlyList<T> List<T>(Json value, string path, Func<Json, string, T> item)
@@ -124,20 +139,23 @@ namespace Sdkloom.Runtime
             return decode(value, at);
         }
 
-        /// <summary>A field that may be absent; absent is null. For reference types.</summary>
+        /// <summary>
+        /// A field that may be absent; absent is null. Many servers send null for a field they leave out, so null reads
+        /// as absent too. For reference types.
+        /// </summary>
         public static T? OptionalRef<T>(Json obj, string name, string path, Func<Json, string, T> decode)
             where T : class
         {
             var value = obj.Get(name);
-            return value == null ? null : decode(value, path + "." + name);
+            return value == null || value.IsNull ? null : decode(value, path + "." + name);
         }
 
-        /// <summary>A field that may be absent; absent is null. For value types.</summary>
+        /// <summary>A field that may be absent; absent and null are null. For value types.</summary>
         public static T? OptionalValue<T>(Json obj, string name, string path, Func<Json, string, T> decode)
             where T : struct
         {
             var value = obj.Get(name);
-            return value == null ? (T?)null : decode(value, path + "." + name);
+            return value == null || value.IsNull ? (T?)null : decode(value, path + "." + name);
         }
 
         /// <summary>A field that may be absent and may be null: absent is a Maybe without a value.</summary>

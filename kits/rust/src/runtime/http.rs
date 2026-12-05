@@ -103,12 +103,14 @@ impl Response {
 // @end
 
 // @block       http.url
-// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit.
+// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
 // @source      [2] https://url.spec.whatwg.org/#application-x-www-form-urlencoded-percent-encode-set
 // @quote       [2] "The application/x-www-form-urlencoded percent-encode set contains all code points, except the ASCII alphanumeric, U+002A (*), U+002D (-), U+002E (.), and U+005F (_)."
+// @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
+// @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
 // @retrieved   2026-12-05
 // @tests       tests/http.rs
 // @requirement SDKL-HTTP-002
@@ -132,6 +134,15 @@ pub fn path_segment(text: &str) -> String {
     percent(text, |b| b"-_.!~*'()".contains(&b), false)
 }
 
+/// A path parameter as one encoded segment. "." and ".." are refused: URL parsers treat them, even percent-encoded, as
+/// steps up the path, so the request would reach another resource.
+pub fn path_parameter(name: &str, text: &str) -> Result<String, Error> {
+    if text == "." || text == ".." {
+        return Err(Error::Argument(format!("path parameter {} cannot be \"{}\": a URL would read it as a step up the path", name, text)));
+    }
+    Ok(path_segment(text))
+}
+
 /// application/x-www-form-urlencoded: space is "+", "*" - . _ stay, everything else is encoded.
 pub fn form(text: &str) -> String {
     percent(text, |b| b"*-._".contains(&b), true)
@@ -151,8 +162,8 @@ pub fn build_url(base: &str, template: &str, path: &[(&str, Json)], query: &[(&s
         let end = rest[start..].find('}').map(|offset| start + offset).ok_or_else(|| Error::thrown(format!("invalid path template {}", template)))?;
         filled.push_str(&rest[..start]);
         let name = &rest[start + 1..end];
-        let value = path.iter().find(|(key, _)| *key == name).map(|(_, value)| value).ok_or_else(|| Error::thrown(format!("missing path parameter {}", name)))?;
-        filled.push_str(&path_segment(&scalar(value)));
+        let value = path.iter().find(|(key, _)| *key == name).map(|(_, value)| value).ok_or_else(|| Error::Argument(format!("missing path parameter {}", name)))?;
+        filled.push_str(&path_parameter(name, &scalar(value))?);
         rest = &rest[end + 1..];
     }
     filled.push_str(rest);

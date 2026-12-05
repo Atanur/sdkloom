@@ -37,6 +37,11 @@ fn decoders_check_types_and_name_paths() {
 fn optional_nullable_and_extra_fields() {
     let object = parse(r#"{"a":null,"b":"x"}"#);
     assert_eq!(optional(&object, "missing", "$", as_string).unwrap(), None);
+    // Many servers send null for a field they leave out: for an optional field that cannot be null it reads as absent,
+    // while a nullable one keeps the null.
+    let nulls = parse(r#"{"n":null}"#);
+    assert_eq!(optional(&nulls, "n", "$", as_string).unwrap(), None);
+    assert_eq!(optional(&nulls, "n", "$", |v, p| nullable(v, p, as_string)).unwrap(), Some(None));
     assert_eq!(required(&object, "a", "$", |v, p| nullable(v, p, as_string)).unwrap(), None);
     assert_eq!(optional(&object, "b", "$", |v, p| nullable(v, p, as_string)).unwrap(), Some(Some("x".to_string())));
     assert_eq!(extra(&object, &["a"]), vec![("b".to_string(), Json::str("x"))]);

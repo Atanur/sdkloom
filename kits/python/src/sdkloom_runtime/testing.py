@@ -42,6 +42,12 @@ class MockRoute(object):
         self._answers = []  # type: List[Any]
         self._calls = []  # type: List[HttpRequest]
 
+    @property
+    def answered(self):
+        # type: () -> bool
+        """Whether the route has an answer yet."""
+        return bool(self._answers)
+
     def matches(self, request):
         # type: (HttpRequest) -> bool
         return request.method == self.method and bool(self._pattern.match(urlsplit(request.url).path)) and self._predicate(request)
@@ -100,11 +106,12 @@ class MockTransport(object):
 
     def send(self, request, options):
         # type: (HttpRequest, SendOptions) -> HttpResponse
-        """The Transport function; routes added later take priority."""
+        """The Transport function; routes added later take priority, and one with answers beats one without."""
         self._calls.append(request)
-        for route in reversed(self._routes):
-            if route.matches(request):
-                return route.answer(request)
+        matching = [route for route in reversed(self._routes) if route.matches(request)]
+        answered = [route for route in matching if route.answered]
+        if matching:
+            return (answered or matching)[0].answer(request)
         raise AssertionError("no mock for " + request.method + " " + urlsplit(request.url).path)
 # @end
 

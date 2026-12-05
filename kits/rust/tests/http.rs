@@ -33,3 +33,12 @@ fn responses_read_as_text_and_json_any_number_of_times() {
     assert_eq!(response.header("content-type").as_deref(), Some("application/json"));
     assert_eq!(Response::new(204, vec![], vec![]).json().unwrap(), Json::Null);
 }
+
+#[test]
+fn a_path_parameter_of_dots_is_refused() {
+    for value in [".", ".."] {
+        let error = build_url("https://a.test", "/f/{id}", &[("id", Json::str(value))], &[]).unwrap_err();
+        assert_eq!(error.name(), "ArgumentError");
+    }
+    assert_eq!(build_url("https://a.test", "/f/{id}", &[("id", Json::str("a..b"))], &[]).unwrap(), "https://a.test/f/a..b");
+}

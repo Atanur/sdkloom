@@ -79,12 +79,24 @@ func pathOf(raw string) string {
 func (t *MockTransport) Send(_ context.Context, request Request, _ SendOptions) (Response, error) {
 	t.mutex.Lock()
 	t.calls = append(t.calls, request)
-	routes := append([]*MockRoute(nil), t.routes...)
-	t.mutex.Unlock()
-	for i := len(routes) - 1; i >= 0; i-- {
-		if routes[i].matches(request) {
-			return routes[i].answer(request)
+	// Routes added later take priority, and a route with answers beats one without.
+	var first, match *MockRoute
+	for i := len(t.routes) - 1; i >= 0 && match == nil; i-- {
+		if route := t.routes[i]; route.matches(request) {
+			if first == nil {
+				first = route
+			}
+			if len(route.answers) > 0 {
+				match = route
+			}
 		}
+	}
+	t.mutex.Unlock()
+	if match == nil {
+		match = first
+	}
+	if match != nil {
+		return match.answer(request)
 	}
 	return Response{}, fmt.Errorf("no mock for %s %s", request.Method, pathOf(request.URL))
 }

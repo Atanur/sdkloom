@@ -52,7 +52,9 @@ namespace Sdkloom.Runtime
             lock (_gate)
             {
                 _calls.Add(request);
-                var route = _routes.AsEnumerable().Reverse().FirstOrDefault(candidate => candidate.Method == request.Method && Matches(candidate.Template, path) && (candidate.Predicate == null || candidate.Predicate(request)))
+                // Routes added later take priority, and a route with answers beats one without.
+                var matching = _routes.AsEnumerable().Reverse().Where(candidate => candidate.Method == request.Method && Matches(candidate.Template, path) && (candidate.Predicate == null || candidate.Predicate(request))).ToList();
+                var route = matching.FirstOrDefault(candidate => candidate.Answers.Count > 0) ?? matching.FirstOrDefault()
                     ?? throw new SdkException("no mock for " + request.Method + " " + path);
                 route.Calls.Add(request);
                 if (route.Answers.Count == 0)

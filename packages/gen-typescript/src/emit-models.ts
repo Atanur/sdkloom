@@ -5,7 +5,7 @@ import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
 import { docComment, importLine, memberDoc, propertyKey, quote, usedNames } from "./naming.ts";
 import { decoderExpr, tsType, UNKNOWN_VARIANT } from "./types.ts";
 
-export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "field"];
+export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "field", "omit"];
 
 function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType): void {
   docComment(writer, memberDoc(named.doc, named.deprecated));
@@ -32,7 +32,10 @@ function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType): voi
       body
         .line("return {")
         .indent((result) => {
-          result.line("...object,");
+          // Unknown fields come back through the spread; optional fields that cannot be null are left out of it, so a
+          // null the decoder read as absent does not return.
+          const absentWhenNull = node.fields.filter((field) => field.optional && !field.nullable).map((field) => quote(field.name));
+          result.line(absentWhenNull.length === 0 ? "...object," : `...(omit(object, [${absentWhenNull.join(", ")}])),`);
           node.fields.forEach((field, index) => {
             const key = propertyKey(field.name);
             result.line(field.optional ? `...(f${index} === undefined ? {} : { ${key}: f${index} }),` : `${key}: f${index},`);

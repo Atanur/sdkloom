@@ -65,3 +65,11 @@ test("numbers in the URL are written like String(number), as the Python and Java
 
   assert.equal(url, "https://a.test/n/7?x=1.5&y=2&z=1e-7&w=1e%2B23");
 });
+
+test("a path parameter of . or .. is refused: URL parsers read it as a step up the path, even percent-encoded", () => {
+  for (const id of [".", ".."]) {
+    assert.throws(() => buildUrl("https://api.test", "/files/{id}", { id }, []), (error: unknown) => error instanceof Error && error.name === "ArgumentError" && /cannot be/.test(error.message));
+  }
+  assert.equal(new URL("https://api.test/files/%2E%2E").pathname, "/", "why encoding is not enough");
+  assert.equal(buildUrl("https://api.test", "/files/{id}", { id: "a..b" }, []), "https://api.test/files/a..b");
+});
