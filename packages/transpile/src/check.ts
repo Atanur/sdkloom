@@ -75,6 +75,8 @@ class Checker {
   readonly configFields = new Map<Expr, Field>();
   readonly declarations = new Map<Stmt, Type>();
   private scopes: Map<string, Variable>[] = [];
+  /** Every name declared so far, in any scope: C# forbids reusing a name a closed block declared. */
+  private readonly declared = new Set<string>();
   /** Inside a try block a handed-back promise escapes the catch in JavaScript but not in Python or Java. */
   private tryDepth = 0;
   private readonly fn: MiddlewareFunction;
@@ -108,7 +110,8 @@ class Checker {
   }
 
   private define(line: number, name: string, type: Type, constant: boolean): void {
-    if (this.lookup(name) !== undefined) this.fail(line, `${name} is already declared`, "SL-T004");
+    if (this.lookup(name) !== undefined || this.declared.has(name)) this.fail(line, `${name} is already declared in this middleware; use another name`, "SL-T004");
+    this.declared.add(name);
     this.scopes[this.scopes.length - 1]?.set(name, { type, constant });
   }
 

@@ -35,7 +35,9 @@ namespace Sdkloom.Runtime
 
         public long Now() => _watch.ElapsedMilliseconds;
 
-        public Task Sleep(long ms, CancellationToken cancellationToken = default) => Task.Delay(TimeSpan.FromMilliseconds(Math.Max(0, ms)), cancellationToken);
+        /// <summary>Waits ms milliseconds; Task.Delay takes at most int.MaxValue, so a longer wait waits until cancelled.</summary>
+        public Task Sleep(long ms, CancellationToken cancellationToken = default) =>
+            ms >= int.MaxValue ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.Delay(TimeSpan.FromMilliseconds(Math.Max(0, ms)), cancellationToken);
     }
 
     /// <summary>Per-client storage shared by all calls, e.g. for a cached token. Thread-safe.</summary>

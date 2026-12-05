@@ -72,12 +72,12 @@ test("an optional field added to a request model is major in Rust only: struct l
   assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "major", csharp: "minor" });
 });
 
-test("an operation's first query parameter changes the C# method's signature, so it is major there only", () => {
+test("an operation's first query parameter adds a params argument in Go, Rust and C#, so it is major there", () => {
   const first = only(ir({ ...BASE, operations: { ...operations, deletePet: del("/pets/{id}", { path: { id: t.string() }, query: { hard: t.optional(t.bool()) } }) } }));
   const second = only(ir({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()), fields: t.optional(t.string()) }, returns: Pet, errors: { 404: "NotFound" } }) } }));
 
-  assert.deepEqual([first.rule, first.bump.csharp, first.bump.java], ["PARAM-ADDED", "major", "minor"]);
-  assert.deepEqual([second.rule, second.bump.csharp], ["PARAM-ADDED", "minor"]);
+  assert.deepEqual([first.rule, first.bump.go, first.bump.rust, first.bump.csharp, first.bump.java, first.bump.typescript], ["PARAM-ADDED", "major", "major", "major", "minor", "minor"]);
+  assert.deepEqual([second.rule, second.bump.go, second.bump.rust, second.bump.csharp], ["PARAM-ADDED", "minor", "minor", "minor"]);
 });
 
 test("a required field in a request model is major, in a response-only model minor", () => {

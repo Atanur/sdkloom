@@ -21,6 +21,7 @@ namespace Sdkloom.Runtime.Tests
 
             Check.Equal("{\"a\":1}", response.Json().ToJsonString());
             Check.True(new HttpResponse(204).Json().IsNull, "an empty body is null");
+            Check.Equal("{\"a\":1}", new HttpResponse(200, null, new byte[] { 0xEF, 0xBB, 0xBF, (byte)'{', (byte)'"', (byte)'a', (byte)'"', (byte)':', (byte)'1', (byte)'}' }).Json().ToJsonString());
         }
 
         public static void BuildsUrlsLikeTheOtherKits()

@@ -16,7 +16,13 @@ function placeholder(type: TypeNode): string | undefined {
   return undefined;
 }
 
+/** Members of Mock besides the operation mocks. */
+const MOCK_MEMBERS = ["Transport", "Clock", "Events", "Record"];
+
 export function emitMock(ir: Ir, header: string, namespace: string): string {
+  ir.operations.forEach((operation) => {
+    if (MOCK_MEMBERS.includes(pascal(operation.name))) throw new Error(`operation ${operation.name} would clash with Mock.${pascal(operation.name)} in the C# test helpers; rename the operation`);
+  });
   const q = qualifier(ir, namespace);
   const writer = csharp().line(header).line("#pragma warning disable CS0618 // mocks cover deprecated operations too").line();
   ["System", "System.Collections.Generic", `${namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));

@@ -30,6 +30,15 @@ export function pascal(name: string): string {
   return /^[0-9]/.test(result) ? `N${result}` : result;
 }
 
+/** Names generated methods use for their own parameters and locals; a path parameter with one of them gets "Value". */
+const LOCALS = new Set(["body", "parameters", "options", "cancellationToken", "named", "args", "response", "client", "op", "result", "plan", "value"]);
+
+/** A path parameter's C# name: camelCase, never one of the generated method's own names. */
+export function pathParamName(name: string): string {
+  const result = camel(name);
+  return LOCALS.has(result) ? `${result}Value` : result;
+}
+
 /** getPayment → getPayment, x-request-id → xRequestId; keywords get an @. */
 export function camel(name: string): string {
   const result = pascal(name);
@@ -41,7 +50,11 @@ export function camel(name: string): string {
 const TAKEN_TYPES = new Set([
   "Client", "Options", "RawClient", "Json", "JsonKind", "Js", "Decode", "Encode", "Maybe", "HttpRequest", "HttpResponse", "Context", "Next",
   "Middleware", "Task", "Exception", "Math", "String", "Object", "Array", "Func", "Action", "Url", "Call", "CallArgs", "CallOptions",
-  "RawResult", "SdkException", "ApiException", "Examples", "Mock", "MockClient", "Middlewares", "Version",
+  "RawResult", "SdkException", "ApiException", "Examples", "Mock", "MockClient", "Middlewares", "Version", "State", "Events", "BodyKind",
+  "ITransport", "IClock", "IToJson", "Dictionary", "KeyValuePair", "IReadOnlyList", "IReadOnlyDictionary", "Runtime", "Testing", "FakeClock",
+  "SystemClock", "MockTransport", "MockRoute", "OperationMock", "RecordedEvent", "HttpClientTransport", "ClientRuntime", "OperationSpec",
+  "ErrorFactory", "MiddlewareEntry", "EventListener", "SendOptions", "DecodeException", "TransportException", "OperationInfo", "SdkInfo",
+  "ArgumentException", "Program",
 ]);
 
 /** The C# name of a model or union: PascalCase, with "Model" appended when it would hide another type. */

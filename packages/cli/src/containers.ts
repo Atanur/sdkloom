@@ -12,8 +12,23 @@ export const DOCKER = process.env["SDKLOOM_DOCKER"] ?? "docker";
 /** The sdkloom checkout: harness scripts and kits live here. */
 const SDKLOOM_ROOT = join(import.meta.dirname, "..", "..", "..");
 
-/** Variables the harnesses and test runners read; forwarded from sdkloom's environment into the container. */
-const FORWARDED = ["PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"];
+/**
+ * Variables the harnesses, test runners and language modules set (Go, cargo and dotnet stay offline and quiet); forwarded
+ * from sdkloom's environment into the container.
+ */
+const FORWARDED = [
+  "PYTHONPATH",
+  "PYTHONDONTWRITEBYTECODE",
+  "PYTHONIOENCODING",
+  "GOTOOLCHAIN",
+  "GOFLAGS",
+  "GOPROXY",
+  "GOWORK",
+  "CARGO_NET_OFFLINE",
+  "DOTNET_NOLOGO",
+  "DOTNET_CLI_TELEMETRY_OPTOUT",
+  "DOTNET_SKIP_FIRST_TIME_EXPERIENCE",
+];
 
 export function containerImage(language: Language, version: string): string {
   return languageModule(language).toolchain.image(version);

@@ -1,5 +1,6 @@
 // Checked subset AST → an async static C# method. Integers are long, other numbers double; values that may be absent,
-// and JSON, are Json. try/catch, loops and break are C#'s own; next, ctx.send and ctx.clock.sleep are awaited.
+// and JSON, are Json. try/catch, loops and break are C#'s own; next, ctx.send and ctx.clock.sleep are awaited without
+// capturing the caller's SynchronizationContext, so a caller that blocks on the task cannot deadlock.
 
 import type { Expr, Stmt } from "./ast.ts";
 import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
@@ -368,7 +369,7 @@ class CSharpEmitter {
     const request = (arg: Expr | undefined): string => (arg === undefined ? "" : this.coerce(arg, { base: "request", nullable: false }));
     switch (builtin) {
       case "next":
-        return `(await ${this.param(1)}(${request(expr.args[0])}))`;
+        return `(await ${this.param(1)}(${request(expr.args[0])}).ConfigureAwait(false))`;
       case "req.header":
       case "res.header":
         return `((Json)${target()}.Header(${args[0] ?? ""}))`;
@@ -385,7 +386,7 @@ class CSharpEmitter {
       case "ctx.clock.now":
         return `${ctx}.Clock.Now()`;
       case "ctx.clock.sleep":
-        return `await ${ctx}.Sleep(${this.int(expr.args[0])})`;
+        return `await ${ctx}.Sleep(${this.int(expr.args[0])}).ConfigureAwait(false)`;
       case "ctx.state.get":
         return `${ctx}.State.Get(${args[0] ?? ""})`;
       case "ctx.state.set": {
@@ -404,7 +405,7 @@ class CSharpEmitter {
       case "ctx.request":
         return `${ctx}.Request(${args[0] ?? ""}, ${args[1] ?? ""})`;
       case "ctx.send":
-        return `(await ${ctx}.Send(${request(expr.args[0])}))`;
+        return `(await ${ctx}.Send(${request(expr.args[0])}).ConfigureAwait(false))`;
       case "Math.min":
       case "Math.max": {
         const name = builtin === "Math.min" ? "Min" : "Max";

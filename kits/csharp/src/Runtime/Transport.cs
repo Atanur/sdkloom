@@ -61,7 +61,8 @@ namespace Sdkloom.Runtime
         public async Task<HttpResponse> Send(HttpRequest request, SendOptions options)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(options.CancellationToken);
-            if (options.TimeoutMs.HasValue)
+            // CancelAfter takes at most int.MaxValue milliseconds (about 24.8 days); anything longer is no limit.
+            if (options.TimeoutMs.HasValue && options.TimeoutMs.Value < int.MaxValue)
             {
                 timeout.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(1, options.TimeoutMs.Value)));
             }
@@ -76,7 +77,7 @@ namespace Sdkloom.Runtime
                     .ToArray();
                 return new HttpResponse((int)response.StatusCode, headers, body);
             }
-            catch (OperationCanceledException error) when (!options.CancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException error) when (timeout.IsCancellationRequested && !options.CancellationToken.IsCancellationRequested)
             {
                 throw new TransportException("timeout", error);
             }

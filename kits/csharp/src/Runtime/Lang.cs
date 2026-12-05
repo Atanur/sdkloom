@@ -123,7 +123,7 @@ namespace Sdkloom.Runtime
         public static double Random() => Generator.Value!.NextDouble();
 
         /// <summary>a % b for integers: the result takes the sign of the dividend; % 0 fails.</summary>
-        public static long Rem(long left, long right) => right == 0 ? throw new SdkException("division by zero") : left % right;
+        public static long Rem(long left, long right) => right == 0 ? throw new SdkException("division by zero") : right == -1 ? 0 : left % right;
 
         /// <summary>btoa(text): Base64 of a string whose characters each fit in one byte.</summary>
         public static string Btoa(string text)

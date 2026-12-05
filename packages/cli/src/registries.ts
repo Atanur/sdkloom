@@ -189,7 +189,7 @@ export function cratesUpload(artifact: Artifact, metadata: CrateMetadata): Uploa
         body: cratePublishBody(metadata, artifact.bytes),
       });
       await check(response, `crates.io publish of ${metadata.name} ${metadata.vers}`);
-      return `https://crates.io/crates/${metadata.name}/${metadata.vers}`;
+      return url === DEFAULTS.crates ? `https://crates.io/crates/${metadata.name}/${metadata.vers}` : `${metadata.name} ${metadata.vers} on ${url}`;
     },
   };
 }
@@ -208,7 +208,7 @@ export function nugetUpload(artifact: Artifact, id: string, version: string): Up
         body: multipart([], { field: "package", name: artifact.fileName, bytes: artifact.bytes }, BOUNDARY),
       });
       await check(response, `NuGet push of ${id} ${version}`);
-      return `https://www.nuget.org/packages/${id}/${version}`;
+      return url === DEFAULTS.nuget ? `https://www.nuget.org/packages/${id}/${version}` : `${id} ${version} on ${url}`;
     },
   };
 }

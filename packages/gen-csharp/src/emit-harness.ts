@@ -5,7 +5,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
-import { camel, csharp, decoder, encoder, pascal, str, typeName } from "./names.ts";
+import { csharp, decoder, encoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
   writer.line(`case ${str(operation.name)}:`).line("{").indent((body) => {
@@ -13,8 +13,8 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
     operation.params
       .filter((param) => param.in === "path")
       .forEach((param) => {
-        body.line(`var ${camel(param.name)} = Arg(args, ${str(param.name)}, ${decoder(ir, param.type, "args")});`);
-        call.push(camel(param.name));
+        body.line(`var ${pathParamName(param.name)} = Arg(args, ${str(param.name)}, ${decoder(ir, param.type, "args")});`);
+        call.push(pathParamName(param.name));
       });
     const kind = kindOf(operation.body);
     if (kind === "json") {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Sdkloom.Runtime.Tests
 {
@@ -35,6 +36,26 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("1.5e-7", NumberText.Of(1.5e-7));
             Check.Equal("-2.5", NumberText.Of(-2.5));
             Check.Equal("null", Json.Float(double.NaN).ToJsonString());
+        }
+
+        public static void NonFiniteNumbersAreWrittenAsNullAndNumberTextIsChecked()
+        {
+            Json nan = double.NaN;
+
+            Check.Equal("NaN", Js.Str(nan));
+            Check.Equal("{\"x\":null}", Json.Object(("x", nan)).ToJsonString());
+            Check.Equal("1e5", Json.Number("1e5").ToJsonString());
+            Check.Throws<SdkException>(() => Json.Number("1,\"x\":2"));
+        }
+
+        public static void LargeObjectsBuildInLinearTime()
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var big = Json.Object(System.Linq.Enumerable.Range(0, 100000).Select(index => new KeyValuePair<string, Json>("k" + index, index)));
+
+            Check.Equal(100000, big.Fields.Count);
+            Check.True(watch.ElapsedMilliseconds < 5000, "100000 fields in " + watch.ElapsedMilliseconds + " ms");
+            Check.Equal("{\"a\":3,\"b\":2}", Json.Parse("{\"a\":1,\"b\":2,\"a\":3}").ToJsonString().Replace("{\"b\":2,\"a\":3}", "{\"a\":3,\"b\":2}"));
         }
 
         public static void ReadsIntegersExactlyAndWholeFloats()

@@ -23,7 +23,8 @@ that is outside it; move the loop into the `try`.
 ## Values and types
 
 **SL-T004** A variable is declared with an initializer and keeps the type of that initializer: a number stays a number, a
-string stays a string. `null` and `undefined` are not initializers on their own.
+string stays a string. `null` and `undefined` are not initializers on their own. A name is declared once per middleware,
+even in separate blocks (two loops use two loop variables): C# rejects a name that a closed block already declared.
 
 **SL-T005** Conditions (`if`, `while`, `for`, `? :`, `!`, `&&`, `||`) must be booleans. There is no truthiness: write
 `token !== undefined`, not `token`. JavaScript, Python and Java disagree on whether `0`, `""`, `[]` and `{}` are true.

@@ -4,7 +4,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
-import { camel, csharp, csType, decode, doc, encoder, fieldType, initializer, paramEncoder, pascal, str } from "./names.ts";
+import { csharp, csType, decode, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
@@ -53,8 +53,8 @@ function named(operation: Operation): Operation["params"] {
 /** Path parameters, the body, then the params object (optional when every named parameter is). */
 export function signature(ir: Ir, operation: Operation): { parameters: string[]; call: string[] } {
   const path = operation.params.filter((param) => param.in === "path");
-  const parameters = path.map((param) => `${csType(ir, param.type)} ${camel(param.name)}`);
-  const call = path.map((param) => camel(param.name));
+  const parameters = path.map((param) => `${csType(ir, param.type)} ${pathParamName(param.name)}`);
+  const call = path.map((param) => pathParamName(param.name));
   if (operation.body !== undefined) {
     parameters.push(`${kindOf(operation.body) === "json" ? csType(ir, operation.body) : "byte[]"} body`);
     call.push("body");
@@ -128,7 +128,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
   writer.line(`public async ${returns} ${methodName(operation)}(${all.join(", ")})`).line("{").indent((fn) => {
     if (named(operation).length > 0) fn.line(`var named = parameters ?? new ${paramsType(operation)}();`);
     const value = (param: Operation["params"][number]): string => `P(${str(param.name)}, ${paramEncoder(ir, param, `named.${pascal(param.name)}`)})`;
-    const path = operation.params.filter((param) => param.in === "path").map((param) => `P(${str(param.name)}, ${encoder(ir, param.type, camel(param.name))})`);
+    const path = operation.params.filter((param) => param.in === "path").map((param) => `P(${str(param.name)}, ${encoder(ir, param.type, pathParamName(param.name))})`);
     const query = operation.params.filter((param) => param.in === "query").map(value);
     const headers = operation.params.filter((param) => param.in === "header").map(value);
     const kind = kindOf(operation.body);
@@ -211,7 +211,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         args.line("clock,");
         args.line(`new MiddlewareEntry[] {${ir.use.length === 0 ? "" : ` ${ir.use.map((name) => configEntry(ir, name)).join(", ")} `}},`);
         args.line(`new Dictionary<string, MiddlewareEntry> {${opLevel.length === 0 ? "" : ` ${opLevel.map((name) => `[${str(name)}] = ${configEntry(ir, name)}`).join(", ")} `}},`);
-        args.line("settings.Middleware,");
+        args.line("settings.Middleware.ToArray(),");
         args.line("settings.OnEvent == null ? Array.Empty<EventListener>() : new[] { settings.OnEvent },");
         args.line("settings.TimeoutMs ?? DefaultTimeoutMs,");
         args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"));`);
@@ -264,7 +264,7 @@ export function emitClientFile(ir: Ir, header: string, namespace: string, sdk: {
     if (TAKEN.includes(pascal(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${pascal(operation.name)} member; rename the operation`);
   });
   const writer = csharp().line(header).line("#pragma warning disable CS0618 // the client calls its own deprecated operations").line();
-  ["System", "System.Collections.Generic", "System.Threading", "System.Threading.Tasks", `${namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));
+  ["System", "System.Collections.Generic", "System.Linq", "System.Threading", "System.Threading.Tasks", `${namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));
   writer.line().line(`namespace ${namespace}`).line("{").indent((body) => {
     emitOptions(body, ir);
     ir.operations.forEach((operation) => emitParams(body, ir, operation));

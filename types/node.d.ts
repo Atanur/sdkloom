@@ -103,6 +103,7 @@ declare module "node:path" {
   export function relative(from: string, to: string): string;
   export function dirname(path: string): string;
   export function basename(path: string, suffix?: string): string;
+  export function isAbsolute(path: string): boolean;
   export function extname(path: string): string;
 }
 

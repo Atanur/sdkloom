@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { emitHarness, generateRust, libraryName, type RustKit } from "@sdkloom/gen-rust";
 import { purl, rustCrate } from "@sdkloom/packager";
 import { listFiles, toPosix } from "../io.ts";
@@ -30,7 +30,7 @@ export function cargoEnv(command: readonly string[]): Record<string, string | un
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT" && key !== "RUSTUP_TOOLCHAIN"));
   const cargo = command[0] ?? "";
   const rustc = join(dirname(cargo), "rustc");
-  return { ...env, CARGO_NET_OFFLINE: "true", ...(command.length === 1 && basename(cargo) === "cargo" && existsSync(rustc) ? { RUSTC: rustc } : {}) };
+  return { ...env, CARGO_NET_OFFLINE: "true", ...(command.length === 1 && isAbsolute(cargo) && basename(cargo) === "cargo" && existsSync(rustc) ? { RUSTC: rustc } : {}) };
 }
 
 /** A crate that uses the generated SDK from its output directory. */

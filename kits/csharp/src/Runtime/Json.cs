@@ -68,8 +68,26 @@ namespace Sdkloom.Runtime
         /// <summary>A number written like JavaScript's String(number); NaN and infinities become null.</summary>
         public static Json Float(double value) => double.IsNaN(value) || double.IsInfinity(value) ? Null : new Json(JsonKind.Number, NumberText.Of(value), null, null);
 
-        /// <summary>A number from its JSON text, kept as written.</summary>
-        public static Json Number(string text) => new Json(JsonKind.Number, text, null, null);
+        /// <summary>A number from its JSON text, kept as written; anything that is not a JSON number fails.</summary>
+        public static Json Number(string text) => IsNumberText(text) ? new Json(JsonKind.Number, text, null, null) : throw new SdkException("invalid JSON number " + text);
+
+        /// <summary>A number whose text the parser has already checked.</summary>
+        internal static Json NumberOf(string text) => new Json(JsonKind.Number, text, null, null);
+
+        private static bool IsNumberText(string text)
+        {
+            try
+            {
+                return new JsonParser(text).Document().Kind == JsonKind.Number;
+            }
+            catch (SdkException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Text of a number that JSON cannot write (NaN, Infinity): String() prints it, JSON writes null.</summary>
+        private static bool IsNonFinite(string? text) => text == "NaN" || text == "Infinity" || text == "-Infinity";
 
         public static Json Str(string value) => new Json(JsonKind.String, value, null, null);
 
@@ -80,19 +98,21 @@ namespace Sdkloom.Runtime
         /// <summary>An object from fields in order; a later field replaces an earlier one with the same name.</summary>
         public static Json Object(IEnumerable<KeyValuePair<string, Json>> fields)
         {
-            var list = new List<KeyValuePair<string, Json>>();
+            // Linear: the position of each name is kept in a dictionary; a replaced field leaves a hole, dropped at the end.
+            var list = new List<KeyValuePair<string, Json>?>();
+            var positions = new Dictionary<string, int>();
             foreach (var field in fields)
             {
-                var index = list.FindIndex(existing => existing.Key == field.Key);
-                if (index >= 0)
+                if (positions.TryGetValue(field.Key, out var index))
                 {
-                    list.RemoveAt(index);
+                    list[index] = null;
                 }
 
+                positions[field.Key] = list.Count;
                 list.Add(field);
             }
 
-            return new Json(JsonKind.Object, null, null, list);
+            return new Json(JsonKind.Object, null, null, list.Where(field => field.HasValue).Select(field => field!.Value).ToArray());
         }
 
         public static Json Object(params (string Name, Json Value)[] fields) => Object(fields.Select(field => new KeyValuePair<string, Json>(field.Name, field.Value)));
@@ -247,8 +267,11 @@ namespace Sdkloom.Runtime
                     output.Append("null");
                     break;
                 case JsonKind.Bool:
-                case JsonKind.Number:
                     output.Append(value._text);
+                    break;
+                case JsonKind.Number:
+                    // JSON.stringify writes NaN and the infinities as null.
+                    output.Append(IsNonFinite(value._text) ? "null" : value._text);
                     break;
                 case JsonKind.String:
                     WriteString(output, value._text ?? "");
@@ -535,7 +558,7 @@ namespace Sdkloom.Runtime
                 }
             }
 
-            return Json.Number(_text.Substring(start, _at - start));
+            return Json.NumberOf(_text.Substring(start, _at - start));
         }
 
         private int Hex()

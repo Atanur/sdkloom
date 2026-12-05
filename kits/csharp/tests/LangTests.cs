@@ -24,6 +24,7 @@ namespace Sdkloom.Runtime.Tests
         {
             Check.Equal(-1L, Js.Rem(-7, 3));
             Check.Throws<SdkException>(() => Js.Rem(1, 0));
+            Check.Equal(0L, Js.Rem(long.MinValue, -1));
             Check.True(double.IsNaN(Js.Pow(1, double.PositiveInfinity)), "1 ** Infinity is NaN");
             Check.True(Js.Same(Json.Parse("2"), Json.Parse("2.0")), "2 === 2.0");
             Check.True(!Js.Same(Json.True, Json.Int(1)), "true !== 1");

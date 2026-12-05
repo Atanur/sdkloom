@@ -62,6 +62,7 @@ test("variables keep their type and need a real initializer", () => {
   fails("  let n = null;\n  return await next(req);", /SL-T004 null and undefined are not initializers/);
   fails("  const n = 1;\n  n += 1;\n  return await next(req);", /SL-T004 n is a constant/);
   fails("  let n = 1;\n  let n = 2;\n  return await next(req);", /SL-T004 n is already declared/);
+  fails("  for (const h of [1]) {\n    ctx.emit(\"x\", {});\n  }\n  const h = 2;\n  return await next(req);", /SL-T004 h is already declared/);
 });
 
 test("await is written exactly where it is needed", () => {

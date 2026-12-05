@@ -89,8 +89,12 @@ namespace Sdkloom.Runtime
 
         public string? Header(string name) => HeaderList.Find(Headers, name);
 
-        /// <summary>The body as UTF-8 text; invalid bytes become U+FFFD.</summary>
-        public string Text() => Encoding.UTF8.GetString(Body);
+        /// <summary>The body as UTF-8 text without a byte order mark; invalid bytes become U+FFFD.</summary>
+        public string Text()
+        {
+            var text = Encoding.UTF8.GetString(Body);
+            return text.Length > 0 && text[0] == '\uFEFF' ? text.Substring(1) : text;
+        }
 
         /// <summary>The body as JSON; an empty body is null.</summary>
         public Json Json()

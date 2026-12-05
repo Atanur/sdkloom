@@ -33,7 +33,9 @@ function dotnetEnv(): Record<string, string | undefined> {
 
 /** "csharp@8" → "8". */
 function versionOf(runtime: InstalledRuntime): string {
-  return runtime.label.slice(runtime.label.lastIndexOf("@") + 1);
+  const at = runtime.label.lastIndexOf("@");
+  if (at < 0) throw new Error(`${runtime.label}: kits/csharp/versions.json must list the .NET versions to test`);
+  return runtime.label.slice(at + 1);
 }
 
 /** The project file of the generated SDK, e.g. Acme.Payments.csproj. */
@@ -56,13 +58,17 @@ function sdkCopy(ws: Workspace, target: TargetBuild): string {
   });
 }
 
+function xmlAttribute(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+}
+
 /** A console project on net<version>.0 that references the SDK, with its SDK version pinned and NuGet switched off. */
 function consumer(dir: string, version: string, sdk: string, sources: ReadonlyMap<string, string>): string {
   mkdirSync(dir, { recursive: true });
   const project = join(dir, "App.csproj");
   writeFileSync(
     project,
-    `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net${version}.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup>\n  <ItemGroup><ProjectReference Include=${JSON.stringify(toPosix(sdk))} /></ItemGroup>\n</Project>\n`,
+    `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net${version}.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup>\n  <ItemGroup><ProjectReference Include="${xmlAttribute(toPosix(sdk))}" /></ItemGroup>\n</Project>\n`,
   );
   writeFileSync(join(dir, "global.json"), `{"sdk":{"version":"${version}.0.100","rollForward":"latestFeature"}}\n`);
   writeFileSync(join(dir, "nuget.config"), NO_NUGET);
@@ -160,9 +166,12 @@ function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[])
     .every(Boolean);
 }
 
-/** Compiles the SDK's library deterministically (same sources, same SDK: same bytes). */
+/**
+ * Compiles the SDK's library deterministically. The bytes depend on the compiler too, so the oldest tested .NET SDK that
+ * is installed builds it: the same sources and the same SDK give the same package.
+ */
 function compileLibrary(target: TargetBuild, workspace: string): Uint8Array {
-  const versions = [...profilesOf("csharp").base.test].reverse();
+  const versions = profilesOf("csharp").base.test;
   const found = versions.map((version) => resolveToolchain("csharp", version)).find((toolchain) => toolchain !== undefined);
   const dotnet = found?.command ?? "dotnet";
   mkdirSync(workspace, { recursive: true });

@@ -15,8 +15,11 @@ export interface NuGetInput {
   readonly readme: string;
 }
 
+/** XML text: escaped, without the control characters XML 1.0 does not allow. */
 function xml(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  return value
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .toWellFormed().replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 export function nuspec(input: NuGetInput, metadata: PackageMetadata): string {

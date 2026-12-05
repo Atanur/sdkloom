@@ -34,11 +34,11 @@ function packageOf(target: TargetBuild): string {
 /** A module that uses the generated SDK from its output directory. */
 function consumer(dir: string, name: string, root: string, target: TargetBuild): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "go.mod"), `module ${name}\n\ngo 1.18\n\nrequire ${target.module ?? ""} v0.0.0\n\nreplace ${target.module ?? ""} => ${toPosix(join(root, target.outDir))}\n`);
+  writeFileSync(join(dir, "go.mod"), `module ${name}\n\ngo 1.18\n\nrequire ${target.module ?? ""} v0.0.0\n\nreplace ${target.module ?? ""} => ${JSON.stringify(toPosix(join(root, target.outDir)))}\n`);
 }
 
 /** The harness binary for one runtime, built once per run; Go checks the SDK compiles on that version on the way. */
-function harness(column: ColumnContext): string {
+function harness(column: ColumnContext): readonly string[] {
   const { root, target, runtime, ir, ws } = column;
   return ws.once(`go:${runtime.label}`, () => {
     const dir = ws.path(`go-harness-${runtime.label}`);
@@ -47,12 +47,13 @@ function harness(column: ColumnContext): string {
     const binary = join(dir, "harness");
     const built = spawnCommand(runtime.command, ["build", "-o", binary, "."], { cwd: dir, env: goEnv(), timeout: RUN_TIMEOUT_MS });
     if (built.status !== 0) throw new Error(`the generated Go SDK does not build with ${runtime.label}:\n${`${built.stdout}${built.stderr}`.trim()}`);
-    return binary;
+    // Built in a container, the binary is for the container's platform: run it there, in place of the go tool.
+    return runtime.image === undefined ? [binary] : [...runtime.command.slice(0, -1), binary];
   });
 }
 
 function runHarness(column: ColumnContext, plan: unknown): unknown {
-  const result = spawnCommand([harness(column)], [], { input: JSON.stringify(plan), timeout: RUN_TIMEOUT_MS });
+  const result = spawnCommand(harness(column), [], { input: JSON.stringify(plan), timeout: RUN_TIMEOUT_MS });
   if (result.status !== 0) throw new Error(`the Go harness failed: ${`${result.stderr}`.trim().split("\n").at(-1) ?? ""}`);
   return JSON.parse(result.stdout) as unknown;
 }

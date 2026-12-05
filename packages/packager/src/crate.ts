@@ -9,7 +9,8 @@ const PACKAGE_KEYS: readonly (readonly [keyof PackageMetadata, string])[] = [
   ["repository", "repository"],
 ];
 
-const toml = (value: string): string => JSON.stringify(value).replace(/\\u([0-9a-fA-F]{4})/g, "\\u$1");
+/** A TOML basic string: JSON's escapes are valid TOML, plus DEL; lone surrogates cannot be written and are replaced. */
+const toml = (value: string): string => JSON.stringify(value.toWellFormed()).replaceAll("\u007f", "\\u007F");
 
 /** Cargo.toml with the registry metadata (description, license, homepage, repository, authors) filled in. */
 export function crateManifest(cargoToml: string, metadata: PackageMetadata): string {

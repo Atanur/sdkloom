@@ -361,8 +361,8 @@ class Differ {
       if (!param.optional && next.optional) this.add("PARAM-OPTIONAL", at, `parameter ${name} is now optional`, all("minor"));
       if (param.in !== next.in) this.add("PARAM-MOVED", at, `parameter ${name} is now sent in the ${next.in} instead of the ${param.in}`, all("minor"));
     });
-    // The first query or header parameter gives the C# method a new parameters argument: compiled callers break.
-    const firstNamed = old.size === 0 ? { csharp: "major" as const } : {};
+    // The first query or header parameter gives the Go, Rust and C# methods a new params argument: callers break.
+    const firstNamed = old.size === 0 ? { go: "major" as const, rust: "major" as const, csharp: "major" as const } : {};
     now.forEach((param, name) => {
       if (!old.has(name)) this.add("PARAM-ADDED", `${path}.params.${name}`, `parameter ${name} was added${param.optional ? " (optional)" : ""}`, { ...all(param.optional ? "minor" : "major"), ...firstNamed });
     });

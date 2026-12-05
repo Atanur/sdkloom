@@ -12,10 +12,16 @@ function deprecation(item: { readonly deprecated?: string }): string[] {
   return item.deprecated === undefined ? [] : [`[Obsolete(${str(item.deprecated)})]`];
 }
 
-/** A property name: PascalCase; one equal to its class's name gets "Value" (C# forbids a member named like its type). */
+/** Types the model's own code names in expressions; a property with one of these names would hide it. */
+const EXPRESSION_TYPES = new Set(["Json", "Decode", "Encode", "Array", "Dictionary", "Js", "Math"]);
+
+/**
+ * A property name: PascalCase; one equal to its class's name (C# forbids that) or to a type the class's code uses gets
+ * "Value", e.g. a field "json" becomes JsonValue.
+ */
 export function propertyName(model: string, field: string): string {
   const name = pascal(field);
-  return name === typeName(model) ? `${name}Value` : name;
+  return name === typeName(model) || EXPRESSION_TYPES.has(name) ? `${name}Value` : name;
 }
 
 /** The unions a model is a variant of. */
