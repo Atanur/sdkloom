@@ -104,7 +104,7 @@ export function field<T>(object: JsonObject, name: string, path: string, decode:
 // @end
 
 // @block       models.encode
-// @summary     Serializes a value as UTF-8 JSON; fields set to undefined are left out.
+// @summary     Serializes a value as UTF-8 JSON; fields set to undefined are left out and unknown union variants are written back exactly as received.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify
 // @quote       [1] "The JSON.stringify() static method converts a JavaScript value to a JSON string, optionally replacing values if a replacer function is specified or optionally including only the specified properties if a replacer array is specified."
@@ -112,8 +112,15 @@ export function field<T>(object: JsonObject, name: string, path: string, decode:
 // @quote       [2] "The TextEncoder interface enables you to encode a JavaScript string using UTF-8."
 // @retrieved   2026-12-05
 // @tests       tests/models.test.ts
+// @requirement SDKL-JSON-001
 // @requirement SDKL-JSON-004
+function isUnknownVariant(value: unknown): value is { readonly raw: unknown } {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Readonly<Record<string, unknown>>;
+  return candidate["type"] === "$unknown" && typeof candidate["unknownTag"] === "string" && typeof candidate["raw"] === "object";
+}
+
 export function encodeJson(value: unknown): Uint8Array {
-  return new TextEncoder().encode(JSON.stringify(value));
+  return new TextEncoder().encode(JSON.stringify(value, (_key, item: unknown) => (isUnknownVariant(item) ? item.raw : item)));
 }
 // @end

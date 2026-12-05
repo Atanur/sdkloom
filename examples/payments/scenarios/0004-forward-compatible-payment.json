@@ -1,0 +1,38 @@
+{
+  "id": "0004-forward-compatible-payment",
+  "name": "getPayment keeps fields, enum values and payment methods it does not know, and null versus absent",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-FORWARD-COMPATIBLE"],
+  "config": { "apiKey": "sk_test" },
+  "call": { "op": "getPayment", "args": { "id": "pay_9" } },
+  "expectRequest": { "method": "GET", "path": "/payments/pay_9" },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "pay_9",
+      "amount": "0.10",
+      "currency": "EUR",
+      "status": "disputed",
+      "method": { "type": "wallet", "provider": "acme", "nested": { "a": [1, 2.5, true, null] } },
+      "description": null,
+      "metadata": { "order": "o-1", "note": "çğüşöı" },
+      "createdAt": "2026-12-05T10:00:00Z",
+      "riskScore": 7,
+      "labels": ["vip"]
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "pay_9",
+      "amount": "0.10",
+      "currency": "EUR",
+      "status": "disputed",
+      "method": { "type": "wallet", "provider": "acme", "nested": { "a": [1, 2.5, true, null] } },
+      "description": null,
+      "metadata": { "order": "o-1", "note": "çğüşöı" },
+      "createdAt": "2026-12-05T10:00:00Z",
+      "riskScore": 7,
+      "labels": ["vip"]
+    }
+  }
+}

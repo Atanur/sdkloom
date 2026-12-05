@@ -818,7 +818,7 @@
         },
         {
           "id": "models.encode",
-          "sha256": "58c8bd5b1775d667b23e01dd5d5b8673c51fac754762e58df62b648649b4e131",
+          "sha256": "8cae5c4798423cbeb5629ca801bd0d9efb10c1576e48d289f7a4374133606a33",
           "versions": ">=18"
         },
         {
@@ -838,7 +838,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "8c81b2da86affd83cbb0a082dda7877b0a4c795d48d003aad3ce9304ec21b179",
+          "sha256": "258d262ea0c861f4b87da9c6db7dbf10902bbb9448c598125c3339886efd3826",
           "versions": ">=18"
         },
         {
@@ -946,7 +946,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.ts",
-          "sha256": "c331afecebb1407be40751903d581a29e1f80f7c7ca952678bfb9991f4b16bd5"
+          "sha256": "0b130c18992bf52ad89e83e41d666ef988ee41d13df19a891df44d136f48d29c"
         },
         {
           "from": [
@@ -962,7 +962,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "f59eeacbc2359e41e4e4a2a6f92c35d4b0e98ea4d01a382aaba77343b0b4740b"
+          "sha256": "2d36a14a78512c712edf0d9978e64b80e23d448454f938a81b3dd82cbc0fc0d3"
         },
         {
           "from": [
@@ -990,12 +990,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "658f6a9ded583b9feab3470a0fda463005473ead56fce72373055693f0a24079",
+          "sha256": "3f1bc935ea32b9cb84ca35863d0eee56a687642685c6b0c2779f7f049b308ae9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "a7c87642001a12d11c986ee1e61f1e078a4797362f647c5e8d837225e47fb4cf"
+        "sha256": "5cd92ecca919d2864448ec4b28f6a88b9fa0800fbca727a1a8b4dbaee2220591"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

@@ -50,6 +50,13 @@ test("field enforces optional and nullable separately", () => {
   assert.throws(() => field(object, "b", "$", asString, { optional: false, nullable: true }), /\$\.b: is required/);
 });
 
+test("encodeJson sends unknown union variants back exactly as they were received", () => {
+  const raw = { type: "wallet", provider: "acme", nested: { a: [1, null] } };
+  const value = { id: "p1", method: { type: "$unknown", unknownTag: "wallet", raw }, methods: [{ type: "$unknown", unknownTag: "wallet", raw }] };
+
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(encodeJson(value))), { id: "p1", method: raw, methods: [raw] });
+});
+
 test("encodeJson drops undefined fields and returns UTF-8 bytes", () => {
   assert.equal(new TextDecoder().decode(encodeJson({ a: 1, b: undefined, c: "ş" })), '{"a":1,"c":"ş"}');
 });

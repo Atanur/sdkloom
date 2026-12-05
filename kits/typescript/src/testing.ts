@@ -128,7 +128,7 @@ export class OperationMock<R> {
       this.#route.reply({ status: 200, body: value });
       return this;
     }
-    if (this.#decode !== undefined) this.#decode(JSON.parse(JSON.stringify(value) ?? "null") as unknown, "$");
+    if (this.#decode !== undefined) this.#decode(JSON.parse(new TextDecoder().decode(encodeJson(value)) || "null") as unknown, "$");
     this.#route.reply({ status: 200, json: value });
     return this;
   }

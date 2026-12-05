@@ -34,12 +34,20 @@ async function withServer<T>(respond: Scenario["respond"], run: (baseUrl: string
   }
 }
 
-async function call(client: Client, scenario: Scenario, hasArgs: boolean): Promise<CallOutcome> {
+type Encode = (value: unknown) => Uint8Array;
+
+/** The result as it would go over the wire, using the SDK's own encoder so every language is compared the same way. */
+function wire(value: unknown, encode: Encode): unknown {
+  if (value === undefined || value === null || value instanceof Uint8Array) return value ?? null;
+  return JSON.parse(new TextDecoder().decode(encode(value))) as unknown;
+}
+
+async function call(client: Client, scenario: Scenario, hasArgs: boolean, encode: Encode): Promise<CallOutcome> {
   const op = scenario.call.op;
   if (client[op] === undefined) return { ok: false, error: "UnknownOperation", message: op };
   try {
     const value = await (hasArgs ? client[op]?.(scenario.call.args) : client[op]?.());
-    return { ok: true, value: JSON.parse(JSON.stringify(value ?? null)) };
+    return { ok: true, value: wire(value, encode) };
   } catch (error: unknown) {
     return error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" };
   }
@@ -49,6 +57,7 @@ export async function observeTypeScript(root: string, outDir: string, ir: Ir, sc
   loads += 1;
   const sdk = (await import(`${pathToFileURL(join(root, outDir, "src", "index.ts")).href}?load=${loads}`)) as Record<string, unknown>;
   const Client = sdk[`${ir.name}Client`] as ClientConstructor;
+  const runtime = (await import(`${pathToFileURL(join(root, outDir, "src", "runtime", "models.ts")).href}?load=${loads}`)) as { encodeJson: Encode };
 
   const observations = new Map<string, Observation>();
   for (const scenario of scenarios) {
@@ -56,7 +65,7 @@ export async function observeTypeScript(root: string, outDir: string, ir: Ir, sc
     const hasArgs = operation !== undefined && (operation.params.length > 0 || operation.body !== undefined);
     const observation = await withServer(scenario.respond, async (baseUrl, received) => {
       const client = new Client({ ...(scenario.config ?? {}), baseUrl, timeoutMs: SCENARIO_TIMEOUT_MS });
-      const outcome = await call(client, scenario, hasArgs);
+      const outcome = await call(client, scenario, hasArgs, runtime.encodeJson);
       const seen = received();
       return seen === undefined ? { outcome } : { received: seen, outcome };
     });
