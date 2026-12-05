@@ -19,3 +19,16 @@ test("getPet turns a 404 into NotFoundError", async () => {
 
   await assert.rejects(client.getPet({ id: "missing" }), NotFoundError);
 });
+
+test("getPet retries a 503 after backing off, and reports the call", async () => {
+  const { client, mock } = mockClient({ retryJitter: false });
+  mock.getPet.fails(503).then.returns(examples.Pet({ id: "p2", name: "Max" }));
+
+  const pet = await client.getPet({ id: "p2" });
+
+  assert.equal(pet.name, "Max");
+  assert.equal(mock.getPet.calls.length, 2);
+  assert.equal(mock.clock.now(), 100);
+  assert.deepEqual(mock.events.map((event) => event.name), ["retry", "http.request"]);
+  assert.deepEqual(mock.events.at(-1)?.fields, { operation: "getPet", method: "GET", status: 200, ms: 100 });
+});
