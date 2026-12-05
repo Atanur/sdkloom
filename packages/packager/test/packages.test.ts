@@ -126,3 +126,11 @@ test("packages are deterministic and the SBOM lists zero dependencies", () => {
   assert.equal(purl("java", "payments", "1.2.3", "com.acme"), "pkg:maven/com.acme/payments@1.2.3");
   assert.equal(purl("python", "Acme_Payments", "1.2.3"), "pkg:pypi/acme-payments@1.2.3");
 });
+
+test("a multi-line description cannot cut the wheel metadata short", () => {
+  const files = new Map([["acme/__init__.py", ""], ["README.md", "# acme"]]);
+  const artifact = pythonWheel(files, { name: "acme", module: "acme", version: "1.0.0", requiresPython: ">=3.8", generator: "sdkloom" }, { description: "Line one.\nLine two.", license: "MIT" });
+  writeFileSync(join(root, artifact.fileName), artifact.bytes);
+  const check = spawnSync("python3", ["-I", "-c", `import sys, zipfile, email; m = email.message_from_bytes(zipfile.ZipFile(sys.argv[1]).read("acme-1.0.0.dist-info/METADATA")); print(m["Summary"], "|", m["Requires-Python"], "|", m["License"])`, join(root, artifact.fileName)], { encoding: "utf8" });
+  assert.equal(check.stdout.trim(), "Line one. Line two. | >=3.8 | MIT");
+});

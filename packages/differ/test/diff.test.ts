@@ -70,18 +70,19 @@ test("a required field in a request model is major, in a response-only model min
   const inResponse = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method, owner: t.string() })));
 
   assert.deepEqual(inRequest.bump, { typescript: "major", python: "major", java: "major" });
-  assert.deepEqual(inResponse.bump, { typescript: "minor", python: "minor", java: "minor" });
+  // Python puts required fields before optional ones, so the new field moves the optional tag in positional calls.
+  assert.deepEqual(inResponse.bump, { typescript: "minor", python: "major", java: "minor" });
 });
 
 test("rules that differ by language: optionality of response fields and path parameters", () => {
-  const required = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.string(), status: t.enum(["available", "sold"]), method: Method })));
+  const required = changes(ir(withPet({ id: t.string(), name: t.string(), tag: t.string(), status: t.enum(["available", "sold"]), method: Method }))).find((change) => change.rule === "FIELD-REQUIRED") as Change;
   const renamed = only(ir({ ...BASE, operations: { ...operations, deletePet: del("/pets/{petId}", { path: { petId: t.string() } }) } }));
   const reordered = only(ir({ ...BASE, operations: { ...operations, getOwnerPet: get("/owners/{owner}/pets/{pet}", { path: { pet: t.string(), owner: t.string() }, returns: Pet }) } }));
 
   assert.equal(required.rule, "FIELD-REQUIRED");
   assert.deepEqual(required.bump, { typescript: "minor", python: "minor", java: "major" });
   assert.equal(renamed.rule, "PATH-PARAM-RENAMED");
-  assert.deepEqual(renamed.bump, { typescript: "major", python: "patch", java: "patch" });
+  assert.deepEqual(renamed.bump, { typescript: "major", python: "major", java: "patch" });
   assert.equal(reordered.rule, "PATH-PARAMS-REORDERED");
   assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "major" });
 });
@@ -110,7 +111,8 @@ test("the bump is the largest change in any language; versions follow it", () =>
   const found = changes(ir(withPet({ id: t.string(), name: t.string(), tag: t.string(), status: t.enum(["available", "sold"]), method: Method })));
 
   assert.equal(bumpOf(found), "major");
-  assert.equal(bumpOf(found, "python"), "minor");
+  assert.equal(bumpOf(found, "typescript"), "minor");
+  assert.equal(bumpOf(found, "python"), "major");
   assert.equal(nextVersion("1.4.2", "major"), "2.0.0");
   assert.equal(nextVersion("1.4.2", "minor"), "1.5.0");
   assert.equal(nextVersion("1.4.2", "patch"), "1.4.3");
@@ -132,4 +134,15 @@ test("raising a language's minimum version is major in that language only", asyn
     ["SUPPORT-NARROWED", "support.python", "major", "patch"],
     ["SUPPORT-WIDENED", "support.java", "patch", "minor"],
   ]);
+});
+
+test("Python positional construction: reordered fields and fields inserted before existing ones are major in Python", () => {
+  const reordered = only(ir(withPet({ name: t.string(), id: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method })));
+  const appended = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method, age: t.optional(t.int()) })));
+  const inserted = only(ir(withPet({ id: t.string(), name: t.string(), age: t.optional(t.int()), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method })));
+
+  assert.equal(reordered.rule, "FIELD-REORDERED");
+  assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "patch" });
+  assert.deepEqual(appended.bump, { typescript: "minor", python: "minor", java: "minor" });
+  assert.deepEqual(inserted.bump, { typescript: "minor", python: "major", java: "minor" });
 });

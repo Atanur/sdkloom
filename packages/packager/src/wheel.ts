@@ -23,6 +23,11 @@ function record(path: string, content: Uint8Array): string {
   return `${path},sha256=${createHash("sha256").update(content).digest("base64url")},${content.length}`;
 }
 
+/** A METADATA header value on one line: a newline would end the headers and hide every field after it. */
+function header(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
 export function pythonWheel(files: ReadonlyMap<string, string>, input: WheelInput, metadata: PackageMetadata): Artifact {
   const distInfo = `${wheelName(input.name)}-${input.version}.dist-info`;
   const readme = files.get("README.md") ?? "";
@@ -30,11 +35,11 @@ export function pythonWheel(files: ReadonlyMap<string, string>, input: WheelInpu
     "Metadata-Version: 2.1",
     `Name: ${input.name}`,
     `Version: ${input.version}`,
-    ...(metadata.description === undefined ? [] : [`Summary: ${metadata.description}`]),
-    ...(metadata.homepage === undefined ? [] : [`Home-page: ${metadata.homepage}`]),
-    ...(metadata.authors === undefined || metadata.authors.length === 0 ? [] : [`Author: ${metadata.authors.join(", ")}`]),
-    ...(metadata.license === undefined ? [] : [`License: ${metadata.license}`]),
-    ...(metadata.repository === undefined ? [] : [`Project-URL: Source, ${metadata.repository}`]),
+    ...(metadata.description === undefined ? [] : [`Summary: ${header(metadata.description)}`]),
+    ...(metadata.homepage === undefined ? [] : [`Home-page: ${header(metadata.homepage)}`]),
+    ...(metadata.authors === undefined || metadata.authors.length === 0 ? [] : [`Author: ${header(metadata.authors.join(", "))}`]),
+    ...(metadata.license === undefined ? [] : [`License: ${header(metadata.license)}`]),
+    ...(metadata.repository === undefined ? [] : [`Project-URL: Source, ${header(metadata.repository)}`]),
     `Requires-Python: ${input.requiresPython}`,
     "Description-Content-Type: text/markdown",
   ];

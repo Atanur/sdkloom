@@ -218,12 +218,24 @@ class Differ {
       }
       this.fieldChange(at, field, next, request, response, noun);
     });
+    // Python models are dataclasses: required fields first, then optional ones, and callers may construct them
+    // positionally. A new field placed before an existing one, or a changed order, moves positional arguments.
+    const pythonOrder = (fields: readonly Field[]): string[] => [...fields.filter((item) => !item.optional), ...fields.filter((item) => item.optional)].map((item) => item.name);
+    const oldOrder = pythonOrder(before);
+    const newOrder = pythonOrder(after);
+    const common = newOrder.filter((name) => old.has(name));
+    const lastCommon = common.length === 0 ? -1 : newOrder.indexOf(common[common.length - 1] ?? "");
     now.forEach((field, name) => {
       if (old.has(name)) return;
       const at = `${path}.${name}`;
       const needed = !field.optional && (request || noun !== "field");
-      this.add(noun === "field" ? "FIELD-ADDED" : "CONFIG-ADDED", at, `${noun} ${name} was added${field.optional ? " (optional)" : ""}`, all(needed ? "major" : "minor"));
+      const shifts = noun === "field" && newOrder.indexOf(name) < lastCommon;
+      const bump = all(needed ? "major" : "minor");
+      this.add(noun === "field" ? "FIELD-ADDED" : "CONFIG-ADDED", at, `${noun} ${name} was added${field.optional ? " (optional)" : ""}${shifts ? " before existing fields" : ""}`, shifts ? { ...bump, python: "major" } : bump);
     });
+    if (noun === "field" && common.join(",") !== oldOrder.filter((name) => now.has(name)).join(",")) {
+      this.add("FIELD-REORDERED", path, `the fields of ${path.split(".").pop() ?? path} are in a different order`, { typescript: "patch", python: "major", java: "patch" });
+    }
   }
 
   private fieldChange(at: string, before: Field, after: Field, request: boolean, response: boolean, noun: string): void {
@@ -307,7 +319,7 @@ class Differ {
       return;
     }
     if (same([...oldNames].sort(), [...newNames].sort())) {
-      // TypeScript passes path parameters by name; Python and Java pass them in order.
+      // TypeScript passes path parameters by name; Python and Java callers usually pass them in order.
       this.add("PATH-PARAMS-REORDERED", `${path}.params`, `${before.name} takes its path parameters in the order ${newNames.join(", ")}`, { typescript: "patch", python: "major", java: "major" });
       return;
     }
@@ -315,7 +327,8 @@ class Differ {
       const next = now[index];
       if (next === undefined) return;
       if (next.name !== param.name) {
-        this.add("PATH-PARAM-RENAMED", `${path}.params.${param.name}`, `path parameter ${param.name} is now called ${next.name}`, { typescript: "major", python: "patch", java: "patch" });
+        // Python callers may pass path parameters by keyword (get_pet(id="1")); Java only by position.
+        this.add("PATH-PARAM-RENAMED", `${path}.params.${param.name}`, `path parameter ${param.name} is now called ${next.name}`, { typescript: "major", python: "major", java: "patch" });
       }
       this.paramType(path, param, next);
     });

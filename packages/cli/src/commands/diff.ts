@@ -83,10 +83,10 @@ const OLD_SCENARIOS = ".sdkloom-previous-scenarios";
 async function behavior(comparison: Comparison, io: Io): Promise<boolean> {
   const root = io.cwd;
   const { project, ref } = comparison;
-  const tests = checkoutDir(root, ref, project.config.tests ?? "tests", OLD_TESTS);
-  const scenarios = checkoutDir(root, ref, project.config.scenarios ?? "scenarios", OLD_SCENARIOS);
-  io.out(`running ${scenarios} scenario file${scenarios === 1 ? "" : "s"} and ${tests} test file${tests === 1 ? "" : "s"} from ${ref} against the SDK built now`);
   try {
+    const tests = checkoutDir(root, ref, project.config.tests ?? "tests", OLD_TESTS);
+    const scenarios = checkoutDir(root, ref, project.config.scenarios ?? "scenarios", OLD_SCENARIOS);
+    io.out(`running ${scenarios} scenario file${scenarios === 1 ? "" : "s"} and ${tests} test file${tests === 1 ? "" : "s"} from ${ref} against the SDK built now`);
     const { runSuite } = await import("./test.ts");
     const passed = await runSuite(io, { scenariosDir: OLD_SCENARIOS, testsDir: OLD_TESTS, full: false });
     io.out(passed ? `the SDK still passes the scenarios and tests of ${ref}` : `behavioural break: the SDK fails scenarios or tests of ${ref}; that needs a major release`);

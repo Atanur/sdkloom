@@ -52,8 +52,38 @@ function secretValues(ir: Ir, config: Readonly<Record<string, unknown>>): string
     .filter((value): value is string => typeof value === "string" && value !== "");
 }
 
-function mask(text: string, secrets: readonly string[]): string {
-  return secrets.reduce((masked, secret) => masked.split(secret).join(SECRET_PLACEHOLDER), text);
+/** Every form a secret can take in the saved JSON: as is, JSON-escaped, URL-encoded and in Base64 (Basic auth). */
+function forms(secret: string): [string, string][] {
+  const placeholder = SECRET_PLACEHOLDER;
+  const base64 = (value: string): string => {
+    let binary = "";
+    new TextEncoder().encode(value).forEach((byte) => (binary += String.fromCharCode(byte)));
+    return btoa(binary);
+  };
+  return [
+    [JSON.stringify(secret).slice(1, -1), placeholder],
+    [secret, placeholder],
+    [encodeURIComponent(secret), placeholder],
+    [base64(secret), base64(placeholder)],
+  ];
+}
+
+/** Replaces every form of every secret, longest first, so a secret that contains another leaves nothing behind. */
+function mask(text: string, secrets: readonly string[], basicUsers: readonly string[]): string {
+  const pairs = [
+    ...secrets.flatMap(forms),
+    ...basicUsers.flatMap((user) => secrets.map((secret): [string, string] => {
+      const encode = (value: string): string => {
+        let binary = "";
+        new TextEncoder().encode(value).forEach((byte) => (binary += String.fromCharCode(byte)));
+        return btoa(binary);
+      };
+      return [encode(`${user}:${secret}`), encode(`${user}:${SECRET_PLACEHOLDER}`)];
+    })),
+  ]
+    .filter(([from]) => from !== "")
+    .sort(([a], [b]) => b.length - a.length);
+  return pairs.reduce((masked, [from, to]) => masked.split(from).join(to), text);
 }
 
 function nextId(root: string, dir: string, operation: string): string {
@@ -136,7 +166,8 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
       },
       expect,
     };
-    const text = mask(`${JSON.stringify(scenario, null, 2)}\n`, secrets);
+    const users = Object.values(config).filter((value): value is string => typeof value === "string" && !secrets.includes(value));
+    const text = mask(`${JSON.stringify(scenario, null, 2)}\n`, secrets, users);
     const path = join(io.cwd, scenarioDir, `${id}.json`);
     if (existsSync(path)) throw new Error(`${scenarioDir}/${id}.json already exists`);
     mkdirSync(join(io.cwd, scenarioDir), { recursive: true });

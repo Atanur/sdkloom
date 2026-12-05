@@ -65,3 +65,28 @@ test("record explains what it needs", async () => {
   assert.equal(missing.code, 1);
   assert.match(missing.err.join("\n"), /name an operation to record: getPet, listPets, createPet/);
 });
+
+test("secrets are masked in every form they take", async () => {
+  const configPath = join(root, "sdkloom.config.ts");
+  writeFileSync(configPath, readFileSync(configPath, "utf8").replace(/  targets: .*\n/, '  targets: { typescript: { package: "petstore-sdk" } },\n'));
+  const api = createServer((request, response) => {
+    request.on("data", () => undefined);
+    request.on("end", () => {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ id: "1", name: String(request.headers["authorization"]), tag: `${encodeURIComponent('p"w\\d x')}|${btoa('p"w\\d x')}` }));
+    });
+  });
+  await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", () => resolve()));
+  const address = api.address();
+  const base = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
+  try {
+    const result = await sdkloom("record", "getPet", "--args", '{"id":"1"}', "--config", JSON.stringify({ apiKey: 'p"w\\d x' }), "--base-url", base);
+    assert.equal(result.code, 0, result.err.join("\n"));
+    const text = readFileSync(join(root, "scenarios", "0003-get-pet-recorded.json"), "utf8");
+    assert.doesNotMatch(text, /p\\"w|p%22w|cFwi/);
+    assert.match(text, /recorded-secret%7C|recorded-secret\|/);
+  } finally {
+    api.closeAllConnections();
+    await new Promise<void>((resolve) => api.close(() => resolve()));
+  }
+});
