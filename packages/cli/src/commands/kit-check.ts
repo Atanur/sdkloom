@@ -2,7 +2,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import { checkKit, checkVersionPolicy, parseBlocks, type Block, type KitManifest, type ParseError } from "@sdkloom/kit";
+import { checkKit, checkVersionPolicy, parseBlocks, verifySources, type Block, type Fetcher, type KitManifest, type ParseError, type SourceCheck } from "@sdkloom/kit";
 import { compareText, listFiles, plural, readJson, summary, toPosix, type Io } from "../io.ts";
 
 interface LanguageSyntax {
@@ -58,7 +58,7 @@ function readAllowedSources(path: string, display: string, io: Io): readonly str
   return sources;
 }
 
-function parseKitSources(dir: string, syntax: LanguageSyntax): { blocks: Block[]; errors: ParseError[] } {
+export function parseKitSources(dir: string, syntax: LanguageSyntax): { blocks: Block[]; errors: ParseError[] } {
   const results = listFiles(join(dir, "src"))
     .filter((path) => syntax.extensions.includes(extname(path)))
     .map((path) => parseBlocks(readFileSync(join(dir, "src", path), "utf8"), { commentPrefix: syntax.commentPrefix, file: `src/${path}` }));
@@ -109,4 +109,37 @@ export function kitCheck(dirArg: string | undefined, allowedSourcesArg: string |
   lines.forEach((line) => io.out(line));
   io.out(summary(`kit ${manifest.name}: ${plural(blocks.length, "block")}`, lines.length));
   return lines.length === 0 ? 0 : 1;
+}
+
+/** sdkloom kit sources <dir> [--verify]: lists every cited page, or fetches them and checks every quote word for word. */
+export async function kitSources(dirArg: string | undefined, verify: boolean, io: Io, fetcher: Fetcher = fetchText): Promise<number> {
+  if (dirArg === undefined) {
+    io.err("kit sources: missing <dir>");
+    return 2;
+  }
+  const dir = resolve(io.cwd, dirArg);
+  const display = toPosix(dirArg).replace(/\/+$/, "");
+  const manifest = readManifest(dir, display, io);
+  if (manifest === null) return 1;
+  const syntax = LANGUAGES[manifest.language];
+  if (syntax === undefined) {
+    io.err(`${display}/kit.json: unsupported language ${manifest.language}`);
+    return 1;
+  }
+  const { blocks } = parseKitSources(dir, syntax);
+  if (!verify) {
+    [...new Set(blocks.flatMap((block) => block.sources.map((source) => source.url)))].sort().forEach((url) => io.out(url));
+    return 0;
+  }
+  const results = await verifySources(blocks, fetcher);
+  results.filter((result) => result.status !== "found").forEach((result) => io.out(`${result.block} [${result.index}] ${result.status}: ${result.url}${result.detail === undefined ? "" : ` (${result.detail})`}`));
+  const count = (status: SourceCheck["status"]): number => results.filter((result) => result.status === status).length;
+  io.out(`kit ${manifest.name}: ${count("found")} quotes found, ${count("missing")} missing, ${count("unreachable")} unreachable`);
+  return count("missing") + count("unreachable") === 0 ? 0 : 1;
+}
+
+async function fetchText(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (response.status < 200 || response.status > 299) throw new Error(`HTTP ${response.status}`);
+  return new TextDecoder().decode(new Uint8Array(await response.arrayBuffer()));
 }

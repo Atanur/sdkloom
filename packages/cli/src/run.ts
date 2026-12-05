@@ -6,7 +6,7 @@ import { conformanceCheck } from "./commands/conformance-check.ts";
 import { diffCommand } from "./commands/diff.ts";
 import { publishCommand } from "./commands/publish.ts";
 import { initCommand } from "./commands/init.ts";
-import { kitCheck } from "./commands/kit-check.ts";
+import { kitCheck, kitSources } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { recordCommand } from "./commands/record.ts";
 import { serveCommand } from "./commands/serve.ts";
@@ -36,6 +36,7 @@ const USAGE = [
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
+  "  kit sources <dir> [--verify]                 List cited pages; --verify fetches them and checks every quote",
   "  spec check                                   Check requirements against @requirement tags",
   "  conformance check                            Validate the conformance suite",
   "  help                                         Show this help",
@@ -54,7 +55,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -95,6 +96,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 
   switch ([command, subcommand].filter((part) => part !== undefined).join(" ")) {
+    case "kit sources":
+      return kitSources(target, parsed.values["verify"] === true, io);
     case "kit check":
       return kitCheck(target, typeof allowedSources === "string" ? allowedSources : undefined, io);
     case "spec check":

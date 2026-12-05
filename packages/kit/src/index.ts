@@ -12,3 +12,4 @@ export {
   type Interval,
   type Version,
 } from "./version-range.ts";
+export { pageText, verifySources, type Fetcher, type SourceCheck } from "./sources.ts";

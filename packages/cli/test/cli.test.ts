@@ -190,3 +190,22 @@ test("help prints usage and unknown commands fail", async () => {
   assert.equal(unknown.code, 2);
   assert.match(unknown.err.join("\n"), /unknown command: frobnicate/);
 });
+
+test("kit sources lists the cited pages and --verify checks every quote on them", async () => {
+  const { kitSources } = await import("../src/commands/kit-check.ts");
+  const out: string[] = [];
+  const io = { cwd: join(import.meta.dirname, "..", "..", ".."), out: (line: string) => out.push(line), err: (line: string) => out.push(line) };
+  const pages = new Map<string, string>();
+  const fetcher = async (url: string): Promise<string> => {
+    pages.set(url, "");
+    if (url.includes("rfc9110")) return "<p>Field names are case-insensitive</p>";
+    throw new Error("offline");
+  };
+
+  assert.equal(await kitSources("examples/kits/sample", false, io), 0);
+  const listed = out.splice(0);
+  assert.ok(listed.length > 0 && listed.every((line) => line.startsWith("https://")), listed.join("\n"));
+  const code = await kitSources("examples/kits/sample", true, io, fetcher);
+  assert.equal(code, 1);
+  assert.match(out.at(-1) ?? "", /^kit sample: \d+ quotes found, \d+ missing, \d+ unreachable$/);
+});
