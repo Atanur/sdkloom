@@ -1,0 +1,106 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Shop", "version": "2.3.0", "description": "A small shop API, imported to show the OpenAPI importer." },
+  "servers": [
+    { "url": "https://{region}.shop.example.com/v2", "description": "Production", "variables": { "region": { "default": "eu" } } },
+    { "url": "https://sandbox.shop.example.com/v2", "description": "Sandbox" }
+  ],
+  "components": {
+    "securitySchemes": { "token": { "type": "http", "scheme": "bearer" } },
+    "parameters": {
+      "ProductId": { "name": "productId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The product's id." }
+    },
+    "schemas": {
+      "ProductBase": {
+        "type": "object",
+        "required": ["name", "price"],
+        "properties": {
+          "name": { "type": "string", "description": "Shown in the catalogue." },
+          "price": { "type": "number" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "attributes": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      },
+      "NewProduct": { "allOf": [{ "$ref": "#/components/schemas/ProductBase" }, { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } }] },
+      "Product": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ProductBase" },
+          {
+            "type": "object",
+            "required": ["id", "status", "createdAt"],
+            "properties": {
+              "id": { "type": "string" },
+              "status": { "type": "string", "enum": ["draft", "active", "archived"] },
+              "discount": { "type": ["number", "null"] },
+              "createdAt": { "type": "string", "format": "date-time" },
+              "payment": { "$ref": "#/components/schemas/PaymentMethod" }
+            }
+          }
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "required": ["slug"],
+        "properties": { "slug": { "type": "string" }, "parent": { "$ref": "#/components/schemas/Category" } }
+      },
+      "Card": { "type": "object", "required": ["kind", "last4"], "properties": { "kind": { "type": "string" }, "last4": { "type": "string" } } },
+      "BankTransfer": { "type": "object", "required": ["kind", "iban"], "properties": { "kind": { "type": "string" }, "iban": { "type": "string" } } },
+      "PaymentMethod": {
+        "oneOf": [{ "$ref": "#/components/schemas/Card" }, { "$ref": "#/components/schemas/BankTransfer" }],
+        "discriminator": { "propertyName": "kind", "mapping": { "card": "#/components/schemas/Card", "bank_transfer": "#/components/schemas/BankTransfer" } }
+      },
+      "Problem": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string" }, "detail": { "type": "string", "nullable": true } } },
+      "OrderEvent": { "type": "object", "required": ["orderId"], "properties": { "orderId": { "type": "string" }, "state": { "type": "string" } } }
+    }
+  },
+  "paths": {
+    "/products": {
+      "get": {
+        "operationId": "list-products",
+        "summary": "Lists products.",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" } },
+          { "name": "X-Request-Id", "in": "header", "schema": { "type": "string" } },
+          { "name": "session", "in": "cookie", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "ok", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } } } } }
+      },
+      "post": {
+        "operationId": "createProduct",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NewProduct" } } } },
+        "responses": {
+          "201": { "description": "created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } },
+          "422": { "description": "invalid", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    },
+    "/products/{productId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ProductId" }],
+      "get": {
+        "operationId": "getProduct",
+        "responses": {
+          "200": { "description": "ok", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Product" } } } },
+          "404": { "description": "missing" }
+        }
+      },
+      "delete": { "operationId": "archiveProduct", "deprecated": true, "responses": { "204": { "description": "gone" } } }
+    },
+    "/products/{productId}/image": {
+      "parameters": [{ "$ref": "#/components/parameters/ProductId" }],
+      "get": { "operationId": "getProductImage", "responses": { "200": { "description": "png", "content": { "image/png": { "schema": { "type": "string", "format": "binary" } } } } } },
+      "post": {
+        "operationId": "uploadProductImage",
+        "requestBody": { "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } } } },
+        "responses": { "204": { "description": "stored" } }
+      }
+    },
+    "/orders/events": {
+      "get": {
+        "operationId": "watchOrders",
+        "responses": { "200": { "description": "events", "content": { "text/event-stream": { "itemSchema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/OrderEvent" } } } } } } }
+      }
+    },
+    "/health": { "head": { "operationId": "health", "responses": { "200": { "description": "up" } } } }
+  }
+}

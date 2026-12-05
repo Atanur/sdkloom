@@ -11,7 +11,7 @@ interface Step {
 }
 
 const SDKLOOM = ["packages/cli/src/main.ts"];
-const EXAMPLES = ["examples/petstore", "examples/payments"];
+const EXAMPLES = ["examples/petstore", "examples/payments", "examples/openapi-shop"];
 
 /** Dogfooding: every example must be reproducible from its lock and pass its own tests. */
 const exampleSteps = (dir: string): Step[] => [

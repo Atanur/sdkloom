@@ -1,0 +1,11 @@
+{
+  "id": "0004-upload-image",
+  "name": "uploadProductImage sends the imported multipart/form-data body",
+  "level": "MUST",
+  "requirements": ["SHOP-IMPORTED-OPERATIONS"],
+  "config": {},
+  "call": { "op": "uploadProductImage", "args": { "productId": "p1", "body": { "parts": [{ "name": "file", "value": "png-bytes", "filename": "lamp.png", "contentType": "image/png" }] } } },
+  "expectRequest": { "method": "POST", "path": "/products/p1/image", "multipart": [{ "name": "file", "value": "png-bytes", "filename": "lamp.png", "contentType": "image/png" }] },
+  "respond": { "status": 204 },
+  "expect": { "equals": null }
+}

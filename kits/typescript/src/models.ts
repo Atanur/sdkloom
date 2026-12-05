@@ -129,7 +129,8 @@ export function field<T>(object: JsonObject, name: string, path: string, decode:
 function isUnknownVariant(value: unknown): value is { readonly raw: unknown } {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Readonly<Record<string, unknown>>;
-  return candidate["type"] === "$unknown" && typeof candidate["unknownTag"] === "string" && typeof candidate["raw"] === "object";
+  // The tag field is the union's discriminator ("type", "kind", ...), so any field may carry the "$unknown" marker.
+  return typeof candidate["unknownTag"] === "string" && typeof candidate["raw"] === "object" && Object.values(candidate).includes("$unknown");
 }
 
 export function encodeJson(value: unknown): Uint8Array {

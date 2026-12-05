@@ -1,0 +1,11 @@
+{
+  "id": "0003-product-not-found",
+  "name": "getProduct encodes the shared path parameter and turns a 404 into NotFound",
+  "level": "MUST",
+  "requirements": ["SHOP-IMPORTED-ERRORS"],
+  "config": {},
+  "call": { "op": "getProduct", "args": { "productId": "p/9" } },
+  "expectRequest": { "method": "GET", "path": "/products/p%2F9" },
+  "respond": { "status": 404 },
+  "expect": { "error": "NotFound" }
+}

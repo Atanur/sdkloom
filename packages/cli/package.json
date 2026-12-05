@@ -24,6 +24,7 @@
     "@sdkloom/gen-typescript": "0.0.0",
     "@sdkloom/ir": "0.0.0",
     "@sdkloom/kit": "0.0.0",
+    "@sdkloom/openapi": "0.0.0",
     "@sdkloom/packager": "0.0.0",
     "@sdkloom/spec": "0.0.0",
     "@sdkloom/transpile": "0.0.0"

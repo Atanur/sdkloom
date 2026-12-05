@@ -1,0 +1,488 @@
+{
+  "defaultServer": "production",
+  "irVersion": 0,
+  "middlewares": [],
+  "name": "Shop",
+  "operations": [
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listProducts",
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "cursor",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "in": "header",
+          "name": "x-request-id",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/products",
+      "returns": {
+        "item": {
+          "kind": "ref",
+          "name": "Product"
+        },
+        "kind": "list"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "NewProduct"
+      },
+      "errors": [
+        {
+          "name": "UnprocessableEntity",
+          "status": 422,
+          "type": {
+            "kind": "ref",
+            "name": "Problem"
+          }
+        }
+      ],
+      "method": "POST",
+      "name": "createProduct",
+      "params": [],
+      "path": "/products",
+      "returns": {
+        "kind": "ref",
+        "name": "Product"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [
+        {
+          "name": "NotFound",
+          "status": 404
+        }
+      ],
+      "method": "GET",
+      "name": "getProduct",
+      "params": [
+        {
+          "in": "path",
+          "name": "productId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/products/{productId}",
+      "returns": {
+        "kind": "ref",
+        "name": "Product"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "deprecated": "Deprecated in the OpenAPI document.",
+      "errors": [],
+      "method": "DELETE",
+      "name": "archiveProduct",
+      "params": [
+        {
+          "in": "path",
+          "name": "productId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/products/{productId}",
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "getProductImage",
+      "params": [
+        {
+          "in": "path",
+          "name": "productId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/products/{productId}/image",
+      "returns": {
+        "kind": "primitive",
+        "name": "bytes"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "primitive",
+        "name": "multipart"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "uploadProductImage",
+      "params": [
+        {
+          "in": "path",
+          "name": "productId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/products/{productId}/image",
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "events": {
+        "kind": "ref",
+        "name": "OrderEvent"
+      },
+      "method": "GET",
+      "name": "watchOrders",
+      "params": [],
+      "path": "/orders/events",
+      "stability": "stable",
+      "use": []
+    }
+  ],
+  "servers": [
+    {
+      "name": "production",
+      "url": "https://eu.shop.example.com/v2"
+    },
+    {
+      "name": "sandbox",
+      "url": "https://sandbox.shop.example.com/v2"
+    }
+  ],
+  "types": [
+    {
+      "name": "BankTransfer",
+      "type": {
+        "fields": [
+          {
+            "name": "iban",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Card",
+      "type": {
+        "fields": [
+          {
+            "name": "last4",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Category",
+      "type": {
+        "fields": [
+          {
+            "name": "slug",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "parent",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "map",
+              "value": {
+                "kind": "primitive",
+                "name": "string"
+              }
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "NewProduct",
+      "type": {
+        "fields": [
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "price",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "number"
+            }
+          },
+          {
+            "name": "tags",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "attributes",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "map",
+              "value": {
+                "kind": "primitive",
+                "name": "string"
+              }
+            }
+          },
+          {
+            "name": "category",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "Category"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "OrderEvent",
+      "type": {
+        "fields": [
+          {
+            "name": "orderId",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "state",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "PaymentMethod",
+      "type": {
+        "discriminator": "kind",
+        "kind": "union",
+        "variants": [
+          {
+            "tag": "card",
+            "type": "Card"
+          },
+          {
+            "tag": "bank_transfer",
+            "type": "BankTransfer"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Problem",
+      "type": {
+        "fields": [
+          {
+            "name": "title",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "detail",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Product",
+      "type": {
+        "fields": [
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "price",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "number"
+            }
+          },
+          {
+            "name": "tags",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "attributes",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "map",
+              "value": {
+                "kind": "primitive",
+                "name": "string"
+              }
+            }
+          },
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "status",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "draft",
+                "active",
+                "archived"
+              ]
+            }
+          },
+          {
+            "name": "discount",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "number"
+            }
+          },
+          {
+            "name": "createdAt",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "datetime"
+            }
+          },
+          {
+            "name": "payment",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "PaymentMethod"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    }
+  ],
+  "use": []
+}

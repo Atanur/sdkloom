@@ -137,6 +137,15 @@ from `@sdkloom/core` tests one middleware on its own.
 See [examples/payments](examples/payments): its middleware and tests exist only in TypeScript, and the same scenarios
 pass in all six languages.
 
+An existing API can start from its OpenAPI 3.0 or 3.1 document (JSON): `sdkloom import openapi openapi.json` writes
+`sdk/index.ts` once, and from then on that file is the definition you edit. Component schemas become models,
+`allOf` is merged, `oneOf`/`anyOf` with a discriminator becomes a union, nullable fields (3.0 `nullable` or 3.1
+`type: [..., "null"]`) stay nullable, multipart bodies become `t.multipart()`, `text/event-stream` responses become
+`events`, and 4xx/5xx responses become named errors. Security schemes are listed with the recipe to add. Whatever cannot
+be carried over exactly (recursive schemas, cookie parameters, HEAD operations, `oneOf` without a discriminator) is
+printed as a warning. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios
+in all six languages.
+
 ## Development
 
 Requires Node.js 24+, Python 3.8+, a JDK 11+ (sources are compiled with `--release 11`, the Java 8 variant with

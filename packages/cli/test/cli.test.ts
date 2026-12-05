@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { run } from "../src/run.ts";
@@ -208,4 +208,34 @@ test("kit sources lists the cited pages and --verify checks every quote on them"
   const code = await kitSources("examples/kits/sample", true, io, fetcher);
   assert.equal(code, 1);
   assert.match(out.at(-1) ?? "", /^kit sample: \d+ quotes found, \d+ missing, \d+ unreachable$/);
+});
+
+test("import openapi writes sdk/index.ts with warnings, and refuses to overwrite or read bad input", async () => {
+  const api = JSON.stringify({ openapi: "3.1.0", info: { title: "Pets" }, paths: { "/pets": { get: { operationId: "listPets", responses: {} } } } });
+  const root = mkdtempSync(join(tmpdir(), "sdkloom-cli-"));
+  try {
+    writeFileSync(join(root, "api.json"), api);
+    const out: string[] = [];
+    const err: string[] = [];
+    const io = { cwd: root, out: (line: string) => out.push(line), err: (line: string) => err.push(line) };
+
+    assert.equal(await run(["import", "openapi", "api.json"], io), 0);
+    assert.match(readFileSync(join(root, "sdk", "index.ts"), "utf8"), /export default sdk\("Pets"[\s\S]*listPets: get\("\/pets"\)/);
+    assert.deepEqual(out, ["wrote sdk/index.ts", "  warning: no servers; added production at https://api.example.com, change it", "Next: review the definition, then sdkloom build."]);
+
+    assert.equal(await run(["import", "openapi", "api.json"], io), 1);
+    assert.match(err.at(-1) ?? "", /sdk\/index\.ts already exists; not overwriting it/);
+    assert.equal(await run(["import", "openapi", "api.json", "--out", "other/def.ts"], io), 0);
+    assert.ok(existsSync(join(root, "other", "def.ts")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+
+  assert.equal((await runIn({}, ["import", "openapi"])).code, 2);
+  const yaml = await runIn({ "api.yaml": "openapi: 3.1.0" }, ["import", "openapi", "api.yaml"]);
+  assert.equal(yaml.code, 1);
+  assert.match(yaml.err[0] ?? "", /could not read api\.yaml as JSON: .*\(YAML is not supported yet; convert it to JSON\)/);
+  const swagger = await runIn({ "api.json": JSON.stringify({ swagger: "2.0" }) }, ["import", "openapi", "api.json"]);
+  assert.equal(swagger.code, 1);
+  assert.match(swagger.err[0] ?? "", /only OpenAPI 3\.0 and 3\.1 are supported/);
 });

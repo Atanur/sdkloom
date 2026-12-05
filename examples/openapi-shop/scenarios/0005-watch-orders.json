@@ -1,0 +1,11 @@
+{
+  "id": "0005-watch-orders",
+  "name": "watchOrders reads the imported text/event-stream response as typed events",
+  "level": "MUST",
+  "requirements": ["SHOP-IMPORTED-OPERATIONS"],
+  "config": {},
+  "call": { "op": "watchOrders", "args": {} },
+  "expectRequest": { "method": "GET", "path": "/orders/events", "headers": { "accept": "text/event-stream" } },
+  "respond": { "status": 200, "headers": { "content-type": "text/event-stream" }, "text": "event: order\nid: 1\ndata: {\"orderId\":\"o1\",\"state\":\"paid\"}\n\n" },
+  "expect": { "equals": [{ "event": "order", "id": "1", "data": { "orderId": "o1", "state": "paid" } }] }
+}

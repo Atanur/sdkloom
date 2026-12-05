@@ -1,0 +1,2503 @@
+{
+  "targets": {
+    "csharp": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "7d670454dc6c161ebd47f5f60f303934f058d370d770cde40a8d8773a240e290",
+          "versions": ">=3"
+        },
+        {
+          "id": "context.create",
+          "sha256": "114fd40fb1cc460352d7aa97f8a74d8dfd5d24b2dbd0a7237145f8d7b5f990a4",
+          "versions": ">=3"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "75a5bf08bc3c16e00e03e193117602a1dbbbb03cabc5b498dde82ba253aa9619",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.multipart",
+          "sha256": "53468e14b0abee48c168df0f51196204be520d2ab1dc2a78515d9c58012da83d",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.request",
+          "sha256": "09d2b4de648ba4f3113d1e0df00b9ae597c6e4174c0e3d18237c8f7ad6b948c6",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.response",
+          "sha256": "6d21d62a50ff804996d98ebec303719cd427e5e1625b29e240e04e55cbedf945",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.url",
+          "sha256": "d5f97c2e1cc976310c53c685a2346e4af38f6a6821af4941e25bc45f26058fc2",
+          "versions": ">=3"
+        },
+        {
+          "id": "json.value",
+          "sha256": "0d6ee471a6f9b6f47bc8edbcc0564ac58d9ad9eae74b272ba3bf590b1b420ed5",
+          "versions": ">=3"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "64b6267c950f8835a5357360f6b5672517a927bd7940aabfd7d410cfd9af9365",
+          "versions": ">=3"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "f7841d74252328da5c031c159eb2ba3861bcbf061fa79c167216ac39ed26ae6a",
+          "versions": ">=3"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "72ba0e1a2f5591f1b3024f9426e2e4b705dc454bcf6303b5fc055f9dbe4c0d4c",
+          "versions": ">=3"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "9c03989ee7ada7a27f96e184acb6426cc9c3fd412b6e00d38bb2230db6226af3",
+          "versions": ">=3"
+        },
+        {
+          "id": "pagination.iterate",
+          "sha256": "4185e39408574d855d0ecfb939ea2addbd4d6eb72433d401b95d9d6c3b4905b1",
+          "versions": ">=3"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "329f59bb585d80d436a75e458ea6ef367f6b2e5ab257e61034213a483672ae47",
+          "versions": ">=3"
+        },
+        {
+          "id": "sse.parse",
+          "sha256": "92dc1653a8de06fcce9abbb231d8f9ab082bc792356f049dc04929d0e82ee39a",
+          "versions": ">=3"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "d8b0d4a93520935016364f42ca6a1aff68c55fc395648926a0b8f11294369515",
+          "versions": ">=3"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "2225b3b9241dc8006ae020f90aac3029903c901095cef102c08a2e5e067d5331",
+          "versions": ">=3"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "4a8dc039ef35e404b44b7a15675a27754c8b4c2f0610c1cca733abe612779a1c",
+          "versions": ">=3"
+        },
+        {
+          "id": "transport.httpclient",
+          "sha256": "4f83c61ef60f5194d0aceb43a72de7e13a5536359c1366e3abd5ebf0de856e33",
+          "versions": ">=3"
+        },
+        {
+          "id": "webhooks.verify",
+          "sha256": "49488bd96fd86c0d7ed4fd120804d24d7e27a6258901181de6cc63716756707c",
+          "versions": ">=3"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:servers"
+          ],
+          "path": "Client.cs",
+          "sha256": "004875f74e5588e624d9160fea834cbd04c69d05676b33ec521de2ec85dd2249"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders"
+          ],
+          "path": "Errors.cs",
+          "sha256": "bfa3e312f4dcc725b77a3347b67a4b4ecef3328fb2a8bca811205b2c838fcc21"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "Example.Shop.csproj",
+          "sha256": "fedb5a6512b39d5d19618fb691441dd953d3573f1d696510c54a7ed62c575a2e"
+        },
+        {
+          "from": [],
+          "path": "Middleware.cs",
+          "sha256": "3e8bc7ca22b444e6309bad0f9e40e454d5521b45f50e550a5cce4903e6d86d2c"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "Models.cs",
+          "sha256": "a7a5e8459c2f4eb2d75146e1d5402ab58f22d1ab3f195bc6e6862255ce686a73"
+        },
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "94409261f917af17158754591425c8540437a70f7d309be3907ab01043e833f2"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "Runtime/Client.cs",
+          "sha256": "1fb0f1a8c0e8b9930cf13ac1e406f9cee11663f06162f5d1821a2acde70ada59"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "Runtime/Context.cs",
+          "sha256": "1263fb3f390fd7e5d46af3c186c9a9ac16158207c8cb404eb65034674cbc15c7"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "Runtime/Errors.cs",
+          "sha256": "18acd16288b1ce8a98a2a606c68f7d2c153db18ff4d60bb7265c442ffa50c133"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "Runtime/Http.cs",
+          "sha256": "f548ff85a068129479006839bf324c33f6a7f114e69335a324559495c0e02152"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "Runtime/Json.cs",
+          "sha256": "6948e64d4a61b3dd3f291c2fd382477f667550c8a1ace0d6834cc31816c2a7a0"
+        },
+        {
+          "from": [
+            "block:lang.js"
+          ],
+          "path": "Runtime/Lang.cs",
+          "sha256": "d2a5866bffb78ac89e5bd7995173f6201c5cb952c955aaf46e027bdc2df1a175"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "Runtime/Models.cs",
+          "sha256": "734b0ca4db21a1ef430dc4ff96d3513f2842f5abcc9eb08cdf6ac96e216289bc"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "Runtime/Multipart.cs",
+          "sha256": "1967d4e9f1ece34a1390f80715fa0b8fc9b796b4a2109629ecf9daaff4abc2fb"
+        },
+        {
+          "from": [
+            "block:pagination.iterate",
+            "block:pagination.link"
+          ],
+          "path": "Runtime/Pagination.cs",
+          "sha256": "72b6cf850d44f21f0bdb9f98914c77ff53bff5c1a1ce596f55ee26357ee428a8"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "Runtime/Sse.cs",
+          "sha256": "71f673196bcb189f5fa2784dd688fabb7380f8f7b7e4e10e892e791bb4c50075"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "Runtime/Testing.cs",
+          "sha256": "71129df119c3ccd18103cde7ba0a2994583c53ee992f5dcc8480631cb3a1024e"
+        },
+        {
+          "from": [
+            "block:transport.httpclient"
+          ],
+          "path": "Runtime/Transport.cs",
+          "sha256": "83911526facf637bac2771582fffbcbe7921da559c90f760275768b5cf77827e"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "Runtime/Wait.cs",
+          "sha256": "366c3535ef03ae254df7d3319cf644ab71a1696cb134c0454384abf450b8f9fb"
+        },
+        {
+          "from": [
+            "block:webhooks.verify"
+          ],
+          "path": "Runtime/Webhooks.cs",
+          "sha256": "7d5cfc974063e3c50633e564630b14c133cb44475121bd402bb60bc50fd70c30"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "Testing.cs",
+          "sha256": "962ef69f6c184aa765bb79c4669214692c2c43ce8f796149ec87e3612e09f8c2"
+        }
+      ],
+      "ir": {
+        "sha256": "87e1c48a5b67b2a5ec0713179a299f35139bd453ff8250acbef05443819c6d20"
+      },
+      "kits": [
+        {
+          "name": "csharp",
+          "sha256": "1cee3f7df4df55c3e3ce4bc5dd32b9f03329d0ea7bb1afd08f2b70237d1589cc",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "653f5c229783594286298ae757f111a8681ddc476e98b6712179565646da54e0"
+      },
+      "profile": "csharp@>=3",
+      "sdkloom": "0.1.0"
+    },
+    "go": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "d71a5657d6162874edfc3c657979e8a1c695f247ac492c9c7aa3feddc6710a4a",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "context.create",
+          "sha256": "460af88c565545c769d3166159a849f66c46717c6dd98b5ef7cfb065ec9ba7ef",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "30283354313bd09f733f00970a81ed6fb5bb1a9a7a13d91990cca1382a2bfad5",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "89d82fd55b1a1e110b5abb42aa12ecbf6c5d730439359fdfb92fcc6fad4e0ad4",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.multipart",
+          "sha256": "e1d8a7bc352e668e4391bff53db88711404aa39f8247a43cf32963bea2d24952",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.request",
+          "sha256": "5fe39a21d486c0ab6260cadc701c40f66cc1432f5b0f1a3bb42315160b324b32",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.response",
+          "sha256": "b63f235b3afbdc3abe9f6dd38d69c3c5ddb850ed77796afb15271dc35fbe8602",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.url",
+          "sha256": "3cdfb42950fef6ec9f15bdfb04e09c89cfe5ca861b42123767d7ee77e28698ee",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "ab5762585de2a6a475b76d0113d11e729c6b3d3dfbb8bc067dc65a46cb0b7031",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "2ea0b2d886dcc33e13fe0bd5ef485cf8544d7356b048f4168b4b35b9f580da52",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "middleware.helpers",
+          "sha256": "737ca64ba9c64f186b83bc4d06c6cc3e2308509e0c37c6d758b9bdb802e619f4",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "7350c142a0a7fd84071ae812d82a11bfba50640445d92991a5b685af190941ed",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "2bd6529ce2f7be151861c36c930b5c4f675a09719c4b20dbbd8d551c91021eca",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "pagination.iterate",
+          "sha256": "d0437fa96c4e9857d32fdb02720f777fb66c14bd94f6eab21218b9219ab9811f",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "b673ac0c72cec69636cf3ddd97856d08016c3b23af86fd05781443a02e3a540b",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "sse.parse",
+          "sha256": "35b429edce1c70894a1afa17bc56f9dafc0bcf93af7ac297a00deab4cfdfbcdf",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "24d442e7a50363893ff1dffe37e6001ca8a8e1b90c6ba1c15b4050410c5fd6ee",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "c1f1cfe7d9a00031642ed1593269f2069ad63ebc76b2095e859273b6d8330872",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "8a37d163c052f264c1434a56ccb1d9b278cff9cd6c788df602c56cec81151f21",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "transport.nethttp",
+          "sha256": "d8140007f8c05599d5717a7f6538a4f0af31b765c21b3b09aa1c19aa6ebb70b7",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "webhooks.verify",
+          "sha256": "c20a18caeae5949939e37e295dd49d00d46ebac3e4d73a990788195c7f7efd56",
+          "versions": ">=1.18"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "47b55e3f8be034766459af5a484604cf799115625de43d27312a01c324a33eae"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:servers"
+          ],
+          "path": "client.go",
+          "sha256": "bcec466183b4959418c8a810d4db17364d0104dc38a14a760735eed69ffc0e2f"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders"
+          ],
+          "path": "errors.go",
+          "sha256": "e68a6e61a7fb19af4e3a3214c683270300ccbbbbfee7623f9aeaffe4340648df"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "go.mod",
+          "sha256": "74da264a5a43c0b174878111c75f87e87db328439990d0490a35d2ccd7c06c34"
+        },
+        {
+          "from": [],
+          "path": "middleware.go",
+          "sha256": "771c9c0284b2bacd6244903f31d34ec84fc522720dfb4f5fa103af378e2094d7"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "models.go",
+          "sha256": "353b2a1f2fccc79eefb579fdc5e9874581e14d933d4e297bd971bd7a00859620"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "sdkruntime/client.go",
+          "sha256": "035f95bf6f48eb3f847a832bff3bdf4f3cfa108e40e36d1f9c7e1414bf4cf121"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "sdkruntime/context.go",
+          "sha256": "ac1097ee78c48117fcbe43fbed18f596a12273cf97afdc8d2106a976935702a5"
+        },
+        {
+          "from": [
+            "block:errors.api_error",
+            "block:errors.transport_error"
+          ],
+          "path": "sdkruntime/errors.go",
+          "sha256": "51866a9b85137f0e4dc6d113a84ff2896e714cec17d34916813b173d3d794833"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "sdkruntime/http.go",
+          "sha256": "cf211a38905a7b371a77181e44660ad2730f0beca7dd22a795e01f2d705dd7c5"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "sdkruntime/json.go",
+          "sha256": "b83a9d02bdf0a20970d26963445d1b26631a62368f4ba6499cd8761f589c2040"
+        },
+        {
+          "from": [
+            "block:lang.js",
+            "block:middleware.helpers"
+          ],
+          "path": "sdkruntime/lang.go",
+          "sha256": "a04319cec5afb48c7b0b678424c7b5a093529e63a905f52e1e44e37c80e0ebee"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "sdkruntime/multipart.go",
+          "sha256": "6bb77073805bf966f1b4c5d69e85ba49cde684210a4c75a8f6c0d7e7ff82ac9a"
+        },
+        {
+          "from": [
+            "block:pagination.iterate",
+            "block:pagination.link"
+          ],
+          "path": "sdkruntime/pagination.go",
+          "sha256": "056218551ad669be5b4ec2f48bfed566d3e63b0edbaafd29002ea59b1ac27bfc"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "sdkruntime/sse.go",
+          "sha256": "bd3b1ca5b469a297ba0c90e45fa0fb2a2d58ee359ef974f4ab8d272c25cf1b4c"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "sdkruntime/testing.go",
+          "sha256": "a57981e0ee135b9b23db4894c29e5a34bc2a1e27a88466a86da89d98e0e6eb9c"
+        },
+        {
+          "from": [
+            "block:transport.nethttp"
+          ],
+          "path": "sdkruntime/transport.go",
+          "sha256": "8d02ca256d69d237fc943dae38a7402c8b7d93cc33515f58c7ae1f718e060044"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "sdkruntime/wait.go",
+          "sha256": "66cb40223c9961f9bd622f9805aab416d190f0f6f69680f3746b548484872d4e"
+        },
+        {
+          "from": [
+            "block:webhooks.verify"
+          ],
+          "path": "sdkruntime/webhooks.go",
+          "sha256": "e2fd5dd4cf62f15bd7404aac722959b79bd3cdd6f9248328efa9eda93d9421dd"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "shopmock/mock.go",
+          "sha256": "c5f013a0fdd9a71e6615f2d8d61460c765167a6c33d56bb6f33859298b8cd720"
+        }
+      ],
+      "ir": {
+        "sha256": "87e1c48a5b67b2a5ec0713179a299f35139bd453ff8250acbef05443819c6d20"
+      },
+      "kits": [
+        {
+          "name": "go",
+          "sha256": "8c002c3dec9269f0cbf719d7eeea3ff9c8f0e75e43425cd7d2e0ce3f310f57f0",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "ef857e99a3c17c966a4bb0c4a92ee4dff379414142717045dca98be99a9e7db3"
+      },
+      "profile": "go@>=1.18",
+      "sdkloom": "0.1.0"
+    },
+    "java": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "aa69d6ff20b848d3a251a1c69daae731f673e5e11867f555561cda4e63b443ac",
+          "versions": ">=8"
+        },
+        {
+          "id": "client.raw_result",
+          "sha256": "55b1fee94f6fb7ead1ddd4d1f397f433da00616c3445cc2df622aea0f1f40031",
+          "versions": ">=8"
+        },
+        {
+          "id": "client.spec",
+          "sha256": "d5b1599ec6e0c5748d1146c5dd4cc71b19a5936614494f356b4b005be58beafd",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.clock",
+          "sha256": "61cb8e22b2033c6bbb2c9bd2ec09f6d718e8a41559afae66fdd249c46100d240",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.create",
+          "sha256": "04510084c4039a269438b030f85898789ca6e0e2928424e1dc1cefdf150772b2",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.emitter",
+          "sha256": "1a1af0f5d19eadfd9521f59787fa1c982c745f81550f23dbb784dc062d8d803d",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.listener",
+          "sha256": "9932b4c7c7f4587241613c55d8d3d5c8dc949665ac4eaa4df57910f698a346b8",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.operation",
+          "sha256": "2ef14bcef846e8b5f3a6f6f3ee412d9bdfabddc46d7b8675f2b24faa3077174b",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.sdk",
+          "sha256": "d8c65dbcab3618289bf3b3f728131dbde03f622a007b0245f7c6c7a77cbc83cc",
+          "versions": ">=8"
+        },
+        {
+          "id": "context.state",
+          "sha256": "71491dbfcc2b8a83fcddcb224c8639171e4a62a15ffebe68a2160da40adf6d0e",
+          "versions": ">=8"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "42daf215b373f3c91b2f194876b4b7545a7025d255962c5d9f29a8a748be9212",
+          "versions": ">=8"
+        },
+        {
+          "id": "errors.factory",
+          "sha256": "b80d44a0dc1a675b3f08a7678058a6084e5227fcfb0bc796001c8afed5687a8a",
+          "versions": ">=8"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "ff1ef6358689b9aa715cb0de96e60457a018ecc60c8e583964c37f927e493a12",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.argument_error",
+          "sha256": "288b29a042c310ea888b0f6260804a5ae77d0cc94c09b47ec6a324d1073f2278",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.headers",
+          "sha256": "ea04c99ce84230f1b47b8b5fd865dabc3c65529c9422332925ce252729d8ea6f",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.multipart",
+          "sha256": "c246831156c97c52f3788451eb23b5aaf9c5249a92d05a9d51476ac81972ef00",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.request",
+          "sha256": "cb367462ebdb7191ae9f38381af9781691ce12a697f1ea682480637c4a05c875",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.response",
+          "sha256": "59f2add54ff80fe28460bfc5ea94ff64a1750149c6586927cadcc0fb397f00a7",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.url",
+          "sha256": "67186918c0595a7af75a5802127c680d4665abdbea9700926f9932ce9707cca3",
+          "versions": ">=8"
+        },
+        {
+          "id": "json.codec",
+          "sha256": "619bf3f690462e1a25a6aef03dd6d9551f1f2b3d572c6b7c7f99d9087452865b",
+          "versions": ">=8"
+        },
+        {
+          "id": "json.decode",
+          "sha256": "8345a31519031f406180c973491199ff045e8f3772b501372430a13d113f241e",
+          "versions": ">=8"
+        },
+        {
+          "id": "json.decode_error",
+          "sha256": "0cac2712d758d9e000eca4645430fdda30365417716a240864d27ee4d1c38bf8",
+          "versions": ">=8"
+        },
+        {
+          "id": "json.decoder",
+          "sha256": "a500cd97c7cdd75a8f8f891c0effc157c3f18e5247c773dbda766b328e422b9d",
+          "versions": ">=8"
+        },
+        {
+          "id": "json.value",
+          "sha256": "baa817d679ff1e552f08a11adec0d3a13fec48d0dd0003ddb3aef3f65821b8f6",
+          "versions": ">=8"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "c3acf32405b796f424562a1cc2b4837f0d8bea566c93eceb18786b6286acf713",
+          "versions": ">=8"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "c73368dbd129b4cdd26e8af664a57a5bb408c9aa7fd14dbb5da7c07f22e6ddae",
+          "versions": ">=8"
+        },
+        {
+          "id": "pagination.iterate",
+          "sha256": "d6fbc771184a4b61dd0a3c06d9a63811ce1231b6962fc9b9d7039d3fb331319b",
+          "versions": ">=8"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "a40687aec55f78b750747f85459931aa00e69865eea30fee040edbf97437d7da",
+          "versions": ">=8"
+        },
+        {
+          "id": "pipeline.entry",
+          "sha256": "f16943ed54774dab8c396cdc1ac1f32ff2dc1149804a9b6e89ba9393925c0bf2",
+          "versions": ">=8"
+        },
+        {
+          "id": "pipeline.middleware",
+          "sha256": "19c7614cfeb43f9003a44a482e61a17da5f578b0eb0cfa6139fb76d873d66782",
+          "versions": ">=8"
+        },
+        {
+          "id": "pipeline.next",
+          "sha256": "cfc412c44de41863e83269c8148cc1a06b07e95cfe45a145c20db795a0b406dd",
+          "versions": ">=8"
+        },
+        {
+          "id": "pipeline.run",
+          "sha256": "8a068b19b0a99c2f866555db732c845cd27c865bbd02a256a4c169755141f0e5",
+          "versions": ">=8"
+        },
+        {
+          "id": "sse.event",
+          "sha256": "f320b8b568d32f9c8a12c221eabf5db0da39ed4271021bacd23e46d70d5e24dd",
+          "versions": ">=8"
+        },
+        {
+          "id": "sse.parse",
+          "sha256": "3f432500331ff617fd76dcca631ba11bb9e8e3cf3acaec8f0588d1a517f7fc45",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.assert",
+          "sha256": "4359446d9ea7e1b42653090dd1b6c04f4e0b7aa4fa2fd93dbf4c5e48731e0576",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "3fad70b8e2a6c08c366750974652a83f711a572efdadc7d3337e582e4ed6a009",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.mock_route",
+          "sha256": "ebbb52ac76ddc5ca05316f0a3a9fed7dac34256581d340b2de310b03d8f41d21",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "1c7e15038011ca3d35537cc534a14175b81ae2076259819459e3bb822a621741",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "6712aeb253461160d534c15a0f3ba03dbe0df79fb477605324755c2d86580427",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.recorded_event",
+          "sha256": "6f1577b52a6f82f98e609d25c2bcdf843d31719d33997fa75a965d71fb2064ea",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.runner",
+          "sha256": "1ef138913cc8edefde6804eb3b398cbdcdeb3661162198b849e9b722f5730485",
+          "versions": ">=8"
+        },
+        {
+          "id": "testing.test_annotation",
+          "sha256": "b09599748962f29a0cc6055372ee39fdcf52f18f5992c61e13fdafdb73983197",
+          "versions": ">=8"
+        },
+        {
+          "id": "transport.interface",
+          "sha256": "513a29be32e463dc5d5974c18d6f3f12b7a25ff03665e5bd0fc9cdeb3df88340",
+          "versions": ">=8"
+        },
+        {
+          "id": "transport.jdk",
+          "sha256": "d9cac630fc228b6de37cd19170e10e44e5e1d7201a7124ee435e8ca9f2ee6a98",
+          "versions": ">=11"
+        },
+        {
+          "id": "transport.options",
+          "sha256": "eda8647d31b39f755f49a24ced611c8115a2fc1506b0a733710dcda819c7c93f",
+          "versions": ">=8"
+        },
+        {
+          "id": "webhooks.error",
+          "sha256": "7787b8a0a645f5835d87a5ebe0896bc3213e36fb6441f47645ea4d70f051a768",
+          "versions": ">=8"
+        },
+        {
+          "id": "webhooks.verify",
+          "sha256": "f8c6e5c812082c731e3a0fcc0f5fccb4837392abb02877cab45a495f22c11de1",
+          "versions": ">=8"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "98fc353ae46772b5cd52efde9281ab61a7c8e2eff64d9d52a20ebe9b6657bccc"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "pom.xml",
+          "sha256": "72f4245c011d81c6f2b92f6db74f9b8f45174c545599179cda9aa6eaadbfeb48"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/BankTransfer.java",
+          "sha256": "08f187a799c9f99f86685682cd6a80303f895d2e9c11e236e9fa6b51ff4819de"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/Card.java",
+          "sha256": "218435982a072c31f803f934b25fcc4e45eae386916bde7fec97a631c69f8cf9"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/Category.java",
+          "sha256": "f029302e50d8ac82d6b87a413a396355a15bd4e983a5b91e6cb58e9242661a7b"
+        },
+        {
+          "from": [
+            "ir:operations.listProducts"
+          ],
+          "path": "src/main/java/com/example/shop/ListProductsParams.java",
+          "sha256": "69cd53ab5cd3424c525cca1e3db16bae8c8d48cdf261d9d7e039e8570a0abc18"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/NewProduct.java",
+          "sha256": "74e299ff017e6c4105cf7f62ccdc218aa0fd35e49110b16ca905e81018cb176a"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/NotFoundException.java",
+          "sha256": "d459ff0185b11e078126139361709a2fdb92e75565694094232c7ead3f06a794"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/OrderEvent.java",
+          "sha256": "72685e50538c8d97cabd02b0d0691e00ad1099dfd00ed40e648800068ad1ddb6"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/PaymentMethod.java",
+          "sha256": "8a4959b4439dfc36c88d9b814c3240e94f8781391dc4f84ad1910611975031f5"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/Problem.java",
+          "sha256": "1c91ada14700717fc96b39629b0fdb73ce649dee0bd37e013eff0a5643f79f7d"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/Product.java",
+          "sha256": "adc2f40e9c2a1c526c371b7bd22cf7ca57e1ed04e3a81bde0732ced4c575e756"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:servers"
+          ],
+          "path": "src/main/java/com/example/shop/ShopClient.java",
+          "sha256": "699fcfbc995b3e873cb98d543e7fa71423c2c0082499ec65086b4d2cf6bfbc3b"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/UnknownPaymentMethod.java",
+          "sha256": "dadec48a6398e84c1c1b78d36e24e602e78a4ee9171c76caf93dc6f660b88b2d"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/UnprocessableEntityException.java",
+          "sha256": "f8a058ec1e3579758b477152917e976d3cd86957edd6247bb8e4a6a06f9c7125"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/ApiException.java",
+          "sha256": "c4f38e6f32d890c310781e554fe1d89a613fd56b5bbcc904892e3bd0cf93926c"
+        },
+        {
+          "from": [
+            "block:http.argument_error"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/ArgumentException.java",
+          "sha256": "3a0b074dfd824f685a5a9b4d92a727fe78f18622e9a276492cfee78f8cbe7e6b"
+        },
+        {
+          "from": [
+            "block:testing.assert"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Assert.java",
+          "sha256": "aee21d86ed03f06fdecd227d1ceee5570e6ff269d70dd02850d3ca0ebeea8698"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/ClientRuntime.java",
+          "sha256": "f9a19e379c99c318b8da7bd6a1a77525e3ced19b433fcb9bcabadd864cd04424"
+        },
+        {
+          "from": [
+            "block:context.clock"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Clock.java",
+          "sha256": "d268e11e20cee52f16d3c968bbb4dd6276fc00dd85622c4ce49edad8e72cefd9"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Context.java",
+          "sha256": "3263da00c41e7d67a43bac855eee2526ac48ab54643134a9536b46930993fd27"
+        },
+        {
+          "from": [
+            "block:json.decode"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Decode.java",
+          "sha256": "2ff4b6b786373a7630a0f76339fbc6399ee268b5f76cdcd863a21912d91d1d47"
+        },
+        {
+          "from": [
+            "block:json.decode_error"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/DecodeException.java",
+          "sha256": "ad1179cd09dce3f84c552e5bc22d2b2161ba423e87106769cf121a3c610a8ec9"
+        },
+        {
+          "from": [
+            "block:json.decoder"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Decoder.java",
+          "sha256": "4377c60af4684e9c47b52c6a9b4ff46ee231186f952f28f401577bf7eadb2127"
+        },
+        {
+          "from": [
+            "block:context.emitter"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Emitter.java",
+          "sha256": "f38077a4990920354864b858731bfc9119e010424c0a80098c0278b5bb14ed6e"
+        },
+        {
+          "from": [
+            "block:errors.factory"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/ErrorFactory.java",
+          "sha256": "6d3ba8305933248eafd9b9d27f1b73654c0b6cd0322537938aeb0a25c93d3d27"
+        },
+        {
+          "from": [
+            "block:context.listener"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/EventListener.java",
+          "sha256": "7c8ec0169f7da59c58d90a83ce4d49e9fee553d5f01718aec845e9421a2edae9"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/EventStream.java",
+          "sha256": "da8c48a74ec81b52f6a5ab7f9739f384d56a58743c790fdb17016b01d353693d"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/FakeClock.java",
+          "sha256": "7bbac4b37c6c37e3c6a0f7b0649f4fde76da7afd6710486ff45ea94f628002b6"
+        },
+        {
+          "from": [
+            "block:http.headers"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Headers.java",
+          "sha256": "e28508a2b1a737ab1798a3258ec05583944bbff4e7f1cae45ce27ae9b8d903bd"
+        },
+        {
+          "from": [
+            "block:http.request"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/HttpRequest.java",
+          "sha256": "b17f7a2fc768bc4d7f26b975473a8dd273f79c17deb2cfa58c19d70b43c19949"
+        },
+        {
+          "from": [
+            "block:http.response"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/HttpResponse.java",
+          "sha256": "0cf6570f384b7a6942310bb4610e7b9e6e799b96d8f275175fbd17a0af2a203e"
+        },
+        {
+          "from": [
+            "block:transport.jdk"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/JdkTransport.java",
+          "sha256": "89ea952899c018b5781437dfa736e4b9781f83fe65474318382cdd054628939d"
+        },
+        {
+          "from": [
+            "block:lang.js"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Js.java",
+          "sha256": "675f195b6a976e6c2014acd9dac437b58427c8f6b7aa66418632d9a45169636f"
+        },
+        {
+          "from": [
+            "block:json.codec"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Json.java",
+          "sha256": "27b692bab79accf1a2b339bf4be2e37d82bbc8fb9acaabbeb264c92329c7d854"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/JsonValue.java",
+          "sha256": "580cae8fa6324591f1ce7db105c7c69b0d41f5e49605ce486877c0a039053670"
+        },
+        {
+          "from": [
+            "block:pagination.link"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Links.java",
+          "sha256": "c55a030317bfefc8cc8e03389c28f2aee1380f0e83bb134b0e77753794284b71"
+        },
+        {
+          "from": [
+            "block:pipeline.middleware"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Middleware.java",
+          "sha256": "fa3816b1e847929c1eb9ce4ed8071ee5880cf92a548483b87c2b2a2375863c04"
+        },
+        {
+          "from": [
+            "block:pipeline.entry"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/MiddlewareEntry.java",
+          "sha256": "f1b531780edd68801dcb0e87e6bdc99f431e45c7262529921adfb00a714f2946"
+        },
+        {
+          "from": [
+            "block:testing.mock_route"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/MockRoute.java",
+          "sha256": "b796254d34aaffa5f1eda931ca54521d75995cd919c32fe58725ff6d439f444c"
+        },
+        {
+          "from": [
+            "block:testing.mock_transport"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/MockTransport.java",
+          "sha256": "780a740e98cced8c1ef9a09a4d5a9dcf3c65278b5d234a816e8e7a3014965454"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/MultipartForm.java",
+          "sha256": "1056ee094a2b055f185fdc332269c4d3492e0ea04fadbea45b3225d7e76ea81a"
+        },
+        {
+          "from": [
+            "block:pipeline.next"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Next.java",
+          "sha256": "9a39d0f5c691c1540da70357f26be54348a2e999f026dc409eeb6a9d0633f0b8"
+        },
+        {
+          "from": [
+            "block:context.operation"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/OperationInfo.java",
+          "sha256": "caa3d6ea89989ef31167e5329bebb21bc62713b95c709289be5e224233370e61"
+        },
+        {
+          "from": [
+            "block:testing.operation_mock"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/OperationMock.java",
+          "sha256": "0d2f4ff255c467c91578b7873376a1197eb67d12497f4258bca9a748e5547d21"
+        },
+        {
+          "from": [
+            "block:client.spec"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/OperationSpec.java",
+          "sha256": "99e28ad81af2b0879cdc07ffbcab4e9cb6487211f58deed2e8791c6199768058"
+        },
+        {
+          "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Pages.java",
+          "sha256": "60d54175f1de01b2ef6eaa3d90916bdb2b71a0cfffa8abed1353f55ee9eae557"
+        },
+        {
+          "from": [
+            "block:pipeline.run"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Pipeline.java",
+          "sha256": "9af02dd7ad59a1039f64042ae981f44a536fdef8fc673d0356d9674dc93020e9"
+        },
+        {
+          "from": [
+            "block:client.raw_result"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/RawResult.java",
+          "sha256": "7eda1d64544d6e0cb9ad6e15cbf13baf209665c5a6bbb1c131a3410346b3e441"
+        },
+        {
+          "from": [
+            "block:testing.recorded_event"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/RecordedEvent.java",
+          "sha256": "7dfe45e9bb7ae96375d606ad647b9dbb97a9325965f6608eb7575f12d752a786"
+        },
+        {
+          "from": [
+            "block:context.sdk"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/SdkInfo.java",
+          "sha256": "663f45676a232a6757d39c5bf434054499727ec5cde94dce601c009fb86476fd"
+        },
+        {
+          "from": [
+            "block:transport.options"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/SendOptions.java",
+          "sha256": "07abb03a60f6c95bbe28b67289105007ac541751c4fb201bcc3cbb1a3b80ffff"
+        },
+        {
+          "from": [
+            "block:sse.event"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/ServerSentEvent.java",
+          "sha256": "ce83a8c9d14ae68d581d0b97be7739957c56bb01fe44e5f5e7703faad16dc2af"
+        },
+        {
+          "from": [
+            "block:context.state"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/State.java",
+          "sha256": "15012eaabd0f52eeb944b5bda154215c1f00494684970a2b77ac72a41b0bbdd3"
+        },
+        {
+          "from": [
+            "block:testing.test_annotation"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Test.java",
+          "sha256": "e237efa16e61fbd924ee754995911b7da018353b0702c8a0a641d7f0c5513aa1"
+        },
+        {
+          "from": [
+            "block:testing.runner"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/TestRunner.java",
+          "sha256": "8fd9149725d940cdded58ce53d9265d5259e1aacb5bde2b9c4be8ffe32008893"
+        },
+        {
+          "from": [
+            "block:transport.interface"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Transport.java",
+          "sha256": "19350fa944365b282e5407b39775d302d720b7b863bfb7031167aa4f7c0fb6e2"
+        },
+        {
+          "from": [
+            "block:errors.transport_error"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/TransportException.java",
+          "sha256": "784e83ac485f5e2fd44270f1190cccec637c82063e69c212fed8a3c6cd482e75"
+        },
+        {
+          "from": [
+            "block:http.url"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Urls.java",
+          "sha256": "53931eb233d8d27bbc675c563ebb078c6155097f59c7560c86cd21a50ca07890"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Waits.java",
+          "sha256": "4a4df561c8d0ea3b02dfd7eab3a969bcce2101c4d3c1b6acf41cf1b950a1125a"
+        },
+        {
+          "from": [
+            "block:webhooks.error"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/WebhookSignatureException.java",
+          "sha256": "da28918d9d9fb540b2ee11182b2772568af5768e443015e5900528674231369d"
+        },
+        {
+          "from": [
+            "block:webhooks.verify"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Webhooks.java",
+          "sha256": "4ab4e9a28023987146d711aa4d23bd6867ecca5d32f1faaddd333b1a90e8c54d"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/main/java/com/example/shop/testing/ShopExamples.java",
+          "sha256": "15fe8de18b901b4072a7af116395ca2916170fdd4a5497aa01cab3c05dd18da1"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders"
+          ],
+          "path": "src/main/java/com/example/shop/testing/ShopMock.java",
+          "sha256": "ba60071ea0e32575917e04d5e253f917e62c17ab7c7adbcd8b037861153b9248"
+        }
+      ],
+      "ir": {
+        "sha256": "87e1c48a5b67b2a5ec0713179a299f35139bd453ff8250acbef05443819c6d20"
+      },
+      "kits": [
+        {
+          "name": "java",
+          "sha256": "5fa559e0d34897c954daaed7f9039c517829e11f348810378a914042a37e2bde",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "27d0fe75e0f0d84bd49d7e33546791f2fc65cba587a9877b5824f4ee3b694564"
+      },
+      "profile": "java@>=11",
+      "sdkloom": "0.1.0"
+    },
+    "python": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "0fa1d81f1275df586f0ec4f0dc12b40e9c615a02473c843ef91eda69e14e0b28",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "compat.py2",
+          "sha256": "21cb8e219bb615015439f170ac96d5db40c0df63a3e074741a58490fe9d3b370",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "context.create",
+          "sha256": "c0e82e7701727d2debca202b6aed7111252601e6bc7ae14444bcf2bf2083603e",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "720e5cf8869bb48a9bb1ba9005a488d32e2c5b5e4cfe16cf1d992a9236f0086e",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "993be11d3dba8e0bfbc87e9f900c4f2dfa36225de457b97477bde1f9c5cd1baa",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "http.multipart",
+          "sha256": "b98b759b9d8cef2af0c0198c31142e1f554dc578effcc76b3d2372111ad53260",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "http.request",
+          "sha256": "880b78538bbafa9272728fc883b08e86c43457b8cf46647e7ae8ae9d1df511cf",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "http.response",
+          "sha256": "23811e5723c8cca7257871f79ce6a3ad646981939b4a6a8708e1e2edcb8d640a",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "http.url",
+          "sha256": "346c531041f4398eb89e27b2115b8dd80b45a41735ba83e1a1c104420f296e26",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "4c008be0be332e721cffae61da8da533bccb9c77ca08a861cdc5b10ebbfd141d",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "6501447990cf9a1a36278f3e6d7d78cbd733b157d30bb96437958f3a042e4438",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "middleware.helpers",
+          "sha256": "5f428e3d08789a5c416dd8138a78ffa9e986c61ea4cb7f348c90d30cce4a939b",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "23065a31ddf469fb326709a593b5c2efcab45540fffc70a805c469fa61d0ada9",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "a47daf83d3fe0b53235b7a426d79e7ecd8dc324822d2efd57f78cec83c19e2d1",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "pagination.iterate",
+          "sha256": "c74c531bb0b8b39994455b15c0d58b8ebb9994a143472f98d76ad4f0f778299e",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "8ee8904c6b8b2834708d585944cf65b4a35be4410f2361f28b30da645b4fb5a3",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "pipeline.run",
+          "sha256": "de4da9775019b6ba2862e9795e842517538f6ae46838b8240e2106c32a945e51",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "sse.parse",
+          "sha256": "c197ee7ba61fcb30eae0fea1c32e1bacec52fb53ec96905a3a35e0f5aab85635",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "8b539dfac6c163f1ba5a57a2491b52a3395574b3c1dbae602d1cfecede174e96",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "d9da2a964ba161283973c3a326c89a195ca3f25398bf18323dae604a258dc6d5",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "2b509aab8a472df0d29075216895eca84a61d5f41a2a366107df8a623b175983",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "transport.urllib",
+          "sha256": "27ae4f77a613d60f1d016f07e726ca472b181c998a3dde0946c194fed0eeb6a2",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "webhooks.verify",
+          "sha256": "7f85e53e681dd38c506887fe66acef112de4cb78ad82e69c563a5d7f0e8bc984",
+          "versions": ">=2.7"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "4b8b299e5169ff0d25277d13d72351bdc88e0dfbf04295593064b00bf1419bd6"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "pyproject.toml",
+          "sha256": "fe5181667df0a63b6b474beec90d3308c934d1a753781383687eb18db0ebac3a"
+        },
+        {
+          "from": [
+            "ir"
+          ],
+          "path": "shop/__init__.py",
+          "sha256": "0737415b161bec979f603ae18466b1c359dea0fc9dbf6b3d4b21009ab91c38df"
+        },
+        {
+          "from": [],
+          "path": "shop/_runtime/__init__.py",
+          "sha256": "c0a6b07e590c5b93779086e1952735d807b6b84928070bd86240552cf4b4af57"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "shop/_runtime/client.py",
+          "sha256": "4dbcf6ce3873c7ae979ff775b23d35d47d658d848e0cd1faaa6bb81f52c271d0"
+        },
+        {
+          "from": [
+            "block:compat.py2"
+          ],
+          "path": "shop/_runtime/compat.py",
+          "sha256": "9ac5903d0b68121aab4d7e8fac685c66994da3cbe557bd98941cb10b1ca1a7d3"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "shop/_runtime/context.py",
+          "sha256": "6e953433a13b343e0566d123d95725d933e7c0039959076125019ecce73785b0"
+        },
+        {
+          "from": [
+            "block:errors.api_error",
+            "block:errors.transport_error"
+          ],
+          "path": "shop/_runtime/errors.py",
+          "sha256": "7d8cf4e4761a3ac709503dfccdaa647a6d08f3814a5f433685a0b6c61fd03239"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "shop/_runtime/http.py",
+          "sha256": "a563a03b5809f32ccb59383a66c08b0eb0cdb4550d2242deec13341d2518b8f7"
+        },
+        {
+          "from": [
+            "block:lang.js",
+            "block:middleware.helpers"
+          ],
+          "path": "shop/_runtime/lang.py",
+          "sha256": "d627e2d11b782b19dc355aa7e583f96b97cb3948fee0bd318f7a90299398a46a"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "shop/_runtime/models.py",
+          "sha256": "bf2ef07024561c549cd357088575147edafe283e9fb0a57031ffbe765f42bfa7"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "shop/_runtime/multipart.py",
+          "sha256": "273c6163abef4d9f5f4144ca64077061cb6abe89edb9b956ee27f745afde315a"
+        },
+        {
+          "from": [
+            "block:pagination.iterate",
+            "block:pagination.link"
+          ],
+          "path": "shop/_runtime/pagination.py",
+          "sha256": "7530c3738b81aaf4db56cc38092426dd9c0e6933603c5e93424c806f65a96c98"
+        },
+        {
+          "from": [
+            "block:pipeline.run"
+          ],
+          "path": "shop/_runtime/pipeline.py",
+          "sha256": "37836033c34aa839f48c3b8351fd2717d709189ebf9b17e40fb5b8a7d5257dbd"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "shop/_runtime/sse.py",
+          "sha256": "328f0700abca68c775e50fabff98d15a50a95674661854aaee897a62db144101"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "shop/_runtime/testing.py",
+          "sha256": "20a5147d59df4caeac8ddb9006bb8e84b1b53eec046e8636e0235f31d28d4447"
+        },
+        {
+          "from": [
+            "block:transport.urllib"
+          ],
+          "path": "shop/_runtime/transport.py",
+          "sha256": "c3746a15547248ea5753c4d1f86b241f6c263543a2d946ef39bb47fbce291002"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "shop/_runtime/wait.py",
+          "sha256": "6953491c1ecc9ff71959985722eee9e78244d080741212ba612cc7fc8dbadf98"
+        },
+        {
+          "from": [
+            "block:webhooks.verify"
+          ],
+          "path": "shop/_runtime/webhooks.py",
+          "sha256": "b3e05d4a71888232af39fcfe0fe9ec67e9f4dd4397e96fbc1129643e967a362c"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:servers"
+          ],
+          "path": "shop/client.py",
+          "sha256": "f8232f8629e824eedb23589edd79cc504f717942c21c135ecee03fe20aeab974"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders"
+          ],
+          "path": "shop/errors.py",
+          "sha256": "d1818904ab7f6c182831eba247b7f860ae3e989e4d4b9cf122cf7d10a839026e"
+        },
+        {
+          "from": [],
+          "path": "shop/middleware.py",
+          "sha256": "f81fb476a7caa52911569277c0443dcfce53fb134fd2be3e514e8ccdefb97bf0"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "shop/models.py",
+          "sha256": "098becfed791ac51f8f9fdaf36ad56cdc088007f0151fd5a90dfd215d6cc65da"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "shop/py.typed",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "shop/testing.py",
+          "sha256": "cc2761de71da2d5b7e1cac3cf8b13b5f0df0b028580f48ae2637bd1f1a2b27b2"
+        }
+      ],
+      "ir": {
+        "sha256": "87e1c48a5b67b2a5ec0713179a299f35139bd453ff8250acbef05443819c6d20"
+      },
+      "kits": [
+        {
+          "name": "python",
+          "sha256": "54f79e7ed3af09241e41339ceba7c9643dab6c46896b73968863fb022a855dfe",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "1e45cc111e531e9774b99203765fbf1b4652dc8c9dab037114eb8606c12b6874"
+      },
+      "profile": "python@>=3.8",
+      "sdkloom": "0.1.0"
+    },
+    "rust": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "3f381a67c8c3e51346e4afc979d7b3d5ec0d41c0eafbd7cec30e1fc446a771c6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "context.create",
+          "sha256": "3dc83765cff8b5cba4bc42b7e50a7f323bea89aabfc909f379a69e78f37df633",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "crypto.hmac_sha256",
+          "sha256": "566e70cb83a8c2ecafb18e74b2c059e306fb4a22fcc74e71a1f01ad30ff16007",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "a7420293c91ec9420ec9ef22922f5f379067dd879576c19f8806cbd5869acfef",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.multipart",
+          "sha256": "f94216f71828f8b1f064a2720af0a1265b3bd17beb9f6c77d6e056d2ef6e442c",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.request",
+          "sha256": "648ab584630f93644e8147a40c78e56aeb2e9aeed9baac7add0ef88d4fafd8e6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.response",
+          "sha256": "d79912db891bef2fa85733a92b7f0671b0e7bf645bea0cd84267dee622d130e9",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.url",
+          "sha256": "855e7fcacd29b6f5006910d5bbc7fa9851a6733950000b7c964ccf9cf89e693e",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "json.value",
+          "sha256": "1d19d42e2f44658c2efd2086e054c088cbedbfe4c289cea7cf91a4dc764723f6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "b16151f86c8b886de4f88049f9a34dbf9c0c663d94fc0279fdaebce6d7b61e2a",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "ffafad9611f03adbaa51398e3126554381f0cb484fc9df360e7e17fa7331dcde",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "middleware.helpers",
+          "sha256": "55315eb1e3be8ee635df07bb3848332b75843a59d7bec946f41ef272ac833b6f",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "ad000148a2870ced6cc97d0d48e8f59df395f7de6b13a592b1739bca749b715b",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "26d01fe28e6fe1c520529b22f4630e54eb892f41a1e3c00e4de9ecbca6efffe6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "pagination.iterate",
+          "sha256": "41a7b077f3a646c2eb28ee7307b251fe2fcada5ab0bc411dd01bd32edbef2f93",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "ac13a232d4e325f36f1243274c03bbe8cad2dc67a55b6221eea223c138633c7b",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "sse.parse",
+          "sha256": "c6bfd2d8ca7066ffd19c1ffda39723f14b4c1f588773ae2306ac9d2aa5571dfa",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "ac64d8c2089e033beeeb1bd9a7839d3bfe0726f71069707c71c9efc5f3bd6bac",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "0de7a7fd52b416b90c35e74b2a5cb9dfaa8133beaa3238004237ef50358992be",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "e3f5de814a89b044f17bdb20016d1182b2dbd8aebd1e41855e5ab1e03309bd52",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "transport.std",
+          "sha256": "aead1bdb5ed4fad272c244a1a9a1ebd5274af0b4281fc9831b1f1014dded0fba",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "webhooks.verify",
+          "sha256": "790226b4e07d11a10d1c14e66c72b68e86455e9cd57bed6f7eb2ba9131c77767",
+          "versions": ">=1.70"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config"
+          ],
+          "path": "Cargo.toml",
+          "sha256": "487d0b11be841db6648ab64fe19fa9d94bd4ac980f049ba0d57ab5f0acacd656"
+        },
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "b8a7c3c14836f1533fab1aa9551cedde211e95826f62eca2221c522d54904cf2"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:servers"
+          ],
+          "path": "src/client.rs",
+          "sha256": "baf658da28373647fc1f2e03ff8429abfdb4f922532b69604a092b4cb63bb0d2"
+        },
+        {
+          "from": [
+            "ir"
+          ],
+          "path": "src/lib.rs",
+          "sha256": "6fb76ebfcafd68653941a9be6d9355184d962d5d6c5d619026a2a5b259234c29"
+        },
+        {
+          "from": [],
+          "path": "src/middleware.rs",
+          "sha256": "38b7c872b2d35006c5bdddbe28147aefd9e4bcd4088d3aba907f06129e4bf9e8"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/mock.rs",
+          "sha256": "ecd3b4272cf86fd34e085ed91cad220866ea6d4d97320ab30b81dfcbfb62d346"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/models.rs",
+          "sha256": "36775088fc3c251b9b58c7e1bf76d28d928ee92d08c623af9a2ead7412293d9c"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "src/runtime/client.rs",
+          "sha256": "d1e571cb8db9da7f3952f1c1a27ff1dedee68a4728b9bb80145816797ae981cb"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "src/runtime/context.rs",
+          "sha256": "64d079ef42f1a823cc945cfcc94070ddd11b7f0fd303acb8cc2309e7de4e8e3b"
+        },
+        {
+          "from": [
+            "block:crypto.hmac_sha256"
+          ],
+          "path": "src/runtime/crypto.rs",
+          "sha256": "0ade8a2de5e501be259b61092d286c82ebb6fba70aff0a4ea93b26aadd0db1f6"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "src/runtime/errors.rs",
+          "sha256": "4bc8d403ba4aa9c67bfbc55aa5aa0b806ff5903f2c28b7d7e3c05f065f403148"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "src/runtime/http.rs",
+          "sha256": "e4ab73572c61bc1f27813c11e5f1b13b6d6058aaf937d79a72a77fa7ff8b2864"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "src/runtime/json.rs",
+          "sha256": "9f1cf0c9641f6074146872bb813b03bfc0d3d03a008557f2e5875078a699c63d"
+        },
+        {
+          "from": [
+            "block:lang.js",
+            "block:middleware.helpers"
+          ],
+          "path": "src/runtime/lang.rs",
+          "sha256": "d4862120c6c96bd5fd9a4c72a5413aea3ad3a37cfbe65f4a32c1ba17052af99a"
+        },
+        {
+          "from": [],
+          "path": "src/runtime/mod.rs",
+          "sha256": "9d09450132636820521449389dee05ab3f0bff2b727d56351f46dcc70ef63d28"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "src/runtime/models.rs",
+          "sha256": "58879f73f183243af9cde19bbd9e8c52e97e7d375ca0419f0b14324255245ce8"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "src/runtime/multipart.rs",
+          "sha256": "73b19be7f0ce5cd0fea416e4d920dbaa03b170f1836cc022ee2e7b27baf37c9e"
+        },
+        {
+          "from": [
+            "block:pagination.iterate",
+            "block:pagination.link"
+          ],
+          "path": "src/runtime/pagination.rs",
+          "sha256": "70b2adb772748331b36734f7bac738e5920ed50819128c233905a463ef301b5c"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "src/runtime/sse.rs",
+          "sha256": "82a06fd8b9a48b59fbd5d81d3c33476eb40c70a29822d3754666bb7ccc18c138"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "src/runtime/testing.rs",
+          "sha256": "1e4141893dd0a3de9be0adbd03f7ac5affd9c8a5e9ec9f23dd9f7aacffb475fb"
+        },
+        {
+          "from": [
+            "block:transport.std"
+          ],
+          "path": "src/runtime/transport.rs",
+          "sha256": "7d3ae904ba6ba27ef8d5538dff45d64fcea655f3f4ae3564ef725ed79bb96adf"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "src/runtime/wait.rs",
+          "sha256": "898219457e160df1ec94304e1eff3a516d8c99bae65cb4ce665874b080f98155"
+        },
+        {
+          "from": [
+            "block:webhooks.verify"
+          ],
+          "path": "src/runtime/webhooks.rs",
+          "sha256": "90b02d5e5d282b6896b1d322c0e852b10d347a757a97821df314ea5fb91ba665"
+        }
+      ],
+      "ir": {
+        "sha256": "87e1c48a5b67b2a5ec0713179a299f35139bd453ff8250acbef05443819c6d20"
+      },
+      "kits": [
+        {
+          "name": "rust",
+          "sha256": "70e26db14fd5ee548c0097f3565d9c88ac598ea2d735cd59e94780ea2785bfeb",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "bbd35decde6997dabf3e09581f547738ac2c2a918903488118ff61e4f8fa07ef"
+      },
+      "profile": "rust@>=1.70",
+      "sdkloom": "0.1.0"
+    },
+    "typescript": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "bbb4522715f9648359082ab118c9d3ff717929d4ce30971babf3f85a411dd19d",
+          "versions": ">=18"
+        },
+        {
+          "id": "context.create",
+          "sha256": "898e41129b7595d248266baafc2fbc06e1531a808e9693af9b640e536dc3f8da",
+          "versions": ">=18"
+        },
+        {
+          "id": "crypto.hmac_sha256",
+          "sha256": "12c57eb4725ae581fbe510d29d150d80230c3abb2f21a0e9a7b64847f0dc70ac",
+          "versions": ">=18"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "2d33ec5788e4e940fec08c69997327909eb18f02b29c713a7084ca98ef777fe2",
+          "versions": ">=18"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "553cbb26a203e8e602a04d371f35e329bcc7eae1d65d6f1a4d7a06c01094579b",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.multipart",
+          "sha256": "d13b58f271417bbf084a4535baa52cb10f3b14436762fffdebfd8f274ca39c58",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.request",
+          "sha256": "15cdc98c52138a740d8ae84489fc62a4553252bc28b6dc71b79c6008120fe4d0",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.response",
+          "sha256": "35ae0c69412e4d7a9032ebc5a75a17071c3be3d31df010f7d7c75b6e145cc7a4",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.url",
+          "sha256": "b398bdc28651e32d60ebd947d8beca4206f952d391af041f55668c0ea8bce118",
+          "versions": ">=18"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "d413b2ceda78f01d46f49b612135a1be3a67d7378e5278fd7da45f50a94b8cf5",
+          "versions": ">=18"
+        },
+        {
+          "id": "middleware.helpers",
+          "sha256": "030da0b34d54941590d581db42a8c181ed06f5924f057379511534a3cb22ee02",
+          "versions": ">=18"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "19db9c993bce16d35a15c52ce144491fddd81bb7d4c313ce5564c991e94ce315",
+          "versions": ">=18"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "acd7b8baf297799a7963cf4b618bc94693711ba9711addf87a8da305d74c1117",
+          "versions": ">=18"
+        },
+        {
+          "id": "pagination.iterate",
+          "sha256": "f82b192749d9d38ebca50d5e167a01e94087abdd46498feb4a64b14e72ca4894",
+          "versions": ">=18"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "4525f24e95c3083193830ec1cef0a9aa48da3a7733b140fd0740ab6c2a7b6c1f",
+          "versions": ">=18"
+        },
+        {
+          "id": "pipeline.run",
+          "sha256": "16b73f63aaa5a3268cd9475f9b1c1a411b1db68d0757da24e9d802c87f80029b",
+          "versions": ">=18"
+        },
+        {
+          "id": "sse.parse",
+          "sha256": "a7e4a9b65bbfdabe99004b7f8bb5c6382e247f98da75468dfa7cde0edd52e0db",
+          "versions": ">=18"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "6b39ca5a21f287974a0de0766c8f1e34e28e83714825c405ff12b57f7869a2bf",
+          "versions": ">=18"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "19747210cc9061a216e2edb93580b9a118fb889ef82a137c4875f8081e665930",
+          "versions": ">=18"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "e014de0bea28ff3f98ee6ef08ff1480d481eea5ae1664c9b5777e3ba5ed8088e",
+          "versions": ">=18"
+        },
+        {
+          "id": "transport.fetch",
+          "sha256": "a9c939836802d58bab75eff8a820bafda89364a43bd3ef2edbf4207753ad09a3",
+          "versions": ">=18"
+        },
+        {
+          "id": "transport.interface",
+          "sha256": "dfe9805c5b188612386408f01ba3759ba3d71ca67e4c60c1bc1aa92df30cff71",
+          "versions": ">=18"
+        },
+        {
+          "id": "webhooks.verify",
+          "sha256": "6c01e085cc4b331c5552c70f40832708ec785a95e3c7b2b9a19ca12c20c8898c",
+          "versions": ">=18"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "75cbc3cc25e4fbb457d1e9be6def7c820e0765ea7ea489218b793b88e8ff519d"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "package.json",
+          "sha256": "78fb65573a248b91bab2e8e63a3063bf267e4bf5d815dd59ed480ee57870f102"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:servers"
+          ],
+          "path": "src/client.ts",
+          "sha256": "cf7c55b2f7eaec0621d882f2bcf57e73ff5163432c868418e7ea979bd9869f46"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders"
+          ],
+          "path": "src/errors.ts",
+          "sha256": "61368a5deb79b57d4264a07719b38e98ef2c9bed870789890d4296fb3d39c566"
+        },
+        {
+          "from": [
+            "ir"
+          ],
+          "path": "src/index.ts",
+          "sha256": "7a91b2abaa2c66a143c19ebb1c8c72318a53f64556bb5beefaf48d7e30b9705c"
+        },
+        {
+          "from": [],
+          "path": "src/middleware.ts",
+          "sha256": "0a6639a8accfc8cf5ef98794af738b4d22c80af6d5847b2d86eb0397f71aca95"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/models.ts",
+          "sha256": "bbb08d6ab38d9f09759d09b384e6557b0ca1495da3a67a54180c3a466b1ae43a"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "src/runtime/client.ts",
+          "sha256": "34c915e944adfecf4bdfa2e6e06c3428b718c98874461224fd77c973ebeaca0d"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "src/runtime/context.ts",
+          "sha256": "51dd5ecfc12f8a1e95bb7d8e8d4b552d33cd46b5b832422b900e56604648eb9b"
+        },
+        {
+          "from": [
+            "block:errors.api_error",
+            "block:errors.transport_error"
+          ],
+          "path": "src/runtime/errors.ts",
+          "sha256": "2f649736d5c29db4b88c9a1f8f6dde64e81c591445bf793f8a84edcf82706fb7"
+        },
+        {
+          "from": [
+            "block:middleware.helpers"
+          ],
+          "path": "src/runtime/helpers.ts",
+          "sha256": "429fb4db317b9b8d69d7cb6fce63723824b90b33dff9bb59960baeccaee12980"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "src/runtime/http.ts",
+          "sha256": "f7f6d49b9fb29cb68420f306d3a984e7f436c1c182ca78cbe75b0f6f1f6223dc"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "src/runtime/models.ts",
+          "sha256": "a6add6cebc826a29dbbe2f6dc1ff2bd47460cbd1a7ead7a95de236febba40014"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "src/runtime/multipart.ts",
+          "sha256": "2603b85566071fb0f3636c944d025f800386e996206d816aa8e24a16217719a7"
+        },
+        {
+          "from": [
+            "block:pagination.iterate",
+            "block:pagination.link"
+          ],
+          "path": "src/runtime/pagination.ts",
+          "sha256": "7ff3d5ccff0c3cadd0b0b02820fe1c520481f86b9ad38a4739a349086e7b009d"
+        },
+        {
+          "from": [
+            "block:pipeline.run"
+          ],
+          "path": "src/runtime/pipeline.ts",
+          "sha256": "01c4d0cf50189260a1e6a66506a76ebdfe71f78d2a0007f3d9007df8f26f9513"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "src/runtime/sse.ts",
+          "sha256": "61a729bc55902d3b31ed19a3d6c8d4f273f9f2cbbf10d3f607bad92bf72c973e"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "src/runtime/testing.ts",
+          "sha256": "1cda7da6fa392f643b893346524f84b3f2fce5d5b034cfe07380c2ad5bca7963"
+        },
+        {
+          "from": [
+            "block:transport.fetch",
+            "block:transport.interface"
+          ],
+          "path": "src/runtime/transport.ts",
+          "sha256": "252bacfe06cd0fa7f60cbe43aa669d5ef02b2d55c74051a0af4aa26e4a02c664"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "src/runtime/wait.ts",
+          "sha256": "d26262631160453e34af93f9b06cd02993728515170d34d63823bc954c45e8b4"
+        },
+        {
+          "from": [
+            "block:crypto.hmac_sha256",
+            "block:webhooks.verify"
+          ],
+          "path": "src/runtime/webhooks.ts",
+          "sha256": "df8092dbe72f08144f9bbd6e2da6896b0a13f59a6a9ed51a8ae6fbbfe0deff3a"
+        },
+        {
+          "from": [
+            "ir:operations.archiveProduct",
+            "ir:operations.createProduct",
+            "ir:operations.getProduct",
+            "ir:operations.getProductImage",
+            "ir:operations.listProducts",
+            "ir:operations.uploadProductImage",
+            "ir:operations.watchOrders",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Category",
+            "ir:types.NewProduct",
+            "ir:types.OrderEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.Problem",
+            "ir:types.Product"
+          ],
+          "path": "src/testing.ts",
+          "sha256": "06a71c772ff370150e97aaf654c7041c189d76c1fee93bfb6853a01d2b0fd6cc"
+        }
+      ],
+      "ir": {
+        "sha256": "87e1c48a5b67b2a5ec0713179a299f35139bd453ff8250acbef05443819c6d20"
+      },
+      "kits": [
+        {
+          "name": "typescript",
+          "sha256": "df9cfcd7663ff2caf28c9b04e71702f555c7e52d2fecf05ea04a3da54f1148bc",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "422d5399ddf68829b4c379f0720a2f4a31b7aa57b384d2bbb9b89194da1e8260"
+      },
+      "profile": "typescript@>=18",
+      "sdkloom": "0.1.0"
+    }
+  }
+}

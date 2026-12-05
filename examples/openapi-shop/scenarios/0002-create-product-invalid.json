@@ -1,0 +1,11 @@
+{
+  "id": "0002-create-product-invalid",
+  "name": "createProduct sends the imported body model and turns a 422 problem into UnprocessableEntity",
+  "level": "MUST",
+  "requirements": ["SHOP-IMPORTED-ERRORS"],
+  "config": {},
+  "call": { "op": "createProduct", "args": { "body": { "name": "Lamp", "price": -1, "category": { "slug": "lighting" } } } },
+  "expectRequest": { "method": "POST", "path": "/products", "json": { "name": "Lamp", "price": -1, "category": { "slug": "lighting" } } },
+  "respond": { "status": 422, "json": { "title": "price must be positive", "detail": null } },
+  "expect": { "error": "UnprocessableEntity" }
+}

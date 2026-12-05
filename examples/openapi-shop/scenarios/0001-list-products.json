@@ -1,0 +1,22 @@
+{
+  "id": "0001-list-products",
+  "name": "listProducts (imported from OpenAPI) sends query and header parameters and decodes merged allOf models, nullable fields and a discriminated union",
+  "level": "MUST",
+  "requirements": ["SHOP-IMPORTED-OPERATIONS"],
+  "config": {},
+  "call": { "op": "listProducts", "args": { "limit": 2, "x-request-id": "req-1" } },
+  "expectRequest": { "method": "GET", "path": "/products?limit=2", "headers": { "x-request-id": "req-1" } },
+  "respond": {
+    "status": 200,
+    "json": [
+      { "id": "p1", "name": "Lamp", "price": 19.5, "status": "active", "discount": null, "createdAt": "2026-12-05T10:00:00Z", "payment": { "kind": "card", "last4": "4242" } },
+      { "id": "p2", "name": "Desk", "price": 120, "status": "draft", "createdAt": "2026-12-05T10:00:00Z", "tags": ["wood"], "attributes": { "color": "oak" }, "payment": { "kind": "bank_transfer", "iban": "DE00" } }
+    ]
+  },
+  "expect": {
+    "equals": [
+      { "id": "p1", "name": "Lamp", "price": 19.5, "status": "active", "discount": null, "createdAt": "2026-12-05T10:00:00Z", "payment": { "kind": "card", "last4": "4242" } },
+      { "id": "p2", "name": "Desk", "price": 120, "status": "draft", "createdAt": "2026-12-05T10:00:00Z", "tags": ["wood"], "attributes": { "color": "oak" }, "payment": { "kind": "bank_transfer", "iban": "DE00" } }
+    ]
+  }
+}

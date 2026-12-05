@@ -1,0 +1,191 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { extract, type SdkDef } from "@sdkloom/core";
+import { importOpenApi, OpenApiError } from "@sdkloom/openapi";
+import { camel, key, pascal, unique } from "../src/names.ts";
+
+const SHOP = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "examples", "openapi-shop", "openapi.json"), "utf8")) as unknown;
+
+/** Saves an imported definition next to the tests (so @sdkloom/core resolves) and loads it as a definition. */
+async function load(source: string): Promise<ReturnType<typeof extract>["ir"]> {
+  const dir = mkdtempSync(join(import.meta.dirname, ".import-"));
+  try {
+    const file = join(dir, "index.ts");
+    writeFileSync(file, source);
+    const module = (await import(pathToFileURL(file).href)) as { readonly default: SdkDef };
+    return extract(module.default).ir;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function document(paths: Record<string, unknown>, schemas: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): unknown {
+  return { openapi: "3.0.3", info: { title: "test api" }, servers: [{ url: "https://api.test" }], paths, components: { schemas }, ...extra };
+}
+
+const ok = (schema: unknown): Record<string, unknown> => ({ "200": { description: "ok", content: { "application/json": { schema } } } });
+
+test("the shop document imports to a definition that sdkloom accepts", async () => {
+  const { source, warnings } = importOpenApi(SHOP);
+  const ir = await load(source);
+
+  assert.equal(ir.name, "Shop");
+  assert.deepEqual(ir.operations.map((operation) => operation.name).sort(), ["archiveProduct", "createProduct", "getProduct", "getProductImage", "listProducts", "uploadProductImage", "watchOrders"]);
+  assert.match(source, /production: "https:\/\/eu\.shop\.example\.com\/v2", sandbox:/);
+  assert.match(source, /\/\/ Security scheme token: run `sdkloom recipe add bearer`/);
+  assert.match(source, /union\("PaymentMethod", "kind", \{ card: Card, bank_transfer: BankTransfer \}\)/);
+  assert.match(source, /const Card = model\("Card", \{ last4: t\.string\(\) \}\)/);
+  assert.match(source, /discount: t\.optional\(t\.nullable\(t\.number\(\)\)\)/);
+  assert.match(source, /detail: t\.optional\(t\.nullable\(t\.string\(\)\)\)/);
+  assert.match(source, /"x-request-id": t\.optional\(t\.string\(\)\)/);
+  assert.match(source, /errors: \{ 422: \{ name: "UnprocessableEntity", type: Problem \} \}/);
+  assert.match(source, /deprecated: "Deprecated in the OpenAPI document\."/);
+  assert.match(source, /returns: t\.bytes\(\)/);
+  assert.match(source, /body: t\.multipart\(\)/);
+  assert.match(source, /events: OrderEvent/);
+  assert.match(source, /^import \{ del, get, model, post, sdk, t, union \} from "@sdkloom\/core";$/m);
+  assert.equal(warnings.length, 3);
+  assert.ok(warnings.some((warning) => /Category refers back to itself/.test(warning)));
+  assert.ok(warnings.some((warning) => /cookie parameter session/.test(warning)));
+  assert.ok(warnings.some((warning) => /HEAD \/health/.test(warning)));
+});
+
+test("only OpenAPI 3.0 and 3.1 JSON objects are accepted", () => {
+  assert.throws(() => importOpenApi([]), (error: unknown) => error instanceof OpenApiError && /a JSON object/.test(error.message));
+  assert.throws(() => importOpenApi({ swagger: "2.0" }), /only OpenAPI 3\.0 and 3\.1 are supported; this document says "2\.0"/);
+  assert.throws(() => importOpenApi({ openapi: "4.0.0" }), /says "4\.0\.0"/);
+});
+
+test("operations without an operationId are named from the method and path, and names stay unique", async () => {
+  const { source, warnings } = importOpenApi(
+    document({
+      "/pets/{petId}": { get: { responses: ok({ type: "string" }) }, put: { operationId: "get-pets-by-pet-id", responses: {} }, patch: { operationId: "getPetsByPetId", responses: {} } },
+    }),
+  );
+  const ir = await load(source);
+
+  assert.deepEqual(ir.operations.map((operation) => operation.name), ["getPetsByPetId", "getPetsByPetId2", "getPetsByPetId3"]);
+  assert.deepEqual(warnings.filter((warning) => /petId is not declared/.test(warning)).length, 3);
+  assert.match(source, /patch\(/);
+  assert.match(source, /put\(/);
+});
+
+test("schemas: refs, enums, maps, lists, nullable anyOf, and fallbacks with warnings", async () => {
+  const schemas = {
+    Tag: { type: "string", description: "A tag." },
+    Size: { type: "integer", enum: [1, 2] },
+    Free: { type: "object" },
+    Owner: { anyOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] },
+    Person: { type: "object", title: "A person", required: ["name"], properties: { name: { type: "string" }, photo: { type: "string", format: "binary" } } },
+    Choice: { oneOf: [{ type: "string" }, { type: "integer" }] },
+    Thing: {
+      type: "object",
+      properties: {
+        tag: { $ref: "#/components/schemas/Tag" },
+        size: { $ref: "#/components/schemas/Size" },
+        free: { $ref: "#/components/schemas/Free" },
+        owner: { $ref: "#/components/schemas/Owner" },
+        choice: { $ref: "#/components/schemas/Choice" },
+        missing: { $ref: "#/components/schemas/Nope" },
+        remote: { $ref: "other.json#/Thing" },
+        counts: { type: "object", additionalProperties: { type: "integer" } },
+        flags: { type: "array", items: { type: "boolean" }, description: "Flags." },
+        when: { type: "string", format: "date-time" },
+        odd: { type: "file" },
+        inline: { type: "object", properties: { a: { type: "number" } } },
+        anything: {},
+        none: null,
+      },
+    },
+  };
+  const { source, warnings } = importOpenApi(document({ "/things": { get: { responses: ok({ $ref: "#/components/schemas/Thing" }) } } }, schemas));
+  const ir = await load(source);
+
+  assert.deepEqual(ir.operations.map((operation) => operation.name), ["getThings"]);
+  assert.match(source, /tag: t\.optional\(t\.string\(\{ doc: "A tag\." \}\)\)/);
+  assert.match(source, /size: t\.optional\(t\.int\(\)\)/);
+  assert.match(source, /owner: t\.optional\(t\.nullable\(Person\)\)/);
+  assert.match(source, /model\("Person", \{ name: t\.string\(\), photo: t\.optional\(t\.string\(\)\) \}, \{ doc: "A person" \}\)/);
+  assert.match(source, /counts: t\.optional\(t\.map\(t\.int\(\)\)\)/);
+  assert.match(source, /flags: t\.optional\(t\.list\(t\.bool\(\), \{ doc: "Flags\." \}\)\)/);
+  assert.match(source, /when: t\.optional\(t\.datetime\(\)\)/);
+  assert.match(source, /const ThingInline = model\("ThingInline", \{ a: t\.optional\(t\.number\(\)\) \}\)/);
+  for (const pattern of [/only string enums/, /free-form object/, /binary data inside a model/, /oneOf\/anyOf without a discriminator/, /Nope does not exist/, /other\.json#\/Thing is not a component schema/, /unsupported type "file"/, /a free-form value/, /ThingNone: no schema/]) {
+    assert.ok(warnings.some((warning) => pattern.test(warning)), `${String(pattern)} in ${warnings.join("; ")}`);
+  }
+});
+
+test("bodies, responses, errors, parameters and security schemes", async () => {
+  const doc = document(
+    {
+      "/files/{name}": {
+        parameters: [{ $ref: "#/components/parameters/Name" }],
+        put: {
+          parameters: [{ name: "X-Trace", in: "header", required: true, schema: { type: "string" } }, { name: "mode", in: "matrix", schema: { type: "string" } }],
+          requestBody: { content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } } },
+          responses: { "201": { description: "made", content: { "text/plain": { schema: { type: "string" } } } }, "409": { description: "taken" }, "418": { $ref: "#/components/responses/Teapot" } },
+        },
+        post: {
+          requestBody: { $ref: "#/components/requestBodies/Note" },
+          responses: { "200": { description: "events", content: { "text/event-stream": { schema: { type: "string" } } } } },
+        },
+        delete: { requestBody: { content: {} }, responses: { default: { description: "x" } } },
+      },
+      "/bad": { $ref: "#/components/pathItems/Missing" },
+    },
+    {},
+    {
+      servers: [{ url: "https://one.test", description: "Main API" }, { url: "https://two.test" }, { url: "https://{v}.test", description: "Main API", variables: {} }],
+      info: { title: "files", description: "Files API." },
+    },
+  );
+  const components = (doc as { components: Record<string, unknown> }).components;
+  components["parameters"] = { Name: { name: "name", in: "path", schema: { type: "string" }, description: "File name." } };
+  components["requestBodies"] = { Note: { content: { "application/merge-patch+json": { schema: { type: "object", properties: { text: { type: "string" } } } } } } };
+  components["responses"] = { Teapot: { description: "tea", content: { "application/json": { schema: { type: "object", properties: { reason: { type: "string" } } } } } } };
+  components["securitySchemes"] = {
+    key: { type: "apiKey", in: "header", name: "X-API-Key" },
+    basicAuth: { type: "http", scheme: "basic" },
+    oauth: { type: "oauth2", flows: { clientCredentials: { tokenUrl: "https://auth.test/token", scopes: {} } } },
+    cookie: { type: "apiKey", in: "cookie", name: "sid" },
+    broken: { $ref: "#/components/securitySchemes/none" },
+  };
+  const { source, warnings } = importOpenApi(doc);
+  const ir = await load(source);
+
+  assert.equal(ir.doc, "Files API.");
+  assert.match(source, /servers: \{ mainAPI: "https:\/\/one\.test", server2: "https:\/\/two\.test", mainAPI2: "https:\/\/\{v\}\.test" \}/);
+  assert.match(source, /path: \{ name: t\.string\(\{ doc: "File name\." \}\) \}, headers: \{ "x-trace": t\.string\(\) \}, body: t\.bytes\(\), returns: t\.bytes\(\), errors: \{ 409: "Conflict", 418: \{ name: "Http418", type: PutFilesByNameError418 \} \}/);
+  assert.match(source, /body: PostFilesByNameRequest, events: t\.string\(\)/);
+  assert.match(source, /deleteFilesByName: del\("\/files\/\{name\}", \{ path: \{ name: t\.string\(\{ doc: "File name\." \}\) \} \}\)/);
+  assert.match(source, /recipe add apiKeyHeader` and add it to `use` with apiKeyHeader: "x-api-key"\./);
+  assert.match(source, /recipe add basic`/);
+  assert.match(source, /recipe add oauthClientCredentials`/);
+  assert.ok(warnings.some((warning) => /security scheme cookie \(apiKey\) has no recipe/.test(warning)));
+});
+
+test("a document without servers gets a placeholder server and a warning", async () => {
+  const { source, warnings } = importOpenApi({ openapi: "3.1.0", paths: { "/ping": { get: { responses: {} } } } });
+  const ir = await load(source);
+
+  assert.equal(ir.name, "Api");
+  assert.match(source, /production: "https:\/\/api\.example\.com"/);
+  assert.deepEqual(warnings, ["no servers; added production at https://api.example.com, change it"]);
+  assert.match(source, /^import \{ get, sdk \} from "@sdkloom\/core";$/m);
+});
+
+test("names: identifiers from free text", () => {
+  assert.equal(pascal("swagger petstore"), "SwaggerPetstore");
+  assert.equal(pascal("3d models"), "_3dModels");
+  assert.equal(pascal("!!!"), "Unnamed");
+  assert.equal(camel("get-pet-by-id"), "getPetById");
+  assert.equal(camel("2fa"), "_2fa");
+  assert.equal(key("name"), "name");
+  assert.equal(key("x-id"), '"x-id"');
+  const taken = new Set(["a"]);
+  assert.equal(unique("a", taken), "a2");
+  assert.equal(unique("b", taken), "b");
+});

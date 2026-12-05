@@ -5,6 +5,7 @@ import { buildCommand } from "./commands/build.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
 import { diffCommand } from "./commands/diff.ts";
 import { publishCommand } from "./commands/publish.ts";
+import { importOpenApiCommand } from "./commands/import-openapi.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck, kitSources } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
@@ -37,6 +38,7 @@ const USAGE = [
   "  record <operation> [--args <json>] [--config <json>] [--base-url <url>]",
   "                                               Call the real API once and save the answer as a scenario",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
+  "  import openapi <file.json> [--out <file>]    Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document",
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
@@ -59,7 +61,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" } },
       allowPositionals: true,
       strict: true,
     });
@@ -116,6 +118,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return recipeList(io);
     case "recipe add":
       return recipeAdd(target, io);
+    case "import openapi":
+      return importOpenApiCommand(target, typeof parsed.values["out"] === "string" ? parsed.values["out"] : undefined, io);
     default:
       return usageError(`unknown command: ${[command, subcommand].filter((part) => part !== undefined).join(" ")}`, io);
   }

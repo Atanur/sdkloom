@@ -59,6 +59,13 @@ test("encodeJson sends unknown union variants back exactly as they were received
   assert.deepEqual(JSON.parse(new TextDecoder().decode(encodeJson(value))), { id: "p1", method: raw, methods: [raw] });
 });
 
+test("encodeJson finds unknown union variants whatever the discriminator is called", () => {
+  const raw = { kind: "wallet", provider: "acme" };
+  const value = { method: { kind: "$unknown", unknownTag: "wallet", raw } };
+
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(encodeJson(value))), { method: raw });
+});
+
 test("encodeJson drops undefined fields and returns UTF-8 bytes", () => {
   assert.equal(new TextDecoder().decode(encodeJson({ a: 1, b: undefined, c: "ş" })), '{"a":1,"c":"ş"}');
 });
