@@ -1,0 +1,82 @@
+// sdkloom Java kit: the default transport, built on java.net.http.
+package dev.sdkloom.runtime;
+
+import java.io.IOException;
+import java.net.ProxySelector;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import javax.net.ssl.SSLContext;
+
+// @block       transport.jdk
+// @summary     The default transport, built on java.net.http.HttpClient with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not thrown.
+// @versions    >=11
+// @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.net.http/java/net/http/HttpClient.html
+// @quote       [1] "Once built, an HttpClient is immutable, and can be used to send multiple requests."
+// @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.net.http/java/net/http/HttpRequest.Builder.html
+// @quote       [2] "If the response is not received within the specified timeout then an HttpTimeoutException is thrown from HttpClient::send"
+// @retrieved   2026-12-05
+// @tests       tests/dev/sdkloom/runtime/TransportTest.java
+// @requirement SDKL-HTTP-004
+public final class JdkTransport implements Transport {
+    /** Headers java.net.http sets itself and refuses to take from callers. */
+    private static final Set<String> RESTRICTED = Set.of("connection", "content-length", "expect", "host", "upgrade");
+
+    private final HttpClient client;
+
+    public JdkTransport(ProxySelector proxy, SSLContext sslContext) {
+        HttpClient.Builder builder = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER);
+        if (proxy != null) {
+            builder.proxy(proxy);
+        }
+        if (sslContext != null) {
+            builder.sslContext(sslContext);
+        }
+        this.client = builder.build();
+    }
+
+    public JdkTransport() {
+        this(null, null);
+    }
+
+    @Override
+    public HttpResponse send(HttpRequest request, SendOptions options) {
+        URI uri = URI.create(request.url());
+        java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(uri);
+        byte[] body = request.body();
+        builder.method(request.method(), body == null
+            ? java.net.http.HttpRequest.BodyPublishers.noBody()
+            : java.net.http.HttpRequest.BodyPublishers.ofByteArray(body));
+        if ("http".equalsIgnoreCase(uri.getScheme())) {
+            builder.version(HttpClient.Version.HTTP_1_1);
+        }
+        for (Map.Entry<String, String> header : request.headers()) {
+            if (!RESTRICTED.contains(header.getKey().toLowerCase(Locale.ROOT))) {
+                builder.header(header.getKey(), header.getValue());
+            }
+        }
+        if (options != null && options.timeoutMs() != null) {
+            builder.timeout(Duration.ofMillis(options.timeoutMs()));
+        }
+        try {
+            java.net.http.HttpResponse<byte[]> response = client.send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+            List<Map.Entry<String, String>> headers = new ArrayList<>();
+            response.headers().map().forEach((name, values) -> values.forEach((value) -> headers.add(Map.entry(name, value))));
+            return new HttpResponse(response.statusCode(), headers, response.body());
+        } catch (HttpTimeoutException error) {
+            throw new TransportException("timeout", error);
+        } catch (IOException error) {
+            throw new TransportException("network", error);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new TransportException("network", error);
+        }
+    }
+}
+// @end

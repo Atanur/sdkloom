@@ -25,6 +25,8 @@ const STEPS: readonly Step[] = [
   { name: "kit check: kits/typescript", command: "node", args: [...SDKLOOM, "kit", "check", "kits/typescript"] },
   { name: "kit check: kits/python", command: "node", args: [...SDKLOOM, "kit", "check", "kits/python"] },
   { name: "python kit tests", command: "python3", args: ["-m", "unittest", "discover", "-s", "kits/python/tests"] },
+  { name: "kit check: kits/java", command: "node", args: [...SDKLOOM, "kit", "check", "kits/java"] },
+  { name: "java kit tests (--release 11)", command: "node", args: ["scripts/java-kit-tests.ts"] },
   { name: "kit check: examples/kits/sample", command: "node", args: [...SDKLOOM, "kit", "check", "examples/kits/sample"] },
   { name: "spec check", command: "node", args: [...SDKLOOM, "spec", "check"] },
   { name: "conformance check", command: "node", args: [...SDKLOOM, "conformance", "check"] },

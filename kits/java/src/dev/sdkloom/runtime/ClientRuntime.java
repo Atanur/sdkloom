@@ -1,0 +1,147 @@
+// sdkloom Java kit: calling one operation.
+package dev.sdkloom.runtime;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+// @block       client.call
+// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @versions    >=11
+// @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
+// @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
+// @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
+// @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
+// @retrieved   2026-12-05
+// @tests       tests/dev/sdkloom/runtime/ClientTest.java
+// @requirement SDKL-ERR-001
+// @requirement SDKL-PIPE-001
+public final class ClientRuntime {
+    private static final String JSON = "application/json";
+    private static final String BYTES = "application/octet-stream";
+
+    private final String baseUrl;
+    private final Transport transport;
+    private final Clock clock;
+    private final State state;
+    private final List<MiddlewareEntry> middleware;
+    private final Map<String, MiddlewareEntry> registry;
+    private final List<MiddlewareEntry> userMiddleware;
+    private final Emitter emitter;
+    private final Long timeoutMs;
+
+    public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
+            List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs) {
+        this.baseUrl = baseUrl;
+        this.transport = transport;
+        this.clock = clock;
+        this.state = new State(clock);
+        this.middleware = List.copyOf(middleware);
+        this.registry = Map.copyOf(registry);
+        this.userMiddleware = List.copyOf(userMiddleware);
+        this.emitter = new Emitter(listeners);
+        this.timeoutMs = timeoutMs;
+    }
+
+    private static boolean present(Object value) {
+        return value != null;
+    }
+
+    private static byte[] readAll(Object value) {
+        if (value instanceof byte[]) {
+            return (byte[]) value;
+        }
+        try (InputStream stream = (InputStream) value) {
+            return stream.readAllBytes();
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
+    }
+
+    private HttpRequest buildRequest(OperationSpec spec, Map<String, Object> args) {
+        Map<String, Object> pathParams = new java.util.LinkedHashMap<>();
+        List<Map.Entry<String, ?>> query = new ArrayList<>();
+        List<String[]> headerParams = new ArrayList<>();
+        for (OperationSpec.Param param : spec.params) {
+            Object value = args.get(param.name);
+            if ("path".equals(param.location)) {
+                pathParams.put(param.name, value);
+            } else if ("query".equals(param.location)) {
+                query.add(new java.util.AbstractMap.SimpleImmutableEntry<>(param.name, value));
+            } else if (present(value)) {
+                headerParams.add(new String[] {param.name, Urls.scalar(value)});
+            }
+        }
+        Object bodyValue = args.get("body");
+        byte[] body = null;
+        String contentType = null;
+        if (spec.body != null && present(bodyValue)) {
+            body = "json".equals(spec.body) ? Json.encode(bodyValue) : readAll(bodyValue);
+            contentType = "json".equals(spec.body) ? JSON : BYTES;
+        }
+        String accept = "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
+        HttpRequest request = new HttpRequest(spec.method, Urls.build(baseUrl, spec.path, pathParams, query), List.of(), body).withHeader("accept", accept);
+        if (contentType != null) {
+            request = request.withHeader("content-type", contentType);
+        }
+        for (String[] header : headerParams) {
+            request = request.withHeader(header[0], header[1]);
+        }
+        return request;
+    }
+
+    private static Object readResult(OperationSpec spec, HttpResponse response) {
+        if ("json".equals(spec.result)) {
+            Object value = response.json();
+            return spec.decode == null ? value : spec.decode.decode(value, "$");
+        }
+        if ("bytes".equals(spec.result)) {
+            return response.body();
+        }
+        if ("stream".equals(spec.result)) {
+            return new ByteArrayInputStream(response.body());
+        }
+        return null;
+    }
+
+    private static ApiException errorFor(OperationSpec spec, HttpResponse response) {
+        Object body;
+        try {
+            body = response.json();
+        } catch (DecodeException error) {
+            body = response.text();
+        }
+        ErrorFactory factory = spec.errors.get(response.status());
+        return factory == null ? new ApiException(response.status(), body, response) : factory.create(response.status(), body, response);
+    }
+
+    /** Calls an operation; args holds parameters by their definition names and the body under "body". */
+    @SuppressWarnings("unchecked")
+    public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args) {
+        HttpRequest request = buildRequest(spec, args);
+        SendOptions options = new SendOptions(timeoutMs);
+        Next send = (current) -> transport.send(current, options);
+        Context base = new Context(null, new OperationInfo(spec.name, spec.method, spec.path), clock, state, emitter, send);
+
+        List<MiddlewareEntry> entries = new ArrayList<>(middleware);
+        for (String name : spec.use) {
+            MiddlewareEntry entry = registry.get(name);
+            if (entry == null) {
+                throw new IllegalStateException("unknown middleware " + name);
+            }
+            entries.add(entry);
+        }
+        entries.addAll(userMiddleware);
+
+        HttpResponse response = Pipeline.run(entries, base, request, send);
+        if (response.status() < 200 || response.status() > 299) {
+            throw errorFor(spec, response);
+        }
+        return new RawResult<>((T) readResult(spec, response), response);
+    }
+}
+// @end

@@ -1,0 +1,67 @@
+// sdkloom Java kit: the capabilities a middleware receives.
+package dev.sdkloom.runtime;
+
+import java.util.Map;
+
+// @block       context.create
+// @summary     What a middleware gets as ctx: its config, the operation, a clock, per-client state, events and a way to send extra requests.
+// @versions    >=11
+// @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ConcurrentHashMap.html
+// @quote       [1] "A hash table supporting full concurrency of retrievals and high expected concurrency for updates."
+// @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/System.html#nanoTime()
+// @quote       [2] "This method can only be used to measure elapsed time and is not related to any other notion of system or wall-clock time."
+// @retrieved   2026-12-05
+// @tests       tests/dev/sdkloom/runtime/ClientTest.java
+// @requirement SDKL-PIPE-002
+public final class Context {
+    private final Map<String, Object> config;
+    private final OperationInfo operation;
+    private final Clock clock;
+    private final State state;
+    private final Emitter emitter;
+    private final Next send;
+
+    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send) {
+        this.config = config == null ? Map.of() : config;
+        this.operation = operation;
+        this.clock = clock;
+        this.state = state;
+        this.emitter = emitter;
+        this.send = send;
+    }
+
+    /** The middleware's configuration by field name, e.g. config().get("apiKey"). Absent optional values are null. */
+    public Map<String, Object> config() {
+        return config;
+    }
+
+    public OperationInfo operation() {
+        return operation;
+    }
+
+    public Clock clock() {
+        return clock;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public void emit(String name, Map<String, Object> fields) {
+        emitter.emit(name, fields);
+    }
+
+    /** Sends a request straight to the transport, skipping the middleware chain, e.g. to fetch a token. */
+    public HttpResponse send(HttpRequest request) {
+        return send.call(request);
+    }
+
+    public HttpRequest request(String method, String url) {
+        return new HttpRequest(method, url);
+    }
+
+    public Context withConfig(Map<String, Object> newConfig) {
+        return new Context(newConfig, operation, clock, state, emitter, send);
+    }
+}
+// @end

@@ -1,0 +1,83 @@
+// sdkloom Java kit: building request URLs.
+package dev.sdkloom.runtime;
+
+import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// @block       http.url
+// @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript and Python kits.
+// @versions    >=11
+// @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+// @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
+// @source      [2] https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/net/URLEncoder.html
+// @quote       [2] "The special characters ".", "-", "*", and "_" remain the same."
+// @retrieved   2026-12-05
+// @tests       tests/dev/sdkloom/runtime/HttpTest.java
+// @requirement SDKL-HTTP-002
+public final class Urls {
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]+)\\}");
+
+    private Urls() {
+    }
+
+    static String scalar(Object value) {
+        if (value instanceof BigDecimal) {
+            return ((BigDecimal) value).toPlainString();
+        }
+        if (value instanceof Double || value instanceof Float) {
+            double number = ((Number) value).doubleValue();
+            return number == Math.rint(number) && Math.abs(number) < 1e15 ? Long.toString((long) number) : Double.toString(number);
+        }
+        return String.valueOf(value);
+    }
+
+    /** application/x-www-form-urlencoded as browsers write it: space is "+", "~" is encoded, "*" is not. */
+    static String form(String text) {
+        return URLEncoder.encode(text, StandardCharsets.UTF_8);
+    }
+
+    /** Like encodeURIComponent: also keeps ! ' ( ) ~ and writes space as %20. */
+    static String pathSegment(String text) {
+        return form(text)
+            .replace("+", "%20")
+            .replace("%21", "!")
+            .replace("%27", "'")
+            .replace("%28", "(")
+            .replace("%29", ")")
+            .replace("%7E", "~");
+    }
+
+    public static String build(String base, String template, Map<String, ?> pathParams, List<Map.Entry<String, ?>> query) {
+        Matcher matcher = PLACEHOLDER.matcher(template);
+        StringBuilder path = new StringBuilder();
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if (!pathParams.containsKey(name) || pathParams.get(name) == null) {
+                throw new IllegalArgumentException("missing path parameter " + name);
+            }
+            matcher.appendReplacement(path, Matcher.quoteReplacement(pathSegment(scalar(pathParams.get(name)))));
+        }
+        matcher.appendTail(path);
+
+        List<String> pairs = new ArrayList<>();
+        for (Map.Entry<String, ?> entry : query) {
+            Object value = entry.getValue();
+            if (value == null) {
+                continue;
+            }
+            List<?> items = value instanceof List ? (List<?>) value : List.of(value);
+            for (Object item : items) {
+                pairs.add(form(entry.getKey()) + "=" + form(scalar(item)));
+            }
+        }
+        String trimmed = base.endsWith("/") ? base.replaceAll("/+$", "") : base;
+        return trimmed + path + (pairs.isEmpty() ? "" : "?" + String.join("&", pairs));
+    }
+}
+// @end

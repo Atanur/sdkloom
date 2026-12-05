@@ -1,0 +1,234 @@
+// @requirement SDKL-ERR-001
+// @requirement SDKL-PIPE-001
+// @requirement SDKL-PIPE-002
+package dev.sdkloom.runtime;
+
+import static dev.sdkloom.runtime.Assert.assertEquals;
+import static dev.sdkloom.runtime.Assert.assertNull;
+import static dev.sdkloom.runtime.Assert.assertThrows;
+import static dev.sdkloom.runtime.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class ClientTest {
+    private final MockTransport transport = new MockTransport();
+    private final FakeClock clock = new FakeClock();
+    private final List<String> events = new ArrayList<>();
+
+    private static final OperationSpec GET_ITEM = OperationSpec.builder("getItem", "GET", "/items/{id}")
+        .param("id", "path")
+        .param("expand", "query")
+        .param("x-trace", "header")
+        .result("json")
+        .decode(Decode.mapOf(Decode.STRING))
+        .error(404, (status, body, response) -> new ApiException(status, body, response, "NotFound"))
+        .build();
+
+    private ClientRuntime runtime(List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry, List<MiddlewareEntry> user) {
+        return new ClientRuntime("https://api.test/v1", transport, clock, middleware, registry, user,
+            List.of((name, fields) -> events.add(name)), 1000L);
+    }
+
+    private ClientRuntime runtime() {
+        return runtime(List.of(), Map.of(), List.of());
+    }
+
+    private static Map<String, Object> args(Object... pairs) {
+        Map<String, Object> result = new HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            result.put((String) pairs[i], pairs[i + 1]);
+        }
+        return result;
+    }
+
+    @Test
+    public void buildsTheRequestAndDecodesTheResult() {
+        transport.route("GET", "/v1/items/{id}").replyJson(200, Map.of("name", "a"));
+
+        RawResult<Map<String, String>> result = runtime().call(GET_ITEM, args("id", "a 1", "expand", List.of("x", "y"), "x-trace", "t1"));
+
+        assertEquals(Map.of("name", "a"), result.data());
+        HttpRequest sent = transport.calls().get(0);
+        assertEquals("https://api.test/v1/items/a%201?expand=x&expand=y", sent.url());
+        assertEquals("t1", sent.header("x-trace"));
+        assertEquals("application/json", sent.header("accept"));
+    }
+
+    @Test
+    public void sendsAJsonBody() {
+        OperationSpec spec = OperationSpec.builder("create", "POST", "/items").body("json").build();
+        transport.route("POST", "/v1/items").replyJson(201, null);
+
+        runtime().call(spec, args("body", Map.of("name", "ş")));
+
+        HttpRequest sent = transport.calls().get(0);
+        assertEquals("{\"name\":\"ş\"}", new String(sent.body(), StandardCharsets.UTF_8));
+        assertEquals("application/json", sent.header("content-type"));
+    }
+
+    @Test
+    public void mapsStatusesToErrors() {
+        transport.route("GET", "/v1/items/{id}").replyJson(404, Map.of("message", "no"));
+        transport.route("GET", "/v1/items/busy").replyJson(503, null);
+        transport.route("GET", "/v1/items/teapot").replyText(418, "not json");
+
+        ApiException notFound = assertThrows(ApiException.class, () -> runtime().call(GET_ITEM, args("id", "x")));
+        assertEquals("NotFound", notFound.name());
+        assertEquals(404, notFound.status());
+        assertEquals(Json.parse("{\"message\":\"no\"}"), notFound.body());
+        assertTrue(!notFound.retryable());
+
+        ApiException busy = assertThrows(ApiException.class, () -> runtime().call(GET_ITEM, args("id", "busy")));
+        assertEquals("ApiError", busy.name());
+        assertTrue(busy.retryable());
+
+        assertEquals("not json", assertThrows(ApiException.class, () -> runtime().call(GET_ITEM, args("id", "teapot"))).body());
+    }
+
+    @Test
+    public void errorsCarryTheRequestId() {
+        HttpResponse response = new HttpResponse(500, List.of(Map.entry("X-Request-Id", "req_1")), new byte[0]);
+
+        assertEquals("req_1", new ApiException(500, null, response).requestId());
+        assertNull(new ApiException(500, null, null).requestId());
+    }
+
+    @Test
+    public void aResultWithTheWrongShapeFailsWithItsPath() {
+        transport.route("GET", "/v1/items/{id}").replyJson(200, Map.of("name", 1));
+
+        DecodeException error = assertThrows(DecodeException.class, () -> runtime().call(GET_ITEM, args("id", "x")));
+
+        assertEquals("$.name: expected a string, got number 1", error.getMessage());
+    }
+
+    @Test
+    public void runsMiddlewareInOrderAroundTheTransport() {
+        List<String> order = new ArrayList<>();
+        Middleware tag = (request, next, ctx) -> {
+            order.add((String) ctx.config().get("label"));
+            return next.call(request.withHeader("x-order", String.join(",", order)));
+        };
+        OperationSpec spec = OperationSpec.builder("op", "GET", "/op").use("operation").build();
+        transport.route("GET", "/v1/op").replyJson(200, null);
+
+        runtime(List.of(MiddlewareEntry.of("sdk", tag, Map.of("label", "sdk"))),
+                Map.of("operation", MiddlewareEntry.of("operation", tag, Map.of("label", "operation"))),
+                List.of(MiddlewareEntry.of("user", tag, Map.of("label", "user"))))
+            .call(spec, args());
+
+        assertEquals("sdk,operation,user", transport.calls().get(0).header("x-order"));
+    }
+
+    @Test
+    public void middlewareMayCallNextTwiceAndSeesTheOperation() {
+        transport.route("GET", "/v1/items/{id}").replyJson(503, null).replyJson(200, Map.of("name", "ok"));
+        Middleware retryOnce = (request, next, ctx) -> {
+            HttpResponse first = next.call(request);
+            if (first.status() != 503) {
+                return first;
+            }
+            ctx.emit("retry", Map.of("operation", ctx.operation().name()));
+            return next.call(request);
+        };
+
+        RawResult<Map<String, String>> result = runtime(List.of(MiddlewareEntry.of("retry", retryOnce)), Map.of(), List.of()).call(GET_ITEM, args("id", "x"));
+
+        assertEquals("ok", result.data().get("name"));
+        assertEquals(2, transport.calls().size());
+        assertEquals(List.of("retry"), events);
+    }
+
+    @Test
+    public void aMiddlewareMayAnswerWithoutCallingNext() {
+        Middleware cached = (request, next, ctx) -> new HttpResponse(200, List.of(), "{\"name\":\"cached\"}".getBytes(StandardCharsets.UTF_8));
+
+        RawResult<Map<String, String>> result = runtime(List.of(MiddlewareEntry.of("cache", cached)), Map.of(), List.of()).call(GET_ITEM, args("id", "x"));
+
+        assertEquals("cached", result.data().get("name"));
+        assertEquals(0, transport.calls().size());
+    }
+
+    @Test
+    public void aThrowingListenerNeverBreaksTheCall() {
+        List<String> seen = new ArrayList<>();
+        Emitter emitter = new Emitter(List.of(
+            (name, fields) -> {
+                throw new IllegalStateException("boom");
+            },
+            (name, fields) -> seen.add(name + " " + fields.getOrDefault("error", ""))));
+
+        emitter.emit("http.request", Map.of());
+
+        assertEquals(List.of("http.request ", "sdkloom.listener_error boom"), seen);
+    }
+
+    @Test
+    public void returnsBytesAndStreamsAndCollectsStreamBodies() throws Exception {
+        transport.route("GET", "/v1/file").replyBytes(200, new byte[] {1, 2});
+        transport.route("POST", "/v1/upload").replyJson(204, null);
+        OperationSpec bytes = OperationSpec.builder("file", "GET", "/file").result("bytes").build();
+        OperationSpec stream = OperationSpec.builder("file", "GET", "/file").result("stream").build();
+        OperationSpec upload = OperationSpec.builder("upload", "POST", "/upload").body("stream").build();
+
+        assertEquals(new byte[] {1, 2}, runtime().<byte[]>call(bytes, args()).data());
+        assertEquals(new byte[] {1, 2}, runtime().<InputStream>call(stream, args()).data().readAllBytes());
+        runtime().call(upload, args("body", new ByteArrayInputStream(new byte[] {7})));
+        assertEquals(new byte[] {7}, transport.calls().get(2).body());
+        assertEquals("*/*", transport.calls().get(0).header("accept"));
+    }
+
+    @Test
+    public void stateEntriesExpireAfterTheirTimeToLive() {
+        State state = new State(clock);
+        state.set("token", "t", 100);
+        state.set("forever", "f");
+
+        clock.advance(99);
+        assertEquals("t", state.get("token"));
+        clock.advance(1);
+        assertNull(state.get("token"));
+        assertEquals("f", state.get("forever"));
+        state.delete("forever");
+        assertNull(state.get("forever"));
+    }
+
+    @Test
+    public void stateIsSafeToShareBetweenThreads() throws InterruptedException {
+        State state = new State(clock);
+        AtomicInteger done = new AtomicInteger();
+        List<Thread> threads = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            int id = i;
+            Thread thread = new Thread(() -> {
+                for (int j = 0; j < 500; j++) {
+                    state.set("k" + id, j);
+                    state.get("k" + id);
+                }
+                done.incrementAndGet();
+            });
+            threads.add(thread);
+            thread.start();
+        }
+        for (Thread thread : threads) {
+            thread.join();
+        }
+        assertEquals(8, done.get());
+        assertEquals(499, state.get("k3"));
+    }
+
+    @Test
+    public void theSystemClockReadsTimeAndSleeps() {
+        Clock system = Clock.system();
+        long start = system.now();
+        system.sleep(5);
+        assertTrue(system.now() - start >= 4, "the clock moved");
+    }
+}

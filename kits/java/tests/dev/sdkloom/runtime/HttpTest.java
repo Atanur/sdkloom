@@ -1,0 +1,83 @@
+// @requirement SDKL-HTTP-001
+// @requirement SDKL-HTTP-002
+// @requirement SDKL-HTTP-003
+package dev.sdkloom.runtime;
+
+import static dev.sdkloom.runtime.Assert.assertEquals;
+import static dev.sdkloom.runtime.Assert.assertNull;
+import static dev.sdkloom.runtime.Assert.assertThrows;
+
+import java.nio.charset.StandardCharsets;
+import java.util.AbstractMap.SimpleImmutableEntry;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+public class HttpTest {
+    @Test
+    public void headersAreCaseInsensitiveAndReplaced() {
+        HttpRequest request = new HttpRequest("GET", "https://a.test/x").withHeader("Accept", "a").withHeader("accept", "b");
+
+        assertEquals("b", request.header("ACCEPT"));
+        assertEquals(List.of(Map.entry("accept", "b")), request.headers());
+    }
+
+    @Test
+    public void requestsAreImmutable() {
+        HttpRequest original = new HttpRequest("GET", "https://a.test/x");
+        HttpRequest changed = original.withHeader("x", "1").withUrl("https://b.test/").withoutHeader("x").withBody(new byte[] {1});
+
+        assertEquals(List.of(), original.headers());
+        assertEquals("https://a.test/x", original.url());
+        assertNull(original.body());
+        assertEquals("https://b.test/", changed.url());
+        assertNull(changed.header("x"));
+        assertEquals(new byte[] {1}, changed.body());
+    }
+
+    @Test
+    public void buildEncodesPathParametersAndKeepsQueryOrder() {
+        List<Map.Entry<String, ?>> query = Arrays.asList(
+            Map.entry("b", "2"), Map.entry("a", List.of("x", "y")), new SimpleImmutableEntry<>("skip", null), Map.entry("flag", true));
+
+        String url = Urls.build("https://api.test/v1/", "/orders/{id}/items", Map.of("id", "a b/c"), query);
+
+        assertEquals("https://api.test/v1/orders/a%20b%2Fc/items?b=2&a=x&a=y&flag=true", url);
+    }
+
+    @Test
+    public void encodingMatchesTheTypeScriptAndPythonKits() {
+        String url = Urls.build("https://a.test", "/p/{v}", Map.of("v", "!'()*~-_."), List.of(Map.entry("q", "a b*~!")));
+
+        assertEquals("https://a.test/p/!'()*~-_.?q=a+b*%7E%21", url);
+    }
+
+    @Test
+    public void numbersInUrlsLookTheSameInEveryLanguage() {
+        String url = Urls.build("https://a.test", "/n/{id}", Map.of("id", 7L), List.of(Map.entry("x", 1.5), Map.entry("y", 2.0)));
+
+        assertEquals("https://a.test/n/7?x=1.5&y=2", url);
+    }
+
+    @Test
+    public void aMissingPathParameterIsAnError() {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> Urls.build("https://a.test", "/x/{id}", Map.of(), List.of()));
+
+        assertEquals("missing path parameter id", error.getMessage());
+    }
+
+    @Test
+    public void responsesReadTextJsonAndHeaders() {
+        HttpResponse response = new HttpResponse(200, List.of(Map.entry("Content-Type", "application/json")), "{\"a\":1}".getBytes(StandardCharsets.UTF_8));
+
+        assertEquals("{\"a\":1}", response.text());
+        assertEquals(Json.parse("{\"a\":1}"), response.json());
+        assertEquals(Json.parse("{\"a\":1}"), response.json());
+        assertEquals("application/json", response.header("content-type"));
+    }
+
+    @Test
+    public void anEmptyBodyHasNoJsonValue() {
+        assertNull(new HttpResponse(204, List.of(), new byte[0]).json());
+    }
+}

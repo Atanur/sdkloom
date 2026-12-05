@@ -1,0 +1,49 @@
+// Compiling and running Java with the JDK on the PATH: generated SDKs, scenario harness and author tests.
+
+import { spawnSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join, sep } from "node:path";
+import { listFiles } from "./io.ts";
+
+export const JAVAC = process.env["SDKLOOM_JAVAC"] ?? "javac";
+export const JAVA = process.env["SDKLOOM_JAVA"] ?? "java";
+/** Generated SDKs support Java 11+, so they are always compiled for 11 whatever JDK runs the build. */
+export const JAVA_RELEASE = "11";
+const PATH_SEPARATOR = sep === "\\" ? ";" : ":";
+const RUN_TIMEOUT_MS = 300_000;
+
+export interface JavaResult {
+  readonly ok: boolean;
+  readonly output: string;
+}
+
+/** Every .java file under the given directories, as absolute paths. */
+export function javaSources(...dirs: readonly string[]): string[] {
+  return dirs.flatMap((dir) => listFiles(dir).filter((path) => path.endsWith(".java")).map((path) => join(dir, path)));
+}
+
+/** "dev/sdkloom/runtime/HttpTest.java" → "dev.sdkloom.runtime.HttpTest" */
+export function className(relativePath: string): string {
+  return relativePath.replace(/\.java$/, "").split("/").join(".");
+}
+
+export function classpath(entries: readonly string[]): string {
+  return entries.join(PATH_SEPARATOR);
+}
+
+function result(spawned: ReturnType<typeof spawnSync>, tool: string): JavaResult {
+  if (spawned.error !== undefined) return { ok: false, output: `could not run ${tool}: ${spawned.error.message}` };
+  return { ok: spawned.status === 0, output: `${spawned.stdout}${spawned.stderr}` };
+}
+
+/** Compiles sources for Java 11 into the classes directory. */
+export function compileJava(sources: readonly string[], classes: string, extraClasspath: readonly string[] = []): JavaResult {
+  mkdirSync(classes, { recursive: true });
+  const args = ["--release", JAVA_RELEASE, "-encoding", "UTF-8", "-d", classes, ...(extraClasspath.length > 0 ? ["-cp", classpath(extraClasspath)] : []), ...sources];
+  return result(spawnSync(JAVAC, args, { encoding: "utf8", timeout: RUN_TIMEOUT_MS }), JAVAC);
+}
+
+export function runJava(cp: readonly string[], mainClass: string, args: readonly string[], input?: string): JavaResult & { readonly stdout: string } {
+  const spawned = spawnSync(JAVA, ["-cp", classpath(cp), mainClass, ...args], { encoding: "utf8", timeout: RUN_TIMEOUT_MS, ...(input === undefined ? {} : { input }) });
+  return { ...result(spawned, JAVA), stdout: spawned.error === undefined ? spawned.stdout : "" };
+}
