@@ -1,0 +1,193 @@
+// Turns an sdk() definition into the IR and collects middleware source code.
+
+import {
+  validateIr,
+  type ErrorResponse,
+  type Field,
+  type Ir,
+  type Middleware,
+  type NamedType,
+  type Operation,
+  type Param,
+  type ParamLocation,
+  type TypeNode,
+} from "@sdkloom/ir";
+import type { MiddlewareDef } from "./middleware.ts";
+import type { ErrorSpec, OperationDef, OperationSpec } from "./operations.ts";
+import type { SdkDef } from "./sdk.ts";
+import { metaOf, type Def, type Fields, type Meta, type ModelDef, type UnionDef } from "./types.ts";
+
+export class ExtractError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    super(`invalid SDK definition:\n  ${issues.join("\n  ")}`);
+    this.name = "ExtractError";
+    this.issues = issues;
+  }
+}
+
+export interface Extraction {
+  readonly ir: Ir;
+  /** Middleware name → its function source, for generators that emit TypeScript. */
+  readonly middlewareSources: ReadonlyMap<string, string>;
+}
+
+interface Unwrapped {
+  readonly def: Def;
+  readonly optional: boolean;
+  readonly nullable: boolean;
+}
+
+function unwrap(def: Def): Unwrapped {
+  let current = def;
+  let optional = false;
+  let nullable = false;
+  while (current.kind === "optional" || current.kind === "nullable") {
+    if (current.kind === "optional") optional = true;
+    else nullable = true;
+    current = current.inner;
+  }
+  return { def: current, optional, nullable };
+}
+
+/** Docs on primitive, enum, list and map types describe the field; named types keep their own. */
+function fieldMeta(def: Def): Meta {
+  return def.kind === "primitive" || def.kind === "enum" || def.kind === "list" || def.kind === "map" ? metaOf(def) : {};
+}
+
+function byName<T extends { readonly name: string }>(a: T, b: T): number {
+  if (a.name === b.name) return 0;
+  return a.name < b.name ? -1 : 1;
+}
+
+function fail(message: string): never {
+  throw new ExtractError([message]);
+}
+
+const PARAM_SOURCES: readonly (readonly [ParamLocation, "path" | "query" | "headers"])[] = [
+  ["path", "path"],
+  ["query", "query"],
+  ["header", "headers"],
+];
+
+export function extract(definition: SdkDef): Extraction {
+  const named = new Map<string, ModelDef | UnionDef>();
+  const types = new Map<string, NamedType>();
+  const middlewares = new Map<string, MiddlewareDef>();
+
+  const toNode = (def: Def, path: string): TypeNode => {
+    switch (def.kind) {
+      case "primitive":
+        return { kind: "primitive", name: def.name };
+      case "enum":
+        return { kind: "enum", values: [...def.values] };
+      case "list":
+        return { kind: "list", item: toNode(def.item, `${path}[]`) };
+      case "map":
+        return { kind: "map", value: toNode(def.value, `${path}{}`) };
+      case "model":
+      case "union":
+        return register(def);
+      case "optional":
+      case "nullable":
+        return fail(`${path}: optional and nullable are only allowed on fields and parameters`);
+    }
+  };
+
+  const toField = (name: string, def: Def, path: string): Field => {
+    const inner = unwrap(def);
+    return { name, type: toNode(inner.def, path), optional: inner.optional, nullable: inner.nullable, ...fieldMeta(inner.def) };
+  };
+
+  const register = (def: ModelDef | UnionDef): TypeNode => {
+    const existing = named.get(def.name);
+    if (existing !== undefined && existing !== def) fail(`two different types are named ${def.name}`);
+    if (existing === undefined) {
+      named.set(def.name, def);
+      const type: TypeNode =
+        def.kind === "model"
+          ? { kind: "object", fields: Object.entries(def.fields).map(([key, field]) => toField(key, field, `types.${def.name}.${key}`)) }
+          : {
+              kind: "union",
+              discriminator: def.discriminator,
+              variants: Object.entries(def.variants).map(([tag, variant]) => {
+                register(variant);
+                return { tag, type: variant.name };
+              }),
+            };
+      types.set(def.name, { name: def.name, type, ...metaOf(def) });
+    }
+    return { kind: "ref", name: def.name };
+  };
+
+  const useMiddleware = (list: readonly MiddlewareDef[] | undefined): string[] =>
+    (list ?? []).map((entry) => {
+      const existing = middlewares.get(entry.name);
+      if (existing !== undefined && existing !== entry) fail(`two different middleware are named ${entry.name}`);
+      middlewares.set(entry.name, entry);
+      return entry.name;
+    });
+
+  const toParams = (operation: string, spec: OperationSpec): Param[] =>
+    PARAM_SOURCES.flatMap(([location, key]) =>
+      Object.entries(spec[key] ?? ({} as Fields)).map(([name, type]): Param => {
+        const path = `operations.${operation}.${key}.${name}`;
+        const inner = unwrap(type.def);
+        if (inner.nullable) fail(`${path}: parameters cannot be nullable; use t.optional`);
+        const doc = fieldMeta(inner.def).doc;
+        return { name, in: location, type: toNode(inner.def, path), optional: inner.optional, ...(doc === undefined ? {} : { doc }) };
+      }),
+    );
+
+  const toError = (status: string, error: string | ErrorSpec, path: string): ErrorResponse => {
+    if (typeof error === "string") return { status: Number(status), name: error };
+    return { status: Number(status), name: error.name, ...(error.type === undefined ? {} : { type: toNode(error.type.def, path) }) };
+  };
+
+  const toOperation = ([name, operation]: readonly [string, OperationDef]): Operation => {
+    const { spec } = operation;
+    const base = `operations.${name}`;
+    return {
+      name,
+      method: operation.method,
+      path: operation.path,
+      params: toParams(name, spec),
+      ...(spec.body === undefined ? {} : { body: toNode(spec.body.def, `${base}.body`) }),
+      ...(spec.returns === undefined ? {} : { returns: toNode(spec.returns.def, `${base}.returns`) }),
+      errors: Object.entries(spec.errors ?? {}).map(([status, error]) => toError(status, error, `${base}.errors.${status}`)),
+      stability: spec.stability ?? "stable",
+      use: useMiddleware(spec.use),
+      ...(spec.doc === undefined ? {} : { doc: spec.doc }),
+      ...(spec.deprecated === undefined ? {} : { deprecated: spec.deprecated }),
+    };
+  };
+
+  const toMiddleware = (entry: MiddlewareDef): Middleware => ({
+    name: entry.name,
+    config: Object.entries(entry.config).map(([key, type]) => toField(key, type.def, `middlewares.${entry.name}.${key}`)),
+    ...(entry.doc === undefined ? {} : { doc: entry.doc }),
+  });
+
+  const use = useMiddleware(definition.use);
+  const operations = Object.entries(definition.operations).map(toOperation);
+  const middlewareIr = [...middlewares.values()].map(toMiddleware).sort(byName);
+
+  const ir: Ir = {
+    irVersion: 0,
+    name: definition.name,
+    ...(definition.doc === undefined ? {} : { doc: definition.doc }),
+    servers: Object.entries(definition.servers).map(([name, url]) => ({ name, url })),
+    defaultServer: definition.defaultServer ?? Object.keys(definition.servers)[0] ?? "",
+    use,
+    middlewares: middlewareIr,
+    types: [...types.values()].sort(byName),
+    operations,
+  };
+
+  const issues = validateIr(ir);
+  if (issues.length > 0) throw new ExtractError(issues);
+
+  const sources = [...middlewares.values()].sort(byName).map((entry): [string, string] => [entry.name, entry.fn.toString()]);
+  return { ir, middlewareSources: new Map(sources) };
+}

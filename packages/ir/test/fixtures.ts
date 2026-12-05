@@ -20,6 +20,10 @@ export function validIr(): Loose {
     ],
     defaultServer: "production",
     use: ["bearer"],
+    middlewares: [
+      { name: "bearer", config: [field("apiKey", { kind: "primitive", name: "secret" })] },
+      { name: "hmacSign", config: [], doc: "Signs request bodies." },
+    ],
     types: [
       {
         name: "Order",

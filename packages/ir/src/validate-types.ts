@@ -55,9 +55,14 @@ function checkEnum(node: Record<string, unknown>, path: string, context: TypeCon
 }
 
 function checkObject(node: Record<string, unknown>, path: string, context: TypeContext): void {
+  checkFields(node["fields"], `${path}.fields`, context);
+}
+
+/** Checks a list of fields (object fields or middleware config) at `path`. */
+export function checkFields(value: unknown, path: string, context: TypeContext): void {
   const track = createDuplicateTracker("field", context.report);
-  listAt(node["fields"], `${path}.fields`, context.report).forEach((field, index) => {
-    const fieldPath = `${path}.fields[${index}]`;
+  listAt(value, path, context.report).forEach((field, index) => {
+    const fieldPath = `${path}[${index}]`;
     if (!isRecord(field)) {
       context.report(fieldPath, "must be an object");
       return;

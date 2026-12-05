@@ -1,0 +1,77 @@
+// Middleware: the one extension primitive (docs: 08-extensibility).
+// Auth, logging, metrics and retries are all written with these types.
+
+import type { Fields, InferFields } from "./types.ts";
+
+export type Headers = readonly (readonly [string, string])[];
+
+/** The request a middleware sees. Immutable: every `with…` method returns a new request. */
+export interface SdkRequest {
+  readonly method: string;
+  readonly url: string;
+  readonly headers: Headers;
+  header(name: string): string | undefined;
+  withHeader(name: string, value: string): SdkRequest;
+  withoutHeader(name: string): SdkRequest;
+  withUrl(url: string): SdkRequest;
+}
+
+export interface SdkResponse {
+  readonly status: number;
+  readonly headers: Headers;
+  header(name: string): string | undefined;
+  text(): Promise<string>;
+  json(): Promise<unknown>;
+}
+
+export type Next = (request: SdkRequest) => Promise<SdkResponse>;
+
+export interface OperationInfo {
+  readonly name: string;
+  readonly method: string;
+  readonly path: string;
+}
+
+export interface Clock {
+  now(): number;
+  sleep(ms: number): Promise<void>;
+}
+
+/** Per-client storage shared by all calls, e.g. for a cached token. */
+export interface State {
+  get(key: string): unknown;
+  set(key: string, value: unknown, options?: { readonly ttlMs?: number }): void;
+  delete(key: string): void;
+}
+
+export interface MiddlewareContext<C> {
+  readonly config: C;
+  readonly operation: OperationInfo;
+  readonly clock: Clock;
+  readonly state: State;
+  /** Publishes a structured event; SDK users connect events to their own logs and metrics. */
+  emit(name: string, fields: Readonly<Record<string, unknown>>): void;
+  request(method: string, url: string): SdkRequest;
+  /** Sends a request straight to the transport, skipping the middleware chain. */
+  send(request: SdkRequest): Promise<SdkResponse>;
+}
+
+export type MiddlewareFn<C> = (request: SdkRequest, next: Next, ctx: MiddlewareContext<C>) => Promise<SdkResponse>;
+
+export interface MiddlewareDef {
+  readonly kind: "middleware";
+  readonly name: string;
+  /** Settings the SDK user passes to the client; available as `ctx.config`. */
+  readonly config: Fields;
+  readonly doc?: string;
+  readonly fn: (...args: never[]) => unknown;
+}
+
+export interface MiddlewareOptions<F extends Fields> {
+  readonly config?: F;
+  readonly doc?: string;
+}
+
+export function middleware<F extends Fields = {}>(name: string, options: MiddlewareOptions<F>, fn: MiddlewareFn<InferFields<F>>): MiddlewareDef {
+  return { kind: "middleware", name, config: options.config ?? {}, ...(options.doc === undefined ? {} : { doc: options.doc }), fn };
+}

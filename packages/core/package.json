@@ -1,0 +1,14 @@
+{
+  "name": "@sdkloom/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "The API SDK authors use to define an SDK: types, operations, middleware and config.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/ir": "0.0.0"
+  }
+}

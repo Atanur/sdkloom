@@ -1,0 +1,126 @@
+// Type builders SDK authors use to describe data: t.*, model() and union().
+// Every builder returns a plain value; the extractor turns these values into the IR.
+
+import type { PrimitiveName } from "@sdkloom/ir";
+
+declare const PHANTOM: unique symbol;
+
+export interface Meta {
+  readonly doc?: string;
+  readonly deprecated?: string;
+}
+
+export interface PrimitiveDef extends Meta {
+  readonly kind: "primitive";
+  readonly name: PrimitiveName;
+}
+export interface EnumDef extends Meta {
+  readonly kind: "enum";
+  readonly values: readonly string[];
+}
+export interface ListDef extends Meta {
+  readonly kind: "list";
+  readonly item: Def;
+}
+export interface MapDef extends Meta {
+  readonly kind: "map";
+  readonly value: Def;
+}
+export interface ModelDef extends Meta {
+  readonly kind: "model";
+  readonly name: string;
+  readonly fields: Readonly<Record<string, Def>>;
+}
+export interface UnionDef extends Meta {
+  readonly kind: "union";
+  readonly name: string;
+  readonly discriminator: string;
+  readonly variants: Readonly<Record<string, ModelDef>>;
+}
+export interface OptionalDef {
+  readonly kind: "optional";
+  readonly inner: Def;
+}
+export interface NullableDef {
+  readonly kind: "nullable";
+  readonly inner: Def;
+}
+
+export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OptionalDef | NullableDef;
+
+/** A described type. `T` is the TypeScript type it stands for (used only for inference). */
+export interface Type<T> {
+  readonly def: Def;
+  readonly [PHANTOM]?: T;
+}
+
+export interface ModelType<T> extends Type<T> {
+  readonly def: ModelDef;
+}
+
+export type Infer<X> = X extends Type<infer T> ? T : never;
+export type Fields = Readonly<Record<string, Type<unknown>>>;
+export type InferFields<F extends Fields> = { readonly [K in keyof F]: Infer<F[K]> };
+
+/** A byte stream used as an operation body or result. */
+export type ByteStream = AsyncIterable<Uint8Array>;
+
+export function metaOf(options: Meta | undefined): Meta {
+  return {
+    ...(options?.doc === undefined ? {} : { doc: options.doc }),
+    ...(options?.deprecated === undefined ? {} : { deprecated: options.deprecated }),
+  };
+}
+
+function primitive<T>(name: PrimitiveName): (options?: Meta) => Type<T> {
+  return (options) => ({ def: { kind: "primitive", name, ...metaOf(options) } });
+}
+
+export const t = {
+  string: primitive<string>("string"),
+  int: primitive<number>("int"),
+  number: primitive<number>("number"),
+  bool: primitive<boolean>("bool"),
+  /** Exact decimal, carried as a string ("10.50") so no precision is lost. */
+  decimal: primitive<string>("decimal"),
+  /** ISO 8601 date-time string. */
+  datetime: primitive<string>("datetime"),
+  bytes: primitive<Uint8Array>("bytes"),
+  stream: primitive<ByteStream>("stream"),
+  /** A string that is never logged or emitted in plain text. */
+  secret: primitive<string>("secret"),
+  enum<const V extends readonly string[]>(values: V, options?: Meta): Type<V[number]> {
+    return { def: { kind: "enum", values: [...values], ...metaOf(options) } };
+  },
+  list<T>(item: Type<T>, options?: Meta): Type<readonly T[]> {
+    return { def: { kind: "list", item: item.def, ...metaOf(options) } };
+  },
+  map<T>(value: Type<T>, options?: Meta): Type<Readonly<Record<string, T>>> {
+    return { def: { kind: "map", value: value.def, ...metaOf(options) } };
+  },
+  /** The field or parameter may be absent. */
+  optional<T>(inner: Type<T>): Type<T | undefined> {
+    return { def: { kind: "optional", inner: inner.def } };
+  },
+  /** The field may be present with the value null. */
+  nullable<T>(inner: Type<T>): Type<T | null> {
+    return { def: { kind: "nullable", inner: inner.def } };
+  },
+};
+
+/** A named object type. Generators emit one class or interface per model. */
+export function model<F extends Fields>(name: string, fields: F, options?: Meta): ModelType<InferFields<F>> {
+  const defs = Object.fromEntries(Object.entries(fields).map(([key, type]) => [key, type.def]));
+  return { def: { kind: "model", name, fields: defs, ...metaOf(options) } };
+}
+
+/** A named union whose variant is selected by the value of the `discriminator` field. */
+export function union<V extends Readonly<Record<string, ModelType<unknown>>>>(
+  name: string,
+  discriminator: string,
+  variants: V,
+  options?: Meta,
+): Type<Infer<V[keyof V]>> {
+  const defs = Object.fromEntries(Object.entries(variants).map(([tag, type]) => [tag, type.def]));
+  return { def: { kind: "union", name, discriminator, variants: defs, ...metaOf(options) } };
+}

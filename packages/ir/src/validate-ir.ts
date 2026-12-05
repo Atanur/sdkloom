@@ -13,7 +13,12 @@ import {
   type Report,
 } from "./checks.ts";
 import type { HttpMethod, ParamLocation, Stability } from "./ir.ts";
-import { checkTypeNode, type TypeContext } from "./validate-types.ts";
+import { checkFields, checkTypeNode, type TypeContext } from "./validate-types.ts";
+
+interface OperationContext extends TypeContext {
+  /** Names of declared middleware. */
+  readonly middlewares: ReadonlySet<string>;
+}
 
 const METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const LOCATIONS: readonly ParamLocation[] = ["path", "query", "header"];
@@ -131,7 +136,38 @@ function checkErrors(value: unknown, path: string, context: TypeContext): void {
   });
 }
 
-function checkOperation(operation: Record<string, unknown>, path: string, context: TypeContext): void {
+function checkMiddlewares(value: unknown, context: TypeContext): ReadonlySet<string> {
+  const names = new Set<string>();
+  const track = createDuplicateTracker("middleware", context.report);
+  listAt(value, "middlewares", context.report).forEach((middleware, index) => {
+    const path = `middlewares[${index}]`;
+    if (!isRecord(middleware)) {
+      context.report(path, "must be an object");
+      return;
+    }
+    const name = middleware["name"];
+    if (typeof name === "string" && IDENTIFIER.test(name)) {
+      track(name, `${path}.name`);
+      names.add(name);
+    } else {
+      context.report(`${path}.name`, "must be an identifier");
+    }
+    checkFields(middleware["config"], `${path}.config`, context);
+    checkOptionalText(middleware, "doc", path, context.report);
+  });
+  return names;
+}
+
+/** Checks a `use` list: non-empty names that refer to declared middleware. */
+function checkUse(value: unknown, path: string, known: ReadonlySet<string>, report: Report): void {
+  checkNameList(value, path, report);
+  if (!Array.isArray(value)) return;
+  value.forEach((name: unknown, index) => {
+    if (isNonEmptyString(name) && !known.has(name)) report(`${path}[${index}]`, `unknown middleware ${name}`);
+  });
+}
+
+function checkOperation(operation: Record<string, unknown>, path: string, context: OperationContext): void {
   checkOneOf(operation["method"], METHODS, `${path}.method`, context.report);
   const route = operation["path"];
   if (typeof route !== "string" || !route.startsWith("/")) context.report(`${path}.path`, "must start with /");
@@ -140,12 +176,12 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   if ("returns" in operation) checkTypeNode(operation["returns"], `${path}.returns`, context, { allowStream: true });
   checkErrors(operation["errors"], `${path}.errors`, context);
   checkOneOf(operation["stability"], STABILITIES, `${path}.stability`, context.report);
-  checkNameList(operation["use"], `${path}.use`, context.report);
+  checkUse(operation["use"], `${path}.use`, context.middlewares, context.report);
   checkOptionalText(operation, "doc", path, context.report);
   checkOptionalText(operation, "deprecated", path, context.report);
 }
 
-function checkOperations(value: unknown, context: TypeContext): void {
+function checkOperations(value: unknown, context: OperationContext): void {
   const track = createDuplicateTracker("operation", context.report);
   listAt(value, "operations", context.report).forEach((operation, index) => {
     const path = `operations[${index}]`;
@@ -175,9 +211,9 @@ export function validateIr(value: unknown): string[] {
   const servers = checkServers(value["servers"], report);
   const defaultServer = value["defaultServer"];
   if (typeof defaultServer !== "string" || !servers.has(defaultServer)) report("defaultServer", `unknown server ${String(defaultServer)}`);
-  checkNameList(value["use"], "use", report);
-
-  const context: TypeContext = { report, kinds: collectTypes(value["types"], report) };
+  const typeContext: TypeContext = { report, kinds: collectTypes(value["types"], report) };
+  const context: OperationContext = { ...typeContext, middlewares: checkMiddlewares(value["middlewares"], typeContext) };
+  checkUse(value["use"], "use", context.middlewares, report);
   checkTypes(value["types"], context);
   checkOperations(value["operations"], context);
 

@@ -107,6 +107,13 @@ export interface Server {
   readonly url: string;
 }
 
+/** A middleware the SDK uses. Its code is not part of the IR; `config` becomes client options. */
+export interface Middleware {
+  readonly name: string;
+  readonly config: readonly Field[];
+  readonly doc?: string;
+}
+
 export interface Ir {
   readonly irVersion: 0;
   readonly name: string;
@@ -115,6 +122,7 @@ export interface Ir {
   readonly defaultServer: string;
   /** Middleware names applied to every operation, in order. */
   readonly use: readonly string[];
+  readonly middlewares: readonly Middleware[];
   readonly types: readonly NamedType[];
   readonly operations: readonly Operation[];
 }

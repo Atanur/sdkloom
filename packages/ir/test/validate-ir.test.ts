@@ -230,6 +230,32 @@ test("requires middleware names to be non-empty strings", () => {
   );
 });
 
+test("requires used middleware to be declared", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.use = ["bearer", "retry"];
+      ir.operations[1].use = ["timing"];
+    }),
+    ["operations[1].use[0]: unknown middleware timing", "use[1]: unknown middleware retry"],
+  );
+});
+
+test("validates middleware declarations and their config fields", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.middlewares.push({ name: "bearer", config: [] });
+      ir.middlewares.push({ name: "bad name", config: [{ name: "x", type: { kind: "primitive", name: "nope" }, optional: false, nullable: false }] });
+      ir.middlewares.push("x");
+    }),
+    [
+      "middlewares[2].name: duplicate middleware bearer",
+      "middlewares[3].config[0].type: unknown primitive nope",
+      "middlewares[3].name: must be an identifier",
+      "middlewares[4]: must be an object",
+    ],
+  );
+});
+
 test("reports malformed shapes instead of throwing", () => {
   const issues = validateIr({
     irVersion: 0,

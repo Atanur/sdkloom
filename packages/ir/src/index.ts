@@ -6,6 +6,7 @@ export type {
   Ir,
   ListType,
   MapType,
+  Middleware,
   NamedType,
   ObjectType,
   Operation,
