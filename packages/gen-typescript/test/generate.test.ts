@@ -75,6 +75,22 @@ test("the client documents operations and exposes raw results", () => {
   assert.match(client, /readonly apiKey: string;/);
 });
 
+test("middleware written inside nested calls is re-indented to start at column zero", () => {
+  const nested = middleware(
+    "nested",
+    {},
+    async (req, next) => {
+      const response = await next(req);
+      return response;
+    },
+  );
+  const def = sdk("A", { servers: { prod: "https://a.example.com" }, use: [nested], operations: {} });
+  const { ir, middlewareSources } = extract(def);
+  const text = generateTypeScript({ ...input(), ir, middlewareSources }).files.get("src/middleware.ts") ?? "";
+
+  assert.match(text, /= async \(req, next\) => \{\n {2}const response = await next\(req\);\n {2}return response;\n\};\n/);
+});
+
 test("the package has no dependencies", () => {
   const manifest = JSON.parse(file("package.json")) as Record<string, unknown>;
 

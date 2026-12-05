@@ -1,0 +1,11 @@
+{
+  "id": "0003-list-payments",
+  "name": "listPayments sends the query in order and keeps unknown fields",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-LIST"],
+  "config": { "apiKey": "sk_test" },
+  "call": { "op": "listPayments", "args": { "limit": 2, "cursor": "abc" } },
+  "expectRequest": { "method": "GET", "path": "/payments?limit=2&cursor=abc" },
+  "respond": { "status": 200, "json": { "items": [], "nextCursor": null, "total": 0 } },
+  "expect": { "equals": { "items": [], "nextCursor": null, "total": 0 } }
+}

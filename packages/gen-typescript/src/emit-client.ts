@@ -71,6 +71,14 @@ function configType(middleware: Middleware): string {
   return `{ ${middleware.config.map((field) => `readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${fieldType(field)}`).join("; ")} }`;
 }
 
+/** A function's source keeps the indentation it had in the author's file; shift it back to column zero. */
+function dedent(lines: readonly string[]): string[] {
+  const closing = /^(\s*)[}\])]/.exec(lines[lines.length - 1] ?? "");
+  if (lines.length < 2 || closing === null) return [...lines];
+  const shift = closing[1]?.length ?? 0;
+  return lines.map((line, index) => (index === 0 ? line : line.slice(Math.min(shift, line.length - line.trimStart().length))));
+}
+
 export function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, header: string): string {
   const writer = createCodeWriter().line(header).line();
   if (ir.middlewares.length === 0) return writer.line("export {};").toString();
@@ -79,7 +87,7 @@ export function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, hea
   for (const middleware of ir.middlewares) {
     const source = sources.get(middleware.name);
     if (source === undefined) throw new Error(`middleware ${middleware.name} has no source`);
-    const lines = source.split("\n");
+    const lines = dedent(source.split("\n"));
     docComment(writer, memberDoc(middleware.doc, undefined));
     lines.forEach((line, index) => {
       const prefix = index === 0 ? `export const ${middleware.name}: Middleware<${configType(middleware)}> = ` : "";

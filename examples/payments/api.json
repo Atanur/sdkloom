@@ -1,0 +1,515 @@
+{
+  "defaultServer": "production",
+  "irVersion": 0,
+  "middlewares": [
+    {
+      "config": [
+        {
+          "name": "apiKey",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "secret"
+          }
+        }
+      ],
+      "name": "bearer"
+    },
+    {
+      "config": [
+        {
+          "name": "maxRetries",
+          "nullable": false,
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        }
+      ],
+      "name": "retry"
+    },
+    {
+      "config": [],
+      "name": "timing"
+    }
+  ],
+  "name": "Payments",
+  "operations": [
+    {
+      "body": {
+        "kind": "ref",
+        "name": "NewPayment"
+      },
+      "errors": [
+        {
+          "name": "PaymentDeclined",
+          "status": 402,
+          "type": {
+            "kind": "ref",
+            "name": "Problem"
+          }
+        },
+        {
+          "name": "InvalidPayment",
+          "status": 422,
+          "type": {
+            "kind": "ref",
+            "name": "Problem"
+          }
+        }
+      ],
+      "method": "POST",
+      "name": "createPayment",
+      "params": [
+        {
+          "in": "header",
+          "name": "idempotency-key",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments",
+      "returns": {
+        "kind": "ref",
+        "name": "Payment"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [
+        {
+          "name": "PaymentNotFound",
+          "status": 404
+        }
+      ],
+      "method": "GET",
+      "name": "getPayment",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Payment"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listPayments",
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "cursor",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments",
+      "returns": {
+        "kind": "ref",
+        "name": "PaymentPage"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [
+        {
+          "name": "PaymentNotFound",
+          "status": 404
+        },
+        {
+          "name": "AlreadyRefunded",
+          "status": 409
+        }
+      ],
+      "method": "POST",
+      "name": "refundPayment",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}/refund",
+      "returns": {
+        "kind": "ref",
+        "name": "Payment"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "deprecated": "Use refundPayment.",
+      "errors": [],
+      "method": "DELETE",
+      "name": "cancelPayment",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}",
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "downloadReceipt",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}/receipt",
+      "returns": {
+        "kind": "primitive",
+        "name": "bytes"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "primitive",
+        "name": "stream"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "uploadEvidence",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}/evidence",
+      "stability": "beta",
+      "use": []
+    }
+  ],
+  "servers": [
+    {
+      "name": "production",
+      "url": "https://api.payments.example.com/v1"
+    },
+    {
+      "name": "sandbox",
+      "url": "https://sandbox.payments.example.com/v1"
+    }
+  ],
+  "types": [
+    {
+      "name": "BankTransfer",
+      "type": {
+        "fields": [
+          {
+            "name": "iban",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Card",
+      "type": {
+        "fields": [
+          {
+            "name": "brand",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "last4",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "NewPayment",
+      "type": {
+        "fields": [
+          {
+            "name": "amount",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "decimal"
+            }
+          },
+          {
+            "name": "currency",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "TRY",
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "ref",
+              "name": "PaymentMethod"
+            }
+          },
+          {
+            "name": "description",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Payment",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "amount",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "decimal"
+            }
+          },
+          {
+            "name": "currency",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "TRY",
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "pending",
+                "succeeded",
+                "failed",
+                "refunded"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "ref",
+              "name": "PaymentMethod"
+            }
+          },
+          {
+            "name": "description",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "metadata",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "map",
+              "value": {
+                "kind": "primitive",
+                "name": "string"
+              }
+            }
+          },
+          {
+            "name": "createdAt",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "datetime"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "PaymentMethod",
+      "type": {
+        "discriminator": "type",
+        "kind": "union",
+        "variants": [
+          {
+            "tag": "card",
+            "type": "Card"
+          },
+          {
+            "tag": "bank_transfer",
+            "type": "BankTransfer"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PaymentPage",
+      "type": {
+        "fields": [
+          {
+            "name": "items",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Payment"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "nextCursor",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Problem",
+      "type": {
+        "fields": [
+          {
+            "name": "code",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "message",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    }
+  ],
+  "use": [
+    "timing",
+    "bearer",
+    "retry"
+  ]
+}

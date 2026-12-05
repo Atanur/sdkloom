@@ -7,21 +7,31 @@ interface Step {
   readonly name: string;
   readonly command: string;
   readonly args: readonly string[];
+  readonly cwd?: string;
 }
 
 const SDKLOOM = ["packages/cli/src/main.ts"];
+const EXAMPLES = ["examples/petstore", "examples/payments"];
+
+/** Dogfooding: every example must be reproducible from its lock and pass its own tests. */
+const exampleSteps = (dir: string): Step[] => [
+  { name: `${dir}: build --check`, command: "node", args: ["../../packages/cli/src/main.ts", "build", "--check"], cwd: dir },
+  { name: `${dir}: test`, command: "node", args: ["../../packages/cli/src/main.ts", "test"], cwd: dir },
+];
 
 const STEPS: readonly Step[] = [
   { name: "typecheck", command: "npm", args: ["run", "--silent", "typecheck"] },
   { name: "tests + coverage (80%)", command: "npm", args: ["run", "--silent", "test:coverage"] },
+  { name: "kit check: kits/typescript", command: "node", args: [...SDKLOOM, "kit", "check", "kits/typescript"] },
   { name: "kit check: examples/kits/sample", command: "node", args: [...SDKLOOM, "kit", "check", "examples/kits/sample"] },
   { name: "spec check", command: "node", args: [...SDKLOOM, "spec", "check"] },
   { name: "conformance check", command: "node", args: [...SDKLOOM, "conformance", "check"] },
+  ...EXAMPLES.flatMap(exampleSteps),
 ];
 
 function runStep(step: Step): boolean {
   console.log(`\n▶ ${step.name}`);
-  const result = spawnSync(step.command, step.args, { stdio: "inherit" });
+  const result = spawnSync(step.command, step.args, { stdio: "inherit", ...(step.cwd === undefined ? {} : { cwd: step.cwd }) });
   return result.status === 0;
 }
 

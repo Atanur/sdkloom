@@ -1,0 +1,99 @@
+// A realistic payments SDK, written by us to check that sdkloom works the way an SDK author needs.
+
+import { del, get, middleware, model, post, sdk, t, union } from "@sdkloom/core";
+
+const CURRENCIES = ["TRY", "USD", "EUR"] as const;
+
+const Card = model("Card", { brand: t.string(), last4: t.string() });
+const BankTransfer = model("BankTransfer", { iban: t.string() });
+const PaymentMethod = union("PaymentMethod", "type", { card: Card, bank_transfer: BankTransfer }, { doc: "How a payment is made." });
+
+const Payment = model(
+  "Payment",
+  {
+    id: t.string({ doc: "Payment id, e.g. pay_123." }),
+    amount: t.decimal({ doc: "Amount in the currency's main unit, e.g. 10.50." }),
+    currency: t.enum(CURRENCIES),
+    status: t.enum(["pending", "succeeded", "failed", "refunded"]),
+    method: PaymentMethod,
+    description: t.optional(t.nullable(t.string({ doc: "Free text shown on the receipt." }))),
+    metadata: t.optional(t.map(t.string())),
+    createdAt: t.datetime(),
+  },
+  { doc: "A payment." },
+);
+
+const PaymentPage = model("PaymentPage", {
+  items: t.list(Payment),
+  nextCursor: t.optional(t.nullable(t.string({ doc: "Pass to listPayments to get the next page; null on the last page." }))),
+});
+
+const NewPayment = model("NewPayment", {
+  amount: t.decimal(),
+  currency: t.enum(CURRENCIES),
+  method: PaymentMethod,
+  description: t.optional(t.string()),
+});
+
+const Problem = model("Problem", { code: t.string(), message: t.string() }, { doc: "Why a request was rejected." });
+
+const timing = middleware("timing", { doc: "Emits http.request with the status and duration of every call." }, async (req, next, ctx) => {
+  const start = ctx.clock.now();
+  const response = await next(req);
+  ctx.emit("http.request", { operation: ctx.operation.name, status: response.status, ms: ctx.clock.now() - start });
+  return response;
+});
+
+const bearer = middleware("bearer", { config: { apiKey: t.secret({ doc: "Secret API key." }) } }, async (req, next, ctx) =>
+  next(req.withHeader("authorization", `Bearer ${ctx.config.apiKey}`)),
+);
+
+const retry = middleware(
+  "retry",
+  {
+    doc: "Retries 429 and 5xx responses with exponential backoff.",
+    config: { maxRetries: t.optional(t.int({ doc: "Retries for 429 and 5xx responses. Defaults to 2." })) },
+  },
+  async (req, next, ctx) => {
+    const maxRetries = ctx.config.maxRetries ?? 2;
+    let response = await next(req);
+    for (let attempt = 1; attempt <= maxRetries && (response.status === 429 || response.status >= 500); attempt += 1) {
+      await ctx.clock.sleep(100 * 2 ** (attempt - 1));
+      ctx.emit("retry", { operation: ctx.operation.name, attempt, status: response.status });
+      response = await next(req);
+    }
+    return response;
+  },
+);
+
+const id = { id: t.string({ doc: "Payment id." }) };
+
+export default sdk("Payments", {
+  doc: "Take, list and refund payments.",
+  servers: { production: "https://api.payments.example.com/v1", sandbox: "https://sandbox.payments.example.com/v1" },
+  use: [timing, bearer, retry],
+  operations: {
+    createPayment: post("/payments", {
+      headers: { "idempotency-key": t.optional(t.string({ doc: "Makes a retried create safe: the same key creates one payment." })) },
+      body: NewPayment,
+      returns: Payment,
+      errors: { 402: { name: "PaymentDeclined", type: Problem }, 422: { name: "InvalidPayment", type: Problem } },
+      doc: "Charges a payment method.",
+    }),
+    getPayment: get("/payments/{id}", { path: id, returns: Payment, errors: { 404: "PaymentNotFound" }, doc: "Returns one payment." }),
+    listPayments: get("/payments", {
+      query: { limit: t.optional(t.int({ doc: "At most this many payments; default 20." })), cursor: t.optional(t.string()) },
+      returns: PaymentPage,
+      doc: "Lists payments, newest first.",
+    }),
+    refundPayment: post("/payments/{id}/refund", {
+      path: id,
+      returns: Payment,
+      errors: { 404: "PaymentNotFound", 409: "AlreadyRefunded" },
+      doc: "Refunds a payment in full.",
+    }),
+    cancelPayment: del("/payments/{id}", { path: id, deprecated: "Use refundPayment." }),
+    downloadReceipt: get("/payments/{id}/receipt", { path: id, returns: t.bytes(), doc: "Returns the PDF receipt." }),
+    uploadEvidence: post("/payments/{id}/evidence", { path: id, body: t.stream(), stability: "beta", doc: "Uploads evidence for a dispute." }),
+  },
+});

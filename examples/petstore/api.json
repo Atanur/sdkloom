@@ -1,0 +1,166 @@
+{
+  "defaultServer": "production",
+  "irVersion": 0,
+  "middlewares": [
+    {
+      "config": [
+        {
+          "name": "apiKey",
+          "nullable": false,
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "secret"
+          }
+        }
+      ],
+      "name": "bearer"
+    }
+  ],
+  "name": "Petstore",
+  "operations": [
+    {
+      "errors": [
+        {
+          "name": "NotFound",
+          "status": 404
+        }
+      ],
+      "method": "GET",
+      "name": "getPet",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/pets/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Pet"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listPets",
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        }
+      ],
+      "path": "/pets",
+      "returns": {
+        "item": {
+          "kind": "ref",
+          "name": "Pet"
+        },
+        "kind": "list"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "NewPet"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "createPet",
+      "params": [],
+      "path": "/pets",
+      "returns": {
+        "kind": "ref",
+        "name": "Pet"
+      },
+      "stability": "stable",
+      "use": []
+    }
+  ],
+  "servers": [
+    {
+      "name": "production",
+      "url": "https://petstore.example.com/v1"
+    }
+  ],
+  "types": [
+    {
+      "name": "NewPet",
+      "type": {
+        "fields": [
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Pet",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    }
+  ],
+  "use": [
+    "bearer"
+  ]
+}

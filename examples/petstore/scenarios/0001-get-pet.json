@@ -1,0 +1,37 @@
+{
+  "id": "0001-get-pet",
+  "name": "getPet encodes the id in the path and decodes the pet",
+  "level": "MUST",
+  "requirements": [
+    "PETSTORE-GET-PET"
+  ],
+  "config": {
+    "apiKey": "test"
+  },
+  "call": {
+    "op": "getPet",
+    "args": {
+      "id": "p 1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/pets/p%201",
+    "headers": {
+      "authorization": "Bearer test"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "p 1",
+      "name": "Rex"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "p 1",
+      "name": "Rex"
+    }
+  }
+}

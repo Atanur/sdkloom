@@ -1,0 +1,41 @@
+{
+  "id": "0001-create-payment",
+  "name": "createPayment sends JSON with auth and idempotency headers and decodes the payment",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-CREATE"],
+  "config": { "apiKey": "sk_test" },
+  "call": {
+    "op": "createPayment",
+    "args": {
+      "idempotency-key": "key-1",
+      "body": { "amount": "10.50", "currency": "TRY", "method": { "type": "card", "brand": "visa", "last4": "4242" } }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/payments",
+    "headers": { "authorization": "Bearer sk_test", "idempotency-key": "key-1", "content-type": "application/json" },
+    "json": { "amount": "10.50", "currency": "TRY", "method": { "type": "card", "brand": "visa", "last4": "4242" } }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "id": "pay_1",
+      "amount": "10.50",
+      "currency": "TRY",
+      "status": "succeeded",
+      "method": { "type": "card", "brand": "visa", "last4": "4242" },
+      "createdAt": "2026-12-05T10:00:00Z"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "pay_1",
+      "amount": "10.50",
+      "currency": "TRY",
+      "status": "succeeded",
+      "method": { "type": "card", "brand": "visa", "last4": "4242" },
+      "createdAt": "2026-12-05T10:00:00Z"
+    }
+  }
+}

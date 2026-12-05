@@ -1,0 +1,11 @@
+{
+  "id": "0002-payment-not-found",
+  "name": "getPayment turns a 404 into PaymentNotFound",
+  "level": "MUST",
+  "requirements": ["PAYMENTS-ERRORS"],
+  "config": { "apiKey": "sk_test" },
+  "call": { "op": "getPayment", "args": { "id": "pay/unknown" } },
+  "expectRequest": { "method": "GET", "path": "/payments/pay%2Funknown" },
+  "respond": { "status": 404, "json": { "code": "not_found", "message": "No such payment." } },
+  "expect": { "error": "PaymentNotFound" }
+}
