@@ -1,0 +1,125 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { del, extract, get, middleware, model, post, sdk, t, union, type SdkOptions } from "@sdkloom/core";
+import type { Ir } from "@sdkloom/ir";
+import { bumpOf, diffApi, nextVersion, type Change } from "../src/index.ts";
+
+const Card = model("Card", { last4: t.string() });
+const Bank = model("Bank", { iban: t.string() });
+const Method = union("Method", "type", { card: Card, bank: Bank });
+const Pet = model("Pet", { id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method });
+const NewPet = model("NewPet", { name: t.string(), tag: t.optional(t.string()) });
+const bearer = middleware("bearer", { config: { apiKey: t.secret() } }, async (req, next) => next(req));
+
+const BASE: SdkOptions = {
+  servers: { production: "https://api.example.com" },
+  use: [bearer],
+  operations: {
+    getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()) }, returns: Pet, errors: { 404: "NotFound" } }),
+    createPet: post("/pets", { body: NewPet, returns: Pet }),
+    deletePet: del("/pets/{id}", { path: { id: t.string() } }),
+    getOwnerPet: get("/owners/{owner}/pets/{pet}", { path: { owner: t.string(), pet: t.string() }, returns: Pet }),
+  },
+};
+
+const ir = (options: SdkOptions = BASE): Ir => extract(sdk("Petstore", options)).ir;
+
+function changes(next: Ir): readonly Change[] {
+  return diffApi(ir(), next);
+}
+
+function only(next: Ir): Change {
+  const found = changes(next);
+  assert.equal(found.length, 1, JSON.stringify(found, null, 2));
+  return found[0] as Change;
+}
+
+const operations = BASE.operations;
+const withPet = (fields: Parameters<typeof model>[1]): SdkOptions => {
+  const changed = model("Pet", fields);
+  return {
+    ...BASE,
+    operations: {
+      ...operations,
+      getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()) }, returns: changed, errors: { 404: "NotFound" } }),
+      createPet: post("/pets", { body: NewPet, returns: changed }),
+      getOwnerPet: get("/owners/{owner}/pets/{pet}", { path: { owner: t.string(), pet: t.string() }, returns: changed }),
+    },
+  };
+};
+
+test("identical surfaces have no changes and a patch bump", () => {
+  assert.deepEqual(changes(ir()), []);
+  assert.equal(bumpOf([]), "patch");
+});
+
+test("removing a response field is major; adding an optional one is minor", () => {
+  const removed = only(ir(withPet({ id: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method })));
+  const added = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method, age: t.optional(t.int()) })));
+
+  assert.equal(removed.rule, "FIELD-REMOVED");
+  assert.equal(removed.path, "types.Pet.name");
+  assert.deepEqual(removed.bump, { typescript: "major", python: "major", java: "major" });
+  assert.equal(added.rule, "FIELD-ADDED");
+  assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor" });
+});
+
+test("a required field in a request model is major, in a response-only model minor", () => {
+  const request = model("NewPet", { name: t.string(), tag: t.optional(t.string()), owner: t.string() });
+  const inRequest = only(ir({ ...BASE, operations: { ...operations, createPet: post("/pets", { body: request, returns: Pet }) } }));
+  const inResponse = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method, owner: t.string() })));
+
+  assert.deepEqual(inRequest.bump, { typescript: "major", python: "major", java: "major" });
+  assert.deepEqual(inResponse.bump, { typescript: "minor", python: "minor", java: "minor" });
+});
+
+test("rules that differ by language: optionality of response fields and path parameters", () => {
+  const required = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.string(), status: t.enum(["available", "sold"]), method: Method })));
+  const renamed = only(ir({ ...BASE, operations: { ...operations, deletePet: del("/pets/{petId}", { path: { petId: t.string() } }) } }));
+  const reordered = only(ir({ ...BASE, operations: { ...operations, getOwnerPet: get("/owners/{owner}/pets/{pet}", { path: { pet: t.string(), owner: t.string() }, returns: Pet }) } }));
+
+  assert.equal(required.rule, "FIELD-REQUIRED");
+  assert.deepEqual(required.bump, { typescript: "minor", python: "minor", java: "major" });
+  assert.equal(renamed.rule, "PATH-PARAM-RENAMED");
+  assert.deepEqual(renamed.bump, { typescript: "major", python: "patch", java: "patch" });
+  assert.equal(reordered.rule, "PATH-PARAMS-REORDERED");
+  assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "major" });
+});
+
+test("operations, parameters, errors, enums, unions, servers and config", () => {
+  const rules = (options: SdkOptions): string[] => changes(ir(options)).map((change) => `${change.rule} ${change.path}`);
+  const { deletePet: _removed, ...rest } = operations;
+
+  assert.deepEqual(rules({ ...BASE, operations: rest }), ["OPERATION-REMOVED operations.deletePet"]);
+  assert.deepEqual(rules({ ...BASE, operations: { ...operations, listPets: get("/pets", { returns: t.list(Pet) }) } }), ["OPERATION-ADDED operations.listPets"]);
+  assert.deepEqual(rules({ ...BASE, operations: { ...operations, deletePet: del("/pets/{id}", { path: { id: t.string() }, deprecated: "Gone soon." }) } }), ["OPERATION-DEPRECATED operations.deletePet"]);
+  assert.deepEqual(rules({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.string() }, returns: Pet, errors: { 404: "NotFound" } }) } }), [
+    "PARAM-REQUIRED operations.getPet.params.expand",
+  ]);
+  assert.deepEqual(rules({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()) }, returns: Pet, errors: { 404: "NotFound", 410: "Gone" } }) } }), [
+    "ERROR-ADDED operations.getPet.errors.410",
+  ]);
+  assert.deepEqual(rules({ ...BASE, operations: { ...operations, deletePet: del("/pets/{id}", { path: { id: t.string() }, returns: Pet }) } }), ["RETURNS-ADDED operations.deletePet.returns"]);
+  assert.deepEqual(rules(withPet({ id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold", "pending"]), method: Method })), ["ENUM-VALUE-ADDED types.Pet.status"]);
+  assert.deepEqual(rules({ ...BASE, servers: { production: "https://api.example.com", sandbox: "https://sandbox.example.com" } }), ["SERVER-ADDED servers.sandbox"]);
+  const strict = middleware("bearer", { config: { apiKey: t.secret(), tenant: t.string() } }, async (req, next) => next(req));
+  assert.deepEqual(rules({ ...BASE, use: [strict] }), ["CONFIG-ADDED middlewares.bearer.config.tenant"]);
+});
+
+test("the bump is the largest change in any language; versions follow it", () => {
+  const found = changes(ir(withPet({ id: t.string(), name: t.string(), tag: t.string(), status: t.enum(["available", "sold"]), method: Method })));
+
+  assert.equal(bumpOf(found), "major");
+  assert.equal(bumpOf(found, "python"), "minor");
+  assert.equal(nextVersion("1.4.2", "major"), "2.0.0");
+  assert.equal(nextVersion("1.4.2", "minor"), "1.5.0");
+  assert.equal(nextVersion("1.4.2", "patch"), "1.4.3");
+  assert.equal(nextVersion("0.3.1", "major"), "0.4.0");
+  assert.equal(nextVersion("0.3.1", "minor"), "0.3.2");
+  assert.throws(() => nextVersion("one", "minor"), /version "one" is not x\.y\.z/);
+});
+
+test("documentation is not part of the API", () => {
+  const documented = withPet({ id: t.string({ doc: "The id." }), name: t.string({ doc: "Shown to people." }), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method });
+  assert.deepEqual(changes(ir({ ...documented, doc: "Pets." })), []);
+});

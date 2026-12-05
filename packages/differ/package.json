@@ -1,0 +1,14 @@
+{
+  "name": "@sdkloom/differ",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Compares two API surfaces and suggests a semver bump per language.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/ir": "0.0.0"
+  }
+}

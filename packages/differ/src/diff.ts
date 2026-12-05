@@ -1,0 +1,381 @@
+// Compares two API surfaces (api.json) and classifies every change per language.
+// A change can break one language and not another: path parameters are positional in Python and Java but named in
+// TypeScript, and Java exposes optional fields as Optional<T>, so making one required changes its accessor type.
+
+import type { Field, Ir, NamedType, Operation, Param, TypeNode } from "@sdkloom/ir";
+
+export const LANGUAGES = ["typescript", "python", "java"] as const;
+export type Language = (typeof LANGUAGES)[number];
+export type Bump = "major" | "minor" | "patch";
+
+export interface Change {
+  /** Rule id, e.g. "FIELD-REMOVED". */
+  readonly rule: string;
+  /** Where, e.g. "types.Pet.name" or "operations.getPet.params.expand". */
+  readonly path: string;
+  readonly message: string;
+  readonly bump: Readonly<Record<Language, Bump>>;
+}
+
+const all = (bump: Bump): Record<Language, Bump> => ({ typescript: bump, python: bump, java: bump });
+const RANK: Readonly<Record<Bump, number>> = { patch: 0, minor: 1, major: 2 };
+
+/** The bump a set of changes needs: in one language, or the largest across all of them (lockstep versioning). */
+export function bumpOf(changes: readonly Change[], language?: Language): Bump {
+  let result: Bump = "patch";
+  for (const change of changes) {
+    for (const candidate of language === undefined ? LANGUAGES : [language]) {
+      if (RANK[change.bump[candidate]] > RANK[result]) result = change.bump[candidate];
+    }
+  }
+  return result;
+}
+
+/** 1.4.2 + minor → 1.5.0. Before 1.0.0 a breaking change bumps the minor and anything else the patch. */
+export function nextVersion(version: string, bump: Bump): string {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (match === null) throw new Error(`version "${version}" is not x.y.z`);
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const effective: Bump = major === 0 ? (bump === "major" ? "minor" : "patch") : bump;
+  if (effective === "major") return `${major + 1}.0.0`;
+  if (effective === "minor") return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+/** JSON with sorted keys, so api.json (canonical) and a fresh IR compare equal. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function same(a: unknown, b: unknown): boolean {
+  return stable(a) === stable(b);
+}
+
+function byName<T extends { readonly name: string }>(items: readonly T[]): Map<string, T> {
+  return new Map(items.map((item) => [item.name, item]));
+}
+
+function describe(node: TypeNode): string {
+  switch (node.kind) {
+    case "primitive":
+      return node.name;
+    case "enum":
+      return `enum(${node.values.join("|")})`;
+    case "list":
+      return `list<${describe(node.item)}>`;
+    case "map":
+      return `map<${describe(node.value)}>`;
+    case "ref":
+      return node.name;
+    default:
+      return node.kind;
+  }
+}
+
+/** Named types reachable from what callers send (params, bodies, config) and from what they receive. */
+function positions(ir: Ir): { readonly request: Set<string>; readonly response: Set<string> } {
+  const walk = (node: TypeNode | undefined, into: Set<string>): void => {
+    if (node === undefined) return;
+    if (node.kind === "list") return walk(node.item, into);
+    if (node.kind === "map") return walk(node.value, into);
+    if (node.kind !== "ref" || into.has(node.name)) return;
+    into.add(node.name);
+    const named = ir.types.find((candidate) => candidate.name === node.name)?.type;
+    if (named?.kind === "object") named.fields.forEach((item) => walk(item.type, into));
+    if (named?.kind === "union") named.variants.forEach((variant) => walk({ kind: "ref", name: variant.type }, into));
+  };
+  const request = new Set<string>();
+  const response = new Set<string>();
+  ir.operations.forEach((operation) => {
+    operation.params.forEach((param) => walk(param.type, request));
+    walk(operation.body, request);
+    walk(operation.returns, response);
+    operation.errors.forEach((error) => walk(error.type, response));
+  });
+  ir.middlewares.forEach((entry) => entry.config.forEach((item) => walk(item.type, request)));
+  return { request, response };
+}
+
+class Differ {
+  readonly changes: Change[] = [];
+  private readonly before: Ir;
+  private readonly after: Ir;
+  private readonly used: { readonly request: Set<string>; readonly response: Set<string> };
+
+  constructor(before: Ir, after: Ir) {
+    this.before = before;
+    this.after = after;
+    const old = positions(before);
+    const now = positions(after);
+    this.used = { request: new Set([...old.request, ...now.request]), response: new Set([...old.response, ...now.response]) };
+  }
+
+  private add(rule: string, path: string, message: string, bump: Record<Language, Bump>): void {
+    this.changes.push({ rule, path, message, bump });
+  }
+
+  run(): Change[] {
+    this.servers();
+    this.middlewares();
+    this.types();
+    this.operations();
+    return this.changes;
+  }
+
+  private servers(): void {
+    const old = byName(this.before.servers);
+    const now = byName(this.after.servers);
+    old.forEach((server, name) => {
+      const next = now.get(name);
+      if (next === undefined) this.add("SERVER-REMOVED", `servers.${name}`, `server ${name} was removed`, all("major"));
+      else if (next.url !== server.url) this.add("SERVER-URL-CHANGED", `servers.${name}`, `server ${name} moved from ${server.url} to ${next.url}`, all("minor"));
+    });
+    now.forEach((_, name) => {
+      if (!old.has(name)) this.add("SERVER-ADDED", `servers.${name}`, `server ${name} was added`, all("minor"));
+    });
+    if (this.before.defaultServer !== this.after.defaultServer) {
+      this.add("DEFAULT-SERVER-CHANGED", "defaultServer", `the default server is now ${this.after.defaultServer} instead of ${this.before.defaultServer}`, all("major"));
+    }
+  }
+
+  private middlewares(): void {
+    const old = byName(this.before.middlewares);
+    const now = byName(this.after.middlewares);
+    old.forEach((entry, name) => {
+      const next = now.get(name);
+      if (next === undefined) {
+        entry.config.forEach((item) => this.add("CONFIG-REMOVED", `middlewares.${name}.config.${item.name}`, `client option ${item.name} was removed`, all("major")));
+        return;
+      }
+      this.fields(`middlewares.${name}.config`, entry.config, next.config, true, false, "client option");
+    });
+    now.forEach((entry, name) => {
+      if (old.has(name)) return;
+      entry.config.forEach((item) =>
+        this.add("CONFIG-ADDED", `middlewares.${name}.config.${item.name}`, `client option ${item.name} was added`, all(item.optional ? "minor" : "major")),
+      );
+    });
+  }
+
+  private types(): void {
+    const old = byName(this.before.types);
+    const now = byName(this.after.types);
+    old.forEach((named, name) => {
+      const next = now.get(name);
+      if (next === undefined) {
+        this.add("TYPE-REMOVED", `types.${name}`, `type ${name} was removed`, all("major"));
+        return;
+      }
+      this.type(named, next);
+    });
+    now.forEach((named, name) => {
+      if (!old.has(name)) this.add("TYPE-ADDED", `types.${name}`, `type ${name} was added`, all("minor"));
+      else if (named.deprecated !== undefined && old.get(name)?.deprecated === undefined) this.add("TYPE-DEPRECATED", `types.${name}`, `type ${name} is deprecated: ${named.deprecated}`, all("minor"));
+    });
+  }
+
+  private type(before: NamedType, after: NamedType): void {
+    const path = `types.${before.name}`;
+    const a = before.type;
+    const b = after.type;
+    if (a.kind !== b.kind) {
+      this.add("TYPE-KIND-CHANGED", path, `${before.name} changed from ${a.kind} to ${b.kind}`, all("major"));
+      return;
+    }
+    if (a.kind === "object" && b.kind === "object") {
+      this.fields(path, a.fields, b.fields, this.used.request.has(before.name), this.used.response.has(before.name), "field");
+    } else if (a.kind === "union" && b.kind === "union") {
+      if (a.discriminator !== b.discriminator) this.add("DISCRIMINATOR-CHANGED", path, `${before.name} is told apart by "${b.discriminator}" instead of "${a.discriminator}"`, all("major"));
+      const oldTags = new Map(a.variants.map((variant) => [variant.tag, variant.type]));
+      const newTags = new Map(b.variants.map((variant) => [variant.tag, variant.type]));
+      oldTags.forEach((type, tag) => {
+        const next = newTags.get(tag);
+        if (next === undefined) this.add("VARIANT-REMOVED", `${path}.${tag}`, `variant ${tag} of ${before.name} was removed`, all("major"));
+        else if (next !== type) this.add("VARIANT-CHANGED", `${path}.${tag}`, `variant ${tag} of ${before.name} is now ${next} instead of ${type}`, all("major"));
+      });
+      newTags.forEach((_, tag) => {
+        if (!oldTags.has(tag)) this.add("VARIANT-ADDED", `${path}.${tag}`, `variant ${tag} was added to ${before.name}`, all("minor"));
+      });
+    } else if (!same(a, b)) {
+      this.add("TYPE-CHANGED", path, `${before.name} changed`, all("major"));
+    }
+  }
+
+  /** Fields of a model or a middleware's config; request fields are what callers set, response fields what they read. */
+  private fields(path: string, before: readonly Field[], after: readonly Field[], request: boolean, response: boolean, noun: string): void {
+    const old = byName(before);
+    const now = byName(after);
+    old.forEach((field, name) => {
+      const next = now.get(name);
+      const at = `${path}.${name}`;
+      if (next === undefined) {
+        this.add(noun === "field" ? "FIELD-REMOVED" : "CONFIG-REMOVED", at, `${noun} ${name} was removed`, all("major"));
+        return;
+      }
+      this.fieldChange(at, field, next, request, response, noun);
+    });
+    now.forEach((field, name) => {
+      if (old.has(name)) return;
+      const at = `${path}.${name}`;
+      const needed = !field.optional && (request || noun !== "field");
+      this.add(noun === "field" ? "FIELD-ADDED" : "CONFIG-ADDED", at, `${noun} ${name} was added${field.optional ? " (optional)" : ""}`, all(needed ? "major" : "minor"));
+    });
+  }
+
+  private fieldChange(at: string, before: Field, after: Field, request: boolean, response: boolean, noun: string): void {
+    if (!same(before.type, after.type)) {
+      const enums = before.type.kind === "enum" && after.type.kind === "enum" ? { old: before.type.values, now: after.type.values } : undefined;
+      if (enums !== undefined) {
+        const removed = enums.old.filter((value) => !enums.now.includes(value));
+        const added = enums.now.filter((value) => !enums.old.includes(value));
+        if (removed.length > 0) this.add("ENUM-VALUE-REMOVED", at, `${removed.join(", ")} can no longer be used for ${noun} ${at}`, all(request ? "major" : "minor"));
+        if (added.length > 0) this.add("ENUM-VALUE-ADDED", at, `${added.join(", ")} added to ${at}`, all("minor"));
+      } else {
+        this.add("FIELD-TYPE-CHANGED", at, `${at} is now ${describe(after.type)} instead of ${describe(before.type)}`, all("major"));
+      }
+    }
+    if (before.optional && !after.optional) {
+      // Callers reading a response field gain a guarantee; Java's accessor changes from Optional<T> to T.
+      const bump: Record<Language, Bump> = request ? all("major") : { typescript: "minor", python: "minor", java: response ? "major" : "minor" };
+      this.add("FIELD-REQUIRED", at, `${at} is now required`, bump);
+    }
+    if (!before.optional && after.optional) {
+      // Readers must now handle absence; in Python a field that becomes optional also moves after the required ones.
+      const bump: Record<Language, Bump> = response ? all("major") : { typescript: "minor", python: "major", java: "minor" };
+      this.add("FIELD-OPTIONAL", at, `${at} may now be absent`, bump);
+    }
+    if (!before.nullable && after.nullable) this.add("FIELD-NULLABLE", at, `${at} may now be null`, all(response ? "major" : "minor"));
+    if (before.nullable && !after.nullable) this.add("FIELD-NOT-NULLABLE", at, `${at} can no longer be null`, all(request ? "major" : "minor"));
+    if (after.deprecated !== undefined && before.deprecated === undefined) this.add("FIELD-DEPRECATED", at, `${at} is deprecated: ${after.deprecated}`, all("minor"));
+  }
+
+  private operations(): void {
+    const old = byName(this.before.operations);
+    const now = byName(this.after.operations);
+    old.forEach((operation, name) => {
+      const next = now.get(name);
+      if (next === undefined) {
+        const note = operation.deprecated === undefined ? " without being deprecated first" : "";
+        this.add("OPERATION-REMOVED", `operations.${name}`, `operation ${name} was removed${note}`, all("major"));
+        return;
+      }
+      this.operation(operation, next);
+    });
+    now.forEach((_, name) => {
+      if (!old.has(name)) this.add("OPERATION-ADDED", `operations.${name}`, `operation ${name} was added`, all("minor"));
+    });
+  }
+
+  private operation(before: Operation, after: Operation): void {
+    const path = `operations.${before.name}`;
+    if (before.method !== after.method || before.path.replace(/\{[^}]+\}/g, "{}") !== after.path.replace(/\{[^}]+\}/g, "{}")) {
+      this.add("ENDPOINT-CHANGED", path, `${before.name} now calls ${after.method} ${after.path} instead of ${before.method} ${before.path}`, all("minor"));
+    }
+    if (after.deprecated !== undefined && before.deprecated === undefined) this.add("OPERATION-DEPRECATED", path, `${before.name} is deprecated: ${after.deprecated}`, all("minor"));
+    this.pathParams(path, before, after);
+    this.namedParams(path, before.params.filter((param) => param.in !== "path"), after.params.filter((param) => param.in !== "path"));
+    this.body(path, before.body, after.body);
+    this.returns(path, before.returns, after.returns);
+    const oldErrors = new Map(before.errors.map((error) => [error.status, error]));
+    const newErrors = new Map(after.errors.map((error) => [error.status, error]));
+    oldErrors.forEach((error, status) => {
+      const next = newErrors.get(status);
+      if (next === undefined) this.add("ERROR-REMOVED", `${path}.errors.${status}`, `${error.name} (HTTP ${status}) is no longer raised by ${before.name}`, all("major"));
+      else if (next.name !== error.name) this.add("ERROR-RENAMED", `${path}.errors.${status}`, `HTTP ${status} raises ${next.name} instead of ${error.name}`, all("major"));
+      else if (!same(error.type, next.type)) this.add("ERROR-BODY-CHANGED", `${path}.errors.${status}`, `the body of ${error.name} changed`, all("major"));
+    });
+    newErrors.forEach((error, status) => {
+      if (!oldErrors.has(status)) this.add("ERROR-ADDED", `${path}.errors.${status}`, `${before.name} raises ${error.name} for HTTP ${status}`, all("minor"));
+    });
+  }
+
+  private pathParams(path: string, before: Operation, after: Operation): void {
+    const old = before.params.filter((param) => param.in === "path");
+    const now = after.params.filter((param) => param.in === "path");
+    if (old.length !== now.length) {
+      this.add("PATH-PARAMS-CHANGED", `${path}.params`, `${before.name} takes ${now.length} path parameters instead of ${old.length}`, all("major"));
+      return;
+    }
+    const oldNames = old.map((param) => param.name);
+    const newNames = now.map((param) => param.name);
+    if (same(oldNames, newNames)) {
+      old.forEach((param, index) => this.paramType(path, param, now[index]));
+      return;
+    }
+    if (same([...oldNames].sort(), [...newNames].sort())) {
+      // TypeScript passes path parameters by name; Python and Java pass them in order.
+      this.add("PATH-PARAMS-REORDERED", `${path}.params`, `${before.name} takes its path parameters in the order ${newNames.join(", ")}`, { typescript: "patch", python: "major", java: "major" });
+      return;
+    }
+    old.forEach((param, index) => {
+      const next = now[index];
+      if (next === undefined) return;
+      if (next.name !== param.name) {
+        this.add("PATH-PARAM-RENAMED", `${path}.params.${param.name}`, `path parameter ${param.name} is now called ${next.name}`, { typescript: "major", python: "patch", java: "patch" });
+      }
+      this.paramType(path, param, next);
+    });
+  }
+
+  private paramType(path: string, before: Param, after: Param | undefined): void {
+    if (after !== undefined && !same(before.type, after.type)) {
+      this.add("PARAM-TYPE-CHANGED", `${path}.params.${before.name}`, `parameter ${before.name} is now ${describe(after.type)} instead of ${describe(before.type)}`, all("major"));
+    }
+  }
+
+  private namedParams(path: string, before: readonly Param[], after: readonly Param[]): void {
+    const old = byName(before);
+    const now = byName(after);
+    old.forEach((param, name) => {
+      const next = now.get(name);
+      const at = `${path}.params.${name}`;
+      if (next === undefined) {
+        this.add("PARAM-REMOVED", at, `parameter ${name} was removed`, all("major"));
+        return;
+      }
+      this.paramType(path, param, next);
+      if (param.optional && !next.optional) this.add("PARAM-REQUIRED", at, `parameter ${name} is now required`, all("major"));
+      if (!param.optional && next.optional) this.add("PARAM-OPTIONAL", at, `parameter ${name} is now optional`, all("minor"));
+      if (param.in !== next.in) this.add("PARAM-MOVED", at, `parameter ${name} is now sent in the ${next.in} instead of the ${param.in}`, all("minor"));
+    });
+    now.forEach((param, name) => {
+      if (!old.has(name)) this.add("PARAM-ADDED", `${path}.params.${name}`, `parameter ${name} was added${param.optional ? " (optional)" : ""}`, all(param.optional ? "minor" : "major"));
+    });
+  }
+
+  private body(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
+    if (before === undefined && after !== undefined) this.add("BODY-ADDED", `${path}.body`, "the operation now takes a body", all("major"));
+    else if (before !== undefined && after === undefined) this.add("BODY-REMOVED", `${path}.body`, "the operation no longer takes a body", all("major"));
+    else if (before !== undefined && after !== undefined && !same(before, after)) {
+      this.add("BODY-CHANGED", `${path}.body`, `the body is now ${describe(after)} instead of ${describe(before)}`, all("major"));
+    }
+  }
+
+  private returns(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
+    // Java changes the method's return type (binary incompatible); TypeScript and Python callers that ignored the
+    // result keep working.
+    if (before === undefined && after !== undefined) this.add("RETURNS-ADDED", `${path}.returns`, `the operation now returns ${describe(after)}`, { typescript: "minor", python: "minor", java: "major" });
+    else if (before !== undefined && after === undefined) this.add("RETURNS-REMOVED", `${path}.returns`, "the operation no longer returns a value", all("major"));
+    else if (before !== undefined && after !== undefined && !same(before, after)) {
+      this.add("RETURNS-CHANGED", `${path}.returns`, `the operation returns ${describe(after)} instead of ${describe(before)}`, all("major"));
+    }
+  }
+}
+
+/** Documentation is not part of the API: editing a doc string is never a change. */
+function withoutDocs<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutDocs) as T;
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "doc").map(([key, item]) => [key, withoutDocs(item)])) as T;
+  }
+  return value;
+}
+
+/** Every change between two API surfaces (an IR or its api.json), in a stable order. */
+export function diffApi(before: Ir, after: Ir): Change[] {
+  return new Differ(withoutDocs(before), withoutDocs(after)).run();
+}

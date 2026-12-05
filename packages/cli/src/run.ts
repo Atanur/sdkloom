@@ -3,12 +3,14 @@
 import { parseArgs, type ParsedArgs } from "node:util";
 import { buildCommand } from "./commands/build.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
+import { diffCommand } from "./commands/diff.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
+import { versionCommand } from "./commands/version.ts";
 import type { Io } from "./io.ts";
 
 export type { Io } from "./io.ts";
@@ -20,6 +22,8 @@ const USAGE = [
   "  init                                         Create a small SDK project here",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test                                         Build, run scenarios and run your tests",
+  "  diff [--against <git ref>]                   API changes since the last release, per language",
+  "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
@@ -42,7 +46,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" } },
       allowPositionals: true,
       strict: true,
     });
@@ -64,6 +68,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return buildCommand(io, parsed.values["check"] === true);
     case "test":
       return testCommand(io);
+    case "diff":
+      return diffCommand(io, typeof parsed.values["against"] === "string" ? parsed.values["against"] : undefined);
+    case "version":
+      return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
     default:
