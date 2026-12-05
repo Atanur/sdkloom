@@ -91,6 +91,7 @@ declare module "node:fs" {
 
 declare module "node:os" {
   export function tmpdir(): string;
+  export function homedir(): string;
 }
 
 declare module "node:path" {
@@ -198,6 +199,7 @@ declare const process: {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly execPath: string;
+  readonly versions: { readonly node: string };
   emitWarning: (...args: unknown[]) => void;
   cwd(): string;
 };
