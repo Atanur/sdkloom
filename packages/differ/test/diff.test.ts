@@ -59,9 +59,9 @@ test("removing a response field is major; adding an optional one is minor", () =
 
   assert.equal(removed.rule, "FIELD-REMOVED");
   assert.equal(removed.path, "types.Pet.name");
-  assert.deepEqual(removed.bump, { typescript: "major", python: "major", java: "major", go: "major", rust: "major" });
+  assert.deepEqual(removed.bump, { typescript: "major", python: "major", java: "major", go: "major", rust: "major", csharp: "major" });
   assert.equal(added.rule, "FIELD-ADDED");
-  assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "minor" });
+  assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "minor", csharp: "minor" });
 });
 
 test("an optional field added to a request model is major in Rust only: struct literals name every field", () => {
@@ -69,7 +69,15 @@ test("an optional field added to a request model is major in Rust only: struct l
   const added = only(ir({ ...BASE, operations: { ...operations, createPet: post("/pets", { body: request, returns: Pet }) } }));
 
   assert.equal(added.rule, "FIELD-ADDED");
-  assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "major" });
+  assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "major", csharp: "minor" });
+});
+
+test("an operation's first query parameter changes the C# method's signature, so it is major there only", () => {
+  const first = only(ir({ ...BASE, operations: { ...operations, deletePet: del("/pets/{id}", { path: { id: t.string() }, query: { hard: t.optional(t.bool()) } }) } }));
+  const second = only(ir({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()), fields: t.optional(t.string()) }, returns: Pet, errors: { 404: "NotFound" } }) } }));
+
+  assert.deepEqual([first.rule, first.bump.csharp, first.bump.java], ["PARAM-ADDED", "major", "minor"]);
+  assert.deepEqual([second.rule, second.bump.csharp], ["PARAM-ADDED", "minor"]);
 });
 
 test("a required field in a request model is major, in a response-only model minor", () => {
@@ -77,9 +85,9 @@ test("a required field in a request model is major, in a response-only model min
   const inRequest = only(ir({ ...BASE, operations: { ...operations, createPet: post("/pets", { body: request, returns: Pet }) } }));
   const inResponse = only(ir(withPet({ id: t.string(), name: t.string(), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method, owner: t.string() })));
 
-  assert.deepEqual(inRequest.bump, { typescript: "major", python: "major", java: "major", go: "major", rust: "major" });
+  assert.deepEqual(inRequest.bump, { typescript: "major", python: "major", java: "major", go: "major", rust: "major", csharp: "major" });
   // Python puts required fields before optional ones, so the new field moves the optional tag in positional calls.
-  assert.deepEqual(inResponse.bump, { typescript: "minor", python: "major", java: "minor", go: "minor", rust: "minor" });
+  assert.deepEqual(inResponse.bump, { typescript: "minor", python: "major", java: "minor", go: "minor", rust: "minor", csharp: "minor" });
 });
 
 test("rules that differ by language: optionality of response fields and path parameters", () => {
@@ -89,11 +97,11 @@ test("rules that differ by language: optionality of response fields and path par
 
   assert.equal(required.rule, "FIELD-REQUIRED");
   // Go's field changes from sdkruntime.Opt[T] to T.
-  assert.deepEqual(required.bump, { typescript: "minor", python: "minor", java: "major", go: "major", rust: "major" });
+  assert.deepEqual(required.bump, { typescript: "minor", python: "minor", java: "major", go: "major", rust: "major", csharp: "major" });
   assert.equal(renamed.rule, "PATH-PARAM-RENAMED");
-  assert.deepEqual(renamed.bump, { typescript: "major", python: "major", java: "patch", go: "patch", rust: "patch" });
+  assert.deepEqual(renamed.bump, { typescript: "major", python: "major", java: "patch", go: "patch", rust: "patch", csharp: "major" });
   assert.equal(reordered.rule, "PATH-PARAMS-REORDERED");
-  assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "major", go: "major", rust: "major" });
+  assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "major", go: "major", rust: "major", csharp: "major" });
 });
 
 test("operations, parameters, errors, enums, unions, servers and config", () => {
@@ -151,7 +159,7 @@ test("Python positional construction: reordered fields and fields inserted befor
   const inserted = only(ir(withPet({ id: t.string(), name: t.string(), age: t.optional(t.int()), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method })));
 
   assert.equal(reordered.rule, "FIELD-REORDERED");
-  assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "patch", go: "patch", rust: "patch" });
-  assert.deepEqual(appended.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "minor" });
-  assert.deepEqual(inserted.bump, { typescript: "minor", python: "major", java: "minor", go: "minor", rust: "minor" });
+  assert.deepEqual(reordered.bump, { typescript: "patch", python: "major", java: "patch", go: "patch", rust: "patch", csharp: "patch" });
+  assert.deepEqual(appended.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "minor", csharp: "minor" });
+  assert.deepEqual(inserted.bump, { typescript: "minor", python: "major", java: "minor", go: "minor", rust: "minor", csharp: "minor" });
 });

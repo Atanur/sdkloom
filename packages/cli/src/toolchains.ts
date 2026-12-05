@@ -32,12 +32,16 @@ export function toolchainVariable(spec: ToolchainSpec, version: string): string 
   return `${spec.variable}_${version.replaceAll(".", "_")}`;
 }
 
-function probe(spec: ToolchainSpec, candidate: string): string | undefined {
+/** Every version the candidate offers; one for most tools, several for dotnet. */
+function probe(spec: ToolchainSpec, candidate: string): readonly string[] {
   // A child of `node --test` must not think it is a test reporter, or `node --version` prints nothing.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"));
   const result = spawnSync(spec.executable(candidate), spec.versionArgs, { encoding: "utf8", timeout: 20_000, env });
-  if (result.error !== undefined || result.status !== 0) return undefined;
-  return spec.parseVersion(`${result.stdout}${result.stderr}`);
+  if (result.error !== undefined || result.status !== 0) return [];
+  const output = `${result.stdout}${result.stderr}`;
+  if (spec.parseVersions !== undefined) return spec.parseVersions(output);
+  const found = spec.parseVersion(output);
+  return found === undefined ? [] : [found];
 }
 
 const cache = new Map<string, Toolchain | undefined>();
@@ -51,9 +55,10 @@ export function resolveToolchain(language: Language, version: string): Toolchain
   let result: Toolchain | undefined;
   for (const candidate of [...(explicit === undefined ? [] : [explicit]), ...spec.candidates(version)]) {
     if (candidate === "") continue;
-    const found = probe(spec, candidate);
+    const offered = probe(spec, candidate);
     // An explicit SDKLOOM_* variable is the user's choice and wins as long as the tool runs.
-    if (found !== undefined && (candidate === explicit || matchesVersion(found, version))) {
+    const found = candidate === explicit ? (offered.find((item) => matchesVersion(item, version)) ?? offered[0]) : offered.find((item) => matchesVersion(item, version));
+    if (found !== undefined) {
       result = { language, version, found, command: candidate };
       break;
     }

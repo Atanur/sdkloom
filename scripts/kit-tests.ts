@@ -1,4 +1,4 @@
-// Runs the Python, Java, Go and Rust kits' own tests on every version each kit line tests (kits/<lang>/versions.json): the default
+// Runs the Python, Java, Go, Rust and C# kits' own tests on every version each kit line tests (kits/<lang>/versions.json): the default
 // line and every variant, each with its own files and, for Java, its own release. Versions not installed are reported.
 
 import { spawnSync } from "node:child_process";
@@ -14,7 +14,7 @@ import { installed, runtimesFor, type Runtime } from "../packages/cli/src/runtim
 
 const KITS = join(import.meta.dirname, "..", "kits");
 
-type KitLanguage = "python" | "java" | "go" | "rust";
+type KitLanguage = "python" | "java" | "go" | "rust" | "csharp";
 
 function lines(language: KitLanguage): { readonly label: string; readonly profile: KitProfile }[] {
   const { base, variants } = profilesOf(language);
@@ -128,8 +128,41 @@ function rustKit(): boolean {
   }
 }
 
+const NO_NUGET = '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /></packageSources></configuration>\n';
+
+/** The C# kit is a netstandard2.1 library (C# 8, warnings as errors); its tests are a console app on each .NET SDK. */
+function csharpKit(): boolean {
+  const dir = mkdtempSync(join(tmpdir(), "sdkloom-csharp-kit-"));
+  const env = { ...process.env, DOTNET_NOLOGO: "1", DOTNET_CLI_TELEMETRY_OPTOUT: "1", DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1" };
+  const strict = "<LangVersion>8.0</LangVersion><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><EnableDefaultCompileItems>false</EnableDefaultCompileItems>";
+  try {
+    mkdirSync(join(dir, "lib"), { recursive: true });
+    writeFileSync(join(dir, "lib", "Kit.csproj"), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><TargetFramework>netstandard2.1</TargetFramework>${strict}<AssemblyName>Sdkloom.Runtime</AssemblyName></PropertyGroup>\n  <ItemGroup><Compile Include="${join(KITS, "csharp", "src", "Runtime")}/*.cs" /></ItemGroup>\n</Project>\n`);
+    return lines("csharp").every(({ label, profile }) =>
+      available("csharp", label, profile)
+        .map((runtime) => {
+          const version = runtime.label.slice(runtime.label.lastIndexOf("@") + 1);
+          const tests = join(dir, `tests-${version}`);
+          mkdirSync(tests, { recursive: true });
+          writeFileSync(join(tests, "KitTests.csproj"), `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net${version}.0</TargetFramework>${strict}</PropertyGroup>\n  <ItemGroup><Compile Include="${join(KITS, "csharp", "tests")}/*.cs" /><ProjectReference Include="../lib/Kit.csproj" /></ItemGroup>\n</Project>\n`);
+          writeFileSync(join(tests, "global.json"), `{"sdk":{"version":"${version}.0.100","rollForward":"latestFeature"}}\n`);
+          writeFileSync(join(tests, "nuget.config"), NO_NUGET);
+          console.log(`csharp kit tests on ${runtime.label}`);
+          const command = runtime.command ?? [];
+          const built = spawnSync(command[0] ?? "", [...command.slice(1), "build", join(tests, "KitTests.csproj"), "-o", join(tests, "out"), "-v", "q", "-nologo"], { stdio: "inherit", cwd: tests, env });
+          if (built.status !== 0) return false;
+          const result = spawnSync(command[0] ?? "", [...command.slice(1), join(tests, "out", "KitTests.dll")], { stdio: "inherit", env });
+          return result.status === 0;
+        })
+        .every(Boolean),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const which = process.argv[2];
-const KIT_TESTS: Readonly<Record<KitLanguage, () => boolean>> = { python: pythonKit, java: javaKit, go: goKit, rust: rustKit };
+const KIT_TESTS: Readonly<Record<KitLanguage, () => boolean>> = { python: pythonKit, java: javaKit, go: goKit, rust: rustKit, csharp: csharpKit };
 const chosen = Object.entries(KIT_TESTS).filter(([language]) => which === undefined || which.startsWith("--") || which === language);
 const passed = chosen.map(([, run]) => run()).every(Boolean);
 process.exitCode = passed ? 0 : 1;

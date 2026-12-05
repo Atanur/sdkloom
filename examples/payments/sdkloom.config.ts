@@ -10,5 +10,6 @@ export default defineConfig({
     java: { package: "com.example.payments", variants: { jdk8: {} } },
     go: { module: "example.com/payments" },
     rust: { crate: "example-payments" },
+    csharp: { package: "Example.Payments" },
   },
 });

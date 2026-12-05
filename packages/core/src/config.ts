@@ -47,6 +47,15 @@ export interface JavaVariant {
   readonly outDir?: string;
 }
 
+export interface CSharpTarget {
+  /** NuGet package id, e.g. "Acme.Payments"; also the assembly name. */
+  readonly package: string;
+  /** Root namespace. Defaults to the package id in PascalCase parts, e.g. "Acme.Payments". */
+  readonly namespace?: string;
+  /** Output directory relative to the config file. Defaults to "generated/csharp". */
+  readonly outDir?: string;
+}
+
 export interface RustTarget {
   /** Crate name on crates.io, e.g. "acme-payments"; Rust code uses it with - as _ (acme_payments). */
   readonly crate: string;
@@ -71,6 +80,7 @@ export interface Targets {
   readonly java?: JavaTarget;
   readonly go?: GoTarget;
   readonly rust?: RustTarget;
+  readonly csharp?: CSharpTarget;
 }
 
 /** What registries show about every generated package. Maven Central requires all of these. */

@@ -19,6 +19,8 @@ export interface ToolchainSpec {
   readonly versionArgs: readonly string[];
   /** The version the tool printed, e.g. "3.8.20". */
   parseVersion(output: string): string | undefined;
+  /** For a tool that hosts several versions at once (dotnet --list-sdks): every version it printed. */
+  parseVersions?(output: string): readonly string[];
   /** Places to look for the wanted version, in order: executables or installation directories. */
   candidates(version: string): readonly string[];
   /** The executable to run for a candidate, e.g. <JDK home>/bin/java. */

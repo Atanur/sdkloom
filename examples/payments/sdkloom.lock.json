@@ -1,5 +1,248 @@
 {
   "targets": {
+    "csharp": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "2d884aa6d7866734f2ee12cfbd1d8f84839ef0427e9072ab2f72c82c60caa608",
+          "versions": ">=3"
+        },
+        {
+          "id": "context.create",
+          "sha256": "6f083538fbc2dc53a07b1f4b964af56a8a26ea0db925e3ab1466c5a219dfb90c",
+          "versions": ">=3"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "d07f5cd28ea856d3d1bb09bf22580f09feb016cfededafdcc11bdf25c846399e",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.request",
+          "sha256": "09d2b4de648ba4f3113d1e0df00b9ae597c6e4174c0e3d18237c8f7ad6b948c6",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.response",
+          "sha256": "2f684ecb8f50bf7b6367d20b660156678d7d8a2c08d5f0c1387d67eb64167cd1",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.url",
+          "sha256": "dc2cc530947ffd9ef31de23043859c9c81420cc271b0cd30ac61bf911e9f57a3",
+          "versions": ">=3"
+        },
+        {
+          "id": "json.value",
+          "sha256": "477e3b85722dc7d2e94bab4beaf5fae674138154b57ae2347a92271328540381",
+          "versions": ">=3"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "0b7dc5d69fb698335749d6d56f99f3564b7f02fbea4f6810d53afdab11992145",
+          "versions": ">=3"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "e17d383a61108900f0a276209ae131ce6a23aa62b3089301a34ea484b9365ce9",
+          "versions": ">=3"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "9c03989ee7ada7a27f96e184acb6426cc9c3fd412b6e00d38bb2230db6226af3",
+          "versions": ">=3"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "d8b0d4a93520935016364f42ca6a1aff68c55fc395648926a0b8f11294369515",
+          "versions": ">=3"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "5db352ac5a9385dc524b3b44b40feb1d2b7da57c0cf3fd148776922cb284f7eb",
+          "versions": ">=3"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "1472ff87151265405476beabed7b2d5efd6966f00b4c7cb559ff7750a1958718",
+          "versions": ">=3"
+        },
+        {
+          "id": "transport.httpclient",
+          "sha256": "b2516aa146fd7060445f26b277d68f7fd6e68e067fee4bc6813fe46291a5e183",
+          "versions": ">=3"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:servers"
+          ],
+          "path": "Client.cs",
+          "sha256": "5178641fa622091e3a6bb555b566b6c847f8c573c736c4bd069d47b1cda563d9"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence"
+          ],
+          "path": "Errors.cs",
+          "sha256": "7794cabf002d155ca9d2c51f3db3a46fd1c95f15b27106826730ddd8b0a8f133"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "Example.Payments.csproj",
+          "sha256": "169ebde3cb54467e9855317a9d029e84ceb62ecf05ccbe76f4346539fa0aade3"
+        },
+        {
+          "from": [
+            "middleware:bearer",
+            "middleware:retry",
+            "middleware:timing"
+          ],
+          "path": "Middleware.cs",
+          "sha256": "6a4f1be02ee1b9e3080f69ca7c0d651e4d5636eebbf96a896829cfa1c1bbf372"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "Models.cs",
+          "sha256": "db8bc44f20f7666fedf86f16b016a619c1131833b0a327aa3ea66c716a624212"
+        },
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "a99bae5582b237588814270877225cd16a14bd50462f31bcce8ff02faa63430d"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "Runtime/Client.cs",
+          "sha256": "c21d674fae1a1f9101a6e8a947d398e52cabd05575346b1fe270103ce351954c"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "Runtime/Context.cs",
+          "sha256": "2e10924f56a7dfe992902e19df54f9dd9b9e93787327b4a4ad28c9c85498bf6f"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "Runtime/Errors.cs",
+          "sha256": "4875bbaad2664049a6f6e7aefc1b9a172aaa8a3f456f9bed8716364aafe74d91"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "Runtime/Http.cs",
+          "sha256": "5bc68b6b65326b0f563dd5e19495565068a8b9ab414cb47a3dc4938bb786d3e4"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "Runtime/Json.cs",
+          "sha256": "159cdaf77fa669715c2520890ee43547abb30199e960048842142a8836efe54d"
+        },
+        {
+          "from": [
+            "block:lang.js"
+          ],
+          "path": "Runtime/Lang.cs",
+          "sha256": "bd53b44654c1a4bc416cc9191e4ee8b04254e79fe86edc516b64b931b9368dc5"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "Runtime/Models.cs",
+          "sha256": "53805dfdff142ab66ebb37850aa336fe6273767cfa6a74b7542ee4aa275a406d"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "Runtime/Testing.cs",
+          "sha256": "497bc33742844445b6bfd3641af5bae2a78f0e5a6cdac9e8ea82216598d4e411"
+        },
+        {
+          "from": [
+            "block:transport.httpclient"
+          ],
+          "path": "Runtime/Transport.cs",
+          "sha256": "06fc54268cb881d1c43567f7ce23ed1ae8f2d0e91d424aec423b90bfdf12d80f"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "Testing.cs",
+          "sha256": "b82637ee9348577bfdd99a2ca028f26cc4833aecc44def4d224b3289f5b6b202"
+        }
+      ],
+      "ir": {
+        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+      },
+      "kits": [
+        {
+          "name": "csharp",
+          "sha256": "929a16f046c47ee4a28b48b1f3c607662d31f97ed678a504bece2e63308bb6c5",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "bc0b58f1c4e75e938f2b72ff5a54f276859ffb760183730d3bba9744702fa8b5"
+      },
+      "profile": "csharp@>=3",
+      "sdkloom": "0.1.0"
+    },
     "go": {
       "blocks": [
         {

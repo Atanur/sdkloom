@@ -54,6 +54,10 @@ export function callSignature(operation: Operation, language: Language): string 
   if (language === "python") {
     return `client.${snake(operation.name)}(${[...path.map((param) => snake(param.name)), ...body, ...named.map((param) => `${snake(param.name)}=…`)].join(", ")})`;
   }
+  if (language === "csharp") {
+    const params = named.length === 0 ? [] : [`new ${pascal(operation.name)}Params { … }`];
+    return `await client.${pascal(operation.name)}Async(${[...path.map((param) => camel(param.name)), ...body, ...params].join(", ")})`;
+  }
   if (language === "rust") {
     const params = named.length === 0 ? [] : [`&${pascal(operation.name)}Params { … }`];
     return `client.${snake(operation.name)}(${[...path.map((param) => `&${snake(param.name)}`), ...body.map((item) => `&${item}`), ...params].join(", ")})?`;
@@ -73,10 +77,11 @@ function fieldRead(model: string, field: string, language: Language): string {
   if (language === "java") return `${value}.${camel(field)}()`;
   if (language === "go") return `${value}.${pascal(field)}`;
   if (language === "rust") return `${snake(model)}.${snake(field)}`;
+  if (language === "csharp") return `${value}.${pascal(field)}`;
   return /^[A-Za-z_$][\w$]*$/.test(field) ? `${value}.${field}` : `${value}[${JSON.stringify(field)}]`;
 }
 
-const FENCE: Readonly<Record<Language, string>> = { typescript: "ts", python: "python", java: "java", go: "go", rust: "rust" };
+const FENCE: Readonly<Record<Language, string>> = { typescript: "ts", python: "python", java: "java", go: "go", rust: "rust", csharp: "csharp" };
 
 function code(language: Language, before: string, after: string): string[] {
   return [`**${language}**`, "", `\`\`\`${FENCE[language]}`, `// before`.replace("//", language === "python" ? "#" : "//"), before, `// after`.replace("//", language === "python" ? "#" : "//"), after, "```", ""];

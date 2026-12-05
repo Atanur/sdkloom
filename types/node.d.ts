@@ -82,6 +82,7 @@ declare module "node:fs" {
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function readFileSync(path: string): Uint8Array;
   export function copyFileSync(source: string, destination: string): void;
+  export function realpathSync(path: string): string;
   export function readdirSync(path: string, options?: { readonly recursive: true }): string[];
   export function statSync(path: string): Stats;
   export function writeFileSync(path: string, content: string | Uint8Array): void;

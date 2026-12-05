@@ -1,12 +1,12 @@
-// Uploads to npm, PyPI, Maven Central and crates.io with fetch, using each registry's documented HTTP API. Registry URLs can be
+// Uploads to npm, PyPI, Maven Central, crates.io and NuGet with fetch, using each registry's documented HTTP API. Registry URLs can be
 // overridden (SDKLOOM_NPM_REGISTRY, SDKLOOM_PYPI_URL, SDKLOOM_MAVEN_CENTRAL_URL,
-// SDKLOOM_CRATES_URL) for private registries and tests.
+// SDKLOOM_CRATES_URL, SDKLOOM_NUGET_URL) for private registries and tests.
 
 import { createHash } from "node:crypto";
 import type { Artifact } from "@sdkloom/packager";
 
 export interface Upload {
-  readonly language: "typescript" | "python" | "java" | "go" | "rust";
+  readonly language: "typescript" | "python" | "java" | "go" | "rust" | "csharp";
   readonly registry: string;
   readonly tokenVariable: string;
   readonly send: (token: string) => Promise<string>;
@@ -19,6 +19,7 @@ const DEFAULTS = {
   pypi: "https://upload.pypi.org/legacy/",
   central: "https://central.sonatype.com",
   crates: "https://crates.io",
+  nuget: "https://www.nuget.org/api/v2/package",
 };
 
 function base64(bytes: Uint8Array): string {
@@ -189,6 +190,25 @@ export function cratesUpload(artifact: Artifact, metadata: CrateMetadata): Uploa
       });
       await check(response, `crates.io publish of ${metadata.name} ${metadata.vers}`);
       return `https://crates.io/crates/${metadata.name}/${metadata.vers}`;
+    },
+  };
+}
+
+/** NuGet's push API: PUT the .nupkg as multipart/form-data with the API key in X-NuGet-ApiKey. */
+export function nugetUpload(artifact: Artifact, id: string, version: string): Upload {
+  const url = process.env["SDKLOOM_NUGET_URL"] ?? DEFAULTS.nuget;
+  return {
+    language: "csharp",
+    registry: url,
+    tokenVariable: "NUGET_API_KEY",
+    send: async (token) => {
+      const response = await fetch(url, {
+        method: "PUT",
+        headers: [["X-NuGet-ApiKey", token], ["content-type", `multipart/form-data; boundary=${BOUNDARY}`]],
+        body: multipart([], { field: "package", name: artifact.fileName, bytes: artifact.bytes }, BOUNDARY),
+      });
+      await check(response, `NuGet push of ${id} ${version}`);
+      return `https://www.nuget.org/packages/${id}/${version}`;
     },
   };
 }

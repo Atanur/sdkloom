@@ -15,11 +15,12 @@ export const PYTHON_MIDDLEWARE_FILE = "custom/python/middleware.py";
 export const JAVA_MIDDLEWARE_FILE = "custom/java/Middlewares.java";
 export const GO_MIDDLEWARE_FILE = "custom/go/middleware.go";
 export const RUST_MIDDLEWARE_FILE = "custom/rust/middleware.rs";
+export const CSHARP_MIDDLEWARE_FILE = "custom/csharp/Middleware.cs";
 export const KITS_DIR = join(import.meta.dirname, "..", "..", "..", "kits");
 export const PYTHON_RUNTIME = join("src", "sdkloom_runtime");
 export const JAVA_RUNTIME = join("src", "dev", "sdkloom", "runtime");
 
-export type Language = "typescript" | "python" | "java" | "go" | "rust";
+export type Language = "typescript" | "python" | "java" | "go" | "rust" | "csharp";
 
 export interface KitFiles {
   readonly name: string;

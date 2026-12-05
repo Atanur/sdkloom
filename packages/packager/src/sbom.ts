@@ -14,11 +14,12 @@ export interface SbomInput {
   readonly sdkloomVersion: string;
 }
 
-export function purl(language: "typescript" | "python" | "java" | "go" | "rust", name: string, version: string, groupId?: string): string {
+export function purl(language: "typescript" | "python" | "java" | "go" | "rust" | "csharp", name: string, version: string, groupId?: string): string {
   if (language === "typescript") return `pkg:npm/${name.replace("@", "%40")}@${version}`;
   // Go module versions carry a "v" (https://github.com/package-url/purl-spec, golang type).
   if (language === "go") return `pkg:golang/${name}@v${version}`;
   if (language === "rust") return `pkg:cargo/${name}@${version}`;
+  if (language === "csharp") return `pkg:nuget/${name}@${version}`;
   if (language === "python") return `pkg:pypi/${name.toLowerCase().replace(/[-_.]+/g, "-")}@${version}`;
   return `pkg:maven/${groupId ?? ""}/${name}@${version}`;
 }
