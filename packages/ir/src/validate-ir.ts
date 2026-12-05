@@ -179,7 +179,7 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   const route = operation["path"];
   if (typeof route !== "string" || !route.startsWith("/")) context.report(`${path}.path`, "must start with /");
   checkParams(operation, path, context);
-  if ("body" in operation) checkTypeNode(operation["body"], `${path}.body`, context, { allowStream: true });
+  if ("body" in operation) checkTypeNode(operation["body"], `${path}.body`, context, { allowStream: true, allowMultipart: true });
   if ("returns" in operation) checkTypeNode(operation["returns"], `${path}.returns`, context, { allowStream: true });
   if ("events" in operation) {
     checkTypeNode(operation["events"], `${path}.events`, context);

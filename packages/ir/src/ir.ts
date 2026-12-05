@@ -6,7 +6,8 @@
 // - `optional` (the field may be absent) and `nullable` (the field may be null) are independent.
 // - `stream` appears only as an operation body or result.
 
-export type PrimitiveName = "string" | "int" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "secret";
+/** `multipart` is a multipart/form-data body (RFC 7578) of text fields and files, only allowed as an operation body. */
+export type PrimitiveName = "string" | "int" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "multipart" | "secret";
 
 export interface PrimitiveType {
   readonly kind: "primitive";

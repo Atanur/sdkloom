@@ -96,8 +96,14 @@ public final class ClientRuntime {
         byte[] body = null;
         String contentType = null;
         if (spec.body != null && present(bodyValue)) {
-            body = "json".equals(spec.body) ? Json.encode(bodyValue) : readAll(bodyValue);
-            contentType = "json".equals(spec.body) ? JSON : BYTES;
+            if ("multipart".equals(spec.body)) {
+                String boundary = MultipartForm.boundary();
+                body = ((MultipartForm) bodyValue).encode(boundary);
+                contentType = "multipart/form-data; boundary=" + boundary;
+            } else {
+                body = "json".equals(spec.body) ? Json.encode(bodyValue) : readAll(bodyValue);
+                contentType = "json".equals(spec.body) ? JSON : BYTES;
+            }
         }
         String accept = "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
         String target = url == null ? Urls.build(baseUrl, spec.path, pathParams, query) : Links.resolve(baseUrl, url);

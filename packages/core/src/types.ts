@@ -62,6 +62,11 @@ export type Infer<X> = X extends Type<infer T> ? T : never;
 export type Fields = Readonly<Record<string, Type<unknown>>>;
 export type InferFields<F extends Fields> = { readonly [K in keyof F]: Infer<F[K]> };
 
+/** A multipart/form-data body as the definition sees it: text fields and files, in order. */
+export interface MultipartForm {
+  readonly parts: readonly { readonly name: string; readonly value: string | Uint8Array; readonly filename?: string; readonly contentType?: string }[];
+}
+
 /** A byte stream used as an operation body or result. */
 export type ByteStream = AsyncIterable<Uint8Array>;
 
@@ -87,6 +92,8 @@ export const t = {
   datetime: primitive<string>("datetime"),
   bytes: primitive<Uint8Array>("bytes"),
   stream: primitive<ByteStream>("stream"),
+  /** A multipart/form-data body of text fields and files (RFC 7578); only an operation body. */
+  multipart: primitive<MultipartForm>("multipart"),
   /** A string that is never logged or emitted in plain text. */
   secret: primitive<string>("secret"),
   enum<const V extends readonly string[]>(values: V, options?: Meta): Type<V[number]> {

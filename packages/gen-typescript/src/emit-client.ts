@@ -364,6 +364,7 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/pagination.ts", ["nextLink", "paginate"], []],
   ["./runtime/sse.ts", [], ["ServerSentEvent"]],
   ["./runtime/wait.ts", ["waitUntil"], []],
+  ["./runtime/multipart.ts", [], ["MultipartForm"]],
 ];
 
 /** Identity of the generated SDK, shown to middleware as ctx.sdk. */

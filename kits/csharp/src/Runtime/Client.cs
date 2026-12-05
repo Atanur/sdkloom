@@ -53,6 +53,9 @@ namespace Sdkloom.Runtime
 
         /// <summary>A result of server-sent events, read with EventStreams.Read.</summary>
         Events,
+
+        /// <summary>A multipart/form-data body (MultipartForm.ToBody).</summary>
+        Multipart,
     }
 
     /// <summary>Builds the declared error for a status.</summary>
@@ -183,7 +186,8 @@ namespace Sdkloom.Runtime
             var request = new HttpRequest(spec.Method, url).WithHeader("accept", accept);
             if (spec.Body.HasValue && args.Body != null)
             {
-                request = request.WithHeader("content-type", spec.Body == BodyKind.Json ? "application/json" : "application/octet-stream");
+                var contentType = spec.Body == BodyKind.Json ? "application/json" : spec.Body == BodyKind.Multipart ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body) : "application/octet-stream";
+                request = request.WithHeader("content-type", contentType);
             }
 
             foreach (var header in args.Headers.Where(header => !header.Value.IsNull))

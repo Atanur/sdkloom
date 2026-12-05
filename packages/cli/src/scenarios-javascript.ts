@@ -40,7 +40,7 @@ export function observeJavaScript(node: readonly string[], sdk: string, ir: Ir, 
     const hasArgs = operation !== undefined && (operation.params.length > 0 || operation.body !== undefined);
     const hook = scenario.webhook;
     const verify = hook === undefined ? undefined : `verify${hook.name.charAt(0).toUpperCase()}${hook.name.slice(1)}Webhook`;
-    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, events: operation?.events !== undefined, hasArgs, config: scenario.config ?? {}, answers: answersOf(scenario), ...(hook === undefined ? {} : { webhook: { ...hook, verify } }) };
+    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, events: operation?.events !== undefined, multipart: operation?.body?.kind === "primitive" && operation.body.name === "multipart", hasArgs, config: scenario.config ?? {}, answers: answersOf(scenario), ...(hook === undefined ? {} : { webhook: { ...hook, verify } }) };
   });
   const reported = JSON.parse(runHarness(node, { mode: "scenarios", sdk, client: `${ir.name}Client`, cases }, "scenarios")) as (Observation & { readonly id: string })[];
   return new Map(reported.map(({ id, ...observation }) => [id, observation]));

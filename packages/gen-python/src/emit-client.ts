@@ -24,9 +24,9 @@ export function configFields(ir: Ir): Field[] {
   return [...fields.values()];
 }
 
-function kind(node: TypeNode | undefined): "json" | "bytes" | "stream" | undefined {
+function kind(node: TypeNode | undefined): "json" | "bytes" | "stream" | "multipart" | undefined {
   if (node === undefined) return undefined;
-  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
 export function resultType(node: TypeNode | undefined): string {
@@ -258,6 +258,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.pagination import next_link, paginate  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
   writer.line("from ._runtime.wait import WaitTimeoutError, wait_until  # noqa: F401");
+  writer.line("from ._runtime.multipart import MultipartForm  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
   writer.line("from .models import *  # noqa: F401,F403").line().line();

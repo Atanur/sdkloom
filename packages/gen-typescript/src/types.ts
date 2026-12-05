@@ -16,6 +16,7 @@ const TS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   bool: "boolean",
   bytes: "Uint8Array",
   stream: "AsyncIterable<Uint8Array>",
+  multipart: "MultipartForm",
 };
 
 const JSON_DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
@@ -106,11 +107,11 @@ export function exampleExpr(node: TypeNode, path: string): string {
   }
 }
 
-export type BodyKind = "json" | "bytes" | "stream";
+export type BodyKind = "json" | "bytes" | "stream" | "multipart";
 
 export function bodyKind(node: TypeNode | undefined): BodyKind | undefined {
   if (node === undefined) return undefined;
-  if (node.kind === "primitive" && (node.name === "stream" || node.name === "bytes")) return node.name;
+  if (node.kind === "primitive" && (node.name === "stream" || node.name === "bytes" || node.name === "multipart")) return node.name;
   return "json";
 }
 

@@ -44,6 +44,8 @@ const (
 	KindStream = "stream"
 	// KindEvents is a result of server-sent events, read with NewEventStream.
 	KindEvents = "events"
+	// KindMultipart is a multipart/form-data body (a MultipartForm).
+	KindMultipart = "multipart"
 )
 
 // OperationSpec is what generated code knows about one operation.
@@ -124,6 +126,10 @@ func encodeBody(kind string, value any) ([]byte, string, error) {
 	case KindBytes:
 		data, _ := value.([]byte)
 		return data, "application/octet-stream", nil
+	case KindMultipart:
+		form, _ := value.(MultipartForm)
+		boundary := MultipartBoundary()
+		return form.Encode(boundary), "multipart/form-data; boundary=" + boundary, nil
 	default:
 		if reader, ok := value.(io.Reader); ok {
 			data, err := io.ReadAll(reader)

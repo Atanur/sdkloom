@@ -141,6 +141,11 @@ export default sdk("Payments", {
       paginate: page.link(),
       doc: "Payments matching the words; the Link header names the next page.",
     }),
+    uploadDocument: post("/documents", {
+      body: t.multipart({ doc: "The file as part \"file\", and optional text fields such as \"note\"." }),
+      returns: model("StoredDocument", { key: t.string(), size: t.int() }),
+      doc: "Uploads a document as multipart/form-data.",
+    }),
     downloadDocument: get("/documents/{+key}", {
       path: { key: t.string({ doc: 'Where the document is stored, e.g. "2026/12/receipt.pdf"; slashes stay slashes.' }) },
       returns: t.bytes(),

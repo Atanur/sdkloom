@@ -97,7 +97,16 @@ def _observe(sdk, models, plain, case):
             positional = list(case["positional"])
             body = case.get("body")
             if body is not None:
-                positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
+                if body["decode"] == ["$multipart"]:
+                    form = sdk.MultipartForm()
+                    for part in body["value"]["parts"]:
+                        if part.get("filename") is None:
+                            form = form.field(part["name"], part["value"])
+                        else:
+                            form = form.file(part["name"], part["filename"], part.get("contentType") or "application/octet-stream", part["value"].encode("utf-8"))
+                    positional.append(form)
+                else:
+                    positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
             if case.get("events"):
                 # Server-sent events: every event the stream delivers, with its data as JSON.
                 events = getattr(client, case["method"])(*positional, **case["keywords"])

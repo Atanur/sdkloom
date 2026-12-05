@@ -23,11 +23,11 @@ export function configFields(ir: Ir): Field[] {
   return [...fields.values()];
 }
 
-type Kind = "json" | "bytes" | "stream";
+type Kind = "json" | "bytes" | "stream" | "multipart";
 
 function kind(node: TypeNode | undefined): Kind | undefined {
   if (node === undefined) return undefined;
-  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
 function resultType(operation: Operation): string {
@@ -318,7 +318,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {

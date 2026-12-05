@@ -97,6 +97,9 @@ Long-running work is declared with `wait: poll({ poll: "getExport", param: "id",
 ["succeeded", "failed"] })` on the operation that starts it; every SDK then also has `<operation>AndWait`, which starts
 the work and polls on the client's clock (instant with the fake clock in tests) until it is done or `timeoutMs` passes.
 
+File uploads use `body: t.multipart()`: callers build the form with the SDK's `MultipartForm` (`.field(name,
+value)`, `.file(name, filename, contentType, bytes)`), sent as multipart/form-data.
+
 A path placeholder `{+key}` takes a value with slashes (`"2026/12/receipt.pdf"`), each segment encoded on its own.
 
 An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each

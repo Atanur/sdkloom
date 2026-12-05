@@ -26,6 +26,17 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
     if (kind === "json") {
       body.line(`var body = Arg(args, "body", ${decoder(ir, operation.body as TypeNode, "args")});`);
       call.push("body");
+    } else if (kind === "multipart") {
+      // A multipart body is described as parts; files are sent as UTF-8 bytes.
+      body.line("var body = new MultipartForm();");
+      body.line('foreach (var part in (args.Get("body")?.Get("parts") ?? Json.Array()).Items)').line("{").indent((loop) => {
+        loop.line('var name = part.Get("name")?.AsString() ?? "";');
+        loop.line('var value = part.Get("value")?.AsString() ?? "";');
+        loop.line('var filename = part.Get("filename")?.AsString();');
+        loop.line('body = filename == null ? body.Field(name, value) : body.File(name, filename, part.Get("contentType")?.AsString() ?? "application/octet-stream", System.Text.Encoding.UTF8.GetBytes(value));');
+      });
+      body.line("}");
+      call.push("body");
     } else if (kind !== undefined) {
       body.line('var body = Js.Utf8(Arg(args, "body", Decode.String));');
       call.push("body");

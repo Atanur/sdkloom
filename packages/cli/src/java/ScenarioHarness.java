@@ -239,6 +239,22 @@ public final class ScenarioHarness {
         if (type == byte[].class) {
             return String.valueOf(value).getBytes(StandardCharsets.UTF_8);
         }
+        if (type.getSimpleName().equals("MultipartForm")) {
+            // A multipart body is described as parts; files are sent as UTF-8 bytes.
+            Object form = type.getConstructor().newInstance();
+            for (Object item : (List<?>) asMap(value).get("parts")) {
+                Map<String, Object> part = asMap(item);
+                String name = String.valueOf(part.get("name"));
+                String text = String.valueOf(part.get("value"));
+                if (part.get("filename") == null) {
+                    form = type.getMethod("field", String.class, String.class).invoke(form, name, text);
+                } else {
+                    Object contentType = part.get("contentType");
+                    form = type.getMethod("file", String.class, String.class, String.class, byte[].class).invoke(form, name, String.valueOf(part.get("filename")), contentType == null ? "application/octet-stream" : String.valueOf(contentType), text.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            return form;
+        }
         Method fromJson = type.getMethod("fromJson", Object.class);
         return fromJson.invoke(null, value);
     }

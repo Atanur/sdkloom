@@ -267,6 +267,23 @@
       "use": []
     },
     {
+      "body": {
+        "kind": "primitive",
+        "name": "multipart"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "uploadDocument",
+      "params": [],
+      "path": "/documents",
+      "returns": {
+        "kind": "ref",
+        "name": "StoredDocument"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
       "errors": [],
       "method": "GET",
       "name": "downloadDocument",
@@ -818,6 +835,32 @@
             "type": {
               "kind": "primitive",
               "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "StoredDocument",
+      "type": {
+        "fields": [
+          {
+            "name": "key",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "size",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int"
             }
           }
         ],

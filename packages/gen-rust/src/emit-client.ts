@@ -19,11 +19,11 @@ export function configFields(ir: Ir): Field[] {
   return [...fields.values()];
 }
 
-type Kind = "json" | "bytes" | "stream" | undefined;
+type Kind = "json" | "bytes" | "stream" | "multipart" | undefined;
 
 export function kindOf(node: TypeNode | undefined): Kind {
   if (node === undefined) return undefined;
-  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
 /** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, else the decoded type. */
@@ -58,7 +58,7 @@ export function signature(operation: Operation): { declaration: string; call: st
   const path = operation.params.filter((param) => param.in === "path");
   const parts = [
     ...path.map((param) => `${pathParamName(param.name)}: ${argument(param.type)}`),
-    ...(operation.body === undefined ? [] : [`body: ${kindOf(operation.body) === "json" ? `&${rustType(operation.body)}` : "&[u8]"}`]),
+    ...(operation.body === undefined ? [] : [`body: ${kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : "&[u8]"}`]),
     ...(named(operation).length === 0 ? [] : [`params: &${paramsType(operation)}`]),
   ];
   const call = [...path.map((param) => pathParamName(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];
@@ -86,7 +86,7 @@ function emitParams(writer: CodeWriter, operation: Operation): void {
   writer.line("}").line();
 }
 
-const KIND: Readonly<Record<"json" | "bytes" | "stream", string>> = { json: "Kind::Json", bytes: "Kind::Bytes", stream: "Kind::Stream" };
+const KIND: Readonly<Record<"json" | "bytes" | "stream" | "multipart", string>> = { json: "Kind::Json", bytes: "Kind::Bytes", stream: "Kind::Stream", multipart: "Kind::Multipart" };
 
 function emitSpec(writer: CodeWriter, operation: Operation): void {
   const body = kindOf(operation.body);
@@ -122,7 +122,7 @@ function args(operation: Operation): string[] {
   const headers = operation.params.filter((param) => param.in === "header");
   const value = (param: Operation["params"][number]): string => `params.${snake(param.name)}.to_json()`;
   const kind = kindOf(operation.body);
-  const body = kind === undefined ? "None" : kind === "json" ? "Some(body.to_json().to_json_string().into_bytes())" : "Some(body.to_vec())";
+  const body = kind === undefined ? "None" : kind === "json" ? "Some(body.to_json().to_json_string().into_bytes())" : kind === "multipart" ? "Some(body.to_body())" : "Some(body.to_vec())";
   return [
     "Args {",
     `    path: vec![${path.map((param) => `(${str(param.name)}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
@@ -340,7 +340,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
   writer.line("use crate::runtime::pagination::next_link;");
   writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();

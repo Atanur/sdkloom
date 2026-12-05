@@ -21,6 +21,19 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string)
     if (kind === "json") {
       body.line(`let body = arg(&args, "body", ${decoder(ir, operation.body as TypeNode, "args")})?;`);
       call.push("&body");
+    } else if (kind === "multipart") {
+      // A multipart body is described as parts; files are sent as UTF-8 bytes.
+      body.line(`let mut body = ${lib}::MultipartForm::default();`);
+      body.line('for part in match args.get("body").and_then(|value| value.get("parts")) { Some(Json::Array(items)) => items.clone(), _ => vec![] } {').indent((loop) => {
+        loop.line('let text = |name: &str| part.get(name).and_then(Json::as_str).unwrap_or("").to_string();');
+        loop.line('body = match part.get("filename").and_then(Json::as_str) {').indent((arms) => {
+          arms.line('Some(filename) => body.file(&text("name"), filename, &text("contentType"), text("value").as_bytes()),');
+          arms.line('None => body.field(&text("name"), &text("value")),');
+        });
+        loop.line("};");
+      });
+      body.line("}");
+      call.push("&body");
     } else if (kind !== undefined) {
       body.line(`let body = arg(&args, "body", as_string)?.into_bytes();`);
       call.push("&body");

@@ -40,6 +40,7 @@ export function emitIndex(header: string, webhooks = false): string {
     .line('export { HttpRequest, HttpResponse, type HeaderList } from "./runtime/http.ts";')
     .line('export type { ServerSentEvent } from "./runtime/sse.ts";')
     .line('export { WaitTimeoutError } from "./runtime/wait.ts";')
+    .line('export { MultipartForm } from "./runtime/multipart.ts";')
     .line('export type { Clock, Context, EventFields, EventListener } from "./runtime/context.ts";');
   if (webhooks) writer.line('export * from "./webhooks.ts";').line('export { WebhookSignatureError, type WebhookHeaders } from "./runtime/webhooks.ts";');
   return writer.toString();

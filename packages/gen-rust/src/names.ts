@@ -80,6 +80,7 @@ const RUST_TYPE: Readonly<Record<PrimitiveName, string>> = {
   bool: "bool",
   bytes: "Vec<u8>",
   stream: "Vec<u8>",
+  multipart: "MultipartForm",
 };
 
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {

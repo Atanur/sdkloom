@@ -50,6 +50,8 @@ export const edgeDefinition = sdk("Edge", {
     // A long-running operation whose poll operation also takes optional named parameters.
     startBox: post("/boxes", { body: Box, returns: Box, wait: poll({ poll: "getBox", param: "id", from: "value", field: "other", done: ["ready"], intervalMs: 10, timeoutMs: 100 }) }),
     getBox: get("/boxes/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.bool()) }, returns: Box }),
+    // A multipart body with a path parameter.
+    uploadToBox: post("/boxes/{id}/files", { path: { id: t.string() }, body: t.multipart(), returns: Box }),
     // A {+name} path parameter spans segments.
     getByKey: get("/stored/{+key}", { path: { key: t.string() }, returns: Shape }),
     // Event streams: typed data (a union) and text data, with a path parameter.

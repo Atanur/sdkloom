@@ -60,6 +60,11 @@ async function scenario(item) {
     const Client = sdk[plan.client];
     const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
     let outcome;
+    // A multipart body is described in the scenario as parts; files are sent as UTF-8 bytes.
+    if (item.multipart && item.args?.body !== undefined) {
+      const parts = item.args.body.parts.map((part) => ({ ...part, value: part.filename === undefined ? part.value : new TextEncoder().encode(part.value) }));
+      item = { ...item, args: { ...item.args, body: new sdk.MultipartForm(parts) } };
+    }
     // all: the operation's iterator over every page, e.g. listPaymentsAll.
     const method = item.all ? `${item.op}All` : item.wait ? `${item.op}AndWait` : item.op;
     if (typeof client[method] !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownOperation", message: method } };

@@ -20,6 +20,7 @@ const PRIMITIVES: ReadonlySet<string> = new Set<PrimitiveName>([
   "datetime",
   "bytes",
   "stream",
+  "multipart",
   "secret",
 ]);
 
@@ -32,6 +33,8 @@ export interface TypeContext {
 export interface TypeCheckOptions {
   /** `stream` is only allowed as an operation body or result. */
   readonly allowStream?: boolean;
+  /** `multipart` is only allowed as an operation body. */
+  readonly allowMultipart?: boolean;
 }
 
 function checkPrimitive(node: Record<string, unknown>, path: string, context: TypeContext, options: TypeCheckOptions): void {
@@ -40,6 +43,8 @@ function checkPrimitive(node: Record<string, unknown>, path: string, context: Ty
     context.report(path, `unknown primitive ${String(name)}`);
   } else if (name === "stream" && options.allowStream !== true) {
     context.report(path, "stream is only allowed as an operation body or result");
+  } else if (name === "multipart" && options.allowMultipart !== true) {
+    context.report(path, "multipart is only allowed as an operation body");
   }
 }
 

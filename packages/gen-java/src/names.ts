@@ -59,6 +59,7 @@ const JAVA_TYPE: Readonly<Record<PrimitiveName, string>> = {
   bool: "Boolean",
   bytes: "byte[]",
   stream: "InputStream",
+  multipart: "MultipartForm",
 };
 
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {

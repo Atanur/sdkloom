@@ -20,11 +20,11 @@ export function configFields(ir: Ir): Field[] {
   return [...fields.values()];
 }
 
-type Kind = "json" | "bytes" | "stream" | undefined;
+type Kind = "json" | "bytes" | "stream" | "multipart" | undefined;
 
 export function kindOf(node: TypeNode | undefined): Kind {
   if (node === undefined) return undefined;
-  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
 /** An event stream whose data stays text: no decoder, the data is a string. */
@@ -59,7 +59,7 @@ export function signature(operation: Operation, prefix = ""): { declaration: str
   const path = operation.params.filter((param) => param.in === "path");
   const parts = [
     ...path.map((param) => `${local(param.name)} ${goType(param.type, prefix)}`),
-    ...(operation.body === undefined ? [] : [`body ${kindOf(operation.body) === "json" ? goType(operation.body, prefix) : kindOf(operation.body) === "bytes" ? "[]byte" : "io.Reader"}`]),
+    ...(operation.body === undefined ? [] : [`body ${kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? goType(operation.body, prefix) : kindOf(operation.body) === "bytes" ? "[]byte" : "io.Reader"}`]),
     ...(named(operation).length === 0 ? [] : [`params ${prefix}${paramsType(operation)}`]),
   ];
   const call = [...path.map((param) => local(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];

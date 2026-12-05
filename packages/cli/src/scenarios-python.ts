@@ -23,6 +23,8 @@ export function pythonEnv(extra: Readonly<Record<string, string>> = {}): Record<
 
 /** How the harness turns a scenario's JSON body into the typed value the Python client takes. */
 function bodyDecoder(ir: Ir, node: TypeNode): readonly string[] | null {
+  // A multipart body is described as parts; the harness builds the MultipartForm.
+  if (node.kind === "primitive" && node.name === "multipart") return ["$multipart"];
   if (node.kind !== "ref") return null;
   const named = ir.types.find((candidate) => candidate.name === node.name);
   if (named?.type.kind === "union") return [`decode_${snake(node.name)}`];

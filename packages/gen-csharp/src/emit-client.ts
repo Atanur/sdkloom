@@ -21,11 +21,11 @@ export function configFields(ir: Ir): Field[] {
   return [...fields.values()];
 }
 
-type Kind = "json" | "bytes" | "stream" | undefined;
+type Kind = "json" | "bytes" | "stream" | "multipart" | undefined;
 
 export function kindOf(node: TypeNode | undefined): Kind {
   if (node === undefined) return undefined;
-  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
 /** What an operation's data is: byte[] for bytes and streams, the decoded type, or nothing. */
@@ -63,7 +63,7 @@ export function signature(ir: Ir, operation: Operation): { parameters: string[];
   const parameters = path.map((param) => `${csType(ir, param.type)} ${pathParamName(param.name)}`);
   const call = path.map((param) => pathParamName(param.name));
   if (operation.body !== undefined) {
-    parameters.push(`${kindOf(operation.body) === "json" ? csType(ir, operation.body) : "byte[]"} body`);
+    parameters.push(`${kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? csType(ir, operation.body) : "byte[]"} body`);
     call.push("body");
   }
   if (named(operation).length > 0) {
@@ -91,7 +91,7 @@ function emitParams(writer: CodeWriter, ir: Ir, operation: Operation): void {
   writer.line("}").line();
 }
 
-const KIND: Readonly<Record<"json" | "bytes" | "stream", string>> = { json: "BodyKind.Json", bytes: "BodyKind.Bytes", stream: "BodyKind.Stream" };
+const KIND: Readonly<Record<"json" | "bytes" | "stream" | "multipart", string>> = { json: "BodyKind.Json", bytes: "BodyKind.Bytes", stream: "BodyKind.Stream", multipart: "BodyKind.Multipart" };
 
 function specName(operation: Operation): string {
   return `${pascal(operation.name)}Spec`;
@@ -143,7 +143,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     const query = operation.params.filter((param) => param.in === "query").map(value);
     const headers = operation.params.filter((param) => param.in === "header").map(value);
     const kind = kindOf(operation.body);
-    const body = kind === undefined ? "null" : kind === "json" ? `Js.Utf8(${encoder(ir, operation.body as TypeNode, "body")}.ToJsonString())` : "body";
+    const body = kind === undefined ? "null" : kind === "json" ? `Js.Utf8(${encoder(ir, operation.body as TypeNode, "body")}.ToJsonString())` : kind === "multipart" ? "body.ToBody()" : "body";
     fn.line(`var args = new CallArgs(${pairs(path)}, ${pairs(query)}, ${pairs(headers)}, ${body});`);
     fn.line(`var response = await Call.Send(_runtime, ${specName(operation)}, args, options, cancellationToken).ConfigureAwait(false);`);
     const result = kindOf(operation.returns);

@@ -4,6 +4,7 @@ import { createEmitter, type Clock, type Context, type ContextBase, type EventLi
 import { ApiError, type ErrorFactory } from "./errors.ts";
 import { buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
+import { encodeMultipart, type MultipartForm } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
 import { decodeEvents, parseEvents } from "./sse.ts";
 import type { SendOptions, Transport } from "./transport.ts";
@@ -31,7 +32,7 @@ export function entry<C>(name: string, middleware: Middleware<C>, config: C): Mi
   return { name, run: (request, next, base) => middleware(request, next, { ...base, config }) };
 }
 
-export type BodyKind = "json" | "bytes" | "stream";
+export type BodyKind = "json" | "bytes" | "stream" | "multipart";
 
 /** What a successful response holds: a body kind, or a stream of server-sent events. */
 export type ResultKind = BodyKind | "events";
@@ -107,6 +108,7 @@ const LAST_SUCCESS = 299;
 async function encodeBody(kind: BodyKind | undefined, value: unknown): Promise<{ content: Uint8Array; type: string } | undefined> {
   if (kind === undefined || value === undefined) return undefined;
   if (kind === "json") return { content: encodeJson(value), type: JSON_TYPE };
+  if (kind === "multipart") return encodeMultipart(value as MultipartForm);
   return { content: await collectBytes(value as RequestBody), type: BYTES_TYPE };
 }
 

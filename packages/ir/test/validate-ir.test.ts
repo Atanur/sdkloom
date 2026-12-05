@@ -470,3 +470,9 @@ test("a long-running operation polls an operation that returns the same model, b
   ]);
   assert.deepEqual(lro({}, [{ name: "id", in: "query", type: STRING, optional: false }]), ["operations[2].wait.param: must be the only required parameter of getExport, a path parameter", "operations[3].path: {id} has no path parameter"]);
 });
+
+test("multipart is only allowed as an operation body", () => {
+  const multipart = { kind: "primitive", name: "multipart" };
+  assert.deepEqual(issuesAfter((ir) => ir["operations"].push({ name: "upload", method: "POST", path: "/files", params: [], body: multipart, errors: [], stability: "stable", use: [] })), []);
+  assert.deepEqual(issuesAfter((ir) => ir["operations"].push({ name: "download", method: "GET", path: "/files", params: [], returns: multipart, errors: [], stability: "stable", use: [] })), ["operations[2].returns: multipart is only allowed as an operation body"]);
+});

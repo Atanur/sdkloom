@@ -51,6 +51,7 @@ const PY_TYPE: Readonly<Record<PrimitiveName, string>> = {
   bool: "bool",
   bytes: "bytes",
   stream: "Iterable[bytes]",
+  multipart: "MultipartForm",
 };
 
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {

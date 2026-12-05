@@ -24,6 +24,20 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string)
     if (kind === "json") body.line(`body := arg(${decoder(ir, operation.body as TypeNode, "args", prefix)}, args["body"], "body")`);
     if (kind === "bytes") body.line(`body := []byte(${RUNTIME}.ToStr(args["body"]))`);
     if (kind === "stream") body.line(`body := strings.NewReader(${RUNTIME}.ToStr(args["body"]))`);
+    if (kind === "multipart") {
+      // A multipart body is described as parts; files are sent as UTF-8 bytes.
+      body.line(`body := ${RUNTIME}.MultipartForm{}`);
+      body.line('for _, item := range args["body"].(map[string]any)["parts"].([]any) {').indent((loop) => {
+        loop.line("part := item.(map[string]any)");
+        loop.line(`name, value := ${RUNTIME}.ToStr(part["name"]), ${RUNTIME}.ToStr(part["value"])`);
+        loop.line('if filename, ok := part["filename"].(string); ok {').indent((branch) => {
+          branch.line('contentType, _ := part["contentType"].(string)');
+          branch.line("body = body.File(name, filename, contentType, []byte(value))");
+        });
+        loop.line("} else {").indent((branch) => branch.line("body = body.Field(name, value)")).line("}");
+      });
+      body.line("}");
+    }
     const named = operation.params.filter((param) => param.in !== "path");
     if (named.length > 0) {
       body.line(`params := ${prefix}${paramsType(operation)}{}`);

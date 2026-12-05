@@ -99,6 +99,7 @@ const CS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   bool: "bool",
   bytes: "byte[]",
   stream: "byte[]",
+  multipart: "MultipartForm",
 };
 
 function inline(path: string): never {

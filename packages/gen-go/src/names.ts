@@ -62,6 +62,7 @@ const GO_TYPE: Readonly<Record<PrimitiveName, string>> = {
   bool: "bool",
   bytes: "[]byte",
   stream: "io.Reader",
+  multipart: `${RUNTIME}.MultipartForm`,
 };
 
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {

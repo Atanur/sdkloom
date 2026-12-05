@@ -1,0 +1,59 @@
+{
+  "id": "0016-upload-a-document",
+  "name": "uploadDocument sends a multipart/form-data body: text fields and files in order, with file name and type",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-005"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "uploadDocument",
+    "args": {
+      "body": {
+        "parts": [
+          {
+            "name": "note",
+            "value": "Q4 über"
+          },
+          {
+            "name": "file",
+            "value": "id,amount\r\npay_1,10.00\r\n",
+            "filename": "q4 \"final\".csv",
+            "contentType": "text/csv"
+          }
+        ]
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/documents",
+    "multipart": [
+      {
+        "name": "note",
+        "value": "Q4 über"
+      },
+      {
+        "name": "file",
+        "value": "id,amount\r\npay_1,10.00\r\n",
+        "filename": "q4 %22final%22.csv",
+        "contentType": "text/csv"
+      }
+    ]
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "key": "2026/12/q4.csv",
+      "size": 24
+    }
+  },
+  "expect": {
+    "equals": {
+      "key": "2026/12/q4.csv",
+      "size": 24
+    }
+  }
+}

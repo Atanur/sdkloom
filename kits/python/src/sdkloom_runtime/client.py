@@ -8,6 +8,7 @@ from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, cr
 from .errors import ApiError
 from .http import HttpRequest, build_url, scalar
 from .models import UNSET, encode_json
+from .multipart import encode_multipart
 from .pipeline import run_pipeline
 from .sse import decode_events, parse_events
 from .transport import SendOptions
@@ -118,6 +119,8 @@ def _encode_body(kind, value):
         return None
     if kind == "json":
         return encode_json(value), _JSON
+    if kind == "multipart":
+        return encode_multipart(value)
     if isinstance(value, (bytes, bytearray)):
         return bytes(value), _BYTES
     return b"".join(bytes(chunk) for chunk in value), _BYTES

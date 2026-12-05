@@ -33,7 +33,7 @@ public final class OperationSpec {
     final String method;
     final String path;
     final List<Param> params;
-    /** "json", "bytes", "stream" or null. */
+    /** "json", "bytes", "stream", "multipart" or null. */
     final String body;
     /** "json", "bytes", "stream", "events" (server-sent events; decode reads each event's data, null keeps text) or null. */
     final String result;

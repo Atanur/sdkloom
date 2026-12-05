@@ -6,11 +6,40 @@ import { canonicalJson } from "@sdkloom/codegen";
 import { validateCase } from "@sdkloom/conformance";
 import { listFiles } from "./io.ts";
 
+/** One part of a multipart/form-data body: a text field, or a file when it has a filename. */
+export interface FormPart {
+  readonly name: string;
+  readonly value: string;
+  readonly filename?: string;
+  readonly contentType?: string;
+}
+
 export interface ExpectedRequest {
   readonly method: string;
   readonly path: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
+  /** The parts of a multipart/form-data body, in order (the boundary is random, so the parts are compared). */
+  readonly multipart?: readonly FormPart[];
+}
+
+/** The parts of a multipart/form-data body (RFC 7578), read with the boundary of its Content-Type; undefined if it is not one. */
+export function parseMultipart(body: string, contentType: string | undefined): FormPart[] | undefined {
+  const boundary = /boundary=("?)([^";]+)\1/.exec(contentType ?? "")?.[2];
+  if (boundary === undefined || !/^multipart\/form-data/i.test(contentType ?? "")) return undefined;
+  const sections = body.split(`--${boundary}`);
+  if (sections.at(-1)?.startsWith("--") !== true) return undefined;
+  return sections.slice(1, -1).map((section) => {
+    const text = section.replace(/^\r\n/, "").replace(/\r\n$/, "");
+    const split = text.indexOf("\r\n\r\n");
+    const head = split < 0 ? text : text.slice(0, split);
+    const value = split < 0 ? "" : text.slice(split + 4);
+    const disposition = /^content-disposition:(.*)$/im.exec(head)?.[1] ?? "";
+    const param = (name: string): string | undefined => new RegExp(`;\\s*${name}="([^"]*)"`, "i").exec(disposition)?.[1];
+    const type = /^content-type:\s*(.*)$/im.exec(head)?.[1]?.trim();
+    const filename = param("filename");
+    return { name: param("name") ?? "", value, ...(filename === undefined ? {} : { filename }), ...(type === undefined ? {} : { contentType: type }) };
+  });
 }
 
 export interface Answer {
@@ -110,14 +139,17 @@ export function sameJson(a: unknown, b: unknown): boolean {
 function requestProblems(expected: ExpectedRequest | undefined, received: Received | undefined, label = ""): string[] {
   if (expected === undefined) return [];
   if (received === undefined) return [`${label}no request reached the server`];
-  const body: unknown = received.body === "" ? undefined : JSON.parse(received.body);
+  const body = (): unknown => (received.body === "" ? undefined : JSON.parse(received.body));
+  const contentType = received.headers["content-type"];
+  const form = expected.multipart === undefined ? undefined : parseMultipart(received.body, Array.isArray(contentType) ? contentType[0] : (contentType as string | undefined));
   return [
     ...(received.method === expected.method ? [] : [`expected a ${expected.method} request, got ${received.method}`]),
     ...(received.url === expected.path ? [] : [`expected path ${expected.path}, got ${received.url}`]),
     ...Object.entries(expected.headers ?? {})
       .filter(([name, value]) => received.headers[name.toLowerCase()] !== value)
       .map(([name, value]) => `expected header ${name}: ${value}, got ${String(received.headers[name.toLowerCase()])}`),
-    ...(expected.json === undefined || sameJson(body, expected.json) ? [] : [`expected request body ${JSON.stringify(expected.json)}, got ${received.body}`]),
+    ...(expected.json === undefined || sameJson(body(), expected.json) ? [] : [`expected request body ${JSON.stringify(expected.json)}, got ${received.body}`]),
+    ...(expected.multipart === undefined || sameJson(form ?? null, expected.multipart) ? [] : [`expected form parts ${JSON.stringify(expected.multipart)}, got ${JSON.stringify(form ?? received.body)}`]),
   ].map((problem) => `${label}${problem}`);
 }
 

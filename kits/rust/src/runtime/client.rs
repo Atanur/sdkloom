@@ -46,6 +46,8 @@ pub enum Kind {
     Stream,
     /// Server-sent events, read with EventStream.
     Events,
+    /// A multipart/form-data body (MultipartForm::to_body).
+    Multipart,
 }
 
 /// What generated code knows about one operation.
@@ -114,7 +116,12 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
     let mut request = Request::new(spec.method, &url).with_header("accept", accept);
     if let Some(kind) = spec.body {
         if args.body.is_some() {
-            request = request.with_header("content-type", if kind == Kind::Json { "application/json" } else { "application/octet-stream" });
+            let content_type = match kind {
+                Kind::Json => "application/json".to_string(),
+                Kind::Multipart => format!("multipart/form-data; boundary={}", super::multipart::boundary_of(args.body.as_deref().unwrap_or(&[]))),
+                _ => "application/octet-stream".to_string(),
+            };
+            request = request.with_header("content-type", &content_type);
         }
     }
     for (name, value) in &args.headers {

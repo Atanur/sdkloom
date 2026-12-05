@@ -11,3 +11,6 @@ A response body can be read as bytes, text or JSON any number of times. An empty
 
 ### SDKL-HTTP-004 (MUST) — status: stable
 The default transport reports a timeout, a cancellation and a network failure as transport errors with distinct reasons.
+
+### SDKL-HTTP-005 (MUST) — status: stable
+A multipart body is sent as multipart/form-data (RFC 7578) with a random boundary: one part per field or file, in the order they were added, each with a Content-Disposition of form-data naming it (and giving the file name for a file, with the file's Content-Type), quotes and line breaks in names percent-encoded, and the closing boundary at the end.
