@@ -1,5 +1,5 @@
-// Differential test: each middleware runs as TypeScript, and transpiled as Python, Java and Go, against the same script.
-// Requests passed on, extra requests sent, events, the clock and the results must be identical in all four.
+// Differential test: each middleware runs as TypeScript, and transpiled as Python, Java, Go and Rust, against the same script.
+// Requests passed on, extra requests sent, events, the clock and the results must be identical in all five.
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -474,13 +474,105 @@ func main() {
 `;
 }
 
+function rustProgram(): string {
+  const functions = SAMPLES.map((sample) => transpileMiddleware({ name: sample.name, source: sample.fn.toString(), config: sample.config }, "rust")).join("\n");
+  const ints = SAMPLES.flatMap((sample) => sample.config.filter((item) => item.type.kind === "primitive" && item.type.name === "int").map((item) => item.name));
+  return `#[allow(dead_code, unused_imports)]
+mod runtime;
+
+use runtime::lang::*;
+use runtime::{Context, Error, FakeClock, Json, Next, OperationInfo, Request, Response, SdkInfo, State};
+use std::io::Read;
+use std::sync::{Arc, Mutex};
+
+${functions}
+
+fn view(request: &Request) -> Json {
+    let headers = request.headers.iter().map(|(name, value)| Json::Array(vec![Json::str(name), Json::str(value)])).collect();
+    Json::object(vec![("method", Json::str(&request.method)), ("url", Json::str(&request.url)), ("headers", Json::Array(headers))])
+}
+
+fn answer(items: &Json, index: usize) -> Response {
+    let list = match items { Json::Array(list) => list.clone(), _ => vec![] };
+    let chosen = &list[index.min(list.len() - 1)];
+    let headers = match chosen.get("headers") {
+        Some(Json::Array(pairs)) => pairs.iter().map(|pair| match pair { Json::Array(p) => (p[0].as_str().unwrap().to_string(), p[1].as_str().unwrap().to_string()), _ => panic!() }).collect(),
+        _ => vec![],
+    };
+    let body = chosen.get("body").and_then(|b| b.as_str().map(str::to_string)).unwrap_or_default();
+    Response::new(chosen.get("status").unwrap().as_i64().unwrap() as u16, headers, body.into_bytes())
+}
+
+fn dispatch(name: &str) -> fn(Request, Next, &Context) -> Result<Response, Error> {
+    match name {
+${SAMPLES.map((sample) => `        ${JSON.stringify(sample.name)} => ${sample.name},`).join("\n")}
+        _ => panic!("unknown middleware"),
+    }
+}
+
+fn main() {
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input).unwrap();
+    let plan = Json::parse(&input).unwrap();
+    let clock = FakeClock::new(0);
+    let state = Arc::new(State::new(clock.clone()));
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let sends = Arc::new(Mutex::new(Vec::new()));
+    let mut results = Vec::new();
+    let next_index = Mutex::new(0usize);
+    let send_index = Arc::new(Mutex::new(0usize));
+    let answers = plan.get("answers").unwrap().clone();
+    let send_answers = plan.get("sendAnswers").unwrap().clone();
+    let mut config: Vec<(String, Json)> = match plan.get("values") { Some(Json::Object(fields)) => fields.clone(), _ => vec![] };
+    for name in [${ints.map((name) => JSON.stringify(name)).join(", ")}] {
+        for entry in config.iter_mut() {
+            if entry.0 == name && !entry.1.is_null() { entry.1 = Json::int(entry.1.as_i64().unwrap()); }
+        }
+    }
+    let log = events.clone();
+    let listener: runtime::EventListener = Arc::new(move |name: &str, fields: &Json| log.lock().unwrap().push(Json::Array(vec![Json::str(name), fields.clone()])));
+    let (sends_log, index) = (sends.clone(), send_index.clone());
+    let send: runtime::context::SendFn = Arc::new(move |request: Request| {
+        sends_log.lock().unwrap().push(view(&request));
+        let mut i = index.lock().unwrap();
+        *i += 1;
+        Ok(answer(&send_answers, *i - 1))
+    });
+    let ctx = Context { config, operation: OperationInfo { name: "getThing".into(), method: "GET".into(), path: "/things/{id}".into() }, clock: clock.clone(), state, sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "same".into() }, listeners: vec![listener], send };
+    let next = |request: Request| -> Result<Response, Error> {
+        sent.lock().unwrap().push(view(&request));
+        let mut i = next_index.lock().unwrap();
+        *i += 1;
+        Ok(answer(&answers, *i - 1))
+    };
+    let initial = plan.get("initial").unwrap();
+    let headers: Vec<(String, String)> = match initial.get("headers") { Some(Json::Array(pairs)) => pairs.iter().map(|pair| match pair { Json::Array(p) => (p[0].as_str().unwrap().to_string(), p[1].as_str().unwrap().to_string()), _ => panic!() }).collect(), _ => vec![] };
+    let middleware = dispatch(plan.get("name").unwrap().as_str().unwrap());
+    let runs = plan.get("runs").unwrap().as_i64().unwrap();
+    for run in 0..runs {
+        if run > 0 { clock.advance(plan.get("advance").unwrap().as_i64().unwrap()); }
+        let request = Request { method: initial.get("method").unwrap().as_str().unwrap().into(), url: initial.get("url").unwrap().as_str().unwrap().into(), headers: headers.clone(), body: None };
+        match middleware(request, &next, &ctx) {
+            Ok(response) => results.push(Json::int(i64::from(response.status))),
+            Err(error) => results.push(Json::String(format!("error: {}", error))),
+        }
+    }
+    let now = runtime::Clock::now(clock.as_ref());
+    let output = Json::object(vec![("results", Json::Array(results)), ("sent", Json::Array(sent.lock().unwrap().clone())), ("sends", Json::Array(sends.lock().unwrap().clone())), ("events", Json::Array(events.lock().unwrap().clone())), ("now", Json::int(now))]);
+    print!("{}", output.to_json_string());
+}
+`;
+}
+
 function listJava(dir: string): string[] {
   return readdirSync(dir, { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(dir, path));
 }
 
 const GO = (process.env["SDKLOOM_GO"] ?? "go").split(" ");
+const CARGO = (process.env["SDKLOOM_CARGO"] ?? "cargo").split(" ");
 
-test("transpiled middleware behaves exactly like the TypeScript source in Python, Java and Go", async () => {
+test("transpiled middleware behaves exactly like the TypeScript source in Python, Java, Go and Rust", async () => {
   writeFileSync(join(root, "driver.py"), pythonProgram());
   writeFileSync(join(root, "Driver.java"), javaProgram());
   const classes = join(root, "classes");
@@ -496,6 +588,13 @@ test("transpiled middleware behaves exactly like the TypeScript source in Python
   const env = { ...process.env, GOTOOLCHAIN: "local", GOFLAGS: "-mod=mod" };
   const built = spawnSync(GO[0] ?? "go", [...GO.slice(1), "build", "-o", join(goDir, "driver"), "."], { cwd: goDir, encoding: "utf8", env });
   assert.equal(built.status, 0, `${built.stdout}${built.stderr}\n${goProgram()}`);
+  const rustDir = join(root, "rust");
+  mkdirSync(join(rustDir, "src", "runtime"), { recursive: true });
+  readdirSync(join(KIT, "rust", "src", "runtime")).forEach((file) => copyFileSync(join(KIT, "rust", "src", "runtime", file), join(rustDir, "src", "runtime", file)));
+  writeFileSync(join(rustDir, "Cargo.toml"), '[package]\nname = "driver"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n');
+  writeFileSync(join(rustDir, "src", "main.rs"), rustProgram());
+  const cargo = spawnSync(CARGO[0] ?? "cargo", [...CARGO.slice(1), "build", "--offline", "--quiet"], { cwd: rustDir, encoding: "utf8" });
+  assert.equal(cargo.status, 0, `${cargo.stdout}${cargo.stderr}\n${rustProgram()}`);
 
   for (const sample of SAMPLES) {
     const expected = await runTypeScript(sample);
@@ -508,5 +607,8 @@ test("transpiled middleware behaves exactly like the TypeScript source in Python
     const go = spawnSync(join(goDir, "driver"), [], { encoding: "utf8", input: plan(sample) });
     assert.equal(go.status, 0, `${sample.name} (go): ${go.stderr}`);
     assert.deepEqual(JSON.parse(go.stdout), expected, `${sample.name} differs in Go`);
+    const rust = spawnSync(join(rustDir, "target", "debug", "driver"), [], { encoding: "utf8", input: plan(sample) });
+    assert.equal(rust.status, 0, `${sample.name} (rust): ${rust.stderr}`);
+    assert.deepEqual(JSON.parse(rust.stdout), expected, `${sample.name} differs in Rust`);
   }
 });

@@ -1,9 +1,10 @@
-// One entry point: middleware source → checked → Python, Java or Go.
+// One entry point: middleware source → checked → Python, Java, Go or Rust.
 
 import type { Field } from "@sdkloom/ir";
 import { checkMiddleware } from "./check.ts";
 import { emitGo } from "./emit-go.ts";
 import { emitJava } from "./emit-java.ts";
+import { emitRust } from "./emit-rust.ts";
 import { emitPython } from "./emit-python.ts";
 import { parseMiddleware } from "./parser.ts";
 
@@ -14,7 +15,7 @@ export interface MiddlewareSource {
   readonly config: readonly Field[];
 }
 
-export type Target = "python" | "java" | "go";
+export type Target = "python" | "java" | "go" | "rust";
 
 export interface TranspileOptions {
   /** Python only: the key a config field has in ctx.config (the generated client passes snake_case keys). */
@@ -25,5 +26,6 @@ export interface TranspileOptions {
 export function transpileMiddleware(middleware: MiddlewareSource, target: Target, options: TranspileOptions = {}): string {
   const checked = checkMiddleware(parseMiddleware(middleware.name, middleware.source), middleware.config);
   if (target === "python") return emitPython(checked, options.configKey ?? ((name) => name));
+  if (target === "rust") return emitRust(checked);
   return target === "go" ? emitGo(checked) : emitJava(checked);
 }

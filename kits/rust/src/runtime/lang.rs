@@ -49,6 +49,12 @@ impl From<String> for Json {
     }
 }
 
+impl From<Vec<Json>> for Json {
+    fn from(value: Vec<Json>) -> Json {
+        Json::Array(value)
+    }
+}
+
 impl From<Option<String>> for Json {
     fn from(value: Option<String>) -> Json {
         value.map(Json::String).unwrap_or(Json::Null)
@@ -104,6 +110,22 @@ pub fn js_number(text: &str) -> f64 {
         return f64::NAN;
     }
     trimmed.parse::<f64>().unwrap_or(f64::NAN)
+}
+
+/// Math.random(): a number in [0, 1). The standard library has no random numbers, so this is a xorshift generator
+/// seeded from the clock and a counter; good enough for jitter, not for secrets.
+pub fn js_random() -> f64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static STATE: AtomicU64 = AtomicU64::new(0);
+    let mut x = STATE.load(Ordering::Relaxed);
+    if x == 0 {
+        x = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0x9E37_79B9_7F4A_7C15) | 1;
+    }
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 17;
+    STATE.store(x, Ordering::Relaxed);
+    (x >> 11) as f64 / (1u64 << 53) as f64
 }
 
 /// a % b for integers: the result takes the sign of the dividend; % 0 fails.

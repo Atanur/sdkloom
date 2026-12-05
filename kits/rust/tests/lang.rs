@@ -46,3 +46,11 @@ fn base64_and_field_reads() {
     assert_eq!(js_get(&Json::Array(vec![]), "token").unwrap(), Json::Null);
     assert_eq!(js_get(&Json::Null, "token").unwrap_err().to_string(), "Cannot read properties of null (reading 'token')");
 }
+
+#[test]
+fn random_numbers_stay_in_range() {
+    for _ in 0..1000 {
+        let value = sdkruntime::runtime::lang::js_random();
+        assert!((0.0..1.0).contains(&value));
+    }
+}
