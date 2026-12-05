@@ -31,6 +31,11 @@ const STEPS: readonly Step[] = [
   { name: "spec check", command: "node", args: [...SDKLOOM, "spec", "check"] },
   { name: "conformance check", command: "node", args: [...SDKLOOM, "conformance", "check"] },
   ...EXAMPLES.flatMap(exampleSteps),
+  {
+    name: "python 3.8 syntax floor (kit, harness, generated examples)",
+    command: "python3",
+    args: ["scripts/python-syntax-floor.py", "kits/python", "packages/cli/src/python", ...EXAMPLES.map((dir) => `${dir}/generated/python`)],
+  },
 ];
 
 function runStep(step: Step): boolean {
