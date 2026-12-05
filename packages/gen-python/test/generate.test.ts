@@ -1,0 +1,149 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { extract } from "@sdkloom/core";
+import { definition } from "../../gen-typescript/test/fixture.ts";
+import { generatePython, type PythonInput } from "../src/index.ts";
+
+const KIT_DIR = join(import.meta.dirname, "..", "..", "..", "kits", "python");
+
+const MIDDLEWARE = [
+  "def bearer(request, call_next, ctx):",
+  '    return call_next(request.with_header("authorization", "Bearer " + ctx.config["api_key"]))',
+  "",
+  "",
+  "def retry_once(request, call_next, ctx):",
+  "    first = call_next(request)",
+  "    if first.status != 503:",
+  "        return first",
+  '    ctx.emit("retry", {"operation": ctx.operation.name})',
+  "    return call_next(request)",
+  "",
+].join("\n");
+
+function input(middleware: string | null = MIDDLEWARE): PythonInput {
+  const { ir } = extract(definition);
+  const manifest = JSON.parse(readFileSync(join(KIT_DIR, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
+  const files = readdirSync(join(KIT_DIR, "src", "sdkloom_runtime"))
+    .filter((path) => path.endsWith(".py"))
+    .sort()
+    .map((path) => ({ path, text: readFileSync(join(KIT_DIR, "src", "sdkloom_runtime", path), "utf8") }));
+  return {
+    ir,
+    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files },
+    packageName: "acme-payments",
+    module: "acme_payments",
+    version: "1.2.3",
+    sdkloomVersion: "0.1.0",
+    source: "sdk/index.ts",
+    ...(middleware === null ? {} : { middleware }),
+  };
+}
+
+test("generates the expected files", () => {
+  const paths = [...generatePython(input()).files.keys()];
+
+  for (const path of ["pyproject.toml", "README.md", "acme_payments/__init__.py", "acme_payments/py.typed", "acme_payments/client.py", "acme_payments/models.py", "acme_payments/errors.py", "acme_payments/middleware.py", "acme_payments/testing.py", "acme_payments/_runtime/http.py"]) {
+    assert.ok(paths.includes(path), path);
+  }
+});
+
+test("vendored kit blocks carry their documentation and provenance", () => {
+  const http = generatePython(input()).files.get("acme_payments/_runtime/http.py") ?? "";
+
+  assert.doesNotMatch(http, /# @block|# @end|# @source/);
+  assert.match(http, /# An immutable HTTP request whose header names are matched case-insensitively\./);
+  assert.match(http, /# Provenance: block http\.request · kit python 0\.1\.0 · sha256:[0-9a-f]{12}/);
+});
+
+test("the package declares no dependencies", () => {
+  const pyproject = generatePython(input()).files.get("pyproject.toml") ?? "";
+
+  assert.match(pyproject, /name = "acme-payments"/);
+  assert.match(pyproject, /requires-python = ">=3\.8"/);
+  assert.match(pyproject, /dependencies = \[\]/);
+});
+
+test("generation is deterministic", () => {
+  assert.deepEqual([...generatePython(input()).files], [...generatePython(input()).files]);
+});
+
+test("a middleware without a Python implementation stops the build", () => {
+  assert.throws(() => generatePython(input(null)), /middleware bearer has no Python implementation: add def bearer\(request, call_next, ctx\) to custom\/python\/middleware\.py/);
+  assert.throws(() => generatePython(input("def bearer(request, call_next, ctx):\n    return call_next(request)\n")), /middleware retryOnce has no Python implementation: add def retry_once/);
+});
+
+const root = mkdtempSync(join(tmpdir(), "sdkloom-py-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+test("the generated SDK runs against its mocks", () => {
+  for (const [path, text] of generatePython(input()).files) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  const script = [
+    "import sys",
+    `sys.path.insert(0, ${JSON.stringify(root)})`,
+    "from decimal import Decimal",
+    "from acme_payments import ApiError, InvalidError, NotFoundError, NewOrder, UnknownPaymentMethod, DecodeError",
+    "from acme_payments.testing import examples, mock_client",
+    "",
+    "client, mock = mock_client()",
+    'mock.get_order.returns(examples.Order(id="o1", amount=Decimal("10.50")))',
+    'order = client.get_order("o 1", expand=["a"])',
+    'assert order.id == "o1" and order.amount == Decimal("10.50"), order',
+    'assert mock.get_order.calls[0].url.endswith("/orders/o%201?expand=a"), mock.get_order.calls[0].url',
+    'assert mock.get_order.calls[0].header("authorization") == "Bearer test"',
+    "",
+    'mock.transport.route("GET", "/orders/{id}").reply(200, json=dict(examples.Order().to_json(), currency="EUR", brandNew=1, method={"type": "crypto", "wallet": "w"}))',
+    'order = client.get_order("2")',
+    'assert order.currency == "EUR" and order.extra_fields == {"brandNew": 1}, order',
+    'assert isinstance(order.method, UnknownPaymentMethod) and order.method.tag == "crypto", order.method',
+    "",
+    "client, mock = mock_client()",
+    'mock.get_order.fails(503).then.returns(examples.Order(id="after-retry"))',
+    'assert client.get_order("3").id == "after-retry"',
+    'assert [event[0] for event in mock.events] == ["retry"], mock.events',
+    'mock.create_order.fails(422, {"message": "bad"})',
+    "try:",
+    '    client.create_order(NewOrder(amount=Decimal("1.00"), currency="TRY"))',
+    "    raise SystemExit('expected InvalidError')",
+    "except InvalidError as error:",
+    "    assert error.status == 422 and isinstance(error, ApiError)",
+    "",
+    "client, mock = mock_client()",
+    'mock.get_order.fails(404, {"message": "no"})',
+    "try:",
+    '    client.get_order("missing")',
+    "    raise SystemExit('expected NotFoundError')",
+    "except NotFoundError as error:",
+    "    assert error.status == 404 and error.body == {'message': 'no'}",
+    "mock.delete_order.returns(None)",
+    "import warnings",
+    "with warnings.catch_warnings(record=True) as caught:",
+    '    warnings.simplefilter("always")',
+    '    assert client.delete_order("1") is None',
+    "assert [w.category for w in caught] == [DeprecationWarning]",
+    "mock.upload_receipt.returns(None)",
+    'client.upload_receipt("1", iter([b"\\x07"]), x_request_id="r1")',
+    'assert mock.upload_receipt.calls[0].body == b"\\x07" and mock.upload_receipt.calls[0].header("x-request-id") == "r1"',
+    'mock.download_receipt.returns(b"\\x01\\x02")',
+    'assert client.download_receipt("1") == b"\\x01\\x02"',
+    "mock.count_orders.returns(3)",
+    "assert client.count_orders() == 3",
+    "assert client.raw.count_orders().response.status == 200",
+    "try:",
+    '    mock.count_orders.returns("x")',
+    "    raise SystemExit('expected DecodeError')",
+    "except DecodeError:",
+    "    pass",
+    "print('OK')",
+  ].join("\n");
+  writeFileSync(join(root, "check.py"), script);
+  const result = spawnSync("python3", ["-I", join(root, "check.py")], { encoding: "utf8" });
+
+  assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
+});

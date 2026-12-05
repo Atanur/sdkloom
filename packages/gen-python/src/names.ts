@@ -1,0 +1,160 @@
+// Python names, literals, comments and the IR → Python type mapping.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
+
+const KEYWORDS = new Set([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
+  "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try",
+  "while", "with", "yield",
+]);
+
+/** getOrder → get_order, x-request-id → x_request_id, class → class_ */
+export function snake(name: string): string {
+  const base = name
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase();
+  const safe = /^[0-9]/.test(base) ? `_${base}` : base;
+  return KEYWORDS.has(safe) ? `${safe}_` : safe;
+}
+
+/** A Python string literal (JSON string syntax is valid Python). */
+export function str(text: string): string {
+  return JSON.stringify(text);
+}
+
+export function comment(writer: CodeWriter, lines: readonly string[]): void {
+  lines.forEach((line) => writer.line(line === "" ? "#" : `# ${line}`));
+}
+
+export function docstring(writer: CodeWriter, lines: readonly string[]): void {
+  const text = lines.filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => line.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"'));
+  if (text.length === 0) return;
+  if (text.length === 1) {
+    writer.line(`"""${text[0]}"""`);
+    return;
+  }
+  writer.line(`"""${text[0]}`);
+  text.slice(1).forEach((line) => writer.line(line));
+  writer.line('"""');
+}
+
+const PY_TYPE: Readonly<Record<PrimitiveName, string>> = {
+  string: "str",
+  secret: "str",
+  datetime: "str",
+  decimal: "Decimal",
+  int: "int",
+  number: "float",
+  bool: "bool",
+  bytes: "bytes",
+  stream: "Iterable[bytes]",
+};
+
+const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: "as_string",
+  secret: "as_string",
+  datetime: "as_string",
+  decimal: "as_decimal",
+  int: "as_integer",
+  number: "as_number",
+  bool: "as_boolean",
+};
+
+const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: str("string"),
+  secret: str("secret"),
+  datetime: str("2026-01-01T00:00:00Z"),
+  decimal: 'Decimal("1.00")',
+  int: "1",
+  number: "1.5",
+  bool: "True",
+};
+
+function only(name: string, path: string): never {
+  throw new Error(`${path}: ${name} values are only supported as an operation body or result`);
+}
+
+function inline(path: string): never {
+  throw new Error(`${path}: inline object and union types are not supported; use model() or union()`);
+}
+
+export function namedKind(ir: Ir, name: string): NamedType["type"]["kind"] {
+  const found = ir.types.find((named) => named.name === name);
+  if (found === undefined) throw new Error(`unknown type ${name}`);
+  return found.type.kind;
+}
+
+export function pyType(node: TypeNode): string {
+  switch (node.kind) {
+    case "primitive":
+      return PY_TYPE[node.name];
+    case "enum":
+      return "str";
+    case "list":
+      return `List[${pyType(node.item)}]`;
+    case "map":
+      return `Dict[str, ${pyType(node.value)}]`;
+    case "ref":
+      return node.name;
+    case "object":
+    case "union":
+      return inline("type");
+  }
+}
+
+export function decoder(ir: Ir, node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return DECODER[node.name] ?? only(node.name, path);
+    case "enum":
+      return `lambda value, path: as_enum(value, path, (${node.values.map(str).join(", ")},))`;
+    case "list":
+      return `lambda value, path: as_list(value, path, ${decoder(ir, node.item, path)})`;
+    case "map":
+      return `lambda value, path: as_map(value, path, ${decoder(ir, node.value, path)})`;
+    case "ref":
+      return namedKind(ir, node.name) === "union" ? `decode_${snake(node.name)}` : `${node.name}.from_json`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}
+
+/** Expression that turns a field value into JSON-ready data; only unions need help (they add their tag). */
+export function encoder(ir: Ir, node: TypeNode, expr: string): string {
+  switch (node.kind) {
+    case "list": {
+      const item = encoder(ir, node.item, "item");
+      return item === "item" ? expr : `[${item} for item in ${expr}]`;
+    }
+    case "map": {
+      const item = encoder(ir, node.value, "item");
+      return item === "item" ? expr : `{key: ${item} for key, item in ${expr}.items()}`;
+    }
+    case "ref":
+      return namedKind(ir, node.name) === "union" ? `encode_${snake(node.name)}(${expr})` : expr;
+    default:
+      return expr;
+  }
+}
+
+export function example(node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return EXAMPLE[node.name] ?? only(node.name, path);
+    case "enum":
+      return str(node.values[0] ?? "");
+    case "list":
+      return "[]";
+    case "map":
+      return "{}";
+    case "ref":
+      return `self.${node.name}()`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}

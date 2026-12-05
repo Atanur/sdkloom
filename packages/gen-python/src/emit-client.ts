@@ -1,0 +1,174 @@
+// <module>/client.py: the client class, its raw variant and one OperationSpec per operation.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { errorClass, python } from "./emit-models.ts";
+import { decoder, docstring, pyType, snake, str } from "./names.ts";
+
+export function clientName(ir: Ir): string {
+  return `${ir.name}Client`;
+}
+
+const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "middleware", "on_event", "clock", "proxy", "ssl_context"];
+
+export function configFields(ir: Ir): Field[] {
+  const fields = new Map<string, Field>();
+  for (const middleware of ir.middlewares) {
+    for (const item of middleware.config) {
+      if (CLIENT_OPTIONS.includes(snake(item.name))) throw new Error(`config field ${item.name} of middleware ${middleware.name} collides with a client option`);
+      if (!fields.has(item.name)) fields.set(item.name, item);
+    }
+  }
+  return [...fields.values()];
+}
+
+function kind(node: TypeNode | undefined): "json" | "bytes" | "stream" | undefined {
+  if (node === undefined) return undefined;
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+}
+
+export function resultType(node: TypeNode | undefined): string {
+  const k = kind(node);
+  if (k === undefined) return "None";
+  if (k === "bytes") return "bytes";
+  if (k === "stream") return "Iterator[bytes]";
+  return pyType(node as TypeNode);
+}
+
+function bodyType(node: TypeNode): string {
+  return kind(node) === "stream" ? "Union[bytes, Iterable[bytes]]" : pyType(node);
+}
+
+/** Path parameters and the body are positional; everything else is keyword-only. */
+function parameters(operation: Operation): { signature: string; args: string; call: string } {
+  const path = operation.params.filter((param) => param.in === "path");
+  const named = operation.params.filter((param) => param.in !== "path");
+  const positional = [...path.map((param) => `${snake(param.name)}: ${pyType(param.type)}`), ...(operation.body === undefined ? [] : [`body: ${bodyType(operation.body)}`])];
+  const keywords = [
+    ...named.map((param) => `${snake(param.name)}: ${pyType(param.type)}${param.optional ? " = UNSET" : ""}`),
+    "options: Optional[CallOptions] = None",
+  ];
+  const all = [...operation.params.map((param) => `${str(param.name)}: ${snake(param.name)}`), ...(operation.body === undefined ? [] : ['"body": body'])];
+  const call = [...path.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...named.map((param) => `${snake(param.name)}=${snake(param.name)}`), "options=options"];
+  return { signature: [...positional, "*", ...keywords].join(", "), args: `{${all.join(", ")}}`, call: call.join(", ") };
+}
+
+function specName(operation: Operation): string {
+  return `_${snake(operation.name).toUpperCase()}`;
+}
+
+function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const result = kind(operation.returns);
+  writer.line(`${specName(operation)} = OperationSpec(`).indent((body) => {
+    body.line(`name=${str(operation.name)},`);
+    body.line(`method=${str(operation.method)},`);
+    body.line(`path=${str(operation.path)},`);
+    body.line(`params=(${operation.params.map((param) => `ParamSpec(${str(param.name)}, ${str(param.in)}), `).join("")}),`);
+    if (operation.body !== undefined) body.line(`body=${str(kind(operation.body) ?? "json")},`);
+    if (result !== undefined) body.line(`result=${str(result)},`);
+    if (result === "json" && operation.returns !== undefined) body.line(`decode=${decoder(ir, operation.returns, `operations.${operation.name}.returns`)},`);
+    body.line("errors={").indent((errors) =>
+      operation.errors.forEach((error) => errors.line(`${error.status}: lambda status, body, response: ${errorClass(error.name)}(status, body, response, ${str(error.name)}),`)),
+    );
+    body.line("},");
+    body.line(`use=(${operation.use.map((name) => `${str(name)}, `).join("")}),`);
+  });
+  writer.line(")").line();
+}
+
+function operationDoc(operation: Operation): string[] {
+  return [
+    operation.doc ?? operation.name,
+    "",
+    `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
+    ...operation.errors.map((error) => `Raises ${errorClass(error.name)} for HTTP ${error.status}.`),
+    "Raises ApiError for any other non-2xx response.",
+    ...(operation.deprecated === undefined ? [] : [`Deprecated: ${operation.deprecated}`]),
+  ];
+}
+
+function configValue(ir: Ir, name: string): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  return `entry(${str(name)}, _middleware.${snake(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
+}
+
+function emitClass(writer: CodeWriter, ir: Ir): void {
+  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  writer.line("class _Raw:").indent((body) => {
+    docstring(body, ["The same operations, returning RawResult(data, response) so the HTTP status and headers are available."]);
+    body.line("def __init__(self, runtime: ClientRuntime) -> None:").indent((fn) => fn.line("self._runtime = runtime"));
+    ir.operations.forEach((operation) => {
+      const { signature, args } = parameters(operation);
+      body.line().line(`def ${snake(operation.name)}(self, ${signature}) -> RawResult:`).indent((fn) => fn.line(`return call_operation(self._runtime, ${specName(operation)}, ${args}, options)`));
+    });
+  });
+  writer.line().line();
+
+  const config = configFields(ir);
+  const settings = [
+    ...config.map((item) => `${snake(item.name)}: ${pyType(item.type)}${item.optional ? " = None" : ""}`),
+    "server: str = DEFAULT_SERVER",
+    "base_url: Optional[str] = None",
+    "transport: Optional[Transport] = None",
+    "timeout_ms: int = DEFAULT_TIMEOUT_MS",
+    "middleware: Sequence[MiddlewareEntry] = ()",
+    "on_event: Optional[EventListener] = None",
+    "clock: Any = None",
+    "proxy: Optional[str] = None",
+    "ssl_context: Optional[_ssl.SSLContext] = None",
+  ];
+  writer.line(`class ${clientName(ir)}:`).indent((body) => {
+    docstring(body, [ir.doc ?? ir.name, "", "Thread-safe: one client can be shared between threads."]);
+    body.line(`def __init__(self, *, ${settings.join(", ")}) -> None:`).indent((fn) => {
+      fn.line("clock = clock or SystemClock()");
+      fn.line("runtime = ClientRuntime(").indent((args) => {
+        args.line("base_url=base_url or SERVERS[server],");
+        args.line("transport=transport or UrllibTransport(proxy=proxy, ssl_context=ssl_context),");
+        args.line("clock=clock,");
+        args.line("state=State(clock),");
+        args.line(`middleware=(${ir.use.map((name) => `${configValue(ir, name)}, `).join("")}),`);
+        args.line(`registry={${opLevel.map((name) => `${str(name)}: ${configValue(ir, name)}`).join(", ")}},`);
+        args.line("user_middleware=tuple(middleware),");
+        args.line("listeners=(on_event,) if on_event else (),");
+        args.line("timeout_ms=timeout_ms,");
+      });
+      fn.line(")");
+      fn.line("self.raw = _Raw(runtime)");
+    });
+    ir.operations.forEach((operation) => {
+      const { signature, call } = parameters(operation);
+      body.line().line(`def ${snake(operation.name)}(self, ${signature}) -> ${resultType(operation.returns)}:`).indent((fn) => {
+        docstring(fn, operationDoc(operation));
+        if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${snake(operation.name)} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
+        fn.line(`return self.raw.${snake(operation.name)}(${call}).data`);
+      });
+    });
+  });
+}
+
+export function emitClient(ir: Ir, header: string): string {
+  const body = python();
+  body.line("SERVERS = {").indent((servers) => ir.servers.forEach((server) => servers.line(`${str(server.name)}: ${str(server.url)},`)));
+  body.line("}").line(`DEFAULT_SERVER = ${str(ir.defaultServer)}`).line("DEFAULT_TIMEOUT_MS = 60000").line();
+  ir.operations.forEach((operation) => emitSpec(body, ir, operation));
+  body.line();
+  emitClass(body, ir);
+  const text = body.toString();
+
+  const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
+  const writer = python().line(header).line("from __future__ import annotations").line();
+  writer.line("import ssl as _ssl").line("import warnings  # noqa: F401");
+  writer.line("from decimal import Decimal  # noqa: F401");
+  writer.line("from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Union  # noqa: F401").line();
+  writer.line("from . import middleware as _middleware  # noqa: F401");
+  writer.line("from ._runtime.client import CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
+  writer.line("from ._runtime.context import EventListener, State, SystemClock");
+  writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
+  writer.line("from ._runtime.transport import Transport, UrllibTransport");
+  if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
+  writer.line("from .models import *  # noqa: F401,F403").line().line();
+  text.split("\n").forEach((line) => writer.line(line));
+  return writer.toString();
+}

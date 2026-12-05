@@ -58,7 +58,7 @@ declare module "node:fs" {
   }
   export function existsSync(path: string): boolean;
   export function readFileSync(path: string, encoding: "utf8"): string;
-  export function readdirSync(path: string, options: { readonly recursive: true }): string[];
+  export function readdirSync(path: string, options?: { readonly recursive: true }): string[];
   export function statSync(path: string): Stats;
   export function writeFileSync(path: string, content: string): void;
   export function mkdirSync(path: string, options: { readonly recursive: true }): void;
