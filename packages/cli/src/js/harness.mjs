@@ -1,0 +1,72 @@
+// Runs sdkloom scenarios and schema round-trips against the generated TypeScript SDK compiled to JavaScript, on any
+// Node.js version the SDK supports (18+). Plain JavaScript on purpose: older Node versions cannot strip types.
+//
+// Reads a plan as JSON on stdin and prints one observation per case as JSON on stdout.
+
+import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+
+const read = async () => {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+};
+
+const plan = await read();
+const sdk = await import(pathToFileURL(join(plan.sdk, "index.js")).href);
+const models = await import(pathToFileURL(join(plan.sdk, "models.js")).href);
+const { encodeJson } = await import(pathToFileURL(join(plan.sdk, "runtime", "models.js")).href);
+
+const wire = (value) => {
+  if (value === undefined || value === null) return null;
+  if (value instanceof Uint8Array) return new TextDecoder().decode(value);
+  return JSON.parse(new TextDecoder().decode(encodeJson(value)));
+};
+
+const failure = (error) => (error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" });
+
+async function scenario(item) {
+  let received;
+  const server = createServer((request, response) => {
+    const chunks = [];
+    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("end", () => {
+      received = { method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") };
+      const json = item.respond.json;
+      response.writeHead(item.respond.status, { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(item.respond.headers ?? {}) });
+      response.end(json === undefined ? "" : JSON.stringify(json));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const Client = sdk[plan.client];
+    const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
+    let outcome;
+    if (typeof client[item.op] !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownOperation", message: item.op } };
+    try {
+      const value = item.hasArgs ? await client[item.op](item.args) : await client[item.op]();
+      outcome = { ok: true, value: wire(value) };
+    } catch (error) {
+      outcome = failure(error);
+    }
+    return { id: item.id, outcome, ...(received === undefined ? {} : { received }) };
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+function roundTrip(item) {
+  const decode = models[`decode${item.type}`];
+  if (decode === undefined) return { id: item.id, outcome: { ok: false, error: "MissingDecoder", message: `decode${item.type}` } };
+  try {
+    return { id: item.id, outcome: { ok: true, value: wire(decode(item.value)) } };
+  } catch (error) {
+    return { id: item.id, outcome: failure(error) };
+  }
+}
+
+const results = [];
+for (const item of plan.cases) results.push(plan.mode === "roundtrip" ? roundTrip(item) : await scenario(item));
+process.stdout.write(JSON.stringify(results));

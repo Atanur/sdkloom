@@ -48,7 +48,7 @@ declare module "node:child_process" {
   export function spawnSync(
     command: string,
     args: readonly string[],
-    options: { readonly stdio: "inherit"; readonly cwd?: string },
+    options: { readonly stdio: "inherit"; readonly cwd?: string; readonly env?: Readonly<Record<string, string | undefined>> },
   ): SpawnSyncResult;
   export function spawnSync(
     command: string,

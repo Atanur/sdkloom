@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../src/run.ts";
+import { passedIn } from "./matrix.ts";
 
 const REPO = join(import.meta.dirname, "..", "..", "..");
 mkdirSync(join(REPO, ".tmp"), { recursive: true });
@@ -56,7 +57,7 @@ test("a recorded call replays in TypeScript, Python and Java without the real se
   }
 
   const replay = await sdkloom("test");
-  assert.ok(replay.out.some((line) => /^0002-get-pet-recorded +✓ +✓ +✓$/.test(line)), replay.out.join("\n"));
+  assert.ok(["typescript", "python", "java"].every((language) => passedIn(replay.out, "0002-get-pet-recorded", language)), replay.out.join("\n"));
 });
 
 test("record explains what it needs", async () => {

@@ -1,0 +1,52 @@
+// Runs scenarios against the generated TypeScript SDK as the JavaScript npm ships, on every Node.js version under test.
+
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Ir } from "@sdkloom/ir";
+import { toJavaScript } from "@sdkloom/packager";
+import type { TargetBuild } from "./build.ts";
+import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
+import type { SchemaSample } from "./schema.ts";
+
+const HARNESS = join(import.meta.dirname, "js", "harness.mjs");
+const RUN_TIMEOUT_MS = 120_000;
+const SOURCE_DIR = "src/";
+
+/** Writes the TypeScript SDK's src/ as plain ES modules into dir; returns dir. */
+export function writeJavaScript(target: TargetBuild, dir: string): string {
+  const sources = new Map([...target.files].filter(([path]) => path.startsWith(SOURCE_DIR)).map(([path, text]): [string, string] => [path.slice(SOURCE_DIR.length), text]));
+  for (const [path, text] of toJavaScript(sources)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  writeFileSync(join(dir, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  return dir;
+}
+
+function runHarness(node: string, plan: unknown, what: string): string {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"));
+  const result = spawnSync(node, [HARNESS], { encoding: "utf8", input: JSON.stringify(plan), env, timeout: RUN_TIMEOUT_MS });
+  if (result.error !== undefined || result.status !== 0) {
+    const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
+    throw new Error(`could not run the JavaScript ${what} with ${node}: ${reason}`);
+  }
+  return result.stdout;
+}
+
+export function observeJavaScript(node: string, sdk: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+  const cases = scenarios.map((scenario) => {
+    const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
+    const hasArgs = operation !== undefined && (operation.params.length > 0 || operation.body !== undefined);
+    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, hasArgs, config: scenario.config ?? {}, respond: scenario.respond };
+  });
+  const reported = JSON.parse(runHarness(node, { mode: "scenarios", sdk, client: `${ir.name}Client`, cases }, "scenarios")) as (Observation & { readonly id: string })[];
+  return new Map(reported.map(({ id, ...observation }) => [id, observation]));
+}
+
+/** Decodes and re-encodes every schema sample with the JavaScript SDK. */
+export function roundTripJavaScript(node: string, sdk: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+  const cases = samples.map(({ id, type, value }) => ({ id, type, value }));
+  const reported = JSON.parse(runHarness(node, { mode: "roundtrip", sdk, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
+  return new Map(reported.map((entry) => [entry.id, entry.outcome]));
+}

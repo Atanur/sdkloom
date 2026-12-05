@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../src/run.ts";
+import { passedIn } from "./matrix.ts";
 
 // Projects live under <repo>/.tmp so that "@sdkloom/core" resolves through the workspace.
 const REPO = join(import.meta.dirname, "..", "..", "..");
@@ -80,11 +81,11 @@ test("test runs the scenarios and the author's tests", async () => {
   const result = await sdkloom("test");
 
   assert.equal(result.code, 0, [...result.out, ...result.err].join("\n"));
-  assert.ok(result.out.some((line) => /^0001-get-pet +✓$/.test(line)), result.out.join("\n"));
-  assert.ok(result.out.includes("1 case · 1 passed · 0 failed · 0 n/a · 0 not run"));
+  assert.ok(passedIn(result.out, "0001-get-pet", "typescript"), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^1 case · \d+ passed · 0 failed · 0 n\/a · \d+ not run$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.includes("schema round-trip"), result.out.join("\n"));
-  assert.ok(result.out.some((line) => /^Pet +✓$/.test(line)), result.out.join("\n"));
-  assert.ok(result.out.includes("2 cases · 2 passed · 0 failed · 0 n/a · 0 not run"), result.out.join("\n"));
+  assert.ok(passedIn(result.out, "Pet", "typescript"), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^2 cases · \d+ passed · 0 failed · 0 n\/a · \d+ not run$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.some((line) => /# pass 2/.test(line)), result.out.join("\n"));
   assert.ok(result.out.includes("API coverage: 1/3 operations, 1/1 declared errors"), result.out.join("\n"));
   assert.ok(result.out.includes("  untested operations: createPet, listPets"), result.out.join("\n"));
@@ -98,7 +99,7 @@ test("a failing scenario is reported with its reason", async () => {
   rmSync(file);
 
   assert.equal(result.code, 1);
-  assert.ok(result.out.some((line) => /^0002-wrong-name: expected result/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^typescript@[\d.]+ 0002-wrong-name: expected result/.test(line)), result.out.join("\n"));
 });
 
 test("build reports definition errors clearly", async () => {

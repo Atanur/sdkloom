@@ -12,6 +12,7 @@ const ROUND_TRIP = join(import.meta.dirname, "python", "schema_roundtrip.py");
 const SCENARIO_TIMEOUT_MS = 5_000;
 const RUN_TIMEOUT_MS = 120_000;
 
+/** The interpreter used when a kit names no versions to test. */
 export const PYTHON = process.env["SDKLOOM_PYTHON"] ?? "python3";
 
 /** Environment for every Python process sdkloom starts: no bytecode caches next to generated files. */
@@ -44,23 +45,23 @@ function planCase(ir: Ir, scenario: Scenario, operation: Operation): Record<stri
   };
 }
 
-function runPython(script: string, plan: unknown, what: string): string {
-  const result = spawnSync(PYTHON, [script], { encoding: "utf8", input: JSON.stringify(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
+function runPython(python: string, script: string, plan: unknown, what: string): string {
+  const result = spawnSync(python, [script], { encoding: "utf8", input: JSON.stringify(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
   if (result.error !== undefined || result.status !== 0) {
     const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
-    throw new Error(`could not run the Python ${what} with ${PYTHON}: ${reason}`);
+    throw new Error(`could not run the Python ${what} with ${python}: ${reason}`);
   }
   return result.stdout;
 }
 
 /** Decodes and re-encodes every schema sample with the generated Python SDK. */
-export function roundTripPython(root: string, outDir: string, module: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+export function roundTripPython(python: string, root: string, outDir: string, module: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
   const cases = samples.map((sample) => ({ id: sample.id, type: sample.type, union: sample.union, snake: snake(sample.type), value: sample.value }));
-  const reported = JSON.parse(runPython(ROUND_TRIP, { sdk: join(root, outDir), module, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
+  const reported = JSON.parse(runPython(python, ROUND_TRIP, { sdk: join(root, outDir), module, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }
 
-export function observePython(root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+export function observePython(python: string, root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
@@ -72,7 +73,7 @@ export function observePython(root: string, outDir: string, module: string, ir: 
   });
   if (runnable.length === 0) return observations;
 
-  const reported = JSON.parse(runPython(HARNESS, { sdk: join(root, outDir), module, scenarios: runnable }, "scenarios")) as (Observation & { readonly id: string })[];
+  const reported = JSON.parse(runPython(python, HARNESS, { sdk: join(root, outDir), module, scenarios: runnable }, "scenarios")) as (Observation & { readonly id: string })[];
   reported.forEach(({ id, ...observation }) => observations.set(id, observation));
   return observations;
 }

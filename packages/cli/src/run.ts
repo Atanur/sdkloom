@@ -24,7 +24,7 @@ const USAGE = [
   "Commands:",
   "  init                                         Create a small SDK project here",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
-  "  test                                         Build, run scenarios and run your tests",
+  "  test [--strict]                              Build, run scenarios and your tests on every tested version",
   "  verify                                       Every check before a release: build, tests, version, packages",
   "  diff [--against <git ref>] [--behavior]      API changes since the last release, per language;",
   "                                               --behavior also runs that release's scenarios and tests",
@@ -55,7 +55,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -76,7 +76,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "build":
       return buildCommand(io, parsed.values["check"] === true);
     case "test":
-      return testCommand(io);
+      return testCommand(io, parsed.values["strict"] === true);
     case "diff":
       return diffCommand(io, typeof parsed.values["against"] === "string" ? parsed.values["against"] : undefined, parsed.values["behavior"] === true);
     case "version":

@@ -43,9 +43,15 @@ export function compileJava(sources: readonly string[], classes: string, extraCl
   return result(spawnSync(JAVAC, args, { encoding: "utf8", timeout: RUN_TIMEOUT_MS }), JAVAC);
 }
 
-export function runJava(cp: readonly string[], mainClass: string, args: readonly string[], input?: string): JavaResult & { readonly stdout: string } {
-  const spawned = spawnSync(JAVA, ["-cp", classpath(cp), mainClass, ...args], { encoding: "utf8", timeout: RUN_TIMEOUT_MS, ...(input === undefined ? {} : { input }) });
-  return { ...result(spawned, JAVA), stdout: spawned.error === undefined ? spawned.stdout : "" };
+/** The java launcher of a JDK home. */
+export function javaIn(home: string): string {
+  return join(home, "bin", "java");
+}
+
+/** Runs a class with the given java launcher (default: SDKLOOM_JAVA or java on the PATH). */
+export function runJava(cp: readonly string[], mainClass: string, args: readonly string[], input?: string, java: string = JAVA): JavaResult & { readonly stdout: string } {
+  const spawned = spawnSync(java, ["-cp", classpath(cp), mainClass, ...args], { encoding: "utf8", timeout: RUN_TIMEOUT_MS, ...(input === undefined ? {} : { input }) });
+  return { ...result(spawned, java), stdout: spawned.error === undefined ? spawned.stdout : "" };
 }
 
 export const JAVADOC = process.env["SDKLOOM_JAVADOC"] ?? "javadoc";

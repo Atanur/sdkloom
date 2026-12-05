@@ -1,15 +1,22 @@
 // Runs scenarios against the generated Java SDK: a JDK-only harness reaches the SDK through reflection.
 
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, join } from "node:path";
 import { camel, paramsClass } from "@sdkloom/gen-java";
 import type { Ir, Operation } from "@sdkloom/ir";
-import { compileJava, runJava } from "./java.ts";
+import { compileJava, runJava, type JavaResult } from "./java.ts";
 import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
 import type { SchemaSample } from "./schema.ts";
 
 const HARNESS = join(import.meta.dirname, "java", "ScenarioHarness.java");
 const ROUND_TRIP = join(import.meta.dirname, "java", "SchemaRoundTrip.java");
 const SCENARIO_TIMEOUT_MS = 5_000;
+
+/** The harness is compiled once per run, then started with every JDK under test. */
+function compileOnce(source: string, classes: string, sdkClasses: string): JavaResult {
+  const compiledClass = join(classes, basename(source).replace(/\.java$/, ".class"));
+  return existsSync(compiledClass) ? { ok: true, output: "" } : compileJava([source], classes, [sdkClasses]);
+}
 
 function planCase(scenario: Scenario, operation: Operation, pkg: string): Record<string, unknown> {
   const args = scenario.call.args;
@@ -30,7 +37,7 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
 }
 
 /** Compiles the harness against the compiled SDK classes and runs every scenario in one JVM. */
-export function observeJava(sdkClasses: string, harnessClasses: string, pkg: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+export function observeJava(java: string, sdkClasses: string, harnessClasses: string, pkg: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
@@ -42,10 +49,10 @@ export function observeJava(sdkClasses: string, harnessClasses: string, pkg: str
   });
   if (runnable.length === 0) return observations;
 
-  const compiled = compileJava([HARNESS], harnessClasses, [sdkClasses]);
+  const compiled = compileOnce(HARNESS, harnessClasses, sdkClasses);
   if (!compiled.ok) throw new Error(`could not compile the Java scenario harness:\n${compiled.output}`);
   const plan = JSON.stringify({ client: `${pkg}.${ir.name}Client`, scenarios: runnable });
-  const run = runJava([sdkClasses, harnessClasses], "ScenarioHarness", [`${pkg}.runtime.Json`], plan);
+  const run = runJava([sdkClasses, harnessClasses], "ScenarioHarness", [`${pkg}.runtime.Json`], plan, java);
   if (!run.ok) throw new Error(`could not run the Java scenarios:\n${run.output}`);
   const reported = JSON.parse(run.stdout) as (Observation & { readonly id: string })[];
   reported.forEach(({ id, ...observation }) => observations.set(id, observation));
@@ -53,11 +60,11 @@ export function observeJava(sdkClasses: string, harnessClasses: string, pkg: str
 }
 
 /** Decodes and re-encodes every schema sample with the compiled Java SDK. */
-export function roundTripJava(sdkClasses: string, toolClasses: string, pkg: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
-  const compiled = compileJava([ROUND_TRIP], toolClasses, [sdkClasses]);
+export function roundTripJava(java: string, sdkClasses: string, toolClasses: string, pkg: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+  const compiled = compileOnce(ROUND_TRIP, toolClasses, sdkClasses);
   if (!compiled.ok) throw new Error(`could not compile the Java schema round-trip:\n${compiled.output}`);
   const plan = JSON.stringify({ package: pkg, cases: samples.map(({ id, type, union, value }) => ({ id, type, union, value })) });
-  const run = runJava([sdkClasses, toolClasses], "SchemaRoundTrip", [`${pkg}.runtime.Json`], plan);
+  const run = runJava([sdkClasses, toolClasses], "SchemaRoundTrip", [`${pkg}.runtime.Json`], plan, java);
   if (!run.ok) throw new Error(`could not run the Java schema round-trip:\n${run.output}`);
   const reported = JSON.parse(run.stdout) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));

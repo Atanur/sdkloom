@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { run } from "../src/run.ts";
+import { failedIn, passedIn } from "./matrix.ts";
 
 const REPO = join(import.meta.dirname, "..", "..", "..");
 mkdirSync(join(REPO, ".tmp"), { recursive: true });
@@ -107,9 +108,9 @@ test("test runs every scenario in Java and the author's Java tests", async () =>
   const result = await sdkloom("test");
 
   assert.equal(result.code, 0, [...result.out, ...result.err].join("\n"));
-  assert.ok(result.out.some((line) => /^ +typescript +java$/.test(line)), result.out.join("\n"));
-  assert.ok(result.out.some((line) => /^0001-get-pet +✓ +✓$/.test(line)), result.out.join("\n"));
-  assert.ok(result.out.some((line) => /^NewPet +✓ +✓$/.test(line)) && result.out.some((line) => /^Pet +✓ +✓$/.test(line)), result.out.join("\n"));
+  for (const id of ["0001-get-pet", "NewPet", "Pet"]) {
+    assert.ok(passedIn(result.out, id, "typescript") && passedIn(result.out, id, "java"), result.out.join("\n"));
+  }
   assert.ok(result.out.includes("tests/pets.test.ts → java: 2 of 2 tests transpiled"), result.out.join("\n"));
   assert.ok(result.out.includes("ok GetPetTest.returnsThePetAndSendsTheApiKey"), result.out.join("\n"));
   assert.ok(result.out.includes("Ran 2 tests"), result.out.join("\n"));
@@ -121,8 +122,8 @@ test("a scenario failing only in Java is reported for Java", async () => {
   restore();
 
   assert.equal(result.code, 1);
-  assert.ok(result.out.some((line) => /^0001-get-pet +✓ +✗$/.test(line)), result.out.join("\n"));
-  assert.ok(result.out.includes("java 0001-get-pet: expected header authorization: Bearer test, got Token test"), result.out.join("\n"));
+  assert.ok(passedIn(result.out, "0001-get-pet", "typescript") && failedIn(result.out, "0001-get-pet", "java"), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^java@[\d.]+ 0001-get-pet: expected header authorization: Bearer test, got Token test$/.test(line)), result.out.join("\n"));
 });
 
 test("Java tests that do not compile or fail fail the run", async () => {

@@ -21,6 +21,15 @@ export function rewriteImports(source: string): string {
   return source.replace(/((?:from|import)\s*\(?\s*["'])(\.{1,2}\/[^"']+)\.ts(["'])/g, "$1$2.js$3");
 }
 
+/** The TypeScript SDK as plain JavaScript: every .ts file stripped of types with its imports pointing at .js. */
+export function toJavaScript(files: ReadonlyMap<string, string>): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const [path, content] of files) {
+    if (path.endsWith(".ts")) result.set(path.replace(/\.ts$/, ".js"), stripTypes(rewriteImports(content)));
+  }
+  return result;
+}
+
 /** "@acme/payments" → "acme-payments-1.2.0.tgz", the name npm pack gives. */
 export function tarballName(name: string, version: string): string {
   return `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`;

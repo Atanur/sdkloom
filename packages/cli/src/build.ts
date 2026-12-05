@@ -16,7 +16,7 @@ export const LOCK_FILE = "sdkloom.lock.json";
 export const API_FILE = "api.json";
 export const PYTHON_MIDDLEWARE_FILE = "custom/python/middleware.py";
 export const JAVA_MIDDLEWARE_FILE = "custom/java/Middlewares.java";
-const KITS_DIR = join(import.meta.dirname, "..", "..", "..", "kits");
+export const KITS_DIR = join(import.meta.dirname, "..", "..", "..", "kits");
 const PYTHON_RUNTIME = join("src", "sdkloom_runtime");
 const JAVA_RUNTIME = join("src", "dev", "sdkloom", "runtime");
 

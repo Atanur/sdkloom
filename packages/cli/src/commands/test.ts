@@ -12,9 +12,10 @@ import { listFiles, toPosix, type Io } from "../io.ts";
 import { className, compileJava, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
 import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
+import { installed, runtimesFor, type InstalledRuntime, type Runtime } from "../runtimes.ts";
+import { observeJavaScript, roundTripJavaScript, writeJavaScript } from "../scenarios-javascript.ts";
 import { observeJava, roundTripJava } from "../scenarios-java.ts";
-import { observePython, PYTHON, pythonEnv, roundTripPython } from "../scenarios-python.ts";
-import { observeTypeScript, roundTripTypeScript } from "../scenarios-typescript.ts";
+import { observePython, pythonEnv, roundTripPython } from "../scenarios-python.ts";
 import { runTranspiledJava, runTranspiledPython } from "../transpiled-tests.ts";
 import { schemaSamples, type SchemaSample } from "../schema.ts";
 import { messageOf, reportBuilt } from "./build.ts";
@@ -23,74 +24,106 @@ import { messageOf, reportBuilt } from "./build.ts";
 const PYTHON_TESTS = "python";
 const JAVA_TESTS = "java";
 
-/** Temporary class directories of one `sdkloom test` run; the generated Java SDK is compiled at most once. */
-interface JavaWorkspace {
-  readonly sdk: string;
+/** Temporary directories of one `sdkloom test` run; the Java SDK is compiled and the JavaScript SDK written at most once. */
+interface Workspace {
   readonly path: (name: string) => string;
-  /** False (with the compiler output printed) when the generated SDK does not compile. */
-  readonly compile: () => boolean;
+  /** The Java SDK's classes; undefined (with the compiler output printed) when it does not compile. */
+  readonly javaClasses: (target: TargetBuild) => string | undefined;
+  /** The TypeScript SDK as plain JavaScript modules. */
+  readonly javaScript: (target: TargetBuild) => string;
   readonly dispose: () => void;
 }
 
-function javaWorkspace(root: string, target: TargetBuild, io: Io): JavaWorkspace {
-  const dir = mkdtempSync(join(tmpdir(), "sdkloom-java-"));
-  const sdk = join(dir, "sdk");
+function workspace(root: string, io: Io): Workspace {
+  const dir = mkdtempSync(join(tmpdir(), "sdkloom-test-"));
   let compiled: boolean | undefined;
+  let written: string | undefined;
+  const sdk = join(dir, "java-sdk");
   return {
-    sdk,
     path: (name) => join(dir, name),
-    compile: () => {
+    javaClasses: (target) => {
       if (compiled === undefined) {
         const result = compileJava(javaSources(join(root, target.outDir, "src", "main", "java")), sdk);
         if (!result.ok) io.out(`the generated Java SDK does not compile:\n${result.output.trimEnd()}`);
         compiled = result.ok;
       }
-      return compiled;
+      return compiled ? sdk : undefined;
+    },
+    javaScript: (target) => {
+      written ??= writeJavaScript(target, join(dir, "js-sdk"));
+      return written;
     },
     dispose: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
 
-async function observe(root: string, target: TargetBuild, ir: Ir, scenarios: readonly Scenario[], java: JavaWorkspace | undefined): Promise<Map<string, Observation>> {
-  if (target.language === "typescript") return observeTypeScript(root, target.outDir, ir, scenarios);
-  if (target.language === "python") return observePython(root, target.outDir, target.module ?? "", ir, scenarios);
-  if (java === undefined || !java.compile()) return new Map();
-  return observeJava(java.sdk, java.path("harness"), target.module ?? "", ir, scenarios);
+/** One matrix column: a target on one runtime version. */
+interface Column {
+  readonly target: TargetBuild;
+  readonly runtime: InstalledRuntime;
 }
 
-/** Runs the scenarios for every target; returns whether all passed. */
-async function runScenarios(root: string, loaded: readonly LoadedScenario[], targets: readonly TargetBuild[], ir: Ir, io: Io, java: JavaWorkspace | undefined): Promise<boolean> {
+function columnsOf(targets: readonly TargetBuild[]): { columns: Column[]; runtimes: Runtime[] } {
+  const runtimes = targets.flatMap((target) => runtimesFor(target.language));
+  const columns = targets.flatMap((target) => installed(runtimes.filter((runtime) => runtime.language === target.language)).map((runtime) => ({ target, runtime })));
+  return { columns, runtimes };
+}
+
+function observe(root: string, column: Column, ir: Ir, scenarios: readonly Scenario[], ws: Workspace): Map<string, Observation> {
+  const { target, runtime } = column;
+  if (target.language === "typescript") return observeJavaScript(runtime.command, ws.javaScript(target), ir, scenarios);
+  if (target.language === "python") return observePython(runtime.command, root, target.outDir, target.module ?? "", ir, scenarios);
+  const classes = ws.javaClasses(target);
+  return classes === undefined ? new Map() : observeJava(runtime.command, classes, ws.path("harness"), target.module ?? "", ir, scenarios);
+}
+
+function roundTrip(root: string, column: Column, samples: readonly SchemaSample[], ws: Workspace): Map<string, CallOutcome> {
+  const { target, runtime } = column;
+  if (target.language === "typescript") return roundTripJavaScript(runtime.command, ws.javaScript(target), samples);
+  if (target.language === "python") return roundTripPython(runtime.command, root, target.outDir, target.module ?? "", samples);
+  const classes = ws.javaClasses(target);
+  return classes === undefined ? new Map() : roundTripJava(runtime.command, classes, ws.path("schema"), target.module ?? "", samples);
+}
+
+/** Runs one column, turning a harness that cannot start (an interpreter too old, say) into a problem for that column. */
+function attempt<T>(column: Column, problems: string[], run: () => Map<string, T>): Map<string, T> {
+  try {
+    return run();
+  } catch (error: unknown) {
+    problems.push(`${column.runtime.label}: ${messageOf(error)}`);
+    return new Map();
+  }
+}
+
+function printMatrix(cases: readonly { readonly id: string; readonly name: string }[], columns: readonly string[], results: ReadonlyMap<string, Outcome>, io: Io): void {
+  renderMatrix({ cases, languages: columns, results })
+    .trimEnd()
+    .split("\n")
+    .forEach((line) => io.out(line));
+}
+
+/** Runs the scenarios on every column; returns whether all passed. */
+function runScenarios(root: string, loaded: readonly LoadedScenario[], all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): boolean {
   if (loaded.length === 0) return true;
   const valid = loaded.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
   const results = new Map<string, Outcome>();
   const problems: string[] = [];
   for (const entry of loaded.filter((item) => item.issues.length > 0)) {
     entry.issues.forEach((issue) => problems.push(`${entry.id}: ${issue}`));
-    targets.forEach((target) => results.set(`${target.language}:${entry.id}`, "fail"));
+    columns.forEach((column) => results.set(`${column.runtime.label}:${entry.id}`, "fail"));
   }
-  const multi = targets.length > 1;
-  for (const target of targets) {
-    const observations = await observe(root, target, ir, valid, java);
+  for (const column of columns) {
+    const observations = attempt(column, problems, () => observe(root, column, ir, valid, ws));
     for (const scenario of valid) {
       const observation = observations.get(scenario.id);
       const found = observation === undefined ? ["the harness reported nothing"] : judge(scenario, observation);
-      found.forEach((problem) => problems.push(`${multi ? `${target.language} ` : ""}${scenario.id}: ${problem}`));
-      results.set(`${target.language}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
+      found.forEach((problem) => problems.push(`${column.runtime.label} ${scenario.id}: ${problem}`));
+      results.set(`${column.runtime.label}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
     }
   }
   problems.forEach((line) => io.out(line));
-  renderMatrix({ cases: loaded.map(({ id, name }) => ({ id, name })), languages: targets.map((target) => target.language), results })
-    .trimEnd()
-    .split("\n")
-    .forEach((line) => io.out(line));
-  return [...results.values()].every((outcome) => outcome === "pass");
-}
-
-async function roundTrip(root: string, target: TargetBuild, samples: readonly SchemaSample[], java: JavaWorkspace | undefined): Promise<Map<string, CallOutcome>> {
-  if (target.language === "typescript") return roundTripTypeScript(root, target.outDir, samples);
-  if (target.language === "python") return roundTripPython(root, target.outDir, target.module ?? "", samples);
-  if (java === undefined || !java.compile()) return new Map();
-  return roundTripJava(java.sdk, java.path("schema"), target.module ?? "", samples);
+  printMatrix(loaded, all.map((runtime) => runtime.label), results, io);
+  return columns.every((column) => loaded.every((entry) => results.get(`${column.runtime.label}:${entry.id}`) === "pass"));
 }
 
 function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {
@@ -99,26 +132,23 @@ function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined
   return sameJson(outcome.value, sample.value) ? undefined : `expected ${JSON.stringify(sample.value)}, got ${JSON.stringify(outcome.value)}`;
 }
 
-/** Every model and union sample must decode and re-encode unchanged in every language; returns whether all did. */
-async function runSchemaRoundTrip(root: string, targets: readonly TargetBuild[], ir: Ir, io: Io, java: JavaWorkspace | undefined): Promise<boolean> {
+/** Every model and union sample must decode and re-encode unchanged on every column; returns whether all did. */
+function runSchemaRoundTrip(root: string, all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): boolean {
   const samples = schemaSamples(ir);
   if (samples.length === 0) return true;
   const results = new Map<string, Outcome>();
   const problems: string[] = [];
-  for (const target of targets) {
-    const outcomes = await roundTrip(root, target, samples, java);
+  for (const column of columns) {
+    const outcomes = attempt(column, problems, () => roundTrip(root, column, samples, ws));
     for (const sample of samples) {
       const problem = roundTripProblem(sample, outcomes.get(sample.id));
-      if (problem !== undefined) problems.push(`${target.language} schema ${sample.id}: ${problem}`);
-      results.set(`${target.language}:${sample.id}`, problem === undefined ? "pass" : "fail");
+      if (problem !== undefined) problems.push(`${column.runtime.label} schema ${sample.id}: ${problem}`);
+      results.set(`${column.runtime.label}:${sample.id}`, problem === undefined ? "pass" : "fail");
     }
   }
   problems.forEach((line) => io.out(line));
   io.out("schema round-trip");
-  renderMatrix({ cases: samples.map(({ id }) => ({ id, name: id })), languages: targets.map((target) => target.language), results })
-    .trimEnd()
-    .split("\n")
-    .forEach((line) => io.out(line));
+  printMatrix(samples.map(({ id }) => ({ id, name: id })), all.map((runtime) => runtime.label), results, io);
   return [...results.values()].every((outcome) => outcome === "pass");
 }
 
@@ -144,57 +174,63 @@ function runTypeScriptTests(root: string, dir: string, io: Io): boolean {
   return result.status === 0;
 }
 
-function runPythonTests(root: string, dir: string, target: TargetBuild, io: Io): boolean {
+function runPythonTests(root: string, dir: string, target: TargetBuild, runtimes: readonly InstalledRuntime[], io: Io): boolean {
   const testDir = join(dir, PYTHON_TESTS);
   if (!existsSync(join(root, testDir)) || !listFiles(join(root, testDir)).some((path) => /(^|\/)test_[^/]*\.py$/.test(path))) {
     io.out(`no Python tests in ${testDir}/`);
     return true;
   }
-  const result = spawnSync(PYTHON, ["-m", "unittest", "discover", "-s", testDir, "-t", testDir], {
-    cwd: root,
-    encoding: "utf8",
-    env: pythonEnv({ PYTHONPATH: join(root, target.outDir) }),
-  });
-  if (result.error !== undefined) {
-    io.out(`could not run the Python tests with ${PYTHON}: ${result.error.message}`);
-    return false;
-  }
-  print(`${result.stdout}${result.stderr}`, io);
-  return result.status === 0;
+  return runtimes
+    .map((runtime) => {
+      io.out(`Python tests on ${runtime.label}`);
+      const result = spawnSync(runtime.command, ["-m", "unittest", "discover", "-s", testDir, "-t", testDir], {
+        cwd: root,
+        encoding: "utf8",
+        env: pythonEnv({ PYTHONPATH: join(root, target.outDir) }),
+      });
+      if (result.error !== undefined) {
+        io.out(`could not run the Python tests with ${runtime.command}: ${result.error.message}`);
+        return false;
+      }
+      print(`${result.stdout}${result.stderr}`, io);
+      return result.status === 0;
+    })
+    .every(Boolean);
 }
 
-function runJavaTests(root: string, dir: string, target: TargetBuild, java: JavaWorkspace, io: Io): boolean {
+function runJavaTests(root: string, dir: string, target: TargetBuild, sdk: string, ws: Workspace, runtimes: readonly InstalledRuntime[], io: Io): boolean {
   const testDir = join(root, dir, JAVA_TESTS);
   const tests = listFiles(testDir).filter((path) => path.endsWith("Test.java"));
   if (tests.length === 0) {
     io.out(`no Java tests in ${toPosix(join(dir, JAVA_TESTS))}/`);
     return true;
   }
-  if (!java.compile()) return false;
-  const compiled = compileJava(javaSources(testDir), java.path("tests"), [java.sdk]);
+  const compiled = compileJava(javaSources(testDir), ws.path("tests"), [sdk]);
   if (!compiled.ok) {
     print(compiled.output, io);
     return false;
   }
-  const run = runJava([java.sdk, java.path("tests")], `${target.module ?? ""}.runtime.TestRunner`, tests.map(className));
-  print(run.output, io);
-  return run.ok;
+  return runtimes
+    .map((runtime) => {
+      io.out(`Java tests on ${runtime.label}`);
+      const run = runJava([sdk, ws.path("tests")], `${target.module ?? ""}.runtime.TestRunner`, tests.map(className), undefined, runtime.command);
+      print(run.output, io);
+      return run.ok;
+    })
+    .every(Boolean);
 }
 
-function runAuthorTests(root: string, dir: string, target: TargetBuild, ir: Ir, java: JavaWorkspace | undefined, io: Io): boolean {
+function runAuthorTests(root: string, dir: string, target: TargetBuild, ir: Ir, runtimes: readonly Runtime[], ws: Workspace, io: Io): boolean {
   if (target.language === "typescript") return runTypeScriptTests(root, dir, io);
+  const mine = runtimes.filter((runtime) => runtime.language === target.language);
   if (target.language === "python") {
-    const native = runPythonTests(root, dir, target, io);
-    const workspace = mkdtempSync(join(tmpdir(), "sdkloom-py-"));
-    try {
-      return runTranspiledPython(root, dir, ir, target, workspace, io) && native;
-    } finally {
-      rmSync(workspace, { recursive: true, force: true });
-    }
+    const native = runPythonTests(root, dir, target, installed(mine), io);
+    return runTranspiledPython(root, dir, ir, target, ws.path("python"), mine, io) && native;
   }
-  if (java === undefined) return false;
-  const native = runJavaTests(root, dir, target, java, io);
-  return runTranspiledJava(root, dir, ir, target, java, java.path("transpiled"), io) && native;
+  const sdk = ws.javaClasses(target);
+  if (sdk === undefined) return false;
+  const native = runJavaTests(root, dir, target, sdk, ws, installed(mine), io);
+  return runTranspiledJava(root, dir, ir, target, { sdk, compile: () => true }, ws.path("java"), mine, io) && native;
 }
 
 /** Every author test file, in any language, for the API coverage report. */
@@ -209,34 +245,43 @@ export interface SuiteOptions {
   readonly testsDir: string;
   /** Also check schema round-trips and report API coverage (the regular `sdkloom test`). */
   readonly full: boolean;
+  /** Fail when a runtime version under test is not installed. */
+  readonly strict?: boolean;
 }
 
-/** Builds and writes the SDK, then runs scenarios and tests from the given directories in every language. */
+/** Says which runtime versions are missing; returns whether that is acceptable. */
+function reportMissing(runtimes: readonly Runtime[], strict: boolean, io: Io): boolean {
+  const missing = runtimes.filter((runtime) => runtime.command === undefined);
+  missing.forEach((runtime) => io.out(`${runtime.label} not run: not installed; ${runtime.hint}`));
+  return !strict || missing.length === 0;
+}
+
+/** Builds and writes the SDK, then runs scenarios and tests from the given directories on every runtime version. */
 export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> {
-  let java: JavaWorkspace | undefined;
+  const ws = workspace(io.cwd, io);
   try {
     const project = await loadProject(io.cwd);
     const result = buildInMemory(project);
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
 
-    const javaTarget = result.targets.find((target) => target.language === "java");
-    java = javaTarget === undefined ? undefined : javaWorkspace(io.cwd, javaTarget, io);
+    const { columns, runtimes } = columnsOf(result.targets);
+    const complete = reportMissing(runtimes, options.strict ?? false, io);
     const scenarios = loadScenarios(io.cwd, options.scenariosDir);
-    const scenariosPassed = await runScenarios(io.cwd, scenarios, result.targets, result.ir, io, java);
-    const schemaPassed = options.full ? await runSchemaRoundTrip(io.cwd, result.targets, result.ir, io, java) : true;
-    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, options.testsDir, target, result.ir, java, io));
+    const scenariosPassed = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws);
+    const schemaPassed = options.full ? runSchemaRoundTrip(io.cwd, runtimes, columns, result.ir, io, ws) : true;
+    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, options.testsDir, target, result.ir, runtimes, ws, io));
     if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, options.testsDir))).forEach((line) => io.out(line));
-    return scenariosPassed && schemaPassed && testsPassed.every(Boolean);
+    return complete && scenariosPassed && schemaPassed && testsPassed.every(Boolean);
   } finally {
-    java?.dispose();
+    ws.dispose();
   }
 }
 
-export async function testCommand(io: Io): Promise<number> {
+export async function testCommand(io: Io, strict = false): Promise<number> {
   try {
     const project = await loadProject(io.cwd);
-    const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true });
+    const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict });
     return passed ? 0 : 1;
   } catch (error: unknown) {
     io.err(messageOf(error));
