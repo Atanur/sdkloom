@@ -1,0 +1,231 @@
+# @requirement SDKL-ERR-001
+# @requirement SDKL-PIPE-001
+# @requirement SDKL-PIPE-002
+# @requirement SDKL-JSON-002
+import json
+import os
+import sys
+import threading
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from sdkloom_runtime.client import CallOptions, ClientRuntime, OperationSpec, ParamSpec, call_operation, entry  # noqa: E402
+from sdkloom_runtime.context import SystemClock, State  # noqa: E402
+from sdkloom_runtime.errors import ApiError  # noqa: E402
+from sdkloom_runtime.http import HttpResponse  # noqa: E402
+from sdkloom_runtime.models import DecodeError, as_object, as_string  # noqa: E402
+
+
+class NotFoundError(ApiError):
+    pass
+
+
+class FixedClock:
+    def __init__(self, now=0):
+        self.value = now
+
+    def now(self):
+        return self.value
+
+    def sleep(self, ms):
+        self.value += ms
+
+
+def decode_order(value, path):
+    obj = as_object(value, path)
+    return {"id": as_string(obj.get("id"), path + ".id"), "raw": obj}
+
+
+GET_ORDER = OperationSpec(
+    name="getOrder",
+    method="GET",
+    path="/orders/{id}",
+    params=(ParamSpec("id", "path"), ParamSpec("expand", "query"), ParamSpec("x-trace", "header")),
+    result="json",
+    decode=decode_order,
+    errors={404: lambda status, body, response: NotFoundError(status, body, response, "NotFound")},
+)
+
+
+def answer(status, value=None, headers=()):
+    return HttpResponse(status, tuple(headers), b"" if value is None else json.dumps(value).encode("utf-8"))
+
+
+def runtime(transport, **overrides):
+    clock = FixedClock()
+    values = dict(base_url="https://api.test/v1", transport=transport, clock=clock, state=State(clock), timeout_ms=30000)
+    values.update(overrides)
+    return ClientRuntime(**values)
+
+
+class CallTests(unittest.TestCase):
+    def test_builds_the_request_and_decodes_the_result(self):
+        seen = []
+
+        def transport(request, options):
+            seen.append(request)
+            return answer(200, {"id": "o1"})
+
+        result = call_operation(runtime(transport), GET_ORDER, {"id": "a b", "expand": ["x"], "x-trace": "t1"})
+
+        self.assertEqual(result.data["id"], "o1")
+        self.assertEqual(result.response.status, 200)
+        self.assertEqual(seen[0].url, "https://api.test/v1/orders/a%20b?expand=x")
+        self.assertEqual(seen[0].header("x-trace"), "t1")
+        self.assertEqual(seen[0].header("accept"), "application/json")
+
+    def test_sends_a_json_body(self):
+        seen = []
+        spec = OperationSpec(name="createOrder", method="POST", path="/orders", body="json")
+        call_operation(runtime(lambda request, options: seen.append(request) or answer(204)), spec, {"body": {"amount": "1.00"}})
+
+        self.assertEqual(seen[0].header("content-type"), "application/json")
+        self.assertEqual(seen[0].body, b'{"amount":"1.00"}')
+
+    def test_maps_statuses_to_errors(self):
+        def failing(status):
+            return lambda request, options: answer(status, {"message": "no"}, [("x-request-id", "req_1")])
+
+        with self.assertRaises(NotFoundError) as caught:
+            call_operation(runtime(failing(404)), GET_ORDER, {"id": "1"})
+        self.assertEqual(caught.exception.status, 404)
+        self.assertEqual(caught.exception.body, {"message": "no"})
+        self.assertEqual(caught.exception.request_id, "req_1")
+        self.assertFalse(caught.exception.retryable)
+        for status in (429, 503):
+            with self.assertRaises(ApiError) as caught:
+                call_operation(runtime(failing(status)), GET_ORDER, {"id": "1"})
+            self.assertTrue(caught.exception.retryable)
+            self.assertNotIsInstance(caught.exception, NotFoundError)
+
+    def test_a_result_with_the_wrong_shape_fails_with_its_path(self):
+        with self.assertRaises(DecodeError) as caught:
+            call_operation(runtime(lambda request, options: answer(200, {"id": 7})), GET_ORDER, {"id": "1"})
+        self.assertEqual(caught.exception.path, "$.id")
+
+    def test_runs_middleware_in_order_around_the_transport(self):
+        order = []
+
+        def trace(request, call_next, ctx):
+            order.append(ctx.config["label"] + ">")
+            response = call_next(request)
+            order.append("<" + ctx.config["label"])
+            return response
+
+        def transport(request, options):
+            order.append("transport")
+            return answer(200, {"id": "1"})
+
+        client = runtime(
+            transport,
+            middleware=(entry("a", trace, {"label": "a"}),),
+            registry={"b": entry("b", trace, {"label": "b"})},
+            user_middleware=(entry("c", trace, {"label": "c"}),),
+        )
+        call_operation(client, OperationSpec(**{**GET_ORDER.__dict__, "use": ("b",)}), {"id": "1"})
+
+        self.assertEqual(order, ["a>", "b>", "c>", "transport", "<c", "<b", "<a"])
+
+    def test_middleware_may_call_next_twice_and_sees_the_operation(self):
+        calls = []
+        operations = []
+
+        def retry(request, call_next, ctx):
+            operations.append(ctx.operation.name)
+            first = call_next(request)
+            return call_next(request) if first.status == 503 else first
+
+        def transport(request, options):
+            calls.append(request)
+            return answer(503) if len(calls) == 1 else answer(200, {"id": "1"})
+
+        result = call_operation(runtime(transport, middleware=(entry("retry", retry, {}),)), GET_ORDER, {"id": "1"})
+
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result.data["id"], "1")
+        self.assertEqual(operations, ["getOrder"])
+
+    def test_a_throwing_listener_never_breaks_the_call(self):
+        events = []
+
+        def emitter(request, call_next, ctx):
+            ctx.emit("custom.event", {"ok": True})
+            return call_next(request)
+
+        def broken(name, fields):
+            raise RuntimeError("listener failed")
+
+        client = runtime(lambda request, options: answer(200, {"id": "1"}), middleware=(entry("e", emitter, {}),), listeners=(broken, lambda name, fields: events.append(name)))
+        call_operation(client, GET_ORDER, {"id": "1"})
+
+        self.assertEqual(events, ["custom.event", "sdkloom.listener_error"])
+
+    def test_call_options_override_timeout_headers_and_base_url(self):
+        seen = []
+
+        def transport(request, options):
+            seen.append((request, options))
+            return answer(200, {"id": "1"})
+
+        call_operation(runtime(transport), GET_ORDER, {"id": "1"})
+        call_operation(runtime(transport), GET_ORDER, {"id": "1"}, CallOptions(timeout_ms=5, headers={"x-extra": "1"}, base_url="https://other.test"))
+
+        self.assertEqual(seen[0][1].timeout_ms, 30000)
+        self.assertEqual(seen[1][1].timeout_ms, 5)
+        self.assertEqual(seen[1][0].header("x-extra"), "1")
+        self.assertEqual(seen[1][0].url, "https://other.test/orders/1")
+
+    def test_returns_bytes_and_streams_and_collects_stream_bodies(self):
+        seen = []
+
+        def transport(request, options):
+            seen.append(request)
+            return HttpResponse(200, (), b"\x09\x08")
+
+        download = OperationSpec(name="download", method="GET", path="/f", result="bytes")
+        stream = OperationSpec(name="stream", method="POST", path="/s", body="stream", result="stream")
+
+        self.assertEqual(call_operation(runtime(transport), download, {}).data, b"\x09\x08")
+        self.assertEqual(list(call_operation(runtime(transport), stream, {"body": iter([b"\x01", b"\x02"])}).data), [b"\x09\x08"])
+        self.assertEqual(seen[1].body, b"\x01\x02")
+        self.assertEqual(seen[1].header("content-type"), "application/octet-stream")
+
+
+class ContextTests(unittest.TestCase):
+    def test_state_entries_expire_after_their_time_to_live(self):
+        clock = FixedClock(1000)
+        state = State(clock)
+        state.set("token", "a", ttl_ms=100)
+        state.set("forever", "b")
+
+        self.assertEqual(state.get("token"), "a")
+        clock.value = 1100
+        self.assertIsNone(state.get("token"))
+        self.assertEqual(state.get("forever"), "b")
+        state.delete("forever")
+        self.assertIsNone(state.get("forever"))
+
+    def test_state_is_safe_to_share_between_threads(self):
+        state = State(FixedClock())
+
+        def work(index):
+            for step in range(200):
+                state.set("k%d" % index, step)
+
+        threads = [threading.Thread(target=work, args=(index,)) for index in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual([state.get("k%d" % index) for index in range(8)], [199] * 8)
+
+    def test_the_system_clock_reads_time_and_sleeps(self):
+        clock = SystemClock()
+        before = clock.now()
+        clock.sleep(5)
+        self.assertGreaterEqual(clock.now(), before + 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

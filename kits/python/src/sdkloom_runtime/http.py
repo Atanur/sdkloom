@@ -1,0 +1,129 @@
+# sdkloom Python kit: HTTP request and response values, URL building.
+from __future__ import annotations
+
+import json as _json
+import re
+from dataclasses import dataclass, replace
+from typing import Any, Mapping, Optional, Sequence, Tuple, Union
+from urllib.parse import quote, quote_plus
+
+# @block       http.request
+# @summary     An immutable HTTP request whose header names are matched case-insensitively.
+# @versions    >=3.8
+# @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
+# @quote       [1] "Field names are case-insensitive"
+# @retrieved   2026-12-05
+# @tests       tests/test_http.py
+# @requirement SDKL-HTTP-001
+HeaderList = Tuple[Tuple[str, str], ...]
+
+
+def find_header(headers: HeaderList, name: str) -> Optional[str]:
+    key = name.lower()
+    for candidate, value in headers:
+        if candidate.lower() == key:
+            return value
+    return None
+
+
+def _without_header(headers: HeaderList, name: str) -> HeaderList:
+    key = name.lower()
+    return tuple(item for item in headers if item[0].lower() != key)
+
+
+@dataclass(frozen=True)
+class HttpRequest:
+    method: str
+    url: str
+    headers: HeaderList = ()
+    body: Optional[bytes] = None
+
+    def header(self, name: str) -> Optional[str]:
+        return find_header(self.headers, name)
+
+    def with_header(self, name: str, value: str) -> "HttpRequest":
+        return replace(self, headers=_without_header(self.headers, name) + ((name, value),))
+
+    def without_header(self, name: str) -> "HttpRequest":
+        return replace(self, headers=_without_header(self.headers, name))
+
+    def with_url(self, url: str) -> "HttpRequest":
+        return replace(self, url=url)
+
+    def with_body(self, body: Optional[bytes]) -> "HttpRequest":
+        return replace(self, body=body)
+# @end
+
+# @block       http.response
+# @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+# @versions    >=3.8
+# @source      [1] https://docs.python.org/3/library/json.html#json.loads
+# @quote       [1] "deserialize s (a str, bytes or bytearray instance containing a JSON document) to a Python object"
+# @retrieved   2026-12-05
+# @tests       tests/test_http.py
+# @requirement SDKL-HTTP-003
+@dataclass(frozen=True)
+class HttpResponse:
+    status: int
+    headers: HeaderList
+    body: bytes
+
+    def header(self, name: str) -> Optional[str]:
+        return find_header(self.headers, name)
+
+    def text(self) -> str:
+        return self.body.decode("utf-8")
+
+    def json(self) -> Any:
+        text = self.text()
+        return None if text == "" else _json.loads(text)
+# @end
+
+# @block       http.url
+# @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript kit.
+# @versions    >=3.8
+# @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
+# @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
+# @source      [2] https://docs.python.org/3/library/urllib.parse.html#urllib.parse.quote
+# @quote       [2] "Replace special characters in string using the %xx escape."
+# @source      [3] https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode
+# @quote       [3] "Convert a mapping object or a sequence of two-element tuples, which may contain str or bytes objects, to a percent-encoded ASCII text string."
+# @retrieved   2026-12-05
+# @tests       tests/test_http.py
+# @requirement SDKL-HTTP-002
+QueryScalar = Union[str, int, float, bool]
+QueryValue = Union[QueryScalar, Sequence[QueryScalar], None]
+
+_PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
+# Characters encodeURIComponent leaves alone in addition to Python's always-safe set.
+_PATH_SAFE = "!'()*"
+
+
+def _scalar(value: QueryScalar) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _form(text: str) -> str:
+    # application/x-www-form-urlencoded as browsers write it: "~" is encoded, "*" is not.
+    return quote_plus(text, safe="*").replace("~", "%7E")
+
+
+def build_url(base: str, template: str, path_params: Mapping[str, QueryScalar], query: Sequence[Tuple[str, QueryValue]]) -> str:
+    def substitute(match: "re.Match[str]") -> str:
+        name = match.group(1)
+        if name not in path_params:
+            raise ValueError("missing path parameter " + name)
+        return quote(_scalar(path_params[name]), safe=_PATH_SAFE)
+
+    path = _PLACEHOLDER.sub(substitute, template)
+    pairs = []
+    for name, value in query:
+        if value is None:
+            continue
+        items = value if isinstance(value, (list, tuple)) else [value]
+        pairs.extend(_form(name) + "=" + _form(_scalar(item)) for item in items)
+    query_string = "&".join(pairs)
+    return base.rstrip("/") + path + ("?" + query_string if query_string else "")
+# @end

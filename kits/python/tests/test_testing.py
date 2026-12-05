@@ -1,0 +1,101 @@
+# @requirement SDKL-MOCK-001
+# @requirement SDKL-MOCK-002
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from sdkloom_runtime.http import HttpRequest  # noqa: E402
+from sdkloom_runtime.models import DecodeError, as_object, as_string  # noqa: E402
+from sdkloom_runtime.testing import FakeClock, MockTransport, OperationMock  # noqa: E402
+from sdkloom_runtime.transport import SendOptions  # noqa: E402
+
+BASE = "http://mock.sdkloom.invalid"
+
+
+def decode_order(value, path):
+    obj = as_object(value, path)
+    return {"id": as_string(obj.get("id"), path + ".id")}
+
+
+def get(path):
+    return HttpRequest("GET", BASE + path)
+
+
+class MockTransportTests(unittest.TestCase):
+    def test_fails_a_request_no_route_answers(self):
+        with self.assertRaisesRegex(AssertionError, r"no mock for GET /x"):
+            MockTransport().send(get("/x?y=1"), SendOptions())
+
+    def test_routes_match_path_templates_and_record_calls(self):
+        transport = MockTransport()
+        route = transport.route("GET", "/orders/{id}").reply(status=200, json={"id": "1"})
+        response = transport.send(get("/orders/42"), SendOptions())
+
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.json(), {"id": "1"})
+        self.assertEqual(len(route.calls), 1)
+        self.assertEqual(transport.calls[0].url, BASE + "/orders/42")
+        with self.assertRaisesRegex(AssertionError, r"no mock for GET /orders/42/items"):
+            transport.send(get("/orders/42/items"), SendOptions())
+
+    def test_answers_come_in_order_and_the_last_repeats(self):
+        transport = MockTransport()
+        transport.route("GET", "/x").reply(status=503).reply(status=200)
+
+        self.assertEqual([transport.send(get("/x"), SendOptions()).status for _ in range(3)], [503, 200, 200])
+
+    def test_a_route_without_answers_fails_clearly(self):
+        transport = MockTransport()
+        transport.route("GET", "/orders/{id}")
+
+        with self.assertRaisesRegex(AssertionError, r"mock for GET /orders/\{id\} has no answer"):
+            transport.send(get("/orders/1"), SendOptions())
+
+
+class OperationMockTests(unittest.TestCase):
+    def test_validates_values_fails_raises_and_records_calls(self):
+        transport = MockTransport()
+        mock = OperationMock("getOrder", transport.route("GET", "/orders/{id}"), decode_order)
+
+        with self.assertRaises(DecodeError) as caught:
+            mock.returns({"id": 1})
+        self.assertEqual(caught.exception.path, "$.id")
+        self.assertIs(mock.then, mock)
+        mock.returns({"id": "a"}).then.fails(404, {"message": "no"}).then.raises(RuntimeError("boom"))
+
+        self.assertEqual(transport.send(get("/orders/1"), SendOptions()).json(), {"id": "a"})
+        failed = transport.send(get("/orders/1"), SendOptions())
+        self.assertEqual((failed.status, failed.json()), (404, {"message": "no"}))
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            transport.send(get("/orders/1"), SendOptions())
+        self.assertEqual(len(mock.calls), 3)
+
+    def test_when_answers_only_matching_requests(self):
+        transport = MockTransport()
+        mock = OperationMock("getOrder", transport.route("GET", "/orders/{id}"), decode_order)
+        mock.returns({"id": "normal"})
+        mock.when(lambda request: request.url.endswith("/special")).returns({"id": "special"})
+
+        self.assertEqual(transport.send(get("/orders/special"), SendOptions()).json(), {"id": "special"})
+        self.assertEqual(transport.send(get("/orders/1"), SendOptions()).json(), {"id": "normal"})
+
+    def test_bytes_are_returned_as_the_body(self):
+        transport = MockTransport()
+        OperationMock("download", transport.route("GET", "/f")).returns(b"\x01\x02")
+
+        self.assertEqual(transport.send(get("/f"), SendOptions()).body, b"\x01\x02")
+
+
+class FakeClockTests(unittest.TestCase):
+    def test_moves_only_when_slept_or_advanced(self):
+        clock = FakeClock()
+        self.assertEqual(clock.now(), 0)
+        clock.sleep(100)
+        clock.advance(50)
+        self.assertEqual(clock.now(), 150)
+
+
+if __name__ == "__main__":
+    unittest.main()
