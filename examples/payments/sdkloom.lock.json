@@ -1669,7 +1669,7 @@
         },
         {
           "id": "transport.urllib",
-          "sha256": "afaaef5d7e1e37a463609e4b47c380d88beb4c4ff4dc29ba997c00b055e41a2f",
+          "sha256": "bcf632fa8801ebfd33281874669b570dacb4aab36a5dbaa48f143d6866c0d203",
           "versions": ">=2.7"
         }
       ],
@@ -1768,7 +1768,7 @@
             "block:transport.urllib"
           ],
           "path": "payments/_runtime/transport.py",
-          "sha256": "7434e4ba7e0082a51f28cf1eae3c1f64862cf31e8d7ae6d88708e0a8491c9773"
+          "sha256": "98699bd1ff80d774aaa14bea09a4feb2f0fb92f5129833925e22231998b0c37d"
         },
         {
           "from": [
@@ -1860,12 +1860,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "47abd962df5689f3c9904d21322ae2d10dd3f46997b0e72e823bea82fd268129",
+          "sha256": "63f109e2bbc29918b7086fef79c8f3651fa79ac687984504fb68a4ce29970b58",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "109ce958e0e2cf68086b86c2748e79d1790e2540ec3edec50e421f93a24cc031"
+        "sha256": "32abb50eed4b9febb350a2eea531c92e88639b3290a6d51da7cb0895640a4db1"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -1949,7 +1949,7 @@
         },
         {
           "id": "transport.urllib",
-          "sha256": "afaaef5d7e1e37a463609e4b47c380d88beb4c4ff4dc29ba997c00b055e41a2f",
+          "sha256": "bcf632fa8801ebfd33281874669b570dacb4aab36a5dbaa48f143d6866c0d203",
           "versions": ">=2.7"
         }
       ],
@@ -2048,7 +2048,7 @@
             "block:transport.urllib"
           ],
           "path": "payments/_runtime/transport.py",
-          "sha256": "d1cecb0cc27be9f2158b21b3bd55ae00f43fd10ea669e2ac6f82f7d98daa4cd1"
+          "sha256": "6b99da6410ea1a26c4974bc8275eb711a09a29f7caf58a2fcd69a9c661f1fc8b"
         },
         {
           "from": [
@@ -2140,12 +2140,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "47abd962df5689f3c9904d21322ae2d10dd3f46997b0e72e823bea82fd268129",
+          "sha256": "63f109e2bbc29918b7086fef79c8f3651fa79ac687984504fb68a4ce29970b58",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "e1b1c26e410337b60f090e6cadc6bb2c34103d362e37318710bbc989769e7832"
+        "sha256": "56a25baf6662b5e17c2e37c4db49368f66addd5f40b8d833a7ff83f0a5beb23f"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"

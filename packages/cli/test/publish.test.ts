@@ -42,7 +42,7 @@ test("--dry-run packages every target with an SBOM and names what each registry 
   for (const file of ["typescript/petstore-sdk-0.1.0.tgz", "python/petstore_sdk-0.1.0-py3-none-any.whl", "java/petstore-0.1.0-bundle.zip", "typescript/bom.cdx.json", "python/bom.cdx.json", "java/bom.cdx.json"]) {
     assert.ok(existsSync(join(root, "dist", file)), file);
   }
-  assert.ok(result.out.some((line) => /^dist\/typescript\/petstore-sdk-0\.1\.0\.tgz \(\d+ files\) → https:\/\/registry\.npmjs\.org$/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^dist\/typescript\/petstore-sdk-0\.1\.0\.tgz \(\d+ files, \d+\.\d kB\) → https:\/\/registry\.npmjs\.org$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.includes("  missing for https://central.sonatype.com: license, homepage, repository, authors, signatures"), result.out.join("\n"));
   assert.ok(result.out.includes("dry run: nothing uploaded"));
   const bom = JSON.parse(readFileSync(join(root, "dist", "java", "bom.cdx.json"), "utf8")) as { metadata: { component: { purl: string } } };

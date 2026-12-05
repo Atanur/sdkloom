@@ -48,6 +48,11 @@ function sign(files: ReadonlyMap<string, Uint8Array>, workspace: string): Map<st
   return signatures;
 }
 
+/** 12345 → "12.1 kB": what a user downloads. */
+export function kilobytes(size: number): string {
+  return `${(size / 1024).toFixed(1)} kB`;
+}
+
 function packageTarget(project: Project, target: TargetBuild, metadata: PackageMetadata, workspace: string): Packaged {
   const version = project.config.version;
   const files = new Map([...target.files].map(([path, text]): [string, string] => [path, text]));
@@ -116,7 +121,7 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
           sdkloomVersion: SDKLOOM_VERSION,
         }),
       );
-      io.out(`${DIST}/${item.target.name}/${item.artifact.fileName} (${plural(item.artifact.contents.length, "file")}) → ${item.upload.registry}`);
+      io.out(`${DIST}/${item.target.name}/${item.artifact.fileName} (${plural(item.artifact.contents.length, "file")}, ${kilobytes(item.artifact.bytes.length)}) → ${item.upload.registry}`);
       if (item.artifact.missing.length > 0) io.out(`  missing for ${item.upload.registry}: ${item.artifact.missing.join(", ")}`);
     }
     if (dryRun) {

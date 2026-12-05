@@ -3,7 +3,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkVersionPolicy, type VersionLine, type VersionPolicy } from "@sdkloom/kit";
+import { checkVersionPolicy, type VersionLine, type VersionNote, type VersionPolicy } from "@sdkloom/kit";
 
 export interface KitProfile {
   /** "default", or the variant name, e.g. "jdk8". */
@@ -22,9 +22,16 @@ function profile(name: string, line: VersionLine): KitProfile {
 }
 
 /** The default line and the variants of the kit in kitDir; a kit without versions.json has a default line only. */
-export function kitProfiles(kitDir: string, supports: string): { readonly base: KitProfile; readonly variants: ReadonlyMap<string, KitProfile> } {
+export interface KitProfiles {
+  readonly base: KitProfile;
+  readonly variants: ReadonlyMap<string, KitProfile>;
+  /** Version → what `sdkloom doctor` says about it, e.g. its end of life. */
+  readonly notes: ReadonlyMap<string, VersionNote>;
+}
+
+export function kitProfiles(kitDir: string, supports: string): KitProfiles {
   const path = join(kitDir, "versions.json");
-  if (!existsSync(path)) return { base: { name: DEFAULT_PROFILE, range: supports, test: [], strategies: {}, exclude: [] }, variants: new Map() };
+  if (!existsSync(path)) return { base: { name: DEFAULT_PROFILE, range: supports, test: [], strategies: {}, exclude: [] }, variants: new Map(), notes: new Map() };
   const value: unknown = JSON.parse(readFileSync(path, "utf8"));
   const issues = checkVersionPolicy(value);
   if (issues.length > 0) throw new Error(`${path} is invalid: ${issues.join("; ")}`);
@@ -32,6 +39,7 @@ export function kitProfiles(kitDir: string, supports: string): { readonly base: 
   return {
     base: profile(DEFAULT_PROFILE, policy.default),
     variants: new Map(Object.entries(policy.variants ?? {}).map(([name, line]) => [name, profile(name, line)])),
+    notes: new Map(Object.entries(policy.notes ?? {})),
   };
 }
 

@@ -12,6 +12,7 @@ import { listFiles, toPosix, type Io } from "../io.ts";
 import { className, compileJava, JAVA_RELEASE, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
 import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
+import { portabilityReport } from "../portability.ts";
 import { installed, runtimesFor, spawnCommand, type InstalledRuntime, type Runtime, type RuntimeOptions } from "../runtimes.ts";
 import { observeJavaScript, roundTripJavaScript, writeJavaScript } from "../scenarios-javascript.ts";
 import { observeJava, roundTripJava } from "../scenarios-java.ts";
@@ -278,6 +279,8 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
     const scenarios = loadScenarios(io.cwd, options.scenariosDir);
     const scenariosPassed = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws);
     const schemaPassed = options.full ? runSchemaRoundTrip(io.cwd, runtimes, columns, result.ir, io, ws) : true;
+    // Informational: Node.js-only APIs keep the TypeScript SDK out of browsers and edge workers.
+    if (options.full) result.targets.filter((target) => target.language === "typescript").forEach((target) => portabilityReport(target.files).forEach((line) => io.out(line)));
     const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, options.testsDir, target, result.ir, runtimes, ws, io));
     if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, options.testsDir))).forEach((line) => io.out(line));
     return complete && scenariosPassed && schemaPassed && testsPassed.every(Boolean);

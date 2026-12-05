@@ -647,7 +647,7 @@
         },
         {
           "id": "transport.urllib",
-          "sha256": "afaaef5d7e1e37a463609e4b47c380d88beb4c4ff4dc29ba997c00b055e41a2f",
+          "sha256": "bcf632fa8801ebfd33281874669b570dacb4aab36a5dbaa48f143d6866c0d203",
           "versions": ">=2.7"
         }
       ],
@@ -746,7 +746,7 @@
             "block:transport.urllib"
           ],
           "path": "petstore_sdk/_runtime/transport.py",
-          "sha256": "7434e4ba7e0082a51f28cf1eae3c1f64862cf31e8d7ae6d88708e0a8491c9773"
+          "sha256": "98699bd1ff80d774aaa14bea09a4feb2f0fb92f5129833925e22231998b0c37d"
         },
         {
           "from": [
@@ -816,12 +816,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "47abd962df5689f3c9904d21322ae2d10dd3f46997b0e72e823bea82fd268129",
+          "sha256": "63f109e2bbc29918b7086fef79c8f3651fa79ac687984504fb68a4ce29970b58",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "590c6a182a246c2e719597e1ac03a6f6e0e4b6658607389035db62e486cba9c1"
+        "sha256": "de979412c77f168eb1cdc08ee0d79880f9a111412f7bd0780d12a37618fe938d"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

@@ -1,3 +1,15 @@
 {
-  "default": { "range": ">=18", "test": ["18", "24"] }
+  "default": {
+    "range": ">=18",
+    "test": [
+      "18",
+      "24"
+    ]
+  },
+  "notes": {
+    "18": {
+      "text": "End of life since 2025-04-30 in the Node.js release schedule.",
+      "source": "https://github.com/nodejs/Release/blob/main/schedule.json"
+    }
+  }
 }

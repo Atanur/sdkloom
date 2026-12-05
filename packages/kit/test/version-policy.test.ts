@@ -58,3 +58,9 @@ test("accepts strategies and excluded files, and reports malformed ones", () => 
     "default.exclude: must list file paths",
   ]);
 });
+
+test("notes need text and an https source", () => {
+  const note = { text: "End of life since 2024-10-07.", source: "https://devguide.python.org/versions/" };
+  assert.deepEqual(checkVersionPolicy({ default: { range: ">=3.8", test: ["3.8"] }, notes: { "3.8": note } }), []);
+  assert.deepEqual(checkVersionPolicy({ default: { range: ">=3.8", test: ["3.8"] }, notes: { "3.8": { text: "", source: "http://x" } } }), ["notes.3.8: must have text and an https source"]);
+});

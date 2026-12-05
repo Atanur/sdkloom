@@ -11,10 +11,17 @@ export interface VersionLine {
   readonly exclude?: readonly string[];
 }
 
+/** What `sdkloom doctor` says about one version, e.g. its end of life; informational, it never blocks. */
+export interface VersionNote {
+  readonly text: string;
+  readonly source: string;
+}
+
 export interface VersionPolicy {
   readonly default: VersionLine;
   readonly variants?: Readonly<Record<string, VersionLine>>;
   readonly eol?: Readonly<Record<string, "info">>;
+  readonly notes?: Readonly<Record<string, VersionNote>>;
 }
 
 const EOL_LEVELS = new Set(["info"]);
@@ -102,6 +109,18 @@ function checkEol(value: unknown, issues: string[]): void {
     .forEach(([version]) => issues.push(`eol.${version}: must be "info"`));
 }
 
+function checkNotes(value: unknown, issues: string[]): void {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    issues.push("notes: must be an object");
+    return;
+  }
+  for (const [version, note] of Object.entries(value)) {
+    const valid = isRecord(note) && typeof note["text"] === "string" && note["text"] !== "" && typeof note["source"] === "string" && note["source"].startsWith("https://");
+    if (!valid) issues.push(`notes.${version}: must have text and an https source`);
+  }
+}
+
 /** Returns one message per problem; an empty list means the policy is valid. */
 export function checkVersionPolicy(value: unknown): string[] {
   if (!isRecord(value)) return ["policy must be an object"];
@@ -109,5 +128,6 @@ export function checkVersionPolicy(value: unknown): string[] {
   const defaultRange = checkLine(value["default"], "default", issues);
   checkVariants(value["variants"], defaultRange, issues);
   checkEol(value["eol"], issues);
+  checkNotes(value["notes"], issues);
   return issues;
 }

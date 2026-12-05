@@ -65,6 +65,8 @@ class UrllibTransport(object):
 
     def __init__(self, proxy=None, ssl_context=None):
         # type: (Optional[str], Optional[ssl.SSLContext]) -> None
+        if not hasattr(ssl, "create_default_context"):  # pragma: no cover - Python 2.7.8 and older
+            raise RuntimeError("the default transport needs Python 2.7.9 or later for TLS 1.2, SNI and certificate checks")
         handlers = [request.HTTPSHandler(context=ssl_context or ssl.create_default_context())]
         handlers.append(request.ProxyHandler({"http": proxy, "https": proxy} if proxy is not None else {}))
         self._opener = request.build_opener(*handlers)

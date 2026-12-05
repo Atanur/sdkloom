@@ -12,6 +12,8 @@ import { recordCommand } from "./commands/record.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
+import { doctorCommand } from "./commands/doctor.ts";
+import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
 import { versionCommand } from "./commands/version.ts";
 import type { Io } from "./io.ts";
@@ -26,6 +28,8 @@ const USAGE = [
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test [--strict] [--container]                Build, run scenarios and your tests on every tested version",
   "  verify                                       Every check before a release: build, tests, version, packages",
+  "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
+  "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref>] [--behavior]      API changes since the last release, per language;",
   "                                               --behavior also runs that release's scenarios and tests",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
@@ -83,6 +87,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "verify":
       return verifyCommand(io);
+    case "doctor":
+      return doctorCommand(io);
+    case "variants":
+      return variantsCommand(subcommand, io);
     case "publish":
       return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
     case "record": {

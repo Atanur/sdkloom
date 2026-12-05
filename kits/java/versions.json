@@ -1,16 +1,41 @@
 {
   "default": {
     "range": ">=11",
-    "test": ["11", "21"],
-    "strategies": { "release": "11", "transport": "JdkTransport" },
-    "exclude": ["UrlConnectionTransport.java"]
+    "test": [
+      "11",
+      "21"
+    ],
+    "strategies": {
+      "release": "11",
+      "transport": "JdkTransport"
+    },
+    "exclude": [
+      "UrlConnectionTransport.java"
+    ]
   },
   "variants": {
     "jdk8": {
       "range": ">=8 <11",
-      "test": ["8"],
-      "strategies": { "release": "8", "transport": "UrlConnectionTransport" },
-      "exclude": ["JdkTransport.java"]
+      "test": [
+        "8"
+      ],
+      "strategies": {
+        "release": "8",
+        "transport": "UrlConnectionTransport"
+      },
+      "exclude": [
+        "JdkTransport.java"
+      ]
+    }
+  },
+  "notes": {
+    "8": {
+      "text": "Oracle Premier Support ended March 2022; Extended Support runs until December 2030.",
+      "source": "https://www.oracle.com/java/technologies/java-se-support-roadmap.html"
+    },
+    "11": {
+      "text": "Oracle Premier Support ended September 2023; Extended Support runs until January 2032.",
+      "source": "https://www.oracle.com/java/technologies/java-se-support-roadmap.html"
     }
   }
 }
