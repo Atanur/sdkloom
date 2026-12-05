@@ -1,0 +1,239 @@
+// sdkloom C# kit: calling one operation.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Sdkloom.Runtime
+{
+    // @block       client.call
+    // @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+    // @versions    >=3
+    // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
+    // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
+    // @source      [2] https://learn.microsoft.com/en-us/dotnet/csharp/asynchronous-programming/
+    // @quote       [2] "The Task asynchronous programming (TAP) model provides a layer of abstraction over typical asynchronous coding."
+    // @retrieved   2026-12-05
+    // @tests       tests/ClientTests.cs
+    // @requirement SDKL-ERR-001
+    // @requirement SDKL-PIPE-001
+
+    /// <summary>Sends a request on to the rest of the chain.</summary>
+    public delegate Task<HttpResponse> Next(HttpRequest request);
+
+    /// <summary>Wraps every call: change the request, call next zero or more times, change the response.</summary>
+    public delegate Task<HttpResponse> Middleware(HttpRequest request, Next next, Context ctx);
+
+    /// <summary>A middleware with its configuration bound.</summary>
+    public sealed class MiddlewareEntry
+    {
+        public MiddlewareEntry(string name, Middleware run)
+        {
+            Name = name;
+            Run = run;
+        }
+
+        public string Name { get; }
+
+        public Middleware Run { get; }
+
+        /// <summary>Binds a middleware function to its configuration.</summary>
+        public static MiddlewareEntry Of(string name, Middleware middleware, IReadOnlyList<KeyValuePair<string, Json>> config) =>
+            new MiddlewareEntry(name, (request, next, ctx) => middleware(request, next, ctx.WithConfig(config)));
+    }
+
+    /// <summary>What a request body or result is.</summary>
+    public enum BodyKind
+    {
+        Json,
+        Bytes,
+        Stream,
+    }
+
+    /// <summary>Builds the declared error for a status.</summary>
+    public delegate ApiException ErrorFactory(int status, Json body, HttpResponse response);
+
+    /// <summary>What generated code knows about one operation.</summary>
+    public sealed class OperationSpec
+    {
+        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses)
+        {
+            Name = name;
+            Method = method;
+            Path = path;
+            Body = body;
+            Result = result;
+            Errors = errors;
+            Uses = uses;
+        }
+
+        public string Name { get; }
+
+        public string Method { get; }
+
+        public string Path { get; }
+
+        public BodyKind? Body { get; }
+
+        public BodyKind? Result { get; }
+
+        public IReadOnlyDictionary<int, ErrorFactory> Errors { get; }
+
+        public IReadOnlyList<string> Uses { get; }
+    }
+
+    /// <summary>One call's parameters; null query and header values are left out.</summary>
+    public sealed class CallArgs
+    {
+        public CallArgs(IReadOnlyList<KeyValuePair<string, Json>> path, IReadOnlyList<KeyValuePair<string, Json>> query, IReadOnlyList<KeyValuePair<string, Json>> headers, byte[]? body)
+        {
+            Path = path;
+            Query = query;
+            Headers = headers;
+            Body = body;
+        }
+
+        public IReadOnlyList<KeyValuePair<string, Json>> Path { get; }
+
+        public IReadOnlyList<KeyValuePair<string, Json>> Query { get; }
+
+        public IReadOnlyList<KeyValuePair<string, Json>> Headers { get; }
+
+        public byte[]? Body { get; }
+    }
+
+    /// <summary>Changes one call.</summary>
+    public sealed class CallOptions
+    {
+        public long? TimeoutMs { get; set; }
+
+        public IReadOnlyList<KeyValuePair<string, string>> Headers { get; set; } = Array.Empty<KeyValuePair<string, string>>();
+
+        public string? BaseUrl { get; set; }
+    }
+
+    /// <summary>Everything a client shares between calls. Thread-safe.</summary>
+    public sealed class ClientRuntime
+    {
+        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk)
+        {
+            BaseUrl = baseUrl;
+            Transport = transport;
+            Clock = clock;
+            State = new State(clock);
+            Middleware = middleware;
+            Registry = registry;
+            UserMiddleware = userMiddleware;
+            Listeners = listeners;
+            TimeoutMs = timeoutMs;
+            Sdk = sdk;
+        }
+
+        public string BaseUrl { get; }
+
+        public ITransport Transport { get; }
+
+        public IClock Clock { get; }
+
+        public State State { get; }
+
+        public IReadOnlyList<MiddlewareEntry> Middleware { get; }
+
+        public IReadOnlyDictionary<string, MiddlewareEntry> Registry { get; }
+
+        public IReadOnlyList<MiddlewareEntry> UserMiddleware { get; }
+
+        public IReadOnlyList<EventListener> Listeners { get; }
+
+        public long? TimeoutMs { get; }
+
+        public SdkInfo Sdk { get; }
+    }
+
+    /// <summary>A call's decoded data and the response it came from.</summary>
+    public sealed class RawResult<T>
+    {
+        public RawResult(T data, HttpResponse response)
+        {
+            Data = data;
+            Response = response;
+        }
+
+        public T Data { get; }
+
+        public HttpResponse Response { get; }
+    }
+
+    /// <summary>Sends operations; generated clients call it.</summary>
+    public static class Call
+    {
+        private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options)
+        {
+            var url = Url.Build(options.BaseUrl ?? runtime.BaseUrl, spec.Path, args.Path, args.Query);
+            var accept = spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json";
+            var request = new HttpRequest(spec.Method, url).WithHeader("accept", accept);
+            if (spec.Body.HasValue && args.Body != null)
+            {
+                request = request.WithHeader("content-type", spec.Body == BodyKind.Json ? "application/json" : "application/octet-stream");
+            }
+
+            foreach (var header in args.Headers.Where(header => !header.Value.IsNull))
+            {
+                request = request.WithHeader(header.Key, Url.Scalar(header.Value));
+            }
+
+            foreach (var header in options.Headers)
+            {
+                request = request.WithHeader(header.Key, header.Value);
+            }
+
+            return request.WithBody(args.Body);
+        }
+
+        private static ApiException ErrorFor(OperationSpec spec, HttpResponse response)
+        {
+            Json body;
+            try
+            {
+                body = response.Json();
+            }
+            catch (SdkException)
+            {
+                body = Json.Str(response.Text());
+            }
+
+            return spec.Errors.TryGetValue(response.Status, out var factory) ? factory(response.Status, body, response) : new ApiException("ApiError", response.Status, body, response);
+        }
+
+        private static Task<HttpResponse> RunChain(IReadOnlyList<Middleware> handlers, int index, HttpRequest request, Context ctx, Next last) =>
+            index >= handlers.Count ? last(request) : handlers[index](request, next => RunChain(handlers, index + 1, next, ctx, last), ctx);
+
+        /// <summary>Sends one operation through the middleware chain; returns the 2xx response, or throws the error for any other.</summary>
+        public static async Task<HttpResponse> Send(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions? options, CancellationToken cancellationToken)
+        {
+            var settings = options ?? new CallOptions();
+            var request = BuildRequest(runtime, spec, args, settings);
+            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken);
+            Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);
+            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), new OperationInfo(spec.Name, spec.Method, spec.Path), runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
+            var handlers = runtime.Middleware.Select(entry => entry.Run).ToList();
+            foreach (var name in spec.Uses)
+            {
+                handlers.Add(runtime.Registry.TryGetValue(name, out var found) ? found.Run : throw new SdkException("unknown middleware " + name));
+            }
+
+            handlers.AddRange(runtime.UserMiddleware.Select(entry => entry.Run));
+            var response = await RunChain(handlers, 0, request, ctx, Transmit).ConfigureAwait(false);
+            if (response.Status < 200 || response.Status > 299)
+            {
+                throw ErrorFor(spec, response);
+            }
+
+            return response;
+        }
+    }
+
+    // @end
+}

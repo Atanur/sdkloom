@@ -1,0 +1,12 @@
+{
+  "default": {
+    "range": ">=3",
+    "test": ["8", "10"]
+  },
+  "notes": {
+    "3": {
+      "text": "The SDK is one netstandard2.1 library: .NET Core 3.0+, .NET 5+, Mono 6.4+ and Unity. Its reference assemblies ship with every .NET SDK, so it builds offline. .NET Framework needs netstandard2.0, whose references come from NuGet; that would be an opt-in variant.",
+      "source": "https://learn.microsoft.com/en-us/dotnet/standard/net-standard"
+    }
+  }
+}
