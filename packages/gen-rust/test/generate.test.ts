@@ -152,7 +152,17 @@ for (const toolchain of TOOLCHAINS) {
 
 if (TOOLCHAINS.length > 0) {
   test("the edge fixture generates code and a harness that compile without warnings", () => {
-    const ir = edgeIr();
+    const base = edgeIr();
+    // Mutual recursion (A.b is boxed, so is its example) and text Rust cannot write as JSON writes it.
+    const ir = {
+      ...base,
+      doc: "Back\\u1234slash, bell\b, feed\f, \"quoted\"",
+      types: [
+        ...base.types,
+        { name: "A", doc: "tab\there", type: { kind: "object" as const, fields: [{ name: "b", type: { kind: "ref" as const, name: "B" }, optional: false, nullable: false }] } },
+        { name: "B", type: { kind: "object" as const, fields: [{ name: "a", type: { kind: "ref" as const, name: "A" }, optional: false, nullable: true }] } },
+      ],
+    };
     const dir = join(root, "edge");
     write(join(dir, "sdk"), generateRust({ ...input(), ir, middlewareSources: new Map() }).files);
     write(join(dir, "harness"), new Map([

@@ -1,6 +1,7 @@
 // Rust names, literals, comments and the IR → Rust type mapping.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import { rustString } from "@sdkloom/transpile";
 import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
 
 export const rust = (): CodeWriter => createCodeWriter({ indent: "    " });
@@ -20,6 +21,15 @@ function words(name: string): string[] {
     .filter((word) => word !== "");
 }
 
+/** Names a generated method uses for its own arguments and locals; a path parameter with one of them gets "_value". */
+const LOCALS = new Set(["options", "body", "params", "args", "response", "value", "data", "client", "op", "result", "path"]);
+
+/** A path parameter's Rust name: snake_case, never one of the generated method's own names. */
+export function pathParamName(name: string): string {
+  const result = snake(name);
+  return LOCALS.has(result) ? `${result}_value` : result;
+}
+
 /** getPayment → get_payment, x-request-id → x_request_id; keywords get a trailing underscore. */
 export function snake(name: string): string {
   const result = words(name).map((word) => word.toLowerCase()).join("_");
@@ -34,7 +44,7 @@ export function pascal(name: string): string {
 }
 
 /** Names a model may not take: they would hide std, prelude or runtime types the generated code uses. */
-const TAKEN_TYPES = new Set(["Box", "Option", "Result", "Vec", "String", "Some", "None", "Ok", "Err", "Json", "Error", "Decimal", "Request", "Response", "Context", "Client", "Options", "RawClient", "Mock", "DecodeError", "BTreeMap", "Arc", "Mutex", "ToJson", "Transport", "Self"]);
+const TAKEN_TYPES = new Set(["Kind", "Runtime", "Args", "CallOptions", "Clock", "State", "EventListener", "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "StdTransport", "SystemClock", "HashMap", "BTreeMap", "Arc", "Mutex", "DecodeError", "DecodeFn", "FakeClock", "MockTransport", "OperationMock", "RecordedEvent", "Transport", "Next", "Middleware", "Context", "ToJson", "Mock", "Client", "Options", "RawClient", "Box", "Option", "Result", "Vec", "String", "Some", "None", "Ok", "Err", "Json", "Error", "Decimal", "Request", "Response", "Context", "Client", "Options", "RawClient", "Mock", "DecodeError", "BTreeMap", "Arc", "Mutex", "ToJson", "Transport", "Self"]);
 
 /** The Rust type name of a model or union: PascalCase, with "Model" appended when it would hide another type. */
 export function typeName(name: string): string {
@@ -47,9 +57,12 @@ export function constant(name: string): string {
   return snake(name).replace(/_$/, "").toUpperCase();
 }
 
-/** A Rust string literal: JSON string syntax with Rust's \u{…} escapes. */
-export function str(text: string): string {
-  return JSON.stringify(text).replace(/\\u([0-9a-fA-F]{4})/g, "\\u{$1}");
+/** A Rust string literal (the transpiler's escaping: Rust has no \b or \f, and \u needs braces). */
+export const str = rustString;
+
+/** A TOML basic string, for Cargo.toml: JSON's escapes are TOML's, plus DEL; lone surrogates cannot be written. */
+export function toml(text: string): string {
+  return JSON.stringify(text.toWellFormed()).replaceAll("\u007f", "\\u007F");
 }
 
 /** /// doc comment lines. */

@@ -189,6 +189,8 @@ fn write_value(out: &mut String, value: &Json) {
     match value {
         Json::Null => out.push_str("null"),
         Json::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
+        // JSON.stringify writes NaN and the infinities (kept as text for String()) as null.
+        Json::Number(text) if matches!(text.as_str(), "NaN" | "Infinity" | "-Infinity") => out.push_str("null"),
         Json::Number(text) => out.push_str(text),
         Json::String(text) => write_string(out, text),
         Json::Array(items) => {
@@ -284,11 +286,12 @@ impl<'a> Parser<'a> {
 
     fn object(&mut self, depth: usize) -> Result<Json, String> {
         self.at += 1;
-        let mut fields = Vec::new();
+        let mut fields: Vec<Option<(String, Json)>> = Vec::new();
+        let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         self.space();
         if self.bytes.get(self.at) == Some(&b'}') {
             self.at += 1;
-            return Ok(Json::Object(fields));
+            return Ok(Json::Object(Vec::new()));
         }
         loop {
             self.space();
@@ -303,14 +306,17 @@ impl<'a> Parser<'a> {
             self.at += 1;
             self.space();
             let value = self.value(depth + 1)?;
-            fields.retain(|(existing, _): &(String, Json)| existing != &key);
-            fields.push((key, value));
+            // A later duplicate replaces the earlier one and moves to the end; the index keeps this linear.
+            if let Some(index) = seen.insert(key.clone(), fields.len()) {
+                fields[index] = None;
+            }
+            fields.push(Some((key, value)));
             self.space();
             match self.bytes.get(self.at) {
                 Some(b',') => self.at += 1,
                 Some(b'}') => {
                     self.at += 1;
-                    return Ok(Json::Object(fields));
+                    return Ok(Json::Object(fields.into_iter().flatten().collect()));
                 }
                 _ => return self.fail("expected , or }"),
             }
@@ -354,6 +360,9 @@ impl<'a> Parser<'a> {
 
     fn hex(&mut self) -> Result<u32, String> {
         let text = self.bytes.get(self.at..self.at + 4).ok_or_else(|| "invalid JSON: short \\u escape".to_string())?;
+        if !text.iter().all(u8::is_ascii_hexdigit) {
+            return Err("invalid JSON: bad \\u escape".to_string());
+        }
         let value = u32::from_str_radix(&String::from_utf8_lossy(text), 16).map_err(|_| "invalid JSON: bad \\u escape".to_string())?;
         self.at += 4;
         Ok(value)
@@ -388,13 +397,19 @@ impl<'a> Parser<'a> {
                         b't' => out.push('\t'),
                         b'u' => {
                             let high = self.hex()?;
-                            let code = if (0xD800..0xDC00).contains(&high) && self.bytes[self.at..].starts_with(b"\\u") {
+                            let mut code = high;
+                            // A high surrogate combines only with a following low one; otherwise it is U+FFFD and
+                            // the next escape is read on its own.
+                            if (0xD800..0xDC00).contains(&high) && self.bytes[self.at..].starts_with(b"\\u") {
+                                let saved = self.at;
                                 self.at += 2;
                                 let low = self.hex()?;
-                                0x10000 + ((high - 0xD800) << 10) + (low.wrapping_sub(0xDC00) & 0x3FF)
-                            } else {
-                                high
-                            };
+                                if (0xDC00..0xE000).contains(&low) {
+                                    code = 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00);
+                                } else {
+                                    self.at = saved;
+                                }
+                            }
                             out.push(char::from_u32(code).unwrap_or('\u{FFFD}'));
                         }
                         _ => return self.fail("bad escape"),

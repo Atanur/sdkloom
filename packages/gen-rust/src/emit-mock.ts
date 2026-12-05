@@ -3,7 +3,7 @@
 
 import type { Ir, ObjectType, TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType } from "./emit-client.ts";
-import { decoder, doc, example, pascal, rust, snake, str, typeName } from "./names.ts";
+import { boxed, decoder, doc, example, pascal, rust, snake, str, typeName } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -13,7 +13,13 @@ function placeholder(type: TypeNode): string | undefined {
   return undefined;
 }
 
+/** Fields of Mock besides the operation mocks. */
+const MOCK_FIELDS = ["transport", "clock", "events"];
+
 export function emitMock(ir: Ir, header: string): string {
+  ir.operations.forEach((operation) => {
+    if (MOCK_FIELDS.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would clash with Mock::${snake(operation.name)} in the Rust test helpers; rename the operation`);
+  });
   const writer = rust().line(header).line("//! Test helpers: a client answered by typed mocks, a fake clock, recorded events and example values.").line("#![allow(unused_imports, deprecated)]").line();
   writer.line("use crate::client::{Client, Options};").line("use crate::models::*;").line("use crate::runtime::models::*;");
   writer.line("use crate::runtime::{Clock, DecodeFn, Decimal, Error, EventListener, FakeClock, Json, MockTransport, OperationMock, RecordedEvent, ToJson, Transport};");
@@ -80,7 +86,11 @@ export function emitMock(ir: Ir, header: string): string {
         doc(module, [`A ${name} with every required field set.`]);
         module.line(`pub fn ${snake(named.name)}() -> ${name} {`).indent((fn) => {
           fn.line(`${name} {`).indent((fields) => {
-            node.fields.forEach((item) => fields.line(`${snake(item.name)}: ${item.optional || item.nullable ? "None" : example(item.type, `types.${named.name}.${item.name}`)},`));
+            node.fields.forEach((item) => {
+              const value = example(item.type, `types.${named.name}.${item.name}`);
+              // A field that refers back to its model is boxed (names.ts boxed()).
+              fields.line(`${snake(item.name)}: ${item.optional || item.nullable ? "None" : boxed(ir, named.name, item.type) ? `std::boxed::Box::new(${value})` : value},`);
+            });
             fields.line("extra_fields: Vec::new(),");
           });
           fn.line("}");

@@ -99,3 +99,89 @@ fn routes_requests_through_a_proxy() {
     let response = transport.send(&Request::new("GET", "http://api.example.invalid/proxied"), &SendOptions::default()).unwrap();
     assert_eq!(response.text(), "got:http://api.example.invalid/proxied:");
 }
+
+/// A server that answers the first request on a connection with `reply` as raw bytes, then closes; returns its URL and
+/// the request it received.
+fn raw_server(reply: &'static [u8]) -> (String, thread::JoinHandle<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut head = String::new();
+        loop {
+            let mut line = String::new();
+            if reader.read_line(&mut line).unwrap() == 0 || line.trim().is_empty() {
+                break;
+            }
+            head.push_str(&line);
+        }
+        let _ = stream.write_all(reply);
+        head
+    });
+    (format!("http://127.0.0.1:{}", port), handle)
+}
+
+fn get(url: &str) -> Result<sdkruntime::runtime::Response, Error> {
+    StdTransport::default().send(&Request::new("GET", url), &SendOptions { timeout_ms: Some(5000) })
+}
+
+#[test]
+fn a_huge_content_length_fails_without_allocating_it() {
+    let (url, _) = raw_server(b"HTTP/1.1 200 OK\r\ncontent-length: 900000000000000\r\n\r\nshort");
+
+    let error = get(&format!("{}/", url)).unwrap_err();
+
+    assert_eq!(error.name(), "TransportError");
+    assert!(error.to_string().contains("ended early"), "{}", error);
+}
+
+#[test]
+fn head_and_304_responses_have_no_body_and_interim_responses_are_skipped() {
+    let (url, _) = raw_server(b"HTTP/1.1 200 OK\r\ncontent-length: 120\r\ntransfer-encoding: chunked\r\n\r\n");
+    let head = StdTransport::default().send(&Request::new("HEAD", &format!("{}/", url)), &SendOptions { timeout_ms: Some(5000) }).unwrap();
+    assert_eq!((head.status, head.body.len()), (200, 0));
+
+    let (url, _) = raw_server(b"HTTP/1.1 304 Not Modified\r\ncontent-length: 50\r\n\r\n");
+    assert_eq!(get(&format!("{}/", url)).unwrap().status, 304);
+
+    let (url, _) = raw_server(b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 201 Created\r\ncontent-length: 2\r\nx-name: caf\xe9\r\n\r\nok");
+    let created = get(&format!("{}/", url)).unwrap();
+    assert_eq!((created.status, created.text()), (201, "ok".to_string()));
+    assert_eq!(created.header("x-name").as_deref(), Some("caf\u{FFFD}"));
+}
+
+#[test]
+fn ipv6_hosts_and_urls_without_a_path_are_understood() {
+    let listener = TcpListener::bind("[::1]:0");
+    if let Ok(listener) = listener {
+        let port = listener.local_addr().unwrap().port();
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut head = String::new();
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap() == 0 || line.trim().is_empty() {
+                    break;
+                }
+                head.push_str(&line);
+            }
+            let _ = stream.write_all(b"HTTP/1.1 204 No Content\r\n\r\n");
+            head
+        });
+        assert_eq!(get(&format!("http://[::1]:{}?x=1", port)).unwrap().status, 204);
+        let head = handle.join().unwrap();
+        assert!(head.starts_with("GET /?x=1 HTTP/1.1\r\n"), "{}", head);
+        assert!(head.contains(&format!("host: [::1]:{}\r\n", port)), "{}", head);
+    }
+}
+
+#[test]
+fn line_breaks_in_headers_are_refused() {
+    let request = Request::new("GET", "http://127.0.0.1:1/").with_header("x-a", "1\r\nx-injected: yes");
+
+    let error = StdTransport::default().send(&request, &SendOptions::default()).unwrap_err();
+
+    assert!(error.to_string().contains("line break"), "{}", error);
+}

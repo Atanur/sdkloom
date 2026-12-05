@@ -3,7 +3,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
-import { constant, decoder, doc, fieldType, pascal, rust, rustType, snake, str } from "./names.ts";
+import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "middleware", "on_event", "clock", "proxy"];
@@ -51,11 +51,11 @@ function argument(node: TypeNode): string {
 export function signature(operation: Operation): { declaration: string; call: string } {
   const path = operation.params.filter((param) => param.in === "path");
   const parts = [
-    ...path.map((param) => `${snake(param.name)}: ${argument(param.type)}`),
+    ...path.map((param) => `${pathParamName(param.name)}: ${argument(param.type)}`),
     ...(operation.body === undefined ? [] : [`body: ${kindOf(operation.body) === "json" ? `&${rustType(operation.body)}` : "&[u8]"}`]),
     ...(named(operation).length === 0 ? [] : [`params: &${paramsType(operation)}`]),
   ];
-  const call = [...path.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];
+  const call = [...path.map((param) => pathParamName(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];
   return { declaration: ["&self", ...parts].join(", "), call: call.join(", ") };
 }
 
@@ -117,7 +117,7 @@ function args(operation: Operation): string[] {
   const body = kind === undefined ? "None" : kind === "json" ? "Some(body.to_json().to_json_string().into_bytes())" : "Some(body.to_vec())";
   return [
     "Args {",
-    `    path: vec![${path.map((param) => `(${str(param.name)}, ${snake(param.name)}.to_json())`).join(", ")}],`,
+    `    path: vec![${path.map((param) => `(${str(param.name)}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
     `    query: vec![${query.map((param) => `(${str(param.name)}, ${value(param)})`).join(", ")}],`,
     `    headers: vec![${headers.map((param) => `(${str(param.name)}, ${value(param)})`).join(", ")}],`,
     `    body: ${body},`,
@@ -238,7 +238,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
 }
 
 /** Method names a Client already has. */
-const TAKEN = ["new", "raw"];
+const TAKEN = ["new", "raw", "clone"];
 
 export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }): string {
   ir.operations.forEach((operation) => {

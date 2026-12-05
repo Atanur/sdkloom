@@ -49,8 +49,13 @@ pub struct StdTransport {
 struct Target {
     host: String,
     port: u16,
+    /// The Host header: brackets kept for IPv6, the port when it is not 80.
+    authority: String,
     path: String,
 }
+
+/// Longest status or header line accepted; a longer one is a broken or hostile server.
+const MAX_LINE: u64 = 64 * 1024;
 
 fn parse(url: &str) -> Result<Target, Error> {
     let rest = if let Some(rest) = url.strip_prefix("http://") {
@@ -60,15 +65,31 @@ fn parse(url: &str) -> Result<Target, Error> {
     } else {
         return Err(Error::transport("network", format!("unsupported URL {}", url)));
     };
-    let (authority, path) = match rest.find('/') {
-        Some(index) => (&rest[..index], &rest[index..]),
-        None => (rest, "/"),
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    let path = match &rest[end..] {
+        "" => "/".to_string(),
+        tail if tail.starts_with('/') => tail.to_string(),
+        tail => format!("/{}", tail),
     };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) if !host.ends_with(']') || authority.starts_with('[') => (host, port.parse::<u16>().map_err(|_| Error::transport("network", format!("bad port in {}", url)))?),
-        _ => (authority, 80),
+    let bad_port = || Error::transport("network", format!("bad port in {}", url));
+    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
+        let (address, after) = inner.split_once(']').ok_or_else(|| Error::transport("network", format!("bad IPv6 address in {}", url)))?;
+        let port = match after.strip_prefix(':') {
+            Some(port) => port.parse::<u16>().map_err(|_| bad_port())?,
+            None if after.is_empty() => 80,
+            None => return Err(bad_port()),
+        };
+        (address.to_string(), port)
+    } else {
+        match authority.rsplit_once(':') {
+            Some((host, port)) => (host.to_string(), port.parse::<u16>().map_err(|_| bad_port())?),
+            None => (authority.to_string(), 80),
+        }
     };
-    Ok(Target { host: host.trim_start_matches('[').trim_end_matches(']').to_string(), port, path: path.to_string() })
+    let shown = if host.contains(':') { format!("[{}]", host) } else { host.clone() };
+    let authority = if port == 80 { shown } else { format!("{}:{}", shown, port) };
+    Ok(Target { host, port, authority, path })
 }
 
 fn failure(error: std::io::Error) -> Error {
@@ -94,45 +115,93 @@ fn connect(host: &str, port: u16, timeout: Option<Duration>) -> Result<TcpStream
     Err(last.map(failure).unwrap_or_else(|| Error::transport("network", format!("{} has no address", host))))
 }
 
+/// One line, decoded leniently (a Latin-1 header value must not fail the call); None at the end of the stream.
+fn read_line(reader: &mut impl BufRead) -> Result<Option<String>, Error> {
+    let mut bytes = Vec::new();
+    reader.take(MAX_LINE).read_until(b'\n', &mut bytes).map_err(failure)?;
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    if !bytes.ends_with(b"\n") && bytes.len() as u64 >= MAX_LINE {
+        return Err(Error::transport("network", "response line too long"));
+    }
+    Ok(Some(String::from_utf8_lossy(&bytes).trim_end_matches(['\r', '\n']).to_string()))
+}
+
+/// Exactly length bytes; memory grows only with what arrives, so a huge Content-Length cannot exhaust it up front.
+fn read_exact_len(reader: &mut impl BufRead, length: u64) -> Result<Vec<u8>, Error> {
+    let mut data = Vec::new();
+    reader.take(length).read_to_end(&mut data).map_err(failure)?;
+    if (data.len() as u64) < length {
+        return Err(Error::transport("network", "the response ended early"));
+    }
+    Ok(data)
+}
+
 fn read_chunked(reader: &mut impl BufRead) -> Result<Vec<u8>, Error> {
     let mut body = Vec::new();
     loop {
-        let mut line = String::new();
-        reader.read_line(&mut line).map_err(failure)?;
-        let size = usize::from_str_radix(line.trim().split(';').next().unwrap_or("0"), 16).map_err(|_| Error::transport("network", "bad chunk size"))?;
+        let line = read_line(reader)?.ok_or_else(|| Error::transport("network", "the response ended early"))?;
+        let size = u64::from_str_radix(line.trim().split(';').next().unwrap_or("0"), 16).map_err(|_| Error::transport("network", "bad chunk size"))?;
         if size == 0 {
             // Trailer fields end with an empty line.
-            loop {
-                let mut trailer = String::new();
-                if reader.read_line(&mut trailer).map_err(failure)? == 0 || trailer.trim().is_empty() {
-                    return Ok(body);
+            while let Some(trailer) = read_line(reader)? {
+                if trailer.trim().is_empty() {
+                    break;
                 }
             }
+            return Ok(body);
         }
-        let mut chunk = vec![0; size];
-        reader.read_exact(&mut chunk).map_err(failure)?;
-        body.extend_from_slice(&chunk);
-        let mut end = String::new();
-        reader.read_line(&mut end).map_err(failure)?;
+        body.extend(read_exact_len(reader, size)?);
+        read_line(reader)?;
     }
+}
+
+/// A status line and its header fields.
+fn read_head(reader: &mut impl BufRead) -> Result<(u16, Vec<(String, String)>), Error> {
+    let status_line = read_line(reader)?.unwrap_or_default();
+    let status = status_line.split_whitespace().nth(1).and_then(|code| code.parse::<u16>().ok()).ok_or_else(|| Error::transport("network", format!("bad status line {:?}", status_line.trim())))?;
+    let mut headers = Vec::new();
+    while let Some(line) = read_line(reader)? {
+        if line.trim().is_empty() {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            headers.push((name.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    Ok((status, headers))
+}
+
+/// CR, LF and NUL in a request line or header would let a value add headers of its own.
+fn check_field(what: &str, text: &str) -> Result<(), Error> {
+    if text.contains(['\r', '\n', '\0']) {
+        return Err(Error::thrown(format!("invalid {}: it contains a line break", what)));
+    }
+    Ok(())
 }
 
 impl Transport for StdTransport {
     fn send(&self, request: &Request, options: &SendOptions) -> Result<Response, Error> {
+        check_field("method", &request.method)?;
+        check_field("URL", &request.url)?;
+        for (name, value) in &request.headers {
+            check_field("header name", name)?;
+            check_field("header value", value)?;
+        }
         let target = parse(&request.url)?;
         let timeout = options.timeout_ms.map(|ms| Duration::from_millis(ms.max(1) as u64));
         let (connect_host, connect_port, request_target) = match &self.proxy {
             Some(proxy) => {
                 let via = parse(proxy)?;
-                (via.host, via.port, request.url.clone())
+                (via.host, via.port, format!("http://{}{}", target.authority, target.path))
             }
             None => (target.host.clone(), target.port, target.path.clone()),
         };
         let mut stream = connect(&connect_host, connect_port, timeout)?;
         stream.set_read_timeout(timeout).map_err(failure)?;
         stream.set_write_timeout(timeout).map_err(failure)?;
-        let host = if target.port == 80 { target.host.clone() } else { format!("{}:{}", target.host, target.port) };
-        let mut head = format!("{} {} HTTP/1.1\r\nhost: {}\r\nconnection: close\r\n", request.method, request_target, host);
+        let mut head = format!("{} {} HTTP/1.1\r\nhost: {}\r\nconnection: close\r\n", request.method, request_target, target.authority);
         for (name, value) in &request.headers {
             if !["host", "connection", "content-length", "transfer-encoding"].contains(&name.to_ascii_lowercase().as_str()) {
                 head.push_str(&format!("{}: {}\r\n", name, value));
@@ -148,29 +217,22 @@ impl Transport for StdTransport {
         stream.flush().map_err(failure)?;
 
         let mut reader = BufReader::new(stream);
-        let mut status_line = String::new();
-        reader.read_line(&mut status_line).map_err(failure)?;
-        let status = status_line.split_whitespace().nth(1).and_then(|code| code.parse::<u16>().ok()).ok_or_else(|| Error::transport("network", format!("bad status line {:?}", status_line.trim())))?;
-        let mut headers = Vec::new();
-        loop {
-            let mut line = String::new();
-            if reader.read_line(&mut line).map_err(failure)? == 0 || line.trim().is_empty() {
-                break;
+        // Interim responses (100 Continue, 103 Early Hints) come before the final one.
+        let (status, headers) = loop {
+            let (status, headers) = read_head(&mut reader)?;
+            if !(100..200).contains(&status) || status == 101 {
+                break (status, headers);
             }
-            if let Some((name, value)) = line.split_once(':') {
-                headers.push((name.trim().to_string(), value.trim().to_string()));
-            }
-        }
+        };
         let response = Response::new(status, headers, Vec::new());
+        let bodyless = request.method == "HEAD" || status == 204 || status == 304 || (100..200).contains(&status);
         let chunked = response.header("transfer-encoding").map(|value| value.to_ascii_lowercase().contains("chunked")).unwrap_or(false);
-        let body = if chunked {
-            read_chunked(&mut reader)?
-        } else if let Some(length) = response.header("content-length").and_then(|value| value.parse::<usize>().ok()) {
-            let mut data = vec![0; length];
-            reader.read_exact(&mut data).map_err(failure)?;
-            data
-        } else if request.method == "HEAD" || status == 204 || status == 304 {
+        let body = if bodyless {
             Vec::new()
+        } else if chunked {
+            read_chunked(&mut reader)?
+        } else if let Some(length) = response.header("content-length").and_then(|value| value.trim().parse::<u64>().ok()) {
+            read_exact_len(&mut reader, length)?
         } else {
             let mut data = Vec::new();
             reader.read_to_end(&mut data).map_err(failure)?;

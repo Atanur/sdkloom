@@ -7,7 +7,7 @@ import { rustName, transpileMiddleware, TranspileError } from "@sdkloom/transpil
 import { emitClientFile } from "./emit-client.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitModels } from "./emit-models.ts";
-import { rust, str } from "./names.ts";
+import { rust, toml } from "./names.ts";
 
 export interface RustKit {
   readonly name: string;
@@ -136,12 +136,12 @@ function emitLib(input: RustInput, header: string): string {
 function emitCargo(input: RustInput): string {
   return rust()
     .line("[package]")
-    .line(`name = ${str(input.crateName)}`)
-    .line(`version = ${str(input.version)}`)
+    .line(`name = ${toml(input.crateName)}`)
+    .line(`version = ${toml(input.version)}`)
     .line('edition = "2021"')
-    .line(`rust-version = ${str(input.kit.supports.replace(/^>=/, ""))}`)
-    .line(`description = ${str(input.ir.doc ?? input.ir.name)}`)
-    .line(`license = ${str(input.license ?? "UNLICENSED")}`)
+    .line(`rust-version = ${toml(input.kit.supports.replace(/^>=/, ""))}`)
+    .line(`description = ${toml(input.ir.doc ?? input.ir.name)}`)
+    .line(`license = ${toml(input.license ?? "UNLICENSED")}`)
     .line('readme = "README.md"')
     .line()
     .line("[dependencies]")

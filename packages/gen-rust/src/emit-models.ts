@@ -76,7 +76,7 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
     doc(body, [`Reads a ${name} by its tag.`]);
     body.line(`pub fn from_json(value: &Json, path: &str) -> Result<${name}, DecodeError> {`).indent((fn) => {
       fn.line("as_object(value, path)?;");
-      fn.line(`let tag = as_string(value.get(${str(node.discriminator)}).unwrap_or(&Json::Null), &format!("{}.${node.discriminator}", path))?;`);
+      fn.line(`let tag = as_string(value.get(${str(node.discriminator)}).unwrap_or(&Json::Null), &format!("{}.{}", path, ${str(node.discriminator)}))?;`);
       fn.line("match tag.as_str() {").indent((arms) => {
         node.variants.forEach((variant) => arms.line(`${str(variant.tag)} => Ok(${name}::${pascal(variant.type)}(${typeName(variant.type)}::from_json(value, path)?)),`));
         arms.line(`_ => Ok(${name}::Unknown { tag, raw: value.clone() }),`);

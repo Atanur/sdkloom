@@ -55,3 +55,23 @@ fn values_write_back_as_json_like_javascript() {
     let value = Json::object(vec![("a", 1_i64.to_json()), ("c", "ş<&>".to_json()), ("d", Decimal::new("1.50").to_json()), ("e", Option::<String>::None.to_json()), ("f", (tenth + 0.2).to_json()), ("g", vec![1e21, 1e-7].to_json())]);
     assert_eq!(value.to_json_string(), r#"{"a":1,"c":"ş<&>","d":"1.50","e":null,"f":0.30000000000000004,"g":[1e+21,1e-7]}"#);
 }
+
+#[test]
+fn duplicates_and_surrogates_are_handled_like_javascript() {
+    assert_eq!(parse(r#"{"a":1,"b":2,"a":3}"#).to_json_string(), r#"{"b":2,"a":3}"#);
+    assert_eq!(parse(r#""\ud800A""#), Json::str("\u{FFFD}A"));
+    assert_eq!(parse(r#""😀""#), Json::str("😀"));
+    assert!(Json::parse(r#""\u+041""#).is_err());
+    let fields: String = (0..50000).map(|index| format!("\"k{}\":{},", index, index)).collect();
+    let started = std::time::Instant::now();
+    let big = parse(&format!("{{{}\"end\":0}}", fields));
+    assert!(started.elapsed().as_secs() < 5, "50000 fields took {:?}", started.elapsed());
+    assert!(matches!(big, Json::Object(ref items) if items.len() == 50001));
+}
+
+#[test]
+fn non_finite_numbers_are_written_as_null_and_decimal_exponents_are_bounded() {
+    assert_eq!(Json::object(vec![("x", Json::from(f64::NAN))]).to_json_string(), r#"{"x":null}"#);
+    assert_eq!(as_decimal(&parse("1.5e-2"), "$").unwrap(), Decimal::new("0.015"));
+    assert!(as_decimal(&parse("1e999999999999"), "$").is_err());
+}

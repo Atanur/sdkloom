@@ -57,10 +57,24 @@ const FROM_JSON: Readonly<Partial<Record<Type["base"], string>>> = {
   map: "to_object",
 };
 
-/** A Rust string literal: JSON string syntax with Rust's \u{…} escapes. */
-function literal(text: string): string {
-  return JSON.stringify(text).replace(/\\u([0-9a-fA-F]{4})/g, "\\u{$1}");
+/** A Rust string literal: printable ASCII as is, \\ \" \n \r \t, everything else as \u{…} (Rust has no \b or \f). */
+export function rustString(text: string): string {
+  let out = '"';
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (char === '"') out += '\\"';
+    else if (char === "\\") out += "\\\\";
+    else if (char === "\n") out += "\\n";
+    else if (char === "\r") out += "\\r";
+    else if (char === "\t") out += "\\t";
+    else if (code >= 0x20 && code < 0x7f) out += char;
+    // A lone surrogate cannot be in a Rust string; it becomes U+FFFD, as UTF-8 decoding would make it.
+    else out += `\\u{${(code >= 0xd800 && code < 0xe000 ? 0xfffd : code).toString(16)}}`;
+  }
+  return `${out}"`;
 }
+
+const literal = rustString;
 
 class RustEmitter {
   private readonly lines: string[] = [];

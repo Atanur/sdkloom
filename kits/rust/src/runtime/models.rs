@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 // @requirement SDKL-JSON-003
 
 /// An exact decimal number in plain notation, e.g. "10.50". It travels as a JSON string.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Decimal(pub String);
 
 impl Decimal {
@@ -77,7 +77,11 @@ fn is_decimal_text(text: &str) -> bool {
     !whole.is_empty() && !fraction.is_empty() && whole.bytes().all(|b| b.is_ascii_digit()) && fraction.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// "1E+3" → "1000", "1.5e-2" → "0.015": exponent notation written out, digit for digit.
+/// Exponents a decimal may have: beyond this, writing the number out would take unbounded memory.
+const MAX_DECIMAL_EXPONENT: i64 = 400;
+
+/// "1E+3" → "1000", "1.5e-2" → "0.015": exponent notation written out, digit for digit. Exponents are bounded by the
+/// caller (as_decimal).
 pub fn plain_number(text: &str) -> String {
     let (mantissa, exponent) = match text.find(['e', 'E']) {
         Some(index) => (&text[..index], text[index + 1..].parse::<i64>().unwrap_or(0)),
@@ -88,12 +92,12 @@ pub fn plain_number(text: &str) -> String {
     let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
     let mut digits = format!("{}{}", whole, fraction);
     let mut point = whole.len() as i64 + exponent;
-    while point <= 0 {
-        digits.insert(0, '0');
-        point += 1;
+    if point <= 0 {
+        digits = format!("{}{}", "0".repeat((1 - point) as usize), digits);
+        point = 1;
     }
-    while point as usize > digits.len() {
-        digits.push('0');
+    if point as usize > digits.len() {
+        digits.push_str(&"0".repeat(point as usize - digits.len()));
     }
     let (head, rest) = digits.split_at(point as usize);
     let mut result = head.trim_start_matches('0').to_string();
@@ -110,11 +114,15 @@ pub fn plain_number(text: &str) -> String {
     result
 }
 
+fn exponent_of(text: &str) -> i64 {
+    text.find(['e', 'E']).map(|index| text[index + 1..].parse::<i64>().unwrap_or(i64::MAX)).unwrap_or(0)
+}
+
 /// A decimal string ("10.50") or a JSON number; every digit is kept.
 pub fn as_decimal(value: &Json, path: &str) -> Result<Decimal, DecodeError> {
     match value {
         Json::String(text) if is_decimal_text(text) => Ok(Decimal(text.clone())),
-        Json::Number(text) => Ok(Decimal(plain_number(text))),
+        Json::Number(text) if exponent_of(text).abs() <= MAX_DECIMAL_EXPONENT => Ok(Decimal(plain_number(text))),
         _ => Err(mismatch(path, "a decimal", value)),
     }
 }

@@ -115,7 +115,8 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Api(error) => write!(f, "{}: HTTP {}", error.name, error.status),
-            Error::Transport(error) => write!(f, "TransportError: request failed: {}", error.reason),
+            Error::Transport(error) if error.cause.is_empty() => write!(f, "TransportError: request failed: {}", error.reason),
+            Error::Transport(error) => write!(f, "TransportError: request failed: {} ({})", error.reason, error.cause),
             Error::Decode(error) => write!(f, "{}: {}", error.path, error.message),
             Error::Thrown(message) => f.write_str(message),
         }
