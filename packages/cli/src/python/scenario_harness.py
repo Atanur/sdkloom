@@ -72,7 +72,20 @@ def _resolve(module, path):
     return value
 
 
+def _webhook(sdk, plain, case):
+    """A webhook case: verify and read the body with the SDK's verify_<name>_webhook."""
+    hook = case["webhook"]
+    try:
+        value = getattr(sdk, hook["verify"])(hook["body"].encode("utf-8"), hook["headers"], hook["secret"], hook["now"])
+        outcome = {"ok": True, "value": plain(value)}
+    except Exception as error:  # noqa: BLE001 - one scenario's failure must not stop the others
+        outcome = {"ok": False, "error": getattr(error, "name", None) or type(error).__name__, "message": text(error)}
+    return {"id": case["id"], "outcome": outcome}
+
+
 def _observe(sdk, models, plain, case):
+    if "webhook" in case:
+        return _webhook(sdk, plain, case)
     server, seen = _serve(case["answers"])
     try:
         base_url = "http://127.0.0.1:%d" % server.server_address[1]

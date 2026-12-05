@@ -16,7 +16,7 @@ const IMPORTED = new Map([
     "java.util.Optional", "java.util.Set", "java.util.stream.Collectors", "java.util.HashMap", "java.io.InputStream", "java.net.ProxySelector",
     "javax.net.ssl.SSLContext", "java.util.function.Consumer", "java.util.concurrent.CopyOnWriteArrayList",
   ].map((name): [string, string] => [name.slice(name.lastIndexOf(".") + 1), name]),
-  ...["ApiException", "Clock", "ClientRuntime", "Decode", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
+  ...["ApiException", "Clock", "ClientRuntime", "Decode", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Webhooks", "WebhookSignatureException", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
     (name): [string, string] => [name, `the runtime class ${name}`],
   ),
 ]);

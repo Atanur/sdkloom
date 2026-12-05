@@ -7,6 +7,7 @@ import { goName, transpileMiddleware, TranspileError } from "@sdkloom/transpile"
 import { emitClientFile } from "./emit-client.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitErrors, emitModels } from "./emit-models.ts";
+import { emitWebhooks } from "./emit-webhooks.ts";
 import { exported, go, RUNTIME, str } from "./names.ts";
 
 export interface GoKit {
@@ -172,6 +173,7 @@ export function generateGo(input: GoInput): GoOutput {
   add("errors.go", emitErrors(ir, header, input.packageName, input.module), operations);
   add("middleware.go", emitMiddleware(ir, input.middlewareSources, native, header, input.packageName, input.module), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   if (input.middleware !== undefined) add("custom_middleware.go", emitCustom(input.middleware, header, input.packageName, input.module), ["custom"]);
+  if ((ir.webhooks ?? []).length > 0) add("webhooks.go", emitWebhooks(ir, header, input.packageName, input.module), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("client.go", emitClientFile(ir, header, input.packageName, input.module, { name: input.module, version: input.version }), ["ir:servers", ...operations]);
   add(`${input.packageName}mock/mock.go`, emitMock(ir, header, input.packageName, input.module), [...types, ...operations]);
   add("go.mod", `module ${input.module}\n\ngo 1.18\n`, ["config"]);

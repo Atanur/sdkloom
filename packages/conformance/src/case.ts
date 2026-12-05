@@ -69,6 +69,20 @@ function checkResponse(value: unknown, report: Report): void {
   value.forEach((entry: unknown, index) => checkOneResponse(entry, report, `respond[${index}]`));
 }
 
+/** A webhook case: the SDK verifies and reads a request the API sent, instead of calling an operation. */
+function checkWebhook(value: unknown, report: Report): void {
+  if (!isRecord(value)) {
+    report("webhook", "must be an object");
+    return;
+  }
+  if (typeof value["name"] !== "string" || !IDENTIFIER.test(value["name"])) report("webhook.name", "must be an identifier");
+  if (typeof value["secret"] !== "string") report("webhook.secret", "must be a string");
+  if (typeof value["body"] !== "string") report("webhook.body", "must be a string");
+  checkStringMap(value, "headers", "webhook", report);
+  const now = value["now"];
+  if (typeof now !== "number" || !Number.isInteger(now)) report("webhook.now", "must be the current time in whole seconds since 1970");
+}
+
 function checkExpectation(value: unknown, report: Report): void {
   if (!isRecord(value)) {
     report("expect", "must be an object");
@@ -91,10 +105,14 @@ export function validateCase(value: unknown): string[] {
     if (!isNonEmptyString(value["name"])) report("name", "must be a non-empty string");
     checkOneOf(value["level"], LEVELS, "level", report);
     checkRequirements(value["requirements"], report);
-    checkCall(value["call"], report);
-    if ("expectRequest" in value) checkExpectedRequest(value["expectRequest"], report);
-    if ("expectRequests" in value) checkExpectedRequests(value["expectRequests"], report);
-    checkResponse(value["respond"], report);
+    if ("webhook" in value) {
+      checkWebhook(value["webhook"], report);
+    } else {
+      checkCall(value["call"], report);
+      if ("expectRequest" in value) checkExpectedRequest(value["expectRequest"], report);
+      if ("expectRequests" in value) checkExpectedRequests(value["expectRequests"], report);
+      checkResponse(value["respond"], report);
+    }
     checkExpectation(value["expect"], report);
   });
 }

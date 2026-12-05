@@ -1,0 +1,22 @@
+{
+  "id": "0010-webhook-forged",
+  "name": "a webhook whose body was changed after signing is refused",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-WEBHOOKS"
+  ],
+  "webhook": {
+    "name": "paymentEvents",
+    "secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+    "headers": {
+      "webhook-id": "msg_1",
+      "webhook-timestamp": "1764928800",
+      "webhook-signature": "v1,BfO98MUFqSlCwvMxY10OzyGEjYchbc/K2XJ+XNnMX9U="
+    },
+    "body": "{\"id\": \"evt_1\", \"type\": \"payment.succeeded\", \"payment\": {\"id\": \"pay_1\", \"amount\": \"1050.00\", \"currency\": \"EUR\", \"status\": \"succeeded\", \"method\": {\"type\": \"card\", \"brand\": \"visa\", \"last4\": \"4242\"}, \"createdAt\": \"2026-12-05T10:00:00Z\"}}\n",
+    "now": 1764928800
+  },
+  "expect": {
+    "error": "WebhookSignatureError"
+  }
+}

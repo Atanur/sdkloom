@@ -525,6 +525,41 @@
       }
     },
     {
+      "name": "PaymentEvent",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "type",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "payment",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "ref",
+              "name": "Payment"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
       "name": "PaymentMethod",
       "type": {
         "discriminator": "type",
@@ -601,5 +636,29 @@
     "timing",
     "bearer",
     "retry"
+  ],
+  "webhooks": [
+    {
+      "name": "paymentEvents",
+      "payload": {
+        "kind": "ref",
+        "name": "PaymentEvent"
+      },
+      "signature": {
+        "algorithm": "sha256",
+        "encoding": "base64",
+        "header": "webhook-signature",
+        "kind": "hmac",
+        "prefix": "v1,",
+        "secret": "base64",
+        "secretPrefix": "whsec_",
+        "separator": " ",
+        "signed": "{webhook-id}.{webhook-timestamp}.{body}",
+        "timestamp": {
+          "header": "webhook-timestamp",
+          "toleranceSeconds": 300
+        }
+      }
+    }
   ]
 }

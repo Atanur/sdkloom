@@ -1,6 +1,6 @@
 // A realistic payments SDK, written by us to check that sdkloom works the way an SDK author needs.
 
-import { del, get, middleware, model, page, post, sdk, t, union } from "@sdkloom/core";
+import { del, get, hmacSignature, middleware, model, page, post, sdk, t, union, webhook } from "@sdkloom/core";
 
 const CURRENCIES = ["TRY", "USD", "EUR"] as const;
 
@@ -29,6 +29,12 @@ const AccountEvent = model("AccountEvent", {
 });
 
 const EventPage = model("EventPage", { events: t.list(AccountEvent) });
+
+const PaymentEvent = model("PaymentEvent", {
+  id: t.string(),
+  type: t.string({ doc: "What happened, e.g. payment.succeeded." }),
+  payment: Payment,
+});
 
 const PaymentPage = model("PaymentPage", {
   items: t.list(Payment),
@@ -79,6 +85,22 @@ export default sdk("Payments", {
   doc: "Take, list and refund payments.",
   servers: { production: "https://api.payments.example.com/v1", sandbox: "https://sandbox.payments.example.com/v1" },
   use: [timing, bearer, retry],
+  webhooks: {
+    paymentEvents: webhook({
+      payload: PaymentEvent,
+      doc: "Sent when a payment changes. Signed as Standard Webhooks describes.",
+      signature: hmacSignature({
+        header: "webhook-signature",
+        encoding: "base64",
+        prefix: "v1,",
+        separator: " ",
+        signed: "{webhook-id}.{webhook-timestamp}.{body}",
+        timestamp: { header: "webhook-timestamp", toleranceSeconds: 300 },
+        secret: "base64",
+        secretPrefix: "whsec_",
+      }),
+    }),
+  },
   operations: {
     createPayment: post("/payments", {
       headers: { "idempotency-key": t.optional(t.string({ doc: "Makes a retried create safe: the same key creates one payment." })) },

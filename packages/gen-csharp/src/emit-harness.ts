@@ -5,6 +5,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
+import { webhookMethod, webhooksClass } from "./emit-webhooks.ts";
 import { csharp, decoder, encoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** The item type of a paginated operation, or undefined. */
@@ -206,6 +207,21 @@ export function emitHarness(ir: Ir, namespace: string): string {
       });
       body.line("}").line();
 
+      // A webhook case: verify and read the body with the SDK's <Name>Webhooks.Verify<Hook>.
+      body.line("private static Json Webhook(Json hook)").line("{").indent((fn) => {
+        fn.line("var headers = new List<KeyValuePair<string, string>>();");
+        fn.line('foreach (var entry in (hook.Get("headers") ?? Json.Object()).Fields)').line("{").indent((loop) => loop.line('headers.Add(new KeyValuePair<string, string>(entry.Key, entry.Value.AsString() ?? ""));')).line("}");
+        fn.line('var body = System.Text.Encoding.UTF8.GetBytes(hook.Get("body")?.AsString() ?? "");');
+        fn.line('var secret = hook.Get("secret")?.AsString() ?? "";');
+        fn.line('var now = hook.Get("now")?.AsLong() ?? 0;');
+        fn.line('switch (hook.Get("name")?.AsString())').line("{").indent((arms) => {
+          (ir.webhooks ?? []).forEach((hook) => arms.line(`case ${str(hook.name)}:`).indent((arm) => arm.line(`return ${encoder(ir, hook.payload, `${webhooksClass(ir)}.${webhookMethod(hook.name)}(body, headers, secret, now)`)};`)));
+          arms.line("default:").indent((arm) => arm.line('throw new SdkException("UnknownWebhook: " + hook.Get("name")?.AsString());'));
+        });
+        fn.line("}");
+      });
+      body.line("}").line();
+
       body.line("private static Json Failure(Exception error)").line("{").indent((fn) => {
         fn.line('var name = error.Message.StartsWith("HarnessError", StringComparison.Ordinal) ? "HarnessError" : error is SdkException known ? known.Name : error.GetType().Name;');
         fn.line('return Json.Object(("ok", false), ("error", name), ("message", error.Message));');
@@ -213,6 +229,14 @@ export function emitHarness(ir: Ir, namespace: string): string {
       body.line("}").line();
 
       body.line("private static async Task<Json> Scenario(Json plan)").line("{").indent((fn) => {
+        fn.line('var hook = plan.Get("webhook");');
+        fn.line("if (hook != null)").line("{").indent((branch) => {
+          branch.line("Json result;");
+          branch.line("try").line("{").indent((inner) => inner.line('result = Json.Object(("ok", true), ("value", Webhook(hook)));')).line("}");
+          branch.line("catch (Exception error)").line("{").indent((inner) => inner.line("result = Failure(error);")).line("}");
+          branch.line('return Json.Object(("id", plan.Get("id") ?? Json.Null), ("outcome", result));');
+        });
+        fn.line("}");
         fn.line('var (url, received, stop) = Serve(plan.Get("answers") ?? Json.Array(Json.Object()));');
         fn.line("Json outcome;");
         fn.line("try").line("{").indent((inner) => {

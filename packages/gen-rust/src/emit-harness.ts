@@ -6,6 +6,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, paramsType } from "./emit-client.ts";
 import { decoder, fieldDecoder, pathParamName, rust, snake, str, typeName } from "./names.ts";
+import { webhookFunction } from "./emit-webhooks.ts";
 
 function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string): void {
   writer.line(`${str(operation.name)} => {`).indent((body) => {
@@ -165,6 +166,19 @@ export function emitHarness(ir: Ir, lib: string): string {
   });
   writer.line("}").line();
 
+  // A webhook case: verify and read the body with the SDK's verify_<name>_webhook_at.
+  writer.line("fn webhook(hook: &Json) -> Result<Json, Error> {").indent((fn) => {
+    fn.line('let text = |name: &str| hook.get(name).and_then(Json::as_str).unwrap_or("").to_string();');
+    fn.line('let headers: Vec<(String, String)> = match hook.get("headers") { Some(Json::Object(entries)) => entries.iter().map(|(name, value)| (name.clone(), value.as_str().unwrap_or("").to_string())).collect(), _ => vec![] };');
+    fn.line('let (body, secret, now) = (text("body"), text("secret"), hook.get("now").and_then(Json::as_i64).unwrap_or(0));');
+    fn.line('match hook.get("name").and_then(Json::as_str).unwrap_or("") {').indent((arms) => {
+      (ir.webhooks ?? []).forEach((hook) => arms.line(`${str(hook.name)} => Ok(${lib}::${webhookFunction(hook.name)}_at(body.as_bytes(), &headers, &secret, now)?.to_json()),`));
+      arms.line('name => Err(Error::thrown(format!("UnknownWebhook: {}", name))),');
+    });
+    fn.line("}");
+  });
+  writer.line("}").line();
+
   writer.line("fn outcome(result: Result<Json, Error>) -> Json {").indent((fn) => {
     fn.line("match result {").indent((arms) => {
       arms.line('Ok(value) => Json::object(vec![("ok", Json::Bool(true)), ("value", value)]),');
@@ -175,6 +189,7 @@ export function emitHarness(ir: Ir, lib: string): string {
   writer.line("}").line();
 
   writer.line("fn scenario(plan: &Json) -> Json {").indent((fn) => {
+    fn.line('if let Some(hook) = plan.get("webhook") {').indent((branch) => branch.line('return Json::object(vec![("id", plan.get("id").cloned().unwrap_or(Json::Null)), ("outcome", outcome(webhook(hook)))]);')).line("}");
     fn.line('let answers = match plan.get("answers") { Some(Json::Array(items)) if !items.is_empty() => items.clone(), _ => vec![Json::Null] };');
     fn.line("let (base, received, stop) = serve(answers);");
     fn.line('let all = plan.get("all").and_then(Json::as_bool).unwrap_or(false);');

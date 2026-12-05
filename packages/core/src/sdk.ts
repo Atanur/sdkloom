@@ -2,6 +2,7 @@
 
 import type { MiddlewareDef } from "./middleware.ts";
 import type { OperationDef } from "./operations.ts";
+import type { WebhookDef } from "./webhooks.ts";
 
 export interface SdkOptions {
   readonly doc?: string;
@@ -12,6 +13,8 @@ export interface SdkOptions {
   /** Middleware applied to every operation, in this order. */
   readonly use?: readonly MiddlewareDef[];
   readonly operations: Readonly<Record<string, OperationDef>>;
+  /** Requests the API sends to its users; SDKs verify and read them. */
+  readonly webhooks?: Readonly<Record<string, WebhookDef>>;
 }
 
 export interface SdkDef extends SdkOptions {

@@ -5,6 +5,7 @@ import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
 import { rustName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { emitClientFile } from "./emit-client.ts";
+import { emitWebhooks } from "./emit-webhooks.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitModels } from "./emit-models.ts";
 import { rust, toml } from "./names.ts";
@@ -115,7 +116,8 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
 }
 
 function emitLib(input: RustInput, header: string): string {
-  return rust()
+  const hooks = (input.ir.webhooks ?? []).length > 0;
+  const writer = rust()
     .line(header)
     .line(`//! ${input.ir.doc ?? input.ir.name}`)
     .line("//!")
@@ -125,12 +127,15 @@ function emitLib(input: RustInput, header: string): string {
     .line("mod middleware;")
     .line("pub mod mock;")
     .line("pub mod models;")
-    .line("pub mod runtime;")
+    .line("pub mod runtime;");
+  if (hooks) writer.line("pub mod webhooks;");
+  writer
     .line()
     .line("pub use client::*;")
     .line("pub use models::*;")
-    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, Json, MiddlewareEntry, Pager, RawResult, Request, Response, ToJson, Transport};")
-    .toString();
+    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, Json, MiddlewareEntry, Pager, RawResult, Request, Response, ToJson, Transport};");
+  if (hooks) writer.line("pub use webhooks::*;");
+  return writer.toString();
 }
 
 function emitCargo(input: RustInput): string {
@@ -187,6 +192,7 @@ export function generateRust(input: RustInput): RustOutput {
   add("src/middleware.rs", emitMiddleware(ir, input.middlewareSources, input.middleware, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   add("src/client.rs", emitClientFile(ir, header, { name: input.crateName, version: input.version }), ["ir:servers", ...operations]);
   add("src/mock.rs", emitMock(ir, header), [...types, ...operations]);
+  if ((ir.webhooks ?? []).length > 0) add("src/webhooks.rs", emitWebhooks(ir, header), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("src/lib.rs", emitLib(input, header), ["ir"]);
   add("Cargo.toml", emitCargo(input), ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);

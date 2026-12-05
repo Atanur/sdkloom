@@ -7,6 +7,7 @@ import { javaName, transpileMiddleware, TranspileError } from "@sdkloom/transpil
 import { clientName, emitClient, emitParams, paramsClass } from "./emit-client.ts";
 import { emitModels } from "./emit-models.ts";
 import { emitExamples, emitMock } from "./emit-testing.ts";
+import { emitWebhooks, webhooksClass } from "./emit-webhooks.ts";
 import { java } from "./names.ts";
 
 export interface JavaKit {
@@ -203,6 +204,7 @@ export function generateJava(input: JavaInput): JavaOutput {
   if (transpiled !== undefined) add(`${src}/TranspiledMiddlewares.java`, transpiled, ir.middlewares.filter((entry) => !native.has(entry.name)).map((entry) => `middleware:${entry.name}`));
   if (input.middleware !== undefined) add(`${src}/Middlewares.java`, emitCustom(input.middleware, header, pkg), [...native].map((name) => `middleware:${name}`));
   add(`${src}/${clientName(ir)}.java`, emitClient(ir, header, pkg, native, { name: input.artifactId, version: input.version }, input.kit.transport), ["ir:servers", ...operations]);
+  if ((ir.webhooks ?? []).length > 0) add(`${src}/${webhooksClass(ir)}.java`, emitWebhooks(ir, header, pkg), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add(`${src}/testing/${ir.name}Mock.java`, emitMock(ir, header, pkg), operations);
   add(`${src}/testing/${ir.name}Examples.java`, emitExamples(ir, header, pkg), types);
   add("pom.xml", emitPom(input), ["config"]);

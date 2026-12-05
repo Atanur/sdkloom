@@ -174,6 +174,13 @@ export function extract(definition: SdkDef): Extraction {
   const operations = Object.entries(definition.operations).map(toOperation);
   const middlewareIr = [...middlewares.values()].map(toMiddleware).sort(byName);
 
+  const webhooks = Object.entries(definition.webhooks ?? {}).map(([name, entry]) => ({
+    name,
+    payload: toNode(entry.payload.def, `webhooks.${name}.payload`),
+    signature: entry.signature,
+    ...(entry.doc === undefined ? {} : { doc: entry.doc }),
+  }));
+
   const ir: Ir = {
     irVersion: 0,
     name: definition.name,
@@ -184,6 +191,7 @@ export function extract(definition: SdkDef): Extraction {
     middlewares: middlewareIr,
     types: [...types.values()].sort(byName),
     operations,
+    ...(webhooks.length === 0 ? {} : { webhooks }),
   };
 
   const issues = validateIr(ir);

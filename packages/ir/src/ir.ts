@@ -125,6 +125,33 @@ export interface Middleware {
   readonly doc?: string;
 }
 
+/**
+ * How a webhook's sender signs it, with HMAC-SHA256. `signed` is the signed text: `{body}` is the raw body and any
+ * other `{name}` the value of header `name`. The signature header may hold several signatures separated by `separator`,
+ * each starting with `prefix`. With `timestamp`, the header's value (seconds since 1970) must be within
+ * `toleranceSeconds` of now. The secret is text, or base64 after `secretPrefix` is removed.
+ */
+export interface HmacSignature {
+  readonly kind: "hmac";
+  readonly algorithm: "sha256";
+  readonly header: string;
+  readonly encoding: "hex" | "base64";
+  readonly prefix?: string;
+  readonly separator?: string;
+  readonly signed: string;
+  readonly timestamp?: { readonly header: string; readonly toleranceSeconds: number };
+  readonly secret: "text" | "base64";
+  readonly secretPrefix?: string;
+}
+
+/** A request the API sends to its users: SDKs verify its signature and read its body as `payload`. */
+export interface Webhook {
+  readonly name: string;
+  readonly payload: TypeNode;
+  readonly signature: HmacSignature;
+  readonly doc?: string;
+}
+
 export interface Ir {
   readonly irVersion: 0;
   readonly name: string;
@@ -136,4 +163,5 @@ export interface Ir {
   readonly middlewares: readonly Middleware[];
   readonly types: readonly NamedType[];
   readonly operations: readonly Operation[];
+  readonly webhooks?: readonly Webhook[];
 }

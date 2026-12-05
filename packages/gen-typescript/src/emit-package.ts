@@ -26,8 +26,8 @@ export function emitPackageJson(ir: Ir, info: PackageInfo): string {
   });
 }
 
-export function emitIndex(header: string): string {
-  return createCodeWriter()
+export function emitIndex(header: string, webhooks = false): string {
+  const writer = createCodeWriter()
     .line(header)
     .line()
     .line('export * from "./client.ts";')
@@ -38,8 +38,9 @@ export function emitIndex(header: string): string {
     .line('export { entry, type CallOptions, type Middleware, type MiddlewareEntry, type RawResult } from "./runtime/client.ts";')
     .line('export { fetchTransport, type SendOptions, type Transport } from "./runtime/transport.ts";')
     .line('export { HttpRequest, HttpResponse, type HeaderList } from "./runtime/http.ts";')
-    .line('export type { Clock, Context, EventFields, EventListener } from "./runtime/context.ts";')
-    .toString();
+    .line('export type { Clock, Context, EventFields, EventListener } from "./runtime/context.ts";');
+  if (webhooks) writer.line('export * from "./webhooks.ts";').line('export { WebhookSignatureError, type WebhookHeaders } from "./runtime/webhooks.ts";');
+  return writer.toString();
 }
 
 function cell(text: string): string {

@@ -184,3 +184,21 @@ test("pagination: adding the iterator is minor, removing it major, another items
   assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "pets", next: "after", param: "cursor" })))), ["PAGINATION-CHANGED", "minor"]);
   assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "others", next: "next", param: "cursor" })))), ["PAGINATION-CHANGED", "major"]);
 });
+
+test("webhooks: adding one is minor, removing it or changing its payload major, another signature minor", async () => {
+  const { hmacSignature, webhook } = await import("@sdkloom/core");
+  const signature = hmacSignature({ header: "x-signature", encoding: "hex", signed: "{body}", secret: "text" });
+  const hooks = (payload: Parameters<typeof webhook>[0]["payload"], spec = signature): SdkOptions => ({ ...BASE, operations, webhooks: { petEvents: webhook({ payload, signature: spec }) } });
+  const plain = ir({ ...BASE, operations });
+  const hooked = ir(hooks(Pet));
+  const rule = (before: Ir, after: Ir): [string, string] => {
+    const found = diffApi(before, after).filter((change) => change.rule.startsWith("WEBHOOK"));
+    assert.equal(found.length, 1, JSON.stringify(found));
+    return [found[0]?.rule ?? "", found[0]?.bump.rust ?? ""];
+  };
+
+  assert.deepEqual(rule(plain, hooked), ["WEBHOOK-ADDED", "minor"]);
+  assert.deepEqual(rule(hooked, plain), ["WEBHOOK-REMOVED", "major"]);
+  assert.deepEqual(rule(hooked, ir(hooks(model("Other", { id: t.string() })))), ["WEBHOOK-PAYLOAD-CHANGED", "major"]);
+  assert.deepEqual(rule(hooked, ir(hooks(Pet, hmacSignature({ header: "x-signature-256", encoding: "hex", signed: "{body}", secret: "text" })))), ["WEBHOOK-SIGNATURE-CHANGED", "minor"]);
+});

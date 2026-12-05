@@ -19,10 +19,22 @@ export interface Answer {
   readonly json?: unknown;
 }
 
+/** A request the API sent to the SDK's user: the SDK verifies its signature at `now` and reads its body. */
+export interface WebhookCase {
+  readonly name: string;
+  readonly secret: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+  /** Seconds since 1970. */
+  readonly now: number;
+}
+
 export interface Scenario {
   readonly id: string;
   readonly name: string;
   readonly config?: Readonly<Record<string, unknown>>;
+  /** A webhook case instead of a call: call and respond are then absent. */
+  readonly webhook?: WebhookCase;
   /** all: iterate every page of a paginated operation; the result is the list of items. */
   readonly call: { readonly op: string; readonly args: Readonly<Record<string, unknown>>; readonly all?: boolean };
   /** The first request. */
@@ -37,6 +49,12 @@ export interface Scenario {
 /** The answers a harness serves, in order; the last one repeats. */
 export function answersOf(scenario: Scenario): readonly Answer[] {
   return Array.isArray(scenario.respond) ? scenario.respond : [scenario.respond as Answer];
+}
+
+/** A scenario as the plan of a generated harness (Go, Rust, C#): the call, the answers, or the webhook to verify. */
+export function harnessCase(scenario: Scenario): Record<string, unknown> {
+  if (scenario.webhook !== undefined) return { id: scenario.id, webhook: scenario.webhook };
+  return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, config: scenario.config ?? {}, answers: answersOf(scenario) };
 }
 
 /** A scenario file: either a valid scenario or the reasons it is invalid. */
@@ -75,7 +93,9 @@ export function loadScenarios(root: string, dir: string): LoadedScenario[] {
       const value: unknown = JSON.parse(readFileSync(join(root, dir, path), "utf8"));
       const issues = validateCase(value);
       if (issues.length > 0) return { id, name: id, issues };
-      const scenario = value as Scenario;
+      const loaded = value as Scenario;
+      // A webhook case has no call or response; empty ones keep the rest of the pipeline uniform.
+      const scenario: Scenario = loaded.webhook === undefined ? loaded : { ...loaded, call: { op: "", args: {} }, respond: { status: 200 } };
       return { id: scenario.id, name: scenario.name, scenario, issues: [] };
     });
 }

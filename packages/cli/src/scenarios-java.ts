@@ -2,7 +2,7 @@
 
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
-import { camel, paramsClass } from "@sdkloom/gen-java";
+import { camel, paramsClass, webhookMethod, webhooksClass } from "@sdkloom/gen-java";
 import type { Ir, Operation } from "@sdkloom/ir";
 import { compileJava, runJava, type JavaResult } from "./java.ts";
 import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
@@ -41,6 +41,9 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
 export function observeJava(java: readonly string[], sdkClasses: string, harnessClasses: string, pkg: string, ir: Ir, scenarios: readonly Scenario[], release: string): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
+    const hook = scenario.webhook;
+    // A webhook case calls the SDK's <Name>Webhooks.verify<Hook> instead of an operation.
+    if (hook !== undefined) return [{ id: scenario.id, webhook: { ...hook, class: `${pkg}.${webhooksClass(ir)}`, verify: webhookMethod(hook.name) } }];
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
     if (operation === undefined) {
       observations.set(scenario.id, { outcome: { ok: false, error: "UnknownOperation", message: scenario.call.op } });

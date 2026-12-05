@@ -92,6 +92,14 @@ operation; every SDK then also has `<operation>All`, an iterator over every item
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 
+Webhooks the API sends are declared under `webhooks:` with `webhook({ payload, signature: hmacSignature({...}) })`:
+which header carries the HMAC-SHA256 signature, how it is encoded, what text is signed (`"{webhook-id}.{webhook-timestamp}.{body}"`
+for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may be. Every SDK then has a verify function
+(`verifyPaymentEventsWebhook` in TypeScript, `verify_payment_events_webhook` in Python and Rust,
+`PaymentsWebhooks.verifyPaymentEvents` in Java, `PaymentsWebhooks.VerifyPaymentEvents` in C#, `VerifyPaymentEventsWebhook`
+in Go) that takes the raw body, the headers and the secret, compares in constant time and returns the decoded payload or
+fails with `WebhookSignatureError`. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
+
 Middleware is written once, in TypeScript, and transpiled to Python, Java, Go, Rust and C#; a differential test runs
 each sample in all six languages and requires identical results. It must stay inside a small subset
 ([spec/subset.md](spec/subset.md)); anything outside it stops the build with a rule number and the line. To keep a

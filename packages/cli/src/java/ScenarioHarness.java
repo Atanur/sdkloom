@@ -56,7 +56,33 @@ public final class ScenarioHarness {
         throw new NoSuchMethodException(type.getName() + "." + name);
     }
 
+    /** A webhook case: verify and read the body with the SDK's <Name>Webhooks.verify<Hook>. */
+    private static Object webhook(Map<String, Object> scenario) {
+        Map<String, Object> hook = asMap(scenario.get("webhook"));
+        Map<String, Object> outcome = new LinkedHashMap<>();
+        try {
+            Map<String, String> headers = new LinkedHashMap<>();
+            asMap(hook.get("headers")).forEach((name, value) -> headers.put(name, String.valueOf(value)));
+            Method verify = Class.forName((String) hook.get("class")).getMethod((String) hook.get("verify"), byte[].class, Map.class, String.class, long.class);
+            Object value = verify.invoke(null, String.valueOf(hook.get("body")).getBytes(StandardCharsets.UTF_8), headers, hook.get("secret"), ((BigDecimal) hook.get("now")).longValueExact());
+            outcome.put("ok", true);
+            outcome.put("value", value);
+        } catch (Exception error) {
+            Throwable cause = error instanceof InvocationTargetException ? error.getCause() : error;
+            outcome.put("ok", false);
+            outcome.put("error", errorName(cause));
+            outcome.put("message", String.valueOf(cause.getMessage()));
+        }
+        Map<String, Object> observation = new LinkedHashMap<>();
+        observation.put("id", scenario.get("id"));
+        observation.put("outcome", outcome);
+        return observation;
+    }
+
     private static Object observe(Class<?> json, Map<String, Object> plan, Map<String, Object> scenario) throws Exception {
+        if (scenario.containsKey("webhook")) {
+            return webhook(scenario);
+        }
         // Answers in order, the last one repeats; every request is recorded.
         List<Object> requests = java.util.Collections.synchronizedList(new ArrayList<>());
         List<?> answers = (List<?>) scenario.get("answers");

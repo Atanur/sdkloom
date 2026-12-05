@@ -1,0 +1,37 @@
+{
+  "id": "0009-webhook-verified",
+  "name": "a signed paymentEvents webhook is verified (one of its signatures matches) and read as a PaymentEvent",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-WEBHOOKS"
+  ],
+  "webhook": {
+    "name": "paymentEvents",
+    "secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+    "headers": {
+      "webhook-id": "msg_1",
+      "webhook-timestamp": "1764928800",
+      "webhook-signature": "v1,lLLc1otzKIMC3riaRnPSTBjTe0eDRqRTV106xLtbCE0= v1,BfO98MUFqSlCwvMxY10OzyGEjYchbc/K2XJ+XNnMX9U="
+    },
+    "body": "{\"id\": \"evt_1\", \"type\": \"payment.succeeded\", \"payment\": {\"id\": \"pay_1\", \"amount\": \"10.50\", \"currency\": \"EUR\", \"status\": \"succeeded\", \"method\": {\"type\": \"card\", \"brand\": \"visa\", \"last4\": \"4242\"}, \"createdAt\": \"2026-12-05T10:00:00Z\"}}\n",
+    "now": 1764928860
+  },
+  "expect": {
+    "equals": {
+      "id": "evt_1",
+      "type": "payment.succeeded",
+      "payment": {
+        "id": "pay_1",
+        "amount": "10.50",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      }
+    }
+  }
+}

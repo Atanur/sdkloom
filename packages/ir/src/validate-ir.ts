@@ -252,6 +252,57 @@ function checkOperations(value: unknown, context: OperationContext, types: unkno
   });
 }
 
+const HEADER_NAME = /^[a-z0-9!#$%&'*+.^_`|~-]+$/;
+
+function checkSignature(signature: unknown, path: string, report: Report): void {
+  if (!isRecord(signature)) {
+    report(path, "must be an object");
+    return;
+  }
+  checkOneOf(signature["kind"], ["hmac"], `${path}.kind`, report);
+  checkOneOf(signature["algorithm"], ["sha256"], `${path}.algorithm`, report);
+  checkOneOf(signature["encoding"], ["hex", "base64"], `${path}.encoding`, report);
+  checkOneOf(signature["secret"], ["text", "base64"], `${path}.secret`, report);
+  const header = signature["header"];
+  if (typeof header !== "string" || !HEADER_NAME.test(header)) report(`${path}.header`, "must be a lower-case header name");
+  const signed = signature["signed"];
+  if (typeof signed !== "string" || !signed.includes("{body}")) {
+    report(`${path}.signed`, "must include {body}");
+  } else {
+    for (const match of signed.matchAll(/\{([^{}]*)\}/g)) {
+      const name = match[1] ?? "";
+      if (name !== "body" && !HEADER_NAME.test(name)) report(`${path}.signed`, `{${name}} is not {body} or a lower-case header name`);
+    }
+  }
+  for (const key of ["prefix", "separator", "secretPrefix"]) {
+    if (key in signature && typeof signature[key] !== "string") report(`${path}.${key}`, "must be a string");
+  }
+  if ("timestamp" in signature) {
+    const timestamp = signature["timestamp"];
+    if (!isRecord(timestamp) || typeof timestamp["header"] !== "string" || !HEADER_NAME.test(timestamp["header"])) report(`${path}.timestamp.header`, "must be a lower-case header name");
+    const tolerance = isRecord(timestamp) ? timestamp["toleranceSeconds"] : undefined;
+    if (typeof tolerance !== "number" || !Number.isInteger(tolerance) || tolerance <= 0) report(`${path}.timestamp.toleranceSeconds`, "must be a positive integer");
+  }
+}
+
+function checkWebhooks(value: unknown, context: OperationContext): void {
+  if (value === undefined) return;
+  const track = createDuplicateTracker("webhook", context.report);
+  listAt(value, "webhooks", context.report).forEach((hook, index) => {
+    const path = `webhooks[${index}]`;
+    if (!isRecord(hook)) {
+      context.report(path, "must be an object");
+      return;
+    }
+    const name = hook["name"];
+    if (typeof name === "string" && IDENTIFIER.test(name)) track(name, `${path}.name`);
+    else context.report(`${path}.name`, "must be an identifier");
+    checkTypeNode(hook["payload"], `${path}.payload`, context);
+    checkSignature(hook["signature"], `${path}.signature`, context.report);
+    checkOptionalText(hook, "doc", path, context.report);
+  });
+}
+
 export function validateIr(value: unknown): string[] {
   if (!isRecord(value)) return ["$: must be an object"];
 
@@ -272,6 +323,7 @@ export function validateIr(value: unknown): string[] {
   checkUse(value["use"], "use", context.middlewares, report);
   checkTypes(value["types"], context);
   checkOperations(value["operations"], context, value["types"]);
+  checkWebhooks(value["webhooks"], context);
 
   return issues.sort();
 }

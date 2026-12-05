@@ -29,7 +29,20 @@ const failure = (error) => (error instanceof Error ? { ok: false, error: error.n
 /** The answers in order; the last one repeats. */
 const answerFor = (answers, index) => answers[Math.min(index, answers.length - 1)];
 
+/** A webhook case: verify and read the body with the SDK's verify<Name>Webhook. */
+function webhook(item) {
+  const hook = item.webhook;
+  const verify = sdk[hook.verify];
+  if (typeof verify !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownWebhook", message: hook.verify } };
+  try {
+    return { id: item.id, outcome: { ok: true, value: wire(verify(new TextEncoder().encode(hook.body), hook.headers, hook.secret, { nowSeconds: hook.now })) } };
+  } catch (error) {
+    return { id: item.id, outcome: failure(error) };
+  }
+}
+
 async function scenario(item) {
+  if (item.webhook !== undefined) return webhook(item);
   const requests = [];
   const server = createServer((request, response) => {
     const chunks = [];

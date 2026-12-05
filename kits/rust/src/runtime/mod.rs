@@ -2,6 +2,7 @@
 
 pub mod client;
 pub mod context;
+pub mod crypto;
 pub mod errors;
 pub mod http;
 pub mod json;
@@ -10,6 +11,7 @@ pub mod models;
 pub mod pagination;
 pub mod testing;
 pub mod transport;
+pub mod webhooks;
 
 pub use client::{call, entry, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
 pub use context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock};
@@ -20,3 +22,4 @@ pub use models::{Decimal, ToJson};
 pub use pagination::Pager;
 pub use testing::{DecodeFn, FakeClock, MockRoute, MockTransport, OperationMock, RecordedEvent};
 pub use transport::{SendOptions, StdTransport, Transport};
+pub use webhooks::{verify_webhook, WebhookSignature};

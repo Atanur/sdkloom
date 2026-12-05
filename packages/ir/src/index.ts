@@ -21,6 +21,8 @@ export type {
   TypeNode,
   UnionType,
   UnionVariant,
+  Webhook,
+  HmacSignature,
 } from "./ir.ts";
 export { apiSurface } from "./api-surface.ts";
 export { validateIr } from "./validate-ir.ts";

@@ -1,0 +1,22 @@
+{
+  "id": "0011-webhook-stale",
+  "name": "a webhook signed more than five minutes ago is refused, so a captured one cannot be replayed",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-WEBHOOKS"
+  ],
+  "webhook": {
+    "name": "paymentEvents",
+    "secret": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+    "headers": {
+      "webhook-id": "msg_1",
+      "webhook-timestamp": "1764928800",
+      "webhook-signature": "v1,BfO98MUFqSlCwvMxY10OzyGEjYchbc/K2XJ+XNnMX9U="
+    },
+    "body": "{\"id\": \"evt_1\", \"type\": \"payment.succeeded\", \"payment\": {\"id\": \"pay_1\", \"amount\": \"10.50\", \"currency\": \"EUR\", \"status\": \"succeeded\", \"method\": {\"type\": \"card\", \"brand\": \"visa\", \"last4\": \"4242\"}, \"createdAt\": \"2026-12-05T10:00:00Z\"}}\n",
+    "now": 1764929101
+  },
+  "expect": {
+    "error": "WebhookSignatureError"
+  }
+}

@@ -4,6 +4,7 @@ import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdk
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
 import { csharpName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { emitWebhooks, webhooksClass } from "./emit-webhooks.ts";
 import { emitClientFile, emitErrors } from "./emit-client.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitModels } from "./emit-models.ts";
@@ -198,6 +199,7 @@ export function generateCSharp(input: CSharpInput): CSharpOutput {
   add("Errors.cs", emitErrors(ir, header, input.namespace), operations);
   add("Middleware.cs", emitMiddleware(input, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   add("Client.cs", emitClientFile(ir, header, input.namespace, { name: input.packageId, version: input.version }), ["ir:servers", ...operations]);
+  if ((ir.webhooks ?? []).length > 0) add(`${webhooksClass(ir)}.cs`, emitWebhooks(ir, header, input.namespace), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("Testing.cs", emitMock(ir, header, input.namespace), [...types, ...operations]);
   add(`${input.packageId}.csproj`, emitProject(input), ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);

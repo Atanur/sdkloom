@@ -401,3 +401,21 @@ test("a paginated operation returns a page with a list of items and chains throu
     [at(".param", "must be optional: the first page is fetched without it")],
   );
 });
+
+test("a webhook names a payload type and an HMAC-SHA256 signature whose signed text includes the body", () => {
+  const signature = { kind: "hmac", algorithm: "sha256", header: "webhook-signature", encoding: "base64", prefix: "v1,", separator: " ", signed: "{webhook-id}.{webhook-timestamp}.{body}", timestamp: { header: "webhook-timestamp", toleranceSeconds: 300 }, secret: "base64", secretPrefix: "whsec_" };
+  const hook = (change: Loose = {}): string[] => issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: { ...signature, ...change } }];
+  });
+
+  assert.deepEqual(hook(), []);
+  assert.deepEqual(hook({ signed: "{webhook-id}", encoding: "base32", header: "X-Sig" }), [
+    "webhooks[0].signature.encoding: must be one of hex, base64",
+    "webhooks[0].signature.header: must be a lower-case header name",
+    "webhooks[0].signature.signed: must include {body}",
+  ]);
+  assert.deepEqual(hook({ signed: "{Body}.{body}", timestamp: { header: "webhook-timestamp", toleranceSeconds: 0 } }), [
+    "webhooks[0].signature.signed: {Body} is not {body} or a lower-case header name",
+    "webhooks[0].signature.timestamp.toleranceSeconds: must be a positive integer",
+  ]);
+});

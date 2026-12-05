@@ -65,6 +65,9 @@ export function roundTripPython(python: readonly string[], root: string, outDir:
 export function observePython(python: readonly string[], root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
+    const hook = scenario.webhook;
+    // A webhook case calls the SDK's verify_<name>_webhook instead of an operation.
+    if (hook !== undefined) return [{ id: scenario.id, webhook: { ...hook, verify: `verify_${snake(hook.name)}_webhook` } }];
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
     if (operation === undefined) {
       observations.set(scenario.id, { outcome: { ok: false, error: "UnknownOperation", message: scenario.call.op } });

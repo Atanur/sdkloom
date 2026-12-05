@@ -99,6 +99,8 @@ function positions(ir: Ir): { readonly request: Set<string>; readonly response: 
     operation.errors.forEach((error) => walk(error.type, response));
   });
   ir.middlewares.forEach((entry) => entry.config.forEach((item) => walk(item.type, request)));
+  // A webhook payload is decoded like a response.
+  (ir.webhooks ?? []).forEach((hook) => walk(hook.payload, response));
   return { request, response };
 }
 
@@ -125,6 +127,7 @@ class Differ {
     this.middlewares();
     this.types();
     this.operations();
+    this.webhooks();
     return this.changes;
   }
 
@@ -285,6 +288,25 @@ class Differ {
     });
     now.forEach((_, name) => {
       if (!old.has(name)) this.add("OPERATION-ADDED", `operations.${name}`, `operation ${name} was added`, all("minor"));
+    });
+  }
+
+  private webhooks(): void {
+    const old = byName(this.before.webhooks ?? []);
+    const now = byName(this.after.webhooks ?? []);
+    old.forEach((hook, name) => {
+      const next = now.get(name);
+      const path = `webhooks.${name}`;
+      if (next === undefined) {
+        this.add("WEBHOOK-REMOVED", path, `webhook ${name} was removed, with its verify function`, all("major"));
+        return;
+      }
+      if (!same(hook.payload, next.payload)) this.add("WEBHOOK-PAYLOAD-CHANGED", `${path}.payload`, `webhook ${name} now reads ${describe(next.payload)} instead of ${describe(hook.payload)}`, all("major"));
+      // The API signs differently: the SDK must follow, and webhooks signed the old way stop verifying.
+      if (!same(hook.signature, next.signature)) this.add("WEBHOOK-SIGNATURE-CHANGED", `${path}.signature`, `webhook ${name} is now verified differently (header ${next.signature.header}, signed ${next.signature.signed})`, all("minor"));
+    });
+    now.forEach((_, name) => {
+      if (!old.has(name)) this.add("WEBHOOK-ADDED", `webhooks.${name}`, `webhook ${name} was added, with a function that verifies it`, all("minor"));
     });
   }
 

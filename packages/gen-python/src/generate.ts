@@ -1,5 +1,6 @@
 // Generates the Python SDK as an in-memory file tree.
 
+import { emitWebhooks, webhookFunction } from "./emit-webhooks.ts";
 import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
@@ -119,7 +120,8 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
 function emitInit(ir: Ir, header: string): string {
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
   const models = ir.types.flatMap((named) => (named.type.kind === "union" ? [`Unknown${named.name}`, named.name] : [named.name]));
-  const names = [clientName(ir), "SERVERS", ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse"];
+  const hooks = (ir.webhooks ?? []).map(webhookFunction);
+  const names = [clientName(ir), "SERVERS", ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
   const writer = python().line(header);
   writer.line(`from .client import ${clientName(ir)}, SERVERS`);
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
@@ -127,7 +129,9 @@ function emitInit(ir: Ir, header: string): string {
   writer.line("from ._runtime.errors import ApiError, TransportError");
   writer.line("from ._runtime.models import UNSET, DecodeError");
   writer.line("from ._runtime.client import CallOptions, MiddlewareEntry, RawResult, entry");
-  writer.line("from ._runtime.http import HttpRequest, HttpResponse").line();
+  writer.line("from ._runtime.http import HttpRequest, HttpResponse");
+  if (hooks.length > 0) writer.line(`from .webhooks import ${[...hooks, "WebhookSignatureError"].join(", ")}`);
+  writer.line();
   writer.line(`__all__ = [${names.map(str).join(", ")}]`);
   return writer.toString();
 }
@@ -187,6 +191,7 @@ export function generatePython(input: PythonInput): PythonOutput {
   add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header, style), ir.middlewares.map((entry) => `middleware:${entry.name}`));
   add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }, style), ["ir:servers", ...operations]);
   add(`${input.module}/testing.py`, emitTesting(ir, header, style), [...types, ...operations]);
+  if ((ir.webhooks ?? []).length > 0) add(`${input.module}/webhooks.py`, emitWebhooks(ir, header, style), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add(`${input.module}/__init__.py`, emitInit(ir, header), ["ir"]);
   add(`${input.module}/py.typed`, "", ["config"]);
   add("pyproject.toml", emitPyproject(input), ["config"]);
