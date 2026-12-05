@@ -1,0 +1,158 @@
+// The generated Go SDK compiles with the oldest and newest Go and behaves against its own mocks.
+
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { extract } from "@sdkloom/core";
+import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
+import { definition } from "../../gen-typescript/test/fixture.ts";
+import { defaultPackage, generateGo, type GoInput } from "../src/index.ts";
+
+const KIT_DIR = join(import.meta.dirname, "..", "..", "..", "kits", "go");
+
+function input(middleware?: string): GoInput {
+  const { ir, middlewareSources } = extract(definition);
+  const manifest = JSON.parse(readFileSync(join(KIT_DIR, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
+  const files = readdirSync(join(KIT_DIR, "src", "sdkruntime"))
+    .filter((path) => path.endsWith(".go"))
+    .sort()
+    .map((path) => ({ path, text: readFileSync(join(KIT_DIR, "src", "sdkruntime", path), "utf8") }));
+  return {
+    ir,
+    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files },
+    module: "example.com/acme/payments",
+    packageName: "payments",
+    version: "1.2.3",
+    sdkloomVersion: "0.1.0",
+    source: "sdk/index.ts",
+    middlewareSources,
+    ...(middleware === undefined ? {} : { middleware }),
+  };
+}
+
+const GO_TOOLS = ["go", join(homedir(), "sdk", "go1.18.10", "bin", "go")].filter((tool) => tool === "go" || existsSync(tool));
+const root = mkdtempSync(join(tmpdir(), "sdkloom-go-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+function write(dir: string, files: ReadonlyMap<string, string>): void {
+  for (const [path, text] of files) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
+
+function goRun(tool: string, dir: string, args: readonly string[]): { status: number | null; output: string } {
+  const result = spawnSync(tool, args, { cwd: dir, encoding: "utf8", env: { ...process.env, GOTOOLCHAIN: "local", GOFLAGS: "-mod=mod", GOPROXY: "off", GOWORK: "off" } });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+test("generates the module, the package, the vendored kit and a mock package", () => {
+  const paths = [...generateGo(input()).files.keys()];
+
+  for (const path of ["go.mod", "client.go", "models.go", "errors.go", "middleware.go", "paymentsmock/mock.go", "sdkruntime/http.go", "README.md"]) {
+    assert.ok(paths.includes(path), path);
+  }
+  assert.equal(generateGo(input()).files.get("go.mod"), "module example.com/acme/payments\n\ngo 1.18\n");
+  assert.deepEqual([...generateGo(input()).files], [...generateGo(input()).files], "generation is deterministic");
+});
+
+test("package names come from the module path", () => {
+  assert.equal(defaultPackage("github.com/acme/payments-sdk"), "paymentssdk");
+  assert.equal(defaultPackage("github.com/acme/payments/v2"), "payments");
+  assert.throws(() => generateGo({ ...input(), module: "Not A Module" }), /invalid Go module path/);
+});
+
+test("native middleware in custom/go/middleware.go replaces the transpiled one", () => {
+  const custom = 'package custom\n\nimport "sdkruntime"\n\nfunc bearer(req sdkruntime.Request, next sdkruntime.Next, ctx sdkruntime.Context) (sdkruntime.Response, error) {\n\treturn next(req.WithHeader("authorization", "Token x"))\n}\n';
+  const files = generateGo(input(custom)).files;
+
+  assert.doesNotMatch(files.get("middleware.go") ?? "", /^func bearer\(/m);
+  assert.match(files.get("custom_middleware.go") ?? "", /^package payments$/m);
+  assert.match(files.get("custom_middleware.go") ?? "", /"example.com\/acme\/payments\/sdkruntime"/);
+});
+
+const PROGRAM = `package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"example.com/acme/payments"
+	"example.com/acme/payments/paymentsmock"
+	"example.com/acme/payments/sdkruntime"
+)
+
+func check(ok bool, what string) {
+	if !ok {
+		panic(what)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+	client, mock := paymentsmock.New(payments.Options{})
+	order := paymentsmock.Examples.Order()
+	order.ID = "o1"
+	order.Amount = "10.50"
+	mock.GetOrder.Returns(order)
+	got, err := client.GetOrder(ctx, "o 1", payments.GetOrderParams{Expand: sdkruntime.Some([]string{"a"})})
+	check(err == nil && got.ID == "o1" && got.Amount == "10.50", fmt.Sprint("get ", got, err))
+	call := mock.GetOrder.Calls()[0]
+	check(strings.HasSuffix(call.URL, "/orders/o%201?expand=a"), call.URL)
+	check(*call.Header("authorization") == "Bearer test", "auth")
+
+	mock.Transport.Route("GET", "/orders/{id}", nil).ReplyJSON(200, map[string]any{"id": "2", "amount": "1", "currency": "EUR", "tags": []any{}, "created-at": "x", "brandNew": 1, "method": map[string]any{"type": "crypto", "wallet": "w"}})
+	forward, err := client.GetOrder(ctx, "2", payments.GetOrderParams{})
+	check(err == nil && forward.Currency == "EUR" && forward.ExtraFields["brandNew"] != nil, fmt.Sprint("forward ", forward, err))
+	unknown, ok := forward.Method.(payments.UnknownPaymentMethod)
+	check(ok && unknown.Tag == "crypto", "unknown union variant")
+
+	client, mock = paymentsmock.New(payments.Options{})
+	mock.GetOrder.Fails(503).Then().Returns(paymentsmock.Examples.Order())
+	_, err = client.GetOrder(ctx, "3", payments.GetOrderParams{})
+	check(err == nil && len(mock.Events()) == 1 && mock.Events()[0].Name == "retry", fmt.Sprint("retry ", err, mock.Events()))
+
+	mock.CreateOrder.Fails(422, map[string]any{"message": "bad"})
+	_, err = client.CreateOrder(ctx, payments.NewOrder{Amount: "1.00", Currency: "TRY"})
+	var invalid payments.InvalidError
+	var api *sdkruntime.APIError
+	check(errors.As(err, &invalid) && invalid.Status == 422 && errors.As(err, &api) && api.Name == "Invalid", fmt.Sprint("invalid ", err))
+
+	mock.DownloadReceipt.Returns([]byte{1, 2})
+	data, err := client.DownloadReceipt(ctx, "1")
+	check(err == nil && len(data) == 2, "bytes")
+	mock.CountOrders.Returns(3)
+	count, err := client.CountOrders(ctx)
+	check(err == nil && count == 3, "count")
+	mock.DeleteOrder.ReturnsNothing()
+	check(client.DeleteOrder(ctx, "1") == nil, "delete")
+	fmt.Println("ok")
+}
+`;
+
+for (const tool of GO_TOOLS) {
+  test(`the generated SDK compiles and works against its mocks (${tool === "go" ? "latest Go" : "Go 1.18"})`, () => {
+    const dir = join(root, tool === "go" ? "latest" : "go118");
+    write(join(dir, "sdk"), generateGo(input()).files);
+    write(join(dir, "app"), new Map([["go.mod", "module app\n\ngo 1.18\n\nrequire example.com/acme/payments v0.0.0\n\nreplace example.com/acme/payments => ../sdk\n"], ["main.go", PROGRAM]]));
+
+    const vet = goRun(tool, join(dir, "sdk"), ["vet", "./..."]);
+    assert.equal(vet.status, 0, vet.output);
+    const run = goRun(tool, join(dir, "app"), ["run", "."]);
+    assert.equal(run.status, 0, run.output);
+    assert.equal(run.output.trim(), "ok");
+  });
+}
+
+test("the edge fixture generates code that compiles", () => {
+  const files = generateGo({ ...input(), ir: edgeIr(), middlewareSources: new Map() }).files;
+  const dir = join(root, "edge");
+  write(dir, files);
+  const built = goRun("go", dir, ["build", "./..."]);
+  assert.equal(built.status, 0, built.output);
+});

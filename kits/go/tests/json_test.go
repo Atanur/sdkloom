@@ -91,3 +91,19 @@ func TestEncodingIsCompactSortedAndLeavesOutUnsetFields(t *testing.T) {
 		t.Fatalf("got %s (%v)", encoded, err)
 	}
 }
+
+func TestEncodersTurnTypedValuesIntoJSONData(t *testing.T) {
+	encoded, err := EncodeJSON(map[string]any{
+		"list":  EncodeList([]string{"a", "b"}, Plain[string]),
+		"empty": EncodeList([]int64(nil), Plain[int64]),
+		"map":   EncodeMap(map[string]int64{"x": 1}, Plain[int64]),
+		"null":  EncodeNullable[string](nil, Plain[string]),
+		"some":  EncodeNullable(Ptr("v"), Plain[string]),
+		"opt":   OptValue(Some(int64(3))),
+		"none":  OptValue(Opt[int64]{}),
+	})
+	want := `{"empty":[],"list":["a","b"],"map":{"x":1},"none":null,"null":null,"opt":3,"some":"v"}`
+	if err != nil || string(encoded) != want {
+		t.Fatalf("got %s (%v)", encoded, err)
+	}
+}

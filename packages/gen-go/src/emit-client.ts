@@ -1,0 +1,282 @@
+// client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { errorType } from "./emit-models.ts";
+import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
+import { goName } from "@sdkloom/transpile";
+
+/** Options every client has besides middleware configuration. */
+export const CLIENT_OPTIONS = ["Server", "BaseURL", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock", "Proxy", "TLSConfig"];
+
+export function configFields(ir: Ir): Field[] {
+  const fields = new Map<string, Field>();
+  for (const middleware of ir.middlewares) {
+    for (const item of middleware.config) {
+      if (CLIENT_OPTIONS.includes(exported(item.name))) throw new Error(`config field ${item.name} of middleware ${middleware.name} collides with a client option`);
+      if (!fields.has(item.name)) fields.set(item.name, item);
+    }
+  }
+  return [...fields.values()];
+}
+
+type Kind = "json" | "bytes" | "stream" | undefined;
+
+export function kindOf(node: TypeNode | undefined): Kind {
+  if (node === undefined) return undefined;
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+}
+
+/** The Go type an operation returns: struct{} for nothing, []byte, io.Reader, or the decoded type. */
+export function resultType(operation: Operation, prefix = ""): string {
+  const kind = kindOf(operation.returns);
+  if (kind === undefined) return "struct{}";
+  if (kind === "bytes") return "[]byte";
+  if (kind === "stream") return "io.Reader";
+  return goType(operation.returns as TypeNode, prefix);
+}
+
+export function paramsType(operation: Operation): string {
+  return `${exported(operation.name)}Params`;
+}
+
+function named(operation: Operation): Operation["params"] {
+  return operation.params.filter((param) => param.in !== "path");
+}
+
+function specName(operation: Operation): string {
+  return `spec${exported(operation.name)}`;
+}
+
+/** The parameters after ctx: path parameters, the body, then a params struct when there are other parameters. */
+export function signature(operation: Operation, prefix = ""): { declaration: string; call: string } {
+  const path = operation.params.filter((param) => param.in === "path");
+  const parts = [
+    ...path.map((param) => `${local(param.name)} ${goType(param.type, prefix)}`),
+    ...(operation.body === undefined ? [] : [`body ${kindOf(operation.body) === "json" ? goType(operation.body, prefix) : kindOf(operation.body) === "bytes" ? "[]byte" : "io.Reader"}`]),
+    ...(named(operation).length === 0 ? [] : [`params ${prefix}${paramsType(operation)}`]),
+  ];
+  const call = [...path.map((param) => local(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];
+  return { declaration: ["ctx context.Context", ...parts, `opts ...${RUNTIME}.CallOption`].join(", "), call: ["ctx", ...call, "opts..."].join(", ") };
+}
+
+function paramValue(ir: Ir, param: Operation["params"][number]): string {
+  const field = `params.${exported(param.name)}`;
+  return param.optional ? `${RUNTIME}.OptEncode(${field}, ${encoderFunc(ir, param.type)})` : encode(ir, param.type, field);
+}
+
+function emitParams(writer: CodeWriter, operation: Operation): void {
+  if (named(operation).length === 0) return;
+  doc(writer, [`${paramsType(operation)} are the query and header parameters of ${exported(operation.name)}.`]);
+  writer.line(`type ${paramsType(operation)} struct {`).indent((body) => {
+    named(operation).forEach((param) => {
+      doc(body, param.doc === undefined ? [] : [param.doc]);
+      body.line(`${exported(param.name)} ${fieldType({ type: param.type, optional: param.optional, nullable: false })}`);
+    });
+  });
+  writer.line("}").line();
+}
+
+function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const body = kindOf(operation.body);
+  const result = kindOf(operation.returns);
+  writer.line(`var ${specName(operation)} = ${RUNTIME}.OperationSpec{`).indent((spec) => {
+    spec.line(`Name: ${str(operation.name)},`);
+    spec.line(`Method: ${str(operation.method)},`);
+    spec.line(`Path: ${str(operation.path)},`);
+    if (body !== undefined) spec.line(`Body: ${str(body)},`);
+    if (result !== undefined) spec.line(`Result: ${str(result)},`);
+    spec.line(`Errors: map[int]${RUNTIME}.ErrorFactory{`).indent((errors) =>
+      operation.errors.forEach((error) =>
+        errors.line(`${error.status}: func(status int, body any, response ${RUNTIME}.Response) error { return ${errorType(error.name)}{${RUNTIME}.NewAPIError(${str(error.name)}, status, body, response)} },`),
+      ),
+    );
+    spec.line("},");
+    spec.line(`Use: []string{${operation.use.map(str).join(", ")}},`);
+  });
+  writer.line("}").line();
+  void ir;
+}
+
+function operationDoc(operation: Operation): string[] {
+  return [
+    `${exported(operation.name)} ${operation.doc ?? ""}`.trim(),
+    "",
+    `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
+    ...operation.errors.map((error) => `Returns ${errorType(error.name)} for HTTP ${error.status}.`),
+    `Returns *${RUNTIME}.APIError for any other non-2xx response.`,
+    ...(operation.deprecated === undefined ? [] : ["", `Deprecated: ${operation.deprecated}`]),
+  ];
+}
+
+function emitArgs(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const path = operation.params.filter((param) => param.in === "path");
+  const query = operation.params.filter((param) => param.in === "query");
+  const headers = operation.params.filter((param) => param.in === "header");
+  writer.line(`args := ${RUNTIME}.Args{`).indent((args) => {
+    args.line(`Path: map[string]any{${path.map((param) => `${str(param.name)}: ${encode(ir, param.type, local(param.name))}`).join(", ")}},`);
+    if (query.length > 0) args.line(`Query: []${RUNTIME}.QueryParam{${query.map((param) => `{Name: ${str(param.name)}, Value: ${paramValue(ir, param)}}`).join(", ")}},`);
+    if (headers.length > 0) args.line(`Headers: []${RUNTIME}.QueryParam{${headers.map((param) => `{Name: ${str(param.name)}, Value: ${paramValue(ir, param)}}`).join(", ")}},`);
+    const body = kindOf(operation.body);
+    if (body === "json") args.line(`Body: ${encode(ir, operation.body as TypeNode, "body")},`);
+    else if (body !== undefined) args.line("Body: body,");
+  });
+  writer.line("}");
+}
+
+function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const name = exported(operation.name);
+  const type = resultType(operation);
+  const result = `${RUNTIME}.Result[${type}]`;
+  doc(writer, [`${name} returns the decoded result with the response, so the HTTP status and headers are available.`]);
+  writer.line(`func (r *RawClient) ${name}(${signature(operation).declaration}) (${result}, error) {`).indent((fn) => {
+    emitArgs(fn, ir, operation);
+    fn.line(`response, err := ${RUNTIME}.Call(ctx, r.runtime, ${specName(operation)}, args, opts...)`);
+    fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
+    const kind = kindOf(operation.returns);
+    if (kind === undefined) fn.line(`return ${result}{Response: response}, nil`);
+    else if (kind === "bytes") fn.line(`return ${result}{Data: response.Body, Response: response}, nil`);
+    else if (kind === "stream") fn.line(`return ${result}{Data: bytes.NewReader(response.Body), Response: response}, nil`);
+    else {
+      fn.line("value, err := response.JSON()");
+      fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
+      fn.line(`data, err := ${decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)}(value, "$")`);
+      fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
+      fn.line(`return ${result}{Data: data, Response: response}, nil`);
+    }
+  });
+  writer.line("}").line();
+}
+
+function emitMethod(writer: CodeWriter, operation: Operation): void {
+  const name = exported(operation.name);
+  const { declaration, call } = signature(operation);
+  doc(writer, operationDoc(operation));
+  if (kindOf(operation.returns) === undefined) {
+    writer.line(`func (c *Client) ${name}(${declaration}) error {`).indent((fn) => {
+      fn.line(`_, err := c.Raw().${name}(${call})`);
+      fn.line("return err");
+    });
+  } else {
+    writer.line(`func (c *Client) ${name}(${declaration}) (${resultType(operation)}, error) {`).indent((fn) => {
+      fn.line(`result, err := c.Raw().${name}(${call})`);
+      fn.line("return result.Data, err");
+    });
+  }
+  writer.line("}").line();
+}
+
+function configValue(ir: Ir, name: string): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  const config = middleware.config.map((item) => `${str(item.name)}: ${item.optional ? `${RUNTIME}.OptValue(options.${exported(item.name)})` : `options.${exported(item.name)}`}`);
+  return `${RUNTIME}.Entry(${str(name)}, ${goName(name)}, map[string]any{${config.join(", ")}})`;
+}
+
+function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }): void {
+  const config = configFields(ir);
+  doc(writer, ["Options configure a Client. The zero value of an option means its default."]);
+  writer.line("type Options struct {").indent((body) => {
+    config.forEach((item) => {
+      doc(body, item.doc === undefined ? [] : [item.doc]);
+      body.line(`${exported(item.name)} ${fieldType({ type: item.type, optional: item.optional, nullable: false })}`);
+    });
+    doc(body, ["Server is a key of Servers; DefaultServer when empty."]);
+    body.line("Server string");
+    doc(body, ["BaseURL replaces the server's URL, e.g. for a proxy or a test server."]);
+    body.line("BaseURL string");
+    doc(body, ["Transport sends requests; net/http when nil."]);
+    body.line(`Transport ${RUNTIME}.Transport`);
+    doc(body, ["TimeoutMs limits each call; DefaultTimeoutMs when unset."]);
+    body.line(`TimeoutMs ${RUNTIME}.Opt[int64]`);
+    doc(body, ["Middleware runs after the SDK's own, in order."]);
+    body.line(`Middleware []${RUNTIME}.MiddlewareEntry`);
+    doc(body, ["OnEvent receives every event middleware emits."]);
+    body.line(`OnEvent ${RUNTIME}.EventListener`);
+    doc(body, ["Clock measures time and waits; the system clock when nil."]);
+    body.line(`Clock ${RUNTIME}.Clock`);
+    doc(body, ["Proxy routes requests through a proxy (default transport only); HTTP_PROXY and friends when empty."]);
+    body.line("Proxy string");
+    doc(body, ["TLSConfig configures TLS (default transport only)."]);
+    body.line("TLSConfig *tls.Config");
+  });
+  writer.line("}").line();
+
+  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  doc(writer, [`Client ${ir.doc ?? ir.name}`.trim(), "", "Safe for concurrent use: build one and share it."]);
+  writer.line("type Client struct {").indent((body) => body.line(`runtime *${RUNTIME}.Runtime`)).line("}").line();
+  doc(writer, ["RawClient has the same operations, returning the response too."]);
+  writer.line("type RawClient struct {").indent((body) => body.line(`runtime *${RUNTIME}.Runtime`)).line("}").line();
+  doc(writer, ["NewClient builds a client; it fails for an unknown server or an invalid proxy URL."]);
+  writer.line("func NewClient(options Options) (*Client, error) {").indent((fn) => {
+    fn.line("server := options.Server");
+    fn.line("if server == \"\" {").indent((branch) => branch.line("server = DefaultServer")).line("}");
+    fn.line("baseURL := options.BaseURL");
+    fn.line("if baseURL == \"\" {").indent((branch) => {
+      branch.line("url, ok := Servers[server]");
+      branch.line("if !ok {").indent((inner) => inner.line('return nil, fmt.Errorf("unknown server %q", server)')).line("}");
+      branch.line("baseURL = url");
+    });
+    fn.line("}");
+    fn.line("transport := options.Transport");
+    fn.line("if transport == nil {").indent((branch) => {
+      branch.line(`created, err := ${RUNTIME}.NewHTTPTransport(options.Proxy, options.TLSConfig)`);
+      branch.line("if err != nil {").indent((inner) => inner.line("return nil, err")).line("}");
+      branch.line("transport = created");
+    });
+    fn.line("}");
+    fn.line("clock := options.Clock");
+    fn.line("if clock == nil {").indent((branch) => branch.line(`clock = ${RUNTIME}.SystemClock()`)).line("}");
+    fn.line("timeout := options.TimeoutMs");
+    fn.line("if !timeout.Set {").indent((branch) => branch.line(`timeout = ${RUNTIME}.Some[int64](DefaultTimeoutMs)`)).line("}");
+    fn.line(`var listeners []${RUNTIME}.EventListener`);
+    fn.line("if options.OnEvent != nil {").indent((branch) => branch.line("listeners = append(listeners, options.OnEvent)")).line("}");
+    fn.line(`runtime := &${RUNTIME}.Runtime{`).indent((fields) => {
+      fields.line("BaseURL: baseURL,");
+      fields.line("Transport: transport,");
+      fields.line("Clock: clock,");
+      fields.line(`State: ${RUNTIME}.NewState(clock),`);
+      fields.line(`Middleware: []${RUNTIME}.MiddlewareEntry{${ir.use.map((name) => configValue(ir, name)).join(", ")}},`);
+      fields.line(`Registry: map[string]${RUNTIME}.MiddlewareEntry{${opLevel.map((name) => `${str(name)}: ${configValue(ir, name)}`).join(", ")}},`);
+      fields.line("UserMiddleware: options.Middleware,");
+      fields.line("Listeners: listeners,");
+      fields.line("TimeoutMs: timeout,");
+      fields.line(`SDK: ${RUNTIME}.SdkInfo{Name: ${str(sdk.name)}, Version: ${str(sdk.version)}, Language: "go"},`);
+    });
+    fn.line("}");
+    fn.line("return &Client{runtime: runtime}, nil");
+  });
+  writer.line("}").line();
+  doc(writer, ["Raw gives the operations that also return the response."]);
+  writer.line("func (c *Client) Raw() *RawClient {").indent((fn) => fn.line("return &RawClient{runtime: c.runtime}")).line("}").line();
+}
+
+/** Method names a Client already has; an operation with one of them would not compile. */
+const TAKEN = ["Raw"];
+
+export function emitClientFile(ir: Ir, header: string, pkg: string, module: string, sdk: { readonly name: string; readonly version: string }): string {
+  ir.operations.forEach((operation) => {
+    if (TAKEN.includes(exported(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${exported(operation.name)} method; rename the operation`);
+  });
+  const body = go();
+  doc(body, ["Servers are the API's servers by name."]);
+  body.line("var Servers = map[string]string{").indent((servers) => ir.servers.forEach((server) => servers.line(`${str(server.name)}: ${str(server.url)},`))).line("}").line();
+  doc(body, ["DefaultServer is used when Options.Server is empty."]);
+  body.line(`const DefaultServer = ${str(ir.defaultServer)}`).line();
+  doc(body, ["DefaultTimeoutMs limits a call when Options.TimeoutMs is unset."]);
+  body.line("const DefaultTimeoutMs = 60000").line();
+  ir.operations.forEach((operation) => emitParams(body, operation));
+  ir.operations.forEach((operation) => emitSpec(body, ir, operation));
+  emitClient(body, ir, sdk);
+  ir.operations.forEach((operation) => emitMethod(body, operation));
+  ir.operations.forEach((operation) => emitRaw(body, ir, operation));
+  const text = body.toString();
+
+  const imports = ["context", "crypto/tls", "fmt", ...(/\bbytes\./.test(text) ? ["bytes"] : []), ...(/\bio\./.test(text) ? ["io"] : []), `${module}/${RUNTIME}`].sort();
+  const writer = go().line(header).line(`package ${pkg}`).line().line("import (");
+  writer.indent((block) => imports.forEach((path) => block.line(str(path))));
+  writer.line(")").line();
+  writer.line("var _ = context.Background").line();
+  return `${writer.toString()}${text}`;
+}

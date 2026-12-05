@@ -49,8 +49,8 @@ test("diff: removing a field is major, adding an optional field is minor", async
   assert.equal(removed.code, 0, removed.err.join("\n"));
   assert.ok(removed.out.includes("API changes since v0.1.0:"), removed.out.join("\n"));
   assert.ok(removed.out.some((line) => /FIELD-REMOVED +types\.Pet\.tag: field tag was removed \[major\]/.test(line)), removed.out.join("\n"));
-  assert.ok(removed.out.includes("needs a major release (typescript major, python major, java major): 0.1.0 → 0.2.0"), removed.out.join("\n"));
-  assert.ok(added.out.includes("needs a minor release (typescript minor, python minor, java minor): 0.1.0 → 0.1.1"), added.out.join("\n"));
+  assert.ok(removed.out.includes("needs a major release (typescript major): 0.1.0 → 0.2.0"), removed.out.join("\n"));
+  assert.ok(added.out.includes("needs a minor release (typescript minor): 0.1.0 → 0.1.1"), added.out.join("\n"));
   assert.ok(none.out.includes("no API changes since v0.1.0"), none.out.join("\n"));
 });
 

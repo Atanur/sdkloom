@@ -8,5 +8,6 @@ export default defineConfig({
     typescript: { package: "@example/payments" },
     python: { package: "example-payments", module: "payments", variants: { py27: {} } },
     java: { package: "com.example.payments", variants: { jdk8: {} } },
+    go: { module: "example.com/payments" },
   },
 });

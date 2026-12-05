@@ -1,10 +1,11 @@
 // sdkloom variants <language> — the kit lines a language offers: the default package and the variants below its range.
 
 import { profilesOf, type Language } from "../build.ts";
+import { LANGUAGE_MODULES } from "../languages/index.ts";
 import type { Io } from "../io.ts";
 import type { KitProfile } from "../profiles.ts";
 
-const LANGUAGES: readonly Language[] = ["typescript", "python", "java"];
+const LANGUAGES: readonly Language[] = LANGUAGE_MODULES.map((module) => module.language);
 
 function strategies(profile: KitProfile): string {
   const entries = Object.entries(profile.strategies);

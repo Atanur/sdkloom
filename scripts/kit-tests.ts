@@ -2,7 +2,7 @@
 // line and every variant, each with its own files and, for Java, its own release. Versions not installed are reported.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { profilesOf } from "../packages/cli/src/build.ts";
@@ -13,14 +13,16 @@ import { installed, runtimesFor, type Runtime } from "../packages/cli/src/runtim
 
 const KITS = join(import.meta.dirname, "..", "kits");
 
-function lines(language: "python" | "java"): { readonly label: string; readonly profile: KitProfile }[] {
+type KitLanguage = "python" | "java" | "go";
+
+function lines(language: KitLanguage): { readonly label: string; readonly profile: KitProfile }[] {
   const { base, variants } = profilesOf(language);
   return [{ label: language, profile: base }, ...[...variants].map(([name, profile]) => ({ label: `${language}-${name}`, profile }))];
 }
 
 const CONTAINER = process.argv.includes("--container") ? { container: { projectRoot: join(import.meta.dirname, "..") } } : {};
 
-function available(language: "python" | "java", label: string, profile: KitProfile): Runtime[] {
+function available(language: KitLanguage, label: string, profile: KitProfile): Runtime[] {
   const runtimes = runtimesFor(language, label, profile, CONTAINER);
   runtimes.filter((runtime) => runtime.image !== undefined).forEach((runtime) => console.log(`${runtime.label} runs in ${runtime.image ?? ""}`));
   runtimes.filter((runtime) => runtime.command === undefined).forEach((runtime) => console.log(`${runtime.label} not run: not installed; ${runtime.hint}`));
@@ -72,6 +74,32 @@ function javaKit(): boolean {
   return lines("java").map(({ label, profile }) => javaLine(label, profile)).every(Boolean);
 }
 
+/** The Go kit's tests sit next to its sources in a throwaway module, run with go test -race where the platform has it. */
+function goKit(): boolean {
+  const module = mkdtempSync(join(tmpdir(), "sdkloom-go-kit-"));
+  try {
+    const dir = join(module, "sdkruntime");
+    mkdirSync(dir, { recursive: true });
+    for (const source of [join(KITS, "go", "src", "sdkruntime"), join(KITS, "go", "tests")]) {
+      readdirSync(source).forEach((file) => copyFileSync(join(source, file), join(dir, file)));
+    }
+    writeFileSync(join(module, "go.mod"), "module dev.sdkloom/kit\n\ngo 1.18\n");
+    const env = { ...process.env, GOTOOLCHAIN: "local", GOFLAGS: "-mod=mod", GOPROXY: "off", GOWORK: "off" };
+    return lines("go").every(({ label, profile }) =>
+      available("go", label, profile)
+        .map((runtime) => {
+          console.log(`go kit tests on ${runtime.label}`);
+          const command = runtime.command ?? [];
+          const result = spawnSync(command[0] ?? "", [...command.slice(1), "test", "-count=1", "./..."], { stdio: "inherit", cwd: module, env });
+          return result.status === 0;
+        })
+        .every(Boolean),
+    );
+  } finally {
+    rmSync(module, { recursive: true, force: true });
+  }
+}
+
 const which = process.argv[2];
-const passed = which === "python" ? pythonKit() : which === "java" ? javaKit() : pythonKit() && javaKit();
+const passed = which === "python" ? pythonKit() : which === "java" ? javaKit() : which === "go" ? goKit() : pythonKit() && javaKit() && goKit();
 process.exitCode = passed ? 0 : 1;

@@ -1,5 +1,242 @@
 {
   "targets": {
+    "go": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "15a6704e7fa4aa55f212a739c1a7c756d328a73f045df567a5e413af90537ad8",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "context.create",
+          "sha256": "460af88c565545c769d3166159a849f66c46717c6dd98b5ef7cfb065ec9ba7ef",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "30283354313bd09f733f00970a81ed6fb5bb1a9a7a13d91990cca1382a2bfad5",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "errors.transport_error",
+          "sha256": "89d82fd55b1a1e110b5abb42aa12ecbf6c5d730439359fdfb92fcc6fad4e0ad4",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.request",
+          "sha256": "ef08d215f594714e1cf6fa38998703803ea5f07094998fa2ebd78b564a98d10e",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.response",
+          "sha256": "37f85590874c896e15ce491f5802e7dc1bdbfccda5f8d5cc9ef1f211deaec927",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.url",
+          "sha256": "fd7ec0195f5019a9a60940a6332e15828dad5ee0d661b225974239bee3a1f2e5",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "ab5762585de2a6a475b76d0113d11e729c6b3d3dfbb8bc067dc65a46cb0b7031",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "0addb748e3d9100d634b63fbb66ce1aa00d27dc5e26c522311e72a42827734f8",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "2bd6529ce2f7be151861c36c930b5c4f675a09719c4b20dbbd8d551c91021eca",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "24d442e7a50363893ff1dffe37e6001ca8a8e1b90c6ba1c15b4050410c5fd6ee",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "f5429ef4182ebdca8948648fae0203ca85a0d6e4663479b26a0dc89e82b40e10",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "a67674120ea579f84059af5742fdc293b76572c63ab7128326cb019cb1059e5f",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "transport.nethttp",
+          "sha256": "7ff197f176d2fdbe50ef30266d48f00b4e41e4445f430c9766036b66db36ecca",
+          "versions": ">=1.18"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "c683f9d36db667d0b1cd90c754b33ce8faf7ca3897f44e5895811e54e1ad3582"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:servers"
+          ],
+          "path": "client.go",
+          "sha256": "2a8566678929055249f1e4b565d1f733aff1ddc4d37ff5df24ff53baf3c9e4a3"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence"
+          ],
+          "path": "errors.go",
+          "sha256": "14ec9359adf690ed01056148bc3c0f35ae61f065a17022ebcb56b1344c3cf2f0"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "go.mod",
+          "sha256": "11de244070188104e8a22b61469ca3709d5681f3f4396c6bd6e96f55bb24e6c4"
+        },
+        {
+          "from": [
+            "middleware:bearer",
+            "middleware:retry",
+            "middleware:timing"
+          ],
+          "path": "middleware.go",
+          "sha256": "7c6cbb7c1e97041cb3bcafe9b1303faa82318db634277206dab533831df977cc"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "models.go",
+          "sha256": "4ad6171220413ca98bc9cdc240929a7f88ffc7ffe2b0e6b2ac8998202e3b9e64"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "paymentsmock/mock.go",
+          "sha256": "672d6db7bbb531cbf1aa48b82fb912ac01a508e1cb64b431d7380d65fa830c3c"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "sdkruntime/client.go",
+          "sha256": "3e7cc339a8e3a4e580330e38deb3d403cea5ffbeb49c06de3dc43d50417f4d3e"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "sdkruntime/context.go",
+          "sha256": "ac1097ee78c48117fcbe43fbed18f596a12273cf97afdc8d2106a976935702a5"
+        },
+        {
+          "from": [
+            "block:errors.api_error",
+            "block:errors.transport_error"
+          ],
+          "path": "sdkruntime/errors.go",
+          "sha256": "51866a9b85137f0e4dc6d113a84ff2896e714cec17d34916813b173d3d794833"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "sdkruntime/http.go",
+          "sha256": "07f91d31707b0fc1afd797b90fda51ef57028ac90e1ae8e9864907182761de98"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "sdkruntime/json.go",
+          "sha256": "de148497a524187076e1f5a921a1759d85f47c2b538531addac6c746dcf40c0c"
+        },
+        {
+          "from": [
+            "block:lang.js"
+          ],
+          "path": "sdkruntime/lang.go",
+          "sha256": "ffb62a7851ed670c2e90c18335a441f2ff2d2b420373c2d72b982f5c18e033e0"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "sdkruntime/testing.go",
+          "sha256": "eaba0d8947e6a75cd2de3c02f27a2eaa553af2cd648d94ed45ee9963db39b993"
+        },
+        {
+          "from": [
+            "block:transport.nethttp"
+          ],
+          "path": "sdkruntime/transport.go",
+          "sha256": "7976e1bd8c1b9a958289324c61e5619a0e4f7f64901948633429f1f4cc931d67"
+        }
+      ],
+      "ir": {
+        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+      },
+      "kits": [
+        {
+          "name": "go",
+          "sha256": "9821975ed2c1c8ea9535292e483e6945563a690bebf346b870e6400aa7e7b351",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "f3f51b40cee353107d0ec9a0a944a75bc2e4bcf6773f9bf84a9868300c4b70ba"
+      },
+      "profile": "go@>=1.18",
+      "sdkloom": "0.1.0"
+    },
     "java": {
       "blocks": [
         {

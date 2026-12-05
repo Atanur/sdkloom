@@ -16,6 +16,7 @@
     "@sdkloom/conformance": "0.0.0",
     "@sdkloom/core": "0.0.0",
     "@sdkloom/differ": "0.0.0",
+    "@sdkloom/gen-go": "0.0.0",
     "@sdkloom/gen-java": "0.0.0",
     "@sdkloom/gen-python": "0.0.0",
     "@sdkloom/gen-typescript": "0.0.0",

@@ -49,5 +49,5 @@ test("variants lists a language's kit lines and how to add one", async () => {
 
   const unknown = await sdkloom("variants", "cobol");
   assert.equal(unknown.code, 1);
-  assert.deepEqual(unknown.err, ["name a language: typescript, python, java"]);
+  assert.deepEqual(unknown.err, ["name a language: typescript, python, java, go"]);
 });

@@ -1,4 +1,5 @@
 export { tarGz, zip } from "./archive.ts";
+export { goModule } from "./gomodule.ts";
 export { filesToSign, mavenBundle, mavenFiles, publishablePom, type MavenInput } from "./maven.ts";
 export { missingFields, type Artifact, type PackageMetadata } from "./metadata.ts";
 export { npmPackage, rewriteImports, tarballName, toJavaScript } from "./npm.ts";

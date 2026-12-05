@@ -5,10 +5,12 @@ import { createHash } from "node:crypto";
 import type { Artifact } from "@sdkloom/packager";
 
 export interface Upload {
-  readonly language: "typescript" | "python" | "java";
+  readonly language: "typescript" | "python" | "java" | "go";
   readonly registry: string;
   readonly tokenVariable: string;
   readonly send: (token: string) => Promise<string>;
+  /** Set when the registry is not uploaded to: what the author does instead (Go: push a tag). */
+  readonly manual?: string;
 }
 
 const DEFAULTS = {

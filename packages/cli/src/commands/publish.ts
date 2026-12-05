@@ -57,7 +57,8 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
       io.err("publishing uploads to public registries; run sdkloom publish --yes to do it (or --dry-run to only package)");
       return 1;
     }
-    const problems = packaged.flatMap((item) => [
+    const uploads = packaged.filter((item) => item.upload.manual === undefined);
+    const problems = uploads.flatMap((item) => [
       ...item.artifact.missing.map((field) => `${item.target.name}: ${field === "signatures" ? "unsigned; set SDKLOOM_GPG_KEY to sign with gpg" : `add publish.${field} to sdkloom.config.ts`}`),
       ...(process.env[item.upload.tokenVariable] === undefined ? [`${item.target.name}: set ${item.upload.tokenVariable}`] : []),
     ]);
@@ -66,7 +67,8 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
       io.err("nothing uploaded");
       return 1;
     }
-    for (const item of packaged) {
+    packaged.filter((item) => item.upload.manual !== undefined).forEach((item) => io.out(`${item.target.name}: ${item.upload.manual ?? ""}`));
+    for (const item of uploads) {
       io.out(`published ${item.name}@${project.config.version}: ${await item.upload.send(process.env[item.upload.tokenVariable] ?? "")}`);
     }
     return 0;

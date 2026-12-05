@@ -1,0 +1,99 @@
+// <pkg>mock/mock.go: New() gives a client answered by typed mocks, a fake clock and recorded events; Examples gives
+// small valid values.
+
+import type { Ir, ObjectType, TypeNode } from "@sdkloom/ir";
+import { configFields, kindOf, resultType } from "./emit-client.ts";
+import { decoder, doc, encoderFunc, example, exported, go, RUNTIME, str } from "./names.ts";
+
+const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
+
+function placeholder(type: TypeNode): string | undefined {
+  if (type.kind === "enum") return str(type.values[0] ?? "");
+  if (type.kind !== "primitive") return undefined;
+  if (["string", "secret", "datetime"].includes(type.name)) return str("test");
+  return undefined;
+}
+
+export function emitMock(ir: Ir, header: string, pkg: string, module: string): string {
+  const mockPkg = `${pkg}mock`;
+  const prefix = `${pkg}.`;
+  const writer = go().line(header);
+  doc(writer, [`Package ${mockPkg} tests code that uses ${pkg}: a client answered by typed mocks, a fake clock and recorded events.`]);
+  writer.line(`package ${mockPkg}`).line().line("import (");
+  writer.indent((block) => ["sync", module, `${module}/${RUNTIME}`].forEach((path) => block.line(path === module ? `${pkg} ${str(path)}` : str(path))));
+  writer.line(")").line();
+
+  doc(writer, ["Mock has one typed mock per operation, plus the transport, the fake clock and the events middleware emitted."]);
+  writer.line("type Mock struct {").indent((body) => {
+    body.line(`Transport *${RUNTIME}.MockTransport`);
+    body.line(`Clock *${RUNTIME}.FakeClock`);
+    ir.operations.forEach((operation) => body.line(`${exported(operation.name)} *${RUNTIME}.OperationMock[${resultType(operation, prefix)}]`));
+    body.line("mutex sync.Mutex");
+    body.line(`events []${RUNTIME}.RecordedEvent`);
+  });
+  writer.line("}").line();
+  doc(writer, ["Events returns the events middleware emitted, in order."]);
+  writer.line(`func (m *Mock) Events() []${RUNTIME}.RecordedEvent {`).indent((fn) => {
+    fn.line("m.mutex.Lock()").line("defer m.mutex.Unlock()");
+    fn.line(`return append([]${RUNTIME}.RecordedEvent(nil), m.events...)`);
+  });
+  writer.line("}").line();
+
+  const required = configFields(ir).filter((item) => !item.optional);
+  doc(writer, [`New returns a ${pkg}.Client whose calls the returned Mock answers; middleware still runs.`, "Required options left empty get placeholder values."]);
+  writer.line(`func New(options ${pkg}.Options) (*${pkg}.Client, *Mock) {`).indent((fn) => {
+    fn.line(`transport := ${RUNTIME}.NewMockTransport()`);
+    fn.line(`mock := &Mock{Transport: transport, Clock: ${RUNTIME}.NewFakeClock(0)}`);
+    required.forEach((item) => {
+      const value = placeholder(item.type);
+      if (value !== undefined) fn.line(`if options.${exported(item.name)} == "" {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${value}`)).line("}");
+    });
+    fn.line("listener := options.OnEvent");
+    fn.line("options.OnEvent = func(name string, fields map[string]any) {").indent((inner) => {
+      inner.line("mock.mutex.Lock()");
+      inner.line(`mock.events = append(mock.events, ${RUNTIME}.RecordedEvent{Name: name, Fields: fields})`);
+      inner.line("mock.mutex.Unlock()");
+      inner.line("if listener != nil {").indent((branch) => branch.line("listener(name, fields)")).line("}");
+    });
+    fn.line("}");
+    fn.line(`options.BaseURL = ${str(MOCK_BASE_URL)}`);
+    fn.line("options.Transport = transport");
+    fn.line("options.Clock = mock.Clock");
+    fn.line(`client, err := ${pkg}.NewClient(options)`);
+    fn.line("if err != nil {").indent((branch) => branch.line("panic(err)")).line("}");
+    ir.operations.forEach((operation) => {
+      const type = resultType(operation, prefix);
+      const route = `transport.Route(${str(operation.method)}, ${str(operation.path)}, nil)`;
+      const json = kindOf(operation.returns) === "json";
+      const decode = json ? decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, prefix) : "nil";
+      const encode = json ? encoderFunc(ir, operation.returns as TypeNode, prefix) : "nil";
+      fn.line(`mock.${exported(operation.name)} = ${RUNTIME}.NewOperationMock[${type}](${str(operation.name)}, ${route}, ${decode}, ${encode})`);
+    });
+    fn.line("return client, mock");
+  });
+  writer.line("}").line();
+
+  doc(writer, ["Examples gives small, valid example values; change the fields a test cares about."]);
+  writer.line("var Examples examples").line();
+  writer.line("type examples struct{}").line();
+  ir.types.forEach((named) => {
+    const name = exported(named.name);
+    if (named.type.kind === "object") {
+      const node: ObjectType = named.type;
+      doc(writer, [`${name} returns a ${name} with every required field set.`]);
+      writer.line(`func (examples) ${name}() ${prefix}${name} {`).indent((fn) => {
+        const fields = node.fields
+          .filter((item) => !item.optional && !item.nullable)
+          .map((item) => `${exported(item.name)}: ${example(item.type, `types.${named.name}.${item.name}`, prefix, "Examples")}`);
+        fn.line(`return ${prefix}${name}{${fields.join(", ")}}`);
+      });
+      writer.line("}").line();
+    } else if (named.type.kind === "union") {
+      const first = named.type.variants[0];
+      if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);
+      doc(writer, [`${name} returns its first variant, a ${exported(first.type)}.`]);
+      writer.line(`func (examples) ${name}() ${prefix}${name} {`).indent((fn) => fn.line(`return Examples.${exported(first.type)}()`)).line("}").line();
+    }
+  });
+  return writer.toString();
+}

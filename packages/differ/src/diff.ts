@@ -4,7 +4,7 @@
 
 import type { Field, Ir, NamedType, Operation, Param, TypeNode } from "@sdkloom/ir";
 
-export const LANGUAGES = ["typescript", "python", "java"] as const;
+export const LANGUAGES = ["typescript", "python", "java", "go"] as const;
 export type Language = (typeof LANGUAGES)[number];
 export type Bump = "major" | "minor" | "patch";
 
@@ -17,14 +17,16 @@ export interface Change {
   readonly bump: Readonly<Record<Language, Bump>>;
 }
 
-const all = (bump: Bump): Record<Language, Bump> => ({ typescript: bump, python: bump, java: bump });
+const all = (bump: Bump): Record<Language, Bump> => ({ typescript: bump, python: bump, java: bump, go: bump });
 const RANK: Readonly<Record<Bump, number>> = { patch: 0, minor: 1, major: 2 };
 
 /** The bump a set of changes needs: in one language, or the largest across all of them (lockstep versioning). */
-export function bumpOf(changes: readonly Change[], language?: Language): Bump {
+/** The release a set of changes needs, in one language or the strongest over several (all of them by default). */
+export function bumpOf(changes: readonly Change[], language: Language | readonly Language[] = LANGUAGES): Bump {
+  const languages: readonly Language[] = typeof language === "string" ? [language] : language;
   let result: Bump = "patch";
   for (const change of changes) {
-    for (const candidate of language === undefined ? LANGUAGES : [language]) {
+    for (const candidate of languages) {
       if (RANK[change.bump[candidate]] > RANK[result]) result = change.bump[candidate];
     }
   }
@@ -234,7 +236,7 @@ class Differ {
       this.add(noun === "field" ? "FIELD-ADDED" : "CONFIG-ADDED", at, `${noun} ${name} was added${field.optional ? " (optional)" : ""}${shifts ? " before existing fields" : ""}`, shifts ? { ...bump, python: "major" } : bump);
     });
     if (noun === "field" && common.join(",") !== oldOrder.filter((name) => now.has(name)).join(",")) {
-      this.add("FIELD-REORDERED", path, `the fields of ${path.split(".").pop() ?? path} are in a different order`, { typescript: "patch", python: "major", java: "patch" });
+      this.add("FIELD-REORDERED", path, `the fields of ${path.split(".").pop() ?? path} are in a different order`, { typescript: "patch", python: "major", java: "patch", go: "patch" });
     }
   }
 
@@ -251,17 +253,20 @@ class Differ {
       }
     }
     if (before.optional && !after.optional) {
-      // Callers reading a response field gain a guarantee; Java's accessor changes from Optional<T> to T.
-      const bump: Record<Language, Bump> = request ? all("major") : { typescript: "minor", python: "minor", java: response ? "major" : "minor" };
+      // Callers reading a response field gain a guarantee; Java's accessor changes from Optional<T> to T, and Go's field
+      // from sdkruntime.Opt[T] to T.
+      const bump: Record<Language, Bump> = request ? all("major") : { typescript: "minor", python: "minor", java: response ? "major" : "minor", go: "major" };
       this.add("FIELD-REQUIRED", at, `${at} is now required`, bump);
     }
     if (!before.optional && after.optional) {
       // Readers must now handle absence; in Python a field that becomes optional also moves after the required ones.
-      const bump: Record<Language, Bump> = response ? all("major") : { typescript: "minor", python: "major", java: "minor" };
+      // Go's field type changes from T to sdkruntime.Opt[T] either way.
+      const bump: Record<Language, Bump> = response ? all("major") : { typescript: "minor", python: "major", java: "minor", go: "major" };
       this.add("FIELD-OPTIONAL", at, `${at} may now be absent`, bump);
     }
-    if (!before.nullable && after.nullable) this.add("FIELD-NULLABLE", at, `${at} may now be null`, all(response ? "major" : "minor"));
-    if (before.nullable && !after.nullable) this.add("FIELD-NOT-NULLABLE", at, `${at} can no longer be null`, all(request ? "major" : "minor"));
+    // Go's field type changes between T and *T either way.
+    if (!before.nullable && after.nullable) this.add("FIELD-NULLABLE", at, `${at} may now be null`, { ...all(response ? "major" : "minor"), go: "major" });
+    if (before.nullable && !after.nullable) this.add("FIELD-NOT-NULLABLE", at, `${at} can no longer be null`, { ...all(request ? "major" : "minor"), go: "major" });
     if (after.deprecated !== undefined && before.deprecated === undefined) this.add("FIELD-DEPRECATED", at, `${at} is deprecated: ${after.deprecated}`, all("minor"));
   }
 
@@ -320,7 +325,7 @@ class Differ {
     }
     if (same([...oldNames].sort(), [...newNames].sort())) {
       // TypeScript passes path parameters by name; Python and Java callers usually pass them in order.
-      this.add("PATH-PARAMS-REORDERED", `${path}.params`, `${before.name} takes its path parameters in the order ${newNames.join(", ")}`, { typescript: "patch", python: "major", java: "major" });
+      this.add("PATH-PARAMS-REORDERED", `${path}.params`, `${before.name} takes its path parameters in the order ${newNames.join(", ")}`, { typescript: "patch", python: "major", java: "major", go: "major" });
       return;
     }
     old.forEach((param, index) => {
@@ -328,7 +333,7 @@ class Differ {
       if (next === undefined) return;
       if (next.name !== param.name) {
         // Python callers may pass path parameters by keyword (get_pet(id="1")); Java only by position.
-        this.add("PATH-PARAM-RENAMED", `${path}.params.${param.name}`, `path parameter ${param.name} is now called ${next.name}`, { typescript: "major", python: "major", java: "patch" });
+        this.add("PATH-PARAM-RENAMED", `${path}.params.${param.name}`, `path parameter ${param.name} is now called ${next.name}`, { typescript: "major", python: "major", java: "patch", go: "patch" });
       }
       this.paramType(path, param, next);
     });
@@ -369,9 +374,9 @@ class Differ {
   }
 
   private returns(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
-    // Java changes the method's return type (binary incompatible); TypeScript and Python callers that ignored the
-    // result keep working.
-    if (before === undefined && after !== undefined) this.add("RETURNS-ADDED", `${path}.returns`, `the operation now returns ${describe(after)}`, { typescript: "minor", python: "minor", java: "major" });
+    // Java changes the method's return type (binary incompatible) and Go's method goes from `error` to `(T, error)`;
+    // TypeScript and Python callers that ignored the result keep working.
+    if (before === undefined && after !== undefined) this.add("RETURNS-ADDED", `${path}.returns`, `the operation now returns ${describe(after)}`, { typescript: "minor", python: "minor", java: "major", go: "major" });
     else if (before !== undefined && after === undefined) this.add("RETURNS-REMOVED", `${path}.returns`, "the operation no longer returns a value", all("major"));
     else if (before !== undefined && after !== undefined && !same(before, after)) {
       this.add("RETURNS-CHANGED", `${path}.returns`, `the operation returns ${describe(after)} instead of ${describe(before)}`, all("major"));

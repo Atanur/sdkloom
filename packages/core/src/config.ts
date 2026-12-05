@@ -47,12 +47,22 @@ export interface JavaVariant {
   readonly outDir?: string;
 }
 
+export interface GoTarget {
+  /** Module path, e.g. "github.com/acme/payments". The version is the git tag v<version> of the repository it lives in. */
+  readonly module: string;
+  /** Package name. Defaults to the last element of the module path, e.g. "payments". */
+  readonly package?: string;
+  /** Output directory relative to the config file. Defaults to "generated/go". */
+  readonly outDir?: string;
+}
+
 export interface Targets {
   readonly typescript?: TypeScriptTarget;
   /** Middleware needs native implementations in custom/python/middleware.py until it is transpiled. */
   readonly python?: PythonTarget;
   /** Middleware needs native implementations in custom/java/Middlewares.java until it is transpiled. */
   readonly java?: JavaTarget;
+  readonly go?: GoTarget;
 }
 
 /** What registries show about every generated package. Maven Central requires all of these. */

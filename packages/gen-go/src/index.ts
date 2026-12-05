@@ -1,0 +1,4 @@
+export { CUSTOM_FILE, defaultPackage, generateGo, type GoInput, type GoKit, type GoOutput } from "./generate.ts";
+export { configFields, kindOf, paramsType, resultType, signature } from "./emit-client.ts";
+export { emitHarness } from "./emit-harness.ts";
+export { decoder, encode, encoderFunc, exported, fieldType, goType, local } from "./names.ts";

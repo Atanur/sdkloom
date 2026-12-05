@@ -25,7 +25,7 @@ export async function versionCommand(io: Io, requested: string | undefined, date
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`--date must be YYYY-MM-DD, not ${date}`);
     const comparison = await compare(io.cwd, undefined);
     reportChanges(comparison, io);
-    const needed = bumpOf(comparison.changes);
+    const needed = bumpOf(comparison.changes, comparison.languages);
     const bump = (requested as Bump | undefined) ?? needed;
     if (RANK[bump] < RANK[needed]) throw new Error(`the API changes need a ${needed} release; --bump ${bump} would hide them`);
 
@@ -39,12 +39,12 @@ export async function versionCommand(io: Io, requested: string | undefined, date
 
     const changelogPath = join(io.cwd, CHANGELOG);
     const existing = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8").replace(/^# Changelog\n+/, "") : "";
-    writeFileSync(changelogPath, `# Changelog\n\n${changelogEntry(next, date, comparison.changes)}\n${existing}`.replace(/\n+$/, "\n"));
+    writeFileSync(changelogPath, `# Changelog\n\n${changelogEntry(next, date, comparison.changes, comparison.languages)}\n${existing}`.replace(/\n+$/, "\n"));
     io.out(`wrote ${CHANGELOG}`);
 
     if (needed === "major") {
       mkdirSync(join(io.cwd, MIGRATIONS), { recursive: true });
-      writeFileSync(join(io.cwd, MIGRATIONS, `${next}.md`), `${migrationGuide(next, comparison.before, comparison.after, comparison.changes)}\n`.replace(/\n+$/, "\n"));
+      writeFileSync(join(io.cwd, MIGRATIONS, `${next}.md`), `${migrationGuide(next, comparison.before, comparison.after, comparison.changes, comparison.languages)}\n`.replace(/\n+$/, "\n"));
       io.out(`wrote ${MIGRATIONS}/${next}.md`);
     }
     comparison.changes

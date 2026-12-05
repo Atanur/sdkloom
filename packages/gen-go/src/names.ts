@@ -1,0 +1,196 @@
+// Go names, literals, comments and the IR → Go type mapping.
+
+import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
+
+export const go = (): CodeWriter => createCodeWriter({ indent: "\t" });
+
+/** The package generated code imports the kit as. */
+export const RUNTIME = "sdkruntime";
+
+const KEYWORDS = new Set([
+  "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto", "if", "import",
+  "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var",
+]);
+
+/** Go spells these as one word in capitals: userId → UserID. */
+const INITIALISMS = new Set(["api", "id", "url", "uri", "http", "https", "json", "html", "ip", "sql", "uuid", "tls", "ttl"]);
+
+function words(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter((word) => word !== "");
+}
+
+/** getPayment → GetPayment, user_id → UserID, x-request-id → XRequestID */
+export function exported(name: string): string {
+  const result = words(name)
+    .map((word) => (INITIALISMS.has(word.toLowerCase()) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join("");
+  return /^[0-9]/.test(result) ? `N${result}` : result;
+}
+
+/** getPayment → getPayment, Id → id; Go keywords get a trailing underscore. */
+export function local(name: string): string {
+  const parts = words(name);
+  const result = parts.map((word, index) => (index === 0 ? word.charAt(0).toLowerCase() + word.slice(1) : INITIALISMS.has(word.toLowerCase()) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1))).join("");
+  const safe = /^[0-9]/.test(result) ? `n${result}` : result;
+  return KEYWORDS.has(safe) ? `${safe}_` : safe;
+}
+
+/** A Go string literal; JSON string syntax is valid Go. */
+export function str(text: string): string {
+  return JSON.stringify(text);
+}
+
+/** Doc comment lines (// …) before a declaration. */
+export function doc(writer: CodeWriter, lines: readonly string[]): void {
+  lines
+    .filter((line, index, all) => line !== "" || index < all.length - 1)
+    .forEach((line) => writer.line(line === "" ? "//" : `// ${line}`));
+}
+
+const GO_TYPE: Readonly<Record<PrimitiveName, string>> = {
+  string: "string",
+  secret: "string",
+  datetime: "string",
+  decimal: `${RUNTIME}.Decimal`,
+  int: "int64",
+  number: "float64",
+  bool: "bool",
+  bytes: "[]byte",
+  stream: "io.Reader",
+};
+
+const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: `${RUNTIME}.AsString`,
+  secret: `${RUNTIME}.AsString`,
+  datetime: `${RUNTIME}.AsString`,
+  decimal: `${RUNTIME}.AsDecimal`,
+  int: `${RUNTIME}.AsInteger`,
+  number: `${RUNTIME}.AsNumber`,
+  bool: `${RUNTIME}.AsBoolean`,
+};
+
+function inline(path: string): never {
+  throw new Error(`${path}: inline object and union types are not supported; use model() or union()`);
+}
+
+function only(name: string, path: string): never {
+  throw new Error(`${path}: ${name} values are only supported as an operation body or result`);
+}
+
+export function namedType(ir: Ir, name: string): NamedType {
+  const found = ir.types.find((named) => named.name === name);
+  if (found === undefined) throw new Error(`unknown type ${name}`);
+  return found;
+}
+
+/** The Go type of a type node; prefix is "" inside the SDK package and "<pkg>." elsewhere (mocks, harness). */
+export function goType(node: TypeNode, prefix = ""): string {
+  switch (node.kind) {
+    case "primitive":
+      return GO_TYPE[node.name];
+    case "enum":
+      return "string";
+    case "list":
+      return `[]${goType(node.item, prefix)}`;
+    case "map":
+      return `map[string]${goType(node.value, prefix)}`;
+    case "ref":
+      return `${prefix}${exported(node.name)}`;
+    case "object":
+    case "union":
+      return inline("type");
+  }
+}
+
+/** The Go type of a field or parameter: nullable is a pointer, optional is sdkruntime.Opt. */
+export function fieldType(item: Pick<Field, "type" | "optional" | "nullable">, prefix = ""): string {
+  const base = goType(item.type, prefix);
+  const nullable = item.nullable ? `*${base}` : base;
+  return item.optional ? `${RUNTIME}.Opt[${nullable}]` : nullable;
+}
+
+/** A Decoder[T] expression for the node. */
+export function decoder(ir: Ir, node: TypeNode, path: string, prefix = ""): string {
+  switch (node.kind) {
+    case "primitive":
+      return DECODER[node.name] ?? only(node.name, path);
+    case "enum":
+      return `${RUNTIME}.AsEnum(${node.values.map(str).join(", ")})`;
+    case "list":
+      return `${RUNTIME}.AsList(${decoder(ir, node.item, path, prefix)})`;
+    case "map":
+      return `${RUNTIME}.AsMap(${decoder(ir, node.value, path, prefix)})`;
+    case "ref":
+      return `${prefix}Decode${exported(node.name)}`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}
+
+/** A func(T) any that writes a value of the node as JSON data. */
+export function encoderFunc(ir: Ir, node: TypeNode, prefix = ""): string {
+  switch (node.kind) {
+    case "list":
+      return `func(items ${goType(node, prefix)}) any { return ${RUNTIME}.EncodeList(items, ${encoderFunc(ir, node.item, prefix)}) }`;
+    case "map":
+      return `func(entries ${goType(node, prefix)}) any { return ${RUNTIME}.EncodeMap(entries, ${encoderFunc(ir, node.value, prefix)}) }`;
+    case "ref":
+      return namedType(ir, node.name).type.kind === "union" ? `${prefix}Encode${exported(node.name)}` : `${RUNTIME}.Plain[${goType(node, prefix)}]`;
+    default:
+      return `${RUNTIME}.Plain[${goType(node, prefix)}]`;
+  }
+}
+
+/** An expression writing expr (of the node's type) as JSON data. */
+export function encode(ir: Ir, node: TypeNode, expr: string, prefix = ""): string {
+  switch (node.kind) {
+    case "list":
+      return `${RUNTIME}.EncodeList(${expr}, ${encoderFunc(ir, node.item, prefix)})`;
+    case "map":
+      return `${RUNTIME}.EncodeMap(${expr}, ${encoderFunc(ir, node.value, prefix)})`;
+    case "ref":
+      return namedType(ir, node.name).type.kind === "union" ? `${prefix}Encode${exported(node.name)}(${expr})` : expr;
+    default:
+      return expr;
+  }
+}
+
+/** JSON data for a field value, honouring nullable (a pointer). */
+export function encodeField(ir: Ir, item: Pick<Field, "type" | "nullable">, expr: string, prefix = ""): string {
+  return item.nullable ? `${RUNTIME}.EncodeNullable(${expr}, ${encoderFunc(ir, item.type, prefix)})` : encode(ir, item.type, expr, prefix);
+}
+
+const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: str("string"),
+  secret: str("secret"),
+  datetime: str("2026-01-01T00:00:00Z"),
+  decimal: `${RUNTIME}.Decimal("1.00")`,
+  int: "1",
+  number: "1.5",
+  bool: "true",
+};
+
+/** A small valid example value; prefix names the SDK package. */
+export function example(node: TypeNode, path: string, prefix: string, examples: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return EXAMPLE[node.name] ?? only(node.name, path);
+    case "enum":
+      return str(node.values[0] ?? "");
+    case "list":
+      return `${goType(node, prefix)}{}`;
+    case "map":
+      return `${goType(node, prefix)}{}`;
+    case "ref":
+      return `${examples}.${exported(node.name)}()`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}

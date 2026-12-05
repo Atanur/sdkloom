@@ -378,6 +378,56 @@ func ToPlain(value any) any {
 	}
 }
 
+// Plain is the JSON form of a value that needs no conversion (strings, numbers, booleans, models).
+func Plain[T any](value T) any {
+	return value
+}
+
+// EncodeList is the JSON form of a list.
+func EncodeList[T any](items []T, encode func(T) any) []any {
+	if items == nil {
+		return []any{}
+	}
+	result := make([]any, len(items))
+	for i, item := range items {
+		result[i] = encode(item)
+	}
+	return result
+}
+
+// EncodeMap is the JSON form of a map.
+func EncodeMap[T any](entries map[string]T, encode func(T) any) map[string]any {
+	result := make(map[string]any, len(entries))
+	for key, item := range entries {
+		result[key] = encode(item)
+	}
+	return result
+}
+
+// EncodeNullable is the JSON form of a nullable value: null for nil.
+func EncodeNullable[T any](value *T, encode func(T) any) any {
+	if value == nil {
+		return nil
+	}
+	return encode(*value)
+}
+
+// OptValue is an optional value as a parameter or config value: nil when absent.
+func OptValue[T any](value Opt[T]) any {
+	if !value.Set {
+		return nil
+	}
+	return value.Value
+}
+
+// OptEncode is an optional value as JSON data: nil when absent.
+func OptEncode[T any](value Opt[T], encode func(T) any) any {
+	if !value.Set {
+		return nil
+	}
+	return encode(value.Value)
+}
+
 // EncodeJSON writes compact JSON without HTML escaping; object keys are sorted.
 func EncodeJSON(value any) ([]byte, error) {
 	var buffer bytes.Buffer
