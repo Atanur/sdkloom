@@ -685,7 +685,7 @@
         },
         {
           "id": "compat.py2",
-          "sha256": "21cb8e219bb615015439f170ac96d5db40c0df63a3e074741a58490fe9d3b370",
+          "sha256": "7272ff801b29e93f6d2215d0bd896ee6d465f43609f616185208a00286defe37",
           "versions": ">=2.7"
         },
         {
@@ -827,7 +827,7 @@
             "block:compat.py2"
           ],
           "path": "petstore_sdk/_runtime/compat.py",
-          "sha256": "9ac5903d0b68121aab4d7e8fac685c66994da3cbe557bd98941cb10b1ca1a7d3"
+          "sha256": "10c24a9288b617140bd9a7876483c768f4ba62cc2fff300e481d28ce970bbb59"
         },
         {
           "from": [
@@ -996,12 +996,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "54f79e7ed3af09241e41339ceba7c9643dab6c46896b73968863fb022a855dfe",
+          "sha256": "477dcf40167fcd6693dc3f4128c1e39a1c72b98d41118624adf588686fa6de53",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "a06fae4e5c9553facc2ea92788bfdfd0e2776afb1fa9f60470c781b1c668192f"
+        "sha256": "4a753d7e1511106ac07383ecd1952fb02a441fc3be1a8cc46bc1d76238ff5632"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

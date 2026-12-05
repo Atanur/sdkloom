@@ -392,9 +392,24 @@ function isLogicType(node: unknown): boolean {
   return isRecord(node) && node["kind"] === "primitive" && typeof node["name"] === "string" && LOGIC_TYPES.has(node["name"]);
 }
 
+/** Names generated SDKs already use next to the logic functions (Python modules, Go constructors, runtime exports). */
+const RESERVED_LOGIC_NAMES = ["client", "newclient", "models", "errors", "entry", "logic", "middleware", "webhooks", "testing", "runtime", "servers", "options", "apierror", "transporterror", "decodeerror"];
+
+/** A name as every target spells it: feeCents, fee_cents and FeeCents are one name. */
+const spelled = (name: string): string => name.toLowerCase().replace(/_/g, "");
+
 /** Logic functions: identifiers, required int/number/string/bool inputs and such a result. */
-function checkLogic(value: unknown, context: OperationContext): void {
+function checkLogic(value: unknown, context: OperationContext, root: Readonly<Record<string, unknown>>): void {
   if (value === undefined) return;
+  const named = (key: string): string[] => (Array.isArray(root[key]) ? (root[key] as unknown[]).flatMap((entry) => (isRecord(entry) && typeof entry["name"] === "string" ? [entry["name"]] : [])) : []);
+  const taken = new Map<string, string>([
+    ...RESERVED_LOGIC_NAMES.map((name): [string, string] => [name, "a name the generated SDKs use"]),
+    [spelled(`${String(root["name"])}client`), "the client"],
+    ...named("types").map((name): [string, string] => [spelled(name), `type ${name}`]),
+    ...named("middlewares").map((name): [string, string] => [spelled(name), `middleware ${name}`]),
+    ...named("operations").map((name): [string, string] => [spelled(name), `operation ${name}`]),
+    ...named("webhooks").map((name): [string, string] => [spelled(name), `webhook ${name}`]),
+  ]);
   const track = createDuplicateTracker("logic function", context.report);
   listAt(value, "logic", context.report).forEach((entry, index) => {
     const path = `logic[${index}]`;
@@ -405,6 +420,8 @@ function checkLogic(value: unknown, context: OperationContext): void {
     const name = entry["name"];
     if (typeof name === "string" && IDENTIFIER.test(name)) track(name, `${path}.name`);
     else context.report(`${path}.name`, "must be an identifier");
+    const clash = typeof name === "string" ? taken.get(spelled(name)) : undefined;
+    if (clash !== undefined) context.report(`${path}.name`, `${String(name)} would clash with ${clash} in some languages; rename the logic function`);
     checkFields(entry["input"], `${path}.input`, context);
     listAt(entry["input"], `${path}.input`, () => undefined).forEach((field, fieldIndex) => {
       if (!isRecord(field)) return;
@@ -438,7 +455,7 @@ export function validateIr(value: unknown): string[] {
   checkTypes(value["types"], context);
   checkOperations(value["operations"], context, value["types"]);
   checkWebhooks(value["webhooks"], context);
-  checkLogic(value["logic"], context);
+  checkLogic(value["logic"], context, value);
   checkApiVersions(value, context.report);
 
   return issues.sort();

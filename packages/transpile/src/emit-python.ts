@@ -11,6 +11,7 @@ const KEYWORDS = new Set([
   // builtins and helpers the emitted code calls
   "abs", "bool", "dict", "float", "int", "len", "list", "max", "min", "pow", "print", "round", "str",
   "js_btoa", "js_div", "js_get", "js_message", "js_mod", "js_number", "js_pow", "js_same", "js_str",
+  "json_loads", "js_encode_uri_component", "js_hmac_sha256_hex", "js_hmac_sha256_base64", "js_random_uuid", "sys",
 ]);
 
 /** getOrder → get_order; keywords and the module names the output imports get a trailing underscore. */

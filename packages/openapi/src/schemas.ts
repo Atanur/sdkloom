@@ -25,6 +25,7 @@ export class Schemas {
   readonly #components: Readonly<Record<string, Json>>;
   readonly #declared = new Map<string, string>();
   readonly #inProgress = new Set<string>();
+  readonly #inlining = new Set<string>();
   readonly #taken = new Set<string>(["model", "union", "t", "sdk", "get", "post", "put", "patch", "del", "page"]);
   /** Component schemas used as variants of a discriminated union: their models leave the discriminator out. */
   readonly #variantTags = new Map<string, string>();
@@ -83,7 +84,11 @@ export class Schemas {
     const ref = schema["$ref"];
     if (typeof ref === "string") return this.#ref(ref, hint, place);
     const doc = this.#doc(schema);
-    if (Array.isArray(schema["allOf"])) return this.#declareInline(hint, (constant) => this.#model(constant, this.#merge(schema), doc));
+    if (Array.isArray(schema["allOf"])) {
+      const single = this.#singlePart(schema);
+      if (single !== undefined) return this.type(single, hint, place);
+      return this.#declareInline(hint, (constant) => this.#model(constant, this.#merge(schema), doc));
+    }
     if (Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"])) return this.#union(schema, hint, place);
     if (Array.isArray(schema["enum"])) {
       const values = schema["enum"].filter((value): value is string => typeof value === "string");
@@ -139,8 +144,18 @@ export class Schemas {
     }
     const { schema, nullable } = this.#withoutNull(target);
     const union = (Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"])) && isRecord(schema["discriminator"]);
-    const named = isRecord(schema["properties"]) || Array.isArray(schema["allOf"]) || union;
-    if (!named) return this.type(target, pascal(name), place);
+    const named = isRecord(schema["properties"]) || (Array.isArray(schema["allOf"]) && this.#singlePart(schema) === undefined) || union;
+    if (!named) {
+      // Inlined (a list, a map, an enum…): a schema that contains itself cannot be inlined.
+      if (this.#inlining.has(name)) {
+        this.#warn(`${hint}: ${name} refers back to itself; sdkloom definitions cannot be recursive yet, so this reference is a map of strings`);
+        return "t.map(t.string())";
+      }
+      this.#inlining.add(name);
+      const code = this.type(target, pascal(name), place);
+      this.#inlining.delete(name);
+      return code;
+    }
     const constant = this.#declareComponent(name, schema, hint);
     return nullable ? `t.nullable(${constant})` : constant;
   }
@@ -169,6 +184,15 @@ export class Schemas {
     const constant = unique(pascal(hint), this.#taken);
     this.declarations.push(`const ${constant} = ${build(constant)};`);
     return constant;
+  }
+
+  /** An allOf whose parts declare no properties (one $ref to an enum, say) is that part, not an empty model. */
+  #singlePart(schema: Schema): Json | undefined {
+    const parts = schema["allOf"];
+    if (!Array.isArray(parts) || Object.keys(this.#merge(schema)["properties"] as Schema).length > 0) return undefined;
+    if (parts.length !== 1) this.#warn(`an allOf without properties in any part is read as its first part`);
+    const first = parts[0];
+    return isRecord(first) ? { ...first, ...(schema["description"] === undefined ? {} : { description: schema["description"] }) } : undefined;
   }
 
   /** allOf: the properties and required lists of every part (refs resolved), in order. */
@@ -218,7 +242,12 @@ export class Schemas {
     const discriminator = schema["discriminator"] as Schema;
     const property = discriminator["propertyName"] as string;
     const mapping = isRecord(discriminator["mapping"]) ? discriminator["mapping"] : {};
-    const tagOf = new Map(Object.entries(mapping).map(([tag, ref]) => [String(ref), tag]));
+    // Mapping values are refs or bare schema names ("dog": "Dog"); the first tag for a schema wins.
+    const tagOf = new Map<string, string>();
+    for (const [tag, ref] of Object.entries(mapping)) {
+      const full = String(ref).startsWith("#/") ? String(ref) : `${SCHEMA_REF}${String(ref)}`;
+      if (!tagOf.has(full)) tagOf.set(full, tag);
+    }
     const variants: string[] = [];
     for (const variant of (schema["oneOf"] ?? schema["anyOf"]) as readonly Json[]) {
       const ref = isRecord(variant) ? variant["$ref"] : undefined;

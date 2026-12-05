@@ -93,8 +93,13 @@ result in Go and an `Err` in Rust.
 
 **SL-L006** Middleware and logic functions may call the project's logic functions (those in the definition's `logic`
 list), imported from any module of the project: `feeCents({ amountCents: 100, country, express: false })`, one object
-literal with every input once and nothing else. Each value has the input's type (an integer where a number is declared
-is fine). The call gives the declared result; a failure inside it fails the caller like a `throw`.
+literal with every input once, in declared order (TypeScript evaluates them as written, the others in declared order),
+and nothing else. Each value has the input's type (an integer where a number is declared is fine). The call gives the
+declared result; a failure inside it fails the caller like a `throw`.
+
+**SL-L007** A logic function calls only logic functions listed before it in `logic`, so nothing recurses (a stack
+overflow cannot be caught the same way in every language). Logic names must also differ from the SDK's types,
+middleware, operations and webhooks however they are spelled (`feeCents`, `fee_cents` and `FeeCents` are one name).
 
 ## Tests (v0)
 

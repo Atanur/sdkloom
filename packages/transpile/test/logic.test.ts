@@ -51,7 +51,7 @@ test("logic functions follow the SL-L rules", () => {
 test("middleware and logic call the project's logic functions, inputs in declared order (SL-L006)", async () => {
   const { transpileMiddleware } = await import("../src/index.ts");
   const backoff: LogicFunction = { name: "backoffMs", input: [field("attempt", "int"), field("base", "number")], returns: { kind: "primitive", name: "int" } };
-  const middleware = { name: "retry", config: [], source: "async (req, next, ctx) => {\n  await ctx.clock.sleep(backoffMs({ base: 100, attempt: 2 }));\n  return next(req);\n}" };
+  const middleware = { name: "retry", config: [], source: "async (req, next, ctx) => {\n  await ctx.clock.sleep(backoffMs({ attempt: 2, base: 100 }));\n  return next(req);\n}" };
   const options = { functions: [backoff, FEE] };
   assert.match(transpileMiddleware(middleware, "python", options), /ctx\.clock\.sleep\(backoff_ms\(2, 100\)\)/);
   assert.match(transpileMiddleware(middleware, "java", { ...options, logicName: (name: string) => `ShopLogic.${name}` }), /ShopLogic\.backoffMs\(2L, \(\(double\) 100L\)\)/);
@@ -68,4 +68,12 @@ test("middleware and logic call the project's logic functions, inputs in declare
   fails('(input) => String(feeCents({ amountCents: 1, country: "DE", extra: 1 }))', /SL-L006 feeCents has no input extra/);
   fails('(input) => String(feeCents({ amountCents: "1", country: "DE" }))', /SL-L006 input amountCents of feeCents is a number; this is a string/);
   fails("(input) => unknownFn({ a: 1 })", /unknownFn is not available/);
+  fails('(input) => String(feeCents({ country: "DE", amountCents: 1 }))', /SL-L006 write the inputs of feeCents in declared order: amountCents, country/);
+
+  // A logic function calls only those listed before it, so nothing recurses.
+  const self: LogicFunction = { name: "self", input: [field("n", "int")], returns: { kind: "primitive", name: "int" } };
+  const list = { functions: [FEE, self, label] };
+  assert.throws(() => transpileLogic(self, "(input) => self({ n: input.n })", "java", list), /SL-L007 a logic function calls only those listed before it in logic, so nothing recurses; list self before self/);
+  assert.throws(() => transpileLogic(self, '(input) => label({ country: "x" }).length', "java", list), /SL-L007 .*list label before self/);
+  assert.match(transpileLogic(self, '(input) => feeCents({ amountCents: input.n, country: "DE" })', "java", list), /feeCents\(n, "DE"\)/);
 });

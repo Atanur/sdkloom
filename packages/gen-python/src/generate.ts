@@ -94,7 +94,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
   const source = sources.get(name);
   if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
   try {
-    return transpileMiddleware({ name, source, config: middleware.config }, "python", { configKey: snake, functions: ir.logic ?? [] });
+    return transpileMiddleware({ name, source, config: middleware.config }, "python", { configKey: snake, functions: ir.logic ?? [], logicName: LOGIC_NAME });
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
     throw new Error(`${error.message}\nTo keep this middleware as written, write def ${pythonName(name)}(request, call_next, ctx) in ${CUSTOM_FILE}; it replaces the transpiled one.`);
@@ -113,7 +113,7 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
     .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`)
     .line("from ._runtime.compat import json_loads  # noqa: F401");
   // Middleware may call the project's logic functions.
-  if ((ir.logic ?? []).length > 0) writer.line(`from .logic import ${(ir.logic ?? []).map((entry) => pythonName(entry.name)).join(", ")}  # noqa: F401`);
+  if ((ir.logic ?? []).length > 0) writer.line("from . import logic as _logic  # noqa: F401");
   for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
     writer.line().line();
     transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));
@@ -122,21 +122,27 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: st
   return `${writer.line().line().line(`# Copied from ${CUSTOM_FILE}.`).toString()}${custom}`;
 }
 
+/** Calls of logic functions are qualified, so no parameter or local of the caller can hide them. */
+const LOGIC_NAME = (name: string): string => `_logic.${pythonName(name)}`;
+
 /** logic.py: the definition's logic functions, transpiled; parameters are the inputs in snake_case. */
 function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string, style: PythonStyle): string {
   const writer = preamble(python().line(header), style, false)
     .line("# Logic functions transpiled from the TypeScript definition (spec/subset.md).")
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
+    .line("import sys")
     .line()
     .line(`from ._runtime.lang import ${[...PYTHON_HELPERS, "js_message"].sort().join(", ")}  # noqa: F401`)
-    .line("from ._runtime.compat import json_loads  # noqa: F401");
+    .line("from ._runtime.compat import json_loads  # noqa: F401")
+    .line()
+    .line("_logic = sys.modules[__name__]");
   for (const logic of ir.logic ?? []) {
     const source = sources.get(logic.name);
     if (source === undefined) throw new Error(`logic function ${logic.name} has no source to transpile`);
-    const [signature, ...body] = transpileLogic(logic, source, "python", { functions: ir.logic ?? [] }).trimEnd().split("\n");
+    const [signature, ...body] = transpileLogic(logic, source, "python", { functions: ir.logic ?? [], logicName: LOGIC_NAME }).trimEnd().split("\n");
     writer.line().line().line(signature ?? "");
-    if (logic.doc !== undefined) writer.line(`    """${logic.doc.replace(/\\/g, "\\\\").replace(/"""/g, '\\"""')}"""`);
+    if (logic.doc !== undefined) writer.line(`    """${logic.doc.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"""`);
     body.forEach((line) => writer.line(line));
   }
   return writer.toString();

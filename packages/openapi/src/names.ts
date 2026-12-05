@@ -30,9 +30,15 @@ export function str(text: string): string {
   return JSON.stringify(text);
 }
 
-/** An object key: bare when it is an identifier, quoted otherwise. */
+/** An object key: bare when it is an identifier, quoted otherwise; __proto__ is computed so it stays a field. */
 export function key(name: string): string {
+  if (name === "__proto__") return `[${str(name)}]`;
   return IDENTIFIER.test(name) ? name : str(name);
+}
+
+/** Text from the document made safe for a // comment: line breaks (including U+2028/U+2029) become spaces. */
+export function commentText(text: string): string {
+  return text.replace(/[\r\n\u2028\u2029]+/g, " ");
 }
 
 /** A name not in `taken`, made unique with a number; the result is added to `taken`. */

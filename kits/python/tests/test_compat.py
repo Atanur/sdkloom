@@ -78,6 +78,8 @@ class TextTests(unittest.TestCase):
         self.assertTrue(is_integer(10 ** 20) and not is_integer(True))
         self.assertEqual(number_text(0.1 + 0.2), "0.30000000000000004")
         self.assertEqual(list(json_loads('{"b":1,"a":2}').keys()), ["b", "a"])
+        for constant in ["NaN", "Infinity", "-Infinity"]:
+            self.assertRaises(ValueError, json_loads, constant)
         self.assertEqual(quote("ş ~", safe=""), "%C5%9F%20~")
 
 

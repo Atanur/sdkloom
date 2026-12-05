@@ -114,3 +114,14 @@ func TestEncodersTurnTypedValuesIntoJSONData(t *testing.T) {
 		t.Fatalf("got %s (%v)", encoded, err)
 	}
 }
+
+func TestParseJSONRejectsTrailingTextLikeJSONParse(t *testing.T) {
+	for _, text := range []string{"1]", "{} }", "1 2", "{} x"} {
+		if _, err := ParseJSON([]byte(text)); err == nil {
+			t.Fatalf("%q parsed; JSON.parse rejects it", text)
+		}
+	}
+	if value := parse(t, " [1] \n"); len(value.([]any)) != 1 {
+		t.Fatalf("whitespace after a value is fine, got %v", value)
+	}
+}

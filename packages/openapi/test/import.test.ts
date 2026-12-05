@@ -189,3 +189,31 @@ test("names: identifiers from free text", () => {
   assert.equal(unique("a", taken), "a2");
   assert.equal(unique("b", taken), "b");
 });
+
+test("review fixes: no code from comments, single-part allOf, self-containing lists, bare mapping names, header case, __proto__", async () => {
+  assert.throws(() => importOpenApi({ openapi: "3.0.0\nimport('x')", paths: {} }), /only OpenAPI 3\.0 and 3\.1/);
+  const schemas = {
+    Status: { type: "string", enum: ["on", "off"] },
+    Wrapped: { allOf: [{ $ref: "#/components/schemas/Status" }], description: "Wrapped." },
+    Tree: { type: "array", items: { $ref: "#/components/schemas/Tree" } },
+    Dog: { type: "object", properties: { kind: { type: "string" }, bark: { type: "boolean" } } },
+    Pet: { oneOf: [{ $ref: "#/components/schemas/Dog" }], discriminator: { propertyName: "kind", mapping: { dog: "Dog" } } },
+    Odd: { type: "object", properties: { ...(JSON.parse('{"__proto__": {"type": "string"}}') as object), status: { $ref: "#/components/schemas/Wrapped" }, tree: { $ref: "#/components/schemas/Tree" }, pet: { $ref: "#/components/schemas/Pet" } } },
+  };
+  const doc = document(
+    { "/odd": { get: { parameters: [{ name: "X-Id", in: "header", schema: { type: "string" } }, { name: "x-id", in: "header", schema: { type: "string" } }], responses: ok({ $ref: "#/components/schemas/Odd" }) } } },
+    schemas,
+  );
+  (doc as { components: Record<string, unknown> }).components["securitySchemes"] = { "x\nimport('node:child_process')//": { type: "http", scheme: "bearer" } };
+  const { source, warnings } = importOpenApi(doc);
+  const ir = await load(source);
+
+  assert.equal(ir.operations.length, 1);
+  assert.doesNotMatch(source, /^import\('node:child_process'\)/m);
+  assert.match(source, /status: t\.optional\(t\.enum\(\["on", "off"\]\)\)/);
+  assert.match(source, /tree: t\.optional\(t\.list\(t\.map\(t\.string\(\)\)\)\)/);
+  assert.match(source, /union\("Pet", "kind", \{ dog: Dog \}\)/);
+  assert.match(source, /\["__proto__"\]: t\.optional\(t\.string\(\)\)/);
+  assert.match(source, /headers: \{ "x-id": t\.optional\(t\.string\(\)\) \}/);
+  assert.ok(warnings.some((warning) => /Tree refers back to itself/.test(warning)), warnings.join("; "));
+});

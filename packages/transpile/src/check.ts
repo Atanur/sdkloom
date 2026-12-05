@@ -106,12 +106,15 @@ class Checker {
   private readonly config: readonly Field[];
   private readonly returns: Type | undefined;
   private readonly functions: readonly LogicFunction[];
+  /** Logic functions listed at or after this one: calling them could recurse. */
+  private readonly later: readonly string[];
   readonly logicCalls = new Map<Expr, LogicFunction>();
 
-  constructor(fn: MiddlewareFunction, config: readonly Field[], functions: readonly LogicFunction[], returns?: Type) {
+  constructor(fn: MiddlewareFunction, config: readonly Field[], functions: readonly LogicFunction[], returns?: Type, later: readonly string[] = []) {
     this.fn = fn;
     this.config = config;
     this.functions = functions;
+    this.later = later;
     this.returns = returns;
   }
 
@@ -467,6 +470,9 @@ class Checker {
   }
 
   private peekBuiltin(expr: Extract<Expr, { kind: "call" }>): Builtin {
+    const callee = expr.callee;
+    const project = callee.kind === "name" && this.lookup(callee.name) === undefined && (this.functions.some((candidate) => candidate.name === callee.name) || this.later.includes(callee.name));
+    if (project) return "logic";
     return this.resolveCall(expr).id;
   }
 
@@ -487,6 +493,10 @@ class Checker {
     for (const key of given.keys()) {
       if (!logic.input.some((field) => field.name === key)) this.fail(arg.line, `${logic.name} has no input ${key}; its inputs are ${logic.input.map((field) => field.name).join(", ")}`, "SL-L006");
     }
+    // Arguments are evaluated in the order written in TypeScript and in declared order elsewhere: they must agree.
+    const written = arg.entries.map((entry) => entry.key).join(", ");
+    const declared = logic.input.map((field) => field.name).join(", ");
+    if (given.size === logic.input.length && written !== declared) this.fail(arg.line, `write the inputs of ${logic.name} in declared order: ${declared}`, "SL-L006");
     for (const field of logic.input) {
       const value = given.get(field.name);
       if (value === undefined) this.fail(arg.line, `${logic.name} needs its input ${field.name}`, "SL-L006");
@@ -504,6 +514,9 @@ class Checker {
     const callee = expr.callee;
     const logic = callee.kind === "name" && this.lookup(callee.name) === undefined ? this.functions.find((candidate) => candidate.name === callee.name) : undefined;
     if (logic !== undefined) return this.logicCall(expr, logic, awaited);
+    if (callee.kind === "name" && this.lookup(callee.name) === undefined && this.later.includes(callee.name)) {
+      this.fail(expr.line, `a logic function calls only those listed before it in logic, so nothing recurses; list ${callee.name} before ${this.fn.name}`, "SL-L007");
+    }
     const builtin = this.resolveCall(expr);
     this.builtins.set(expr, builtin.id);
     const label = builtin.label;
@@ -648,5 +661,9 @@ export function checkMiddleware(fn: MiddlewareFunction, config: readonly Field[]
 
 /** Checks a logic function: its input fields are read as input.<name>, and every return gives the declared type. */
 export function checkLogic(fn: MiddlewareFunction, input: readonly Field[], returns: TypeNode, functions: readonly LogicFunction[] = []): Checked {
-  return new Checker(fn, input, functions, configType(returns, false, false)).run();
+  // Only functions listed before this one can be called: the call graph has no cycles.
+  const index = functions.findIndex((candidate) => candidate.name === fn.name);
+  const callable = index < 0 ? functions : functions.slice(0, index);
+  const later = index < 0 ? [] : functions.slice(index).map((candidate) => candidate.name);
+  return new Checker(fn, input, callable, configType(returns, false, false), later).run();
 }

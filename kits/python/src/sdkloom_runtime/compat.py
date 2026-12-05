@@ -69,10 +69,17 @@ request = _request
 ordered_dict = OrderedDict if PY2 else dict
 
 
+def _no_constant(name):
+    # type: (str) -> object
+    raise ValueError("invalid JSON: " + name)
+
+
 def json_loads(text):
     # type: (str) -> object
-    """json.loads that keeps the order of object fields on every version."""
-    return json.loads(text, object_pairs_hook=OrderedDict) if PY2 else json.loads(text)
+    """json.loads that keeps the order of object fields on every version and, like JSON.parse, rejects NaN and Infinity."""
+    if PY2:
+        return json.loads(text, object_pairs_hook=OrderedDict, parse_constant=_no_constant)
+    return json.loads(text, parse_constant=_no_constant)
 
 
 def message_of(error):

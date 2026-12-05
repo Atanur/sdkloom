@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"regexp"
 	"sort"
@@ -78,7 +79,8 @@ func ParseJSON(data []byte) (any, error) {
 	if err := decoder.Decode(&value); err != nil {
 		return nil, err
 	}
-	if decoder.More() {
+	// Only whitespace may follow; More() would accept a stray ] or }.
+	if _, err := decoder.Token(); err != io.EOF {
 		return nil, fmt.Errorf("invalid JSON: more than one value")
 	}
 	return value, nil

@@ -1,6 +1,6 @@
 // An OpenAPI 3.0/3.1 document (JSON) as an sdkloom definition: the TypeScript source of sdk/index.ts.
 
-import { camel, key, pascal, str, unique } from "./names.ts";
+import { camel, commentText, key, pascal, str, unique } from "./names.ts";
 import { isRecord, Schemas, type Json, type Schema } from "./schemas.ts";
 
 export interface ImportResult {
@@ -114,11 +114,11 @@ class Importer {
                 ? "oauthClientCredentials"
                 : undefined;
       if (recipe === undefined) {
-        this.#warn(`security scheme ${name} (${String(scheme["type"])}) has no recipe; write a middleware for it`);
+        this.#warn(`security scheme ${commentText(name)} (${commentText(String(scheme["type"]))}) has no recipe; write a middleware for it`);
         return [];
       }
       const detail = recipe === "apiKeyHeader" ? ` with apiKeyHeader: ${str(String(scheme["name"]).toLowerCase())}` : "";
-      return [`// Security scheme ${name}: run \`sdkloom recipe add ${recipe}\` and add it to \`use\`${detail}.`];
+      return [`// Security scheme ${commentText(name)}: run \`sdkloom recipe add ${recipe}\` and add it to \`use\`${detail}.`];
     });
   }
 
@@ -135,7 +135,13 @@ class Importer {
       if (!Array.isArray(list)) continue;
       for (const entry of list) {
         const parameter = resolve(this.#document, entry);
-        if (parameter !== undefined) byKey.set(`${String(parameter["in"])}:${String(parameter["name"])}`, parameter);
+        if (parameter === undefined) {
+          this.#warn(`${name}: a parameter ${commentText(JSON.stringify(entry))} could not be resolved; left out`);
+          continue;
+        }
+        // Header names are case-insensitive: X-Id and x-id are one header.
+        const paramName = parameter["in"] === "header" ? String(parameter["name"]).toLowerCase() : String(parameter["name"]);
+        byKey.set(`${String(parameter["in"])}:${paramName}`, parameter);
       }
     }
     for (const [, template] of path.matchAll(/\{\+?([^}]+)\}/g)) {
@@ -173,6 +179,9 @@ class Importer {
     const json = types.find((type) => /^application\/([a-z.+-]*\+)?json/i.test(type));
     if (json !== undefined) return `body: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, "body")}`;
     if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return "body: t.multipart()";
+    if (types.length > 0 && !types.some((type) => /octet-stream|^image\/|^audio\/|^video\/|^application\/pdf/i.test(type))) {
+      this.#warn(`${name}: a ${types.join(", ")} body is sent as raw bytes (t.bytes()); encode it yourself or use a middleware`);
+    }
     return types.length > 0 ? "body: t.bytes()" : undefined;
   }
 
@@ -276,7 +285,7 @@ class Importer {
 export function importOpenApi(document: unknown): ImportResult {
   if (!isRecord(document)) throw new OpenApiError("an OpenAPI document is a JSON object");
   const version = document["openapi"];
-  if (typeof version !== "string" || !/^3\.[01]\./.test(version)) {
+  if (typeof version !== "string" || !/^3\.[01]\.\d+$/.test(version)) {
     throw new OpenApiError(`only OpenAPI 3.0 and 3.1 are supported; this document says ${JSON.stringify(document["openapi"] ?? document["swagger"] ?? null)}`);
   }
   return new Importer(document).run();

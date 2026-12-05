@@ -517,3 +517,18 @@ test("logic functions have identifiers, required int, number, string or bool inp
   );
   assert.deepEqual(issuesAfter((ir) => (ir["logic"] = "nope")), ["logic: must be a list"]);
 });
+
+test("logic names may not clash with types, middleware, operations or names the SDKs use, however they are spelled", () => {
+  const int = { kind: "primitive", name: "int" };
+  const issues = issuesAfter((ir) => {
+    const typeName = String(ir["types"][0]["name"]);
+    ir["logic"] = [
+      { name: typeName.charAt(0).toLowerCase() + typeName.slice(1), input: [], returns: int },
+      { name: "new_client", input: [], returns: int },
+      { name: "feeCents", input: [], returns: int },
+    ];
+  });
+  assert.equal(issues.length, 2, issues.join("\n"));
+  assert.match(issues[0] ?? "", /^logic\[0\]\.name: \w+ would clash with type \w+ in some languages; rename the logic function$/);
+  assert.equal(issues[1], "logic[1].name: new_client would clash with a name the generated SDKs use in some languages; rename the logic function");
+});

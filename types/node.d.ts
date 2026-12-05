@@ -87,7 +87,7 @@ declare module "node:fs" {
   export function realpathSync(path: string): string;
   export function readdirSync(path: string, options?: { readonly recursive: true }): string[];
   export function statSync(path: string): Stats;
-  export function writeFileSync(path: string, content: string | Uint8Array): void;
+  export function writeFileSync(path: string, content: string | Uint8Array, options?: { readonly flag?: string }): void;
   export function mkdirSync(path: string, options: { readonly recursive: true }): void;
   export function mkdtempSync(prefix: string): string;
   export function rmSync(path: string, options?: { readonly recursive: true; readonly force: true }): void;

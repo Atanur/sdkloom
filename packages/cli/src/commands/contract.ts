@@ -31,7 +31,13 @@ export type ContractResult =
 
 function jsonObject(text: string | undefined, flag: string): Record<string, unknown> {
   if (text === undefined) return {};
-  const value: unknown = JSON.parse(text);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // The parser's message quotes the text, which may hold credentials.
+    throw new Error(`${flag} is not valid JSON`);
+  }
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${flag} must be a JSON object`);
   return value as Record<string, unknown>;
 }
@@ -147,13 +153,26 @@ export async function contractCommand(io: Io, options: ContractOptions): Promise
     };
     const Client = sdk[`${result.ir.name}Client`] as new (settings: object) => Record<string, (args?: unknown) => Promise<unknown>>;
     const client = new Client({ ...config, baseUrl: options.baseUrl, transport: recording });
-    const check: Check = { ir: result.ir, call: async (operation, args) => client[operation.name]?.call(client, args), last: () => exchanges.at(-1) };
+    const check: Check = {
+      ir: result.ir,
+      call: async (operation, args) => {
+        const method = client[operation.name];
+        if (typeof method !== "function") throw new Error(`the TypeScript SDK has no method ${operation.name}`);
+        return method.call(client, args);
+      },
+      last: () => exchanges.at(-1),
+    };
     const results: ContractResult[] = [];
     for (const operation of readOperations(result.ir)) {
       const args = allArgs[operation.name];
       results.push(await checkOperation(check, operation, isRecord(args) ? args : undefined));
     }
     report(io, results);
+    // Nothing checked is not a pass: every operation was skipped, or there is none to read.
+    if (!results.some((entry) => entry.status === "ok")) {
+      io.err("no read operation was checked; pass --args for the operations that need them");
+      return 1;
+    }
     return results.some((entry) => entry.status === "differs" || entry.status === "failed") ? 1 : 0;
   } catch (error: unknown) {
     io.err(messageOf(error));
