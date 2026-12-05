@@ -10,6 +10,7 @@ export type {
   NamedType,
   ObjectType,
   Operation,
+  Pagination,
   Param,
   ParamLocation,
   PrimitiveName,

@@ -160,8 +160,8 @@ public static class Program
 const PLAN = {
   mode: "scenarios",
   cases: [
-    { id: "get", op: "getOrder", args: { id: "o 1", expand: ["a"] }, config: { apiKey: "k" }, respond: { status: 200, json: { id: "o1", amount: "1", currency: "EUR", tags: [], "created-at": "x", method: { type: "card", last4: "1" } } } },
-    { id: "invalid", op: "createOrder", args: { body: { amount: "1", currency: "TRY" } }, respond: { status: 422, json: { message: "bad" } } },
+    { id: "get", op: "getOrder", args: { id: "o 1", expand: ["a"] }, config: { apiKey: "k" }, answers: [{ status: 200, json: { id: "o1", amount: "1", currency: "EUR", tags: [], "created-at": "x", method: { type: "card", last4: "1" } } }] },
+    { id: "invalid", op: "createOrder", args: { body: { amount: "1", currency: "TRY" } }, answers: [{ status: 422, json: { message: "bad" } }] },
   ],
 };
 

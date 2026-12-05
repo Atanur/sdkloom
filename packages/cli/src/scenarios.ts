@@ -6,19 +6,37 @@ import { canonicalJson } from "@sdkloom/codegen";
 import { validateCase } from "@sdkloom/conformance";
 import { listFiles } from "./io.ts";
 
+export interface ExpectedRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly json?: unknown;
+}
+
+export interface Answer {
+  readonly status: number;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly json?: unknown;
+}
+
 export interface Scenario {
   readonly id: string;
   readonly name: string;
   readonly config?: Readonly<Record<string, unknown>>;
-  readonly call: { readonly op: string; readonly args: Readonly<Record<string, unknown>> };
-  readonly expectRequest?: {
-    readonly method: string;
-    readonly path: string;
-    readonly headers?: Readonly<Record<string, string>>;
-    readonly json?: unknown;
-  };
-  readonly respond: { readonly status: number; readonly headers?: Readonly<Record<string, string>>; readonly json?: unknown };
+  /** all: iterate every page of a paginated operation; the result is the list of items. */
+  readonly call: { readonly op: string; readonly args: Readonly<Record<string, unknown>>; readonly all?: boolean };
+  /** The first request. */
+  readonly expectRequest?: ExpectedRequest;
+  /** Every request, in order. */
+  readonly expectRequests?: readonly ExpectedRequest[];
+  /** One answer, or answers in order (the last repeats). */
+  readonly respond: Answer | readonly Answer[];
   readonly expect: { readonly equals?: unknown; readonly error?: string };
+}
+
+/** The answers a harness serves, in order; the last one repeats. */
+export function answersOf(scenario: Scenario): readonly Answer[] {
+  return Array.isArray(scenario.respond) ? scenario.respond : [scenario.respond as Answer];
 }
 
 /** A scenario file: either a valid scenario or the reasons it is invalid. */
@@ -42,7 +60,10 @@ export type CallOutcome =
   | { readonly ok: false; readonly error: string; readonly message: string };
 
 export interface Observation {
+  /** The first request. */
   readonly received?: Received;
+  /** Every request, in order (harnesses that serve several answers report them). */
+  readonly requests?: readonly Received[];
   readonly outcome: CallOutcome;
 }
 
@@ -64,9 +85,9 @@ export function sameJson(a: unknown, b: unknown): boolean {
   return canonicalJson(a) === canonicalJson(b);
 }
 
-function requestProblems(expected: Scenario["expectRequest"], received: Received | undefined): string[] {
+function requestProblems(expected: ExpectedRequest | undefined, received: Received | undefined, label = ""): string[] {
   if (expected === undefined) return [];
-  if (received === undefined) return ["no request reached the server"];
+  if (received === undefined) return [`${label}no request reached the server`];
   const body: unknown = received.body === "" ? undefined : JSON.parse(received.body);
   return [
     ...(received.method === expected.method ? [] : [`expected a ${expected.method} request, got ${received.method}`]),
@@ -75,7 +96,7 @@ function requestProblems(expected: Scenario["expectRequest"], received: Received
       .filter(([name, value]) => received.headers[name.toLowerCase()] !== value)
       .map(([name, value]) => `expected header ${name}: ${value}, got ${String(received.headers[name.toLowerCase()])}`),
     ...(expected.json === undefined || sameJson(body, expected.json) ? [] : [`expected request body ${JSON.stringify(expected.json)}, got ${received.body}`]),
-  ];
+  ].map((problem) => `${label}${problem}`);
 }
 
 function resultProblems(expect: Scenario["expect"], outcome: CallOutcome): string[] {
@@ -88,5 +109,13 @@ function resultProblems(expect: Scenario["expect"], outcome: CallOutcome): strin
 }
 
 export function judge(scenario: Scenario, observation: Observation): string[] {
-  return [...requestProblems(scenario.expectRequest, observation.received), ...resultProblems(scenario.expect, observation.outcome)];
+  const all = scenario.expectRequests ?? [];
+  const requests = observation.requests ?? (observation.received === undefined ? [] : [observation.received]);
+  const counted = all.length === 0 || requests.length === all.length ? [] : [`expected ${all.length} requests, got ${requests.length}`];
+  return [
+    ...requestProblems(scenario.expectRequest, observation.received ?? requests[0]),
+    ...counted,
+    ...all.flatMap((expected, index) => requestProblems(expected, requests[index], `request ${index + 1}: `)),
+    ...resultProblems(scenario.expect, observation.outcome),
+  ];
 }

@@ -1,0 +1,99 @@
+{
+  "id": "0008-list-every-event",
+  "name": "listEventsAll advances offset by the items received and stops after a page shorter than limit",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-PAGINATION"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "listEvents",
+    "args": {
+      "limit": 2
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/events?limit=2"
+    },
+    {
+      "method": "GET",
+      "path": "/events?limit=2&offset=2"
+    },
+    {
+      "method": "GET",
+      "path": "/events?limit=2&offset=4"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "events": [
+          {
+            "id": "ev_1",
+            "type": "payment.succeeded"
+          },
+          {
+            "id": "ev_2",
+            "type": "payment.succeeded"
+          }
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "events": [
+          {
+            "id": "ev_3",
+            "type": "payment.succeeded"
+          },
+          {
+            "id": "ev_4",
+            "type": "payment.succeeded"
+          }
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "events": [
+          {
+            "id": "ev_5",
+            "type": "payment.succeeded"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "ev_1",
+        "type": "payment.succeeded"
+      },
+      {
+        "id": "ev_2",
+        "type": "payment.succeeded"
+      },
+      {
+        "id": "ev_3",
+        "type": "payment.succeeded"
+      },
+      {
+        "id": "ev_4",
+        "type": "payment.succeeded"
+      },
+      {
+        "id": "ev_5",
+        "type": "payment.succeeded"
+      }
+    ]
+  }
+}

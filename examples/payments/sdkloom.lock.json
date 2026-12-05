@@ -53,6 +53,11 @@
           "versions": ">=3"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "4185e39408574d855d0ecfb939ea2addbd4d6eb72433d401b95d9d6c3b4905b1",
+          "versions": ">=3"
+        },
+        {
           "id": "testing.fake_clock",
           "sha256": "d8b0d4a93520935016364f42ca6a1aff68c55fc395648926a0b8f11294369515",
           "versions": ">=3"
@@ -80,13 +85,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "b520423f121d63b158f256966babc243f27f83e3681ef674d57ec8a3f93ed633"
+          "sha256": "cb11486ef09fbf42983af398cebf13a4a30cc2be4d6d5749c24805aa566fdd24"
         },
         {
           "from": [
@@ -94,6 +100,7 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
@@ -119,8 +126,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -128,7 +137,7 @@
             "ir:types.Problem"
           ],
           "path": "Models.cs",
-          "sha256": "db8bc44f20f7666fedf86f16b016a619c1131833b0a327aa3ea66c716a624212"
+          "sha256": "d51ea176db97c2462f85dc29f593b52505b5467fc6aa73cea7e914c313b6026e"
         },
         {
           "from": [
@@ -192,6 +201,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "Runtime/Pagination.cs",
+          "sha256": "fe554b2d165a73bcf94137f00e81dd4d8e81f4bf19fd98fbf921dece67dd84d9"
+        },
+        {
+          "from": [
             "block:testing.fake_clock",
             "block:testing.mock_transport",
             "block:testing.operation_mock"
@@ -212,11 +228,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -224,21 +243,21 @@
             "ir:types.Problem"
           ],
           "path": "Testing.cs",
-          "sha256": "b82637ee9348577bfdd99a2ca028f26cc4833aecc44def4d224b3289f5b6b202"
+          "sha256": "4cd9f1b8ad204e11ef4600bff9d65c58c9c7fe21b677666241177ed63763100f"
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "csharp",
-          "sha256": "f5f0719cecde8a58749b3b926129fbd4a4c462096d7415d7d08ecc16d5c513b6",
+          "sha256": "394fcba0554781c22ef6a30a7646f28aa2efdd0db58c26e1de57d875c382b398",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "9816a52757e59a6977ec1d68c4adf96fd37d44dd028979d0a2861bf05788f4bb"
+        "sha256": "67a3e302794192b866533c21abe5069c483c39d020450277af91db3e0b0a9f8a"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.1.0"
@@ -296,6 +315,11 @@
           "versions": ">=1.18"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "d0437fa96c4e9857d32fdb02720f777fb66c14bd94f6eab21218b9219ab9811f",
+          "versions": ">=1.18"
+        },
+        {
           "id": "testing.fake_clock",
           "sha256": "24d442e7a50363893ff1dffe37e6001ca8a8e1b90c6ba1c15b4050410c5fd6ee",
           "versions": ">=1.18"
@@ -331,13 +355,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "2a8566678929055249f1e4b565d1f733aff1ddc4d37ff5df24ff53baf3c9e4a3"
+          "sha256": "4b5e6130dee346eb24f9ea4877d8aa26159c0267d0aa920108fc7db5682b525f"
         },
         {
           "from": [
@@ -345,6 +370,7 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
@@ -370,8 +396,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -379,7 +407,7 @@
             "ir:types.Problem"
           ],
           "path": "models.go",
-          "sha256": "4ad6171220413ca98bc9cdc240929a7f88ffc7ffe2b0e6b2ac8998202e3b9e64"
+          "sha256": "89bb9edeef6a6d5265179b778d9f01411dfb47895be62566a1fb85042713781a"
         },
         {
           "from": [
@@ -387,11 +415,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -399,7 +430,7 @@
             "ir:types.Problem"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "672d6db7bbb531cbf1aa48b82fb912ac01a508e1cb64b431d7380d65fa830c3c"
+          "sha256": "ff201e24cc7f306adcc3c7f03f7107aab5246b1426ef87263822bcc0281f9ce7"
         },
         {
           "from": [
@@ -449,6 +480,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "sdkruntime/pagination.go",
+          "sha256": "afae0db98c559b1cfaa43be2c86ae27da26965385e603077090033cdfbd7ec71"
+        },
+        {
+          "from": [
             "block:testing.fake_clock",
             "block:testing.mock_transport",
             "block:testing.operation_mock"
@@ -465,17 +503,17 @@
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "go",
-          "sha256": "49ac4197aa2afe74fd087dd37b0129e30b3c4323cf112da551f0e7e94e9a1bf3",
+          "sha256": "55e2ba40b7ce798b8779366003d56a6303f3d95ca4be9a9feb0e957eaa2c8cc5",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "7d25b043b677a9177c0d6860ba220f64c583a35c46fa31c91a204d6e1f4ae79f"
+        "sha256": "40bf612261f436957a1b5a0db766762e86d3b1f390b7e60569aed8e054199b07"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.1.0"
@@ -603,6 +641,11 @@
           "versions": ">=8"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "d6fbc771184a4b61dd0a3c06d9a63811ce1231b6962fc9b9d7039d3fb331319b",
+          "versions": ">=8"
+        },
+        {
           "id": "pipeline.entry",
           "sha256": "f16943ed54774dab8c396cdc1ac1f32ff2dc1149804a9b6e89ba9393925c0bf2",
           "versions": ">=8"
@@ -700,11 +743,37 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/AccountEvent.java",
+          "sha256": "7dc70588ef1912f627165f75a89c8ec8ce2fe14882fbbc0b573a662fbe30f66c"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -720,11 +789,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -740,11 +812,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -759,7 +834,7 @@
             "ir:operations.createPayment"
           ],
           "path": "src/main/java/com/example/payments/CreatePaymentParams.java",
-          "sha256": "927f37da2b4752b3fac24a58a35fc9923712001a5b99fdac61ce6b1b1c287cad"
+          "sha256": "8cd0f96be69b146a757c9636062bfeebc16d2e0e9f9de76810893d9d15648079"
         },
         {
           "from": [
@@ -767,11 +842,37 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/EventPage.java",
+          "sha256": "741679a4a9a9f2335f43a6fb2f86104dc7375285fc45951df07f250729732eb8"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -783,10 +884,17 @@
         },
         {
           "from": [
+            "ir:operations.listEvents"
+          ],
+          "path": "src/main/java/com/example/payments/ListEventsParams.java",
+          "sha256": "a5d6155c7b6ff3dabb825db4d32c3237209587667c57822cb9d94f00db567500"
+        },
+        {
+          "from": [
             "ir:operations.listPayments"
           ],
           "path": "src/main/java/com/example/payments/ListPaymentsParams.java",
-          "sha256": "557843a21ebbfc5b82c3f11cd2c26ab31c7369c438e8777354bf1d14866f4a99"
+          "sha256": "f15157d21cb3f3b145a6e45507a7dc39911477c629d699ddf53589fb57f1b5b9"
         },
         {
           "from": [
@@ -794,11 +902,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -814,11 +925,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -834,11 +948,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -854,11 +971,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -874,11 +994,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -894,11 +1017,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -914,13 +1040,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "fef2968e0146747fbc43743628e8e1b0a0f6a4973f18c940d2ee8059ad70de13"
+          "sha256": "369791f4c97fa7a02673b6c3e0015ecf650f26a92dcd5c9f1a0bbcb586dd270e"
         },
         {
           "from": [
@@ -928,11 +1055,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -957,11 +1087,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1169,6 +1302,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Pages.java",
+          "sha256": "a369466d5fa060a530066dfff386a77200f7419a11f74e25ee76e459236ae7d5"
+        },
+        {
+          "from": [
             "block:pipeline.run"
           ],
           "path": "src/main/java/com/example/payments/runtime/Pipeline.java",
@@ -1246,8 +1386,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1255,7 +1397,7 @@
             "ir:types.Problem"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "c80e1dc5c1f0d41963c56783180e4fbf54d00f6a8777569d8c2cacea2ceb1290"
+          "sha256": "c43c1f4ffa827366dd45be76ba1cba8121c325fcad157a7ead02db82412a3f9e"
         },
         {
           "from": [
@@ -1263,26 +1405,27 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "3daedabe76c603ebf77028478ff766425683734574d183f89c3d49c6b91332aa"
+          "sha256": "955642ef81ed8871c0ab8c6c78acfc8b609b2ae8d5602872239e26a043974d3c"
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "f0640284f220a772d6bcd6506d0d076f253ad31ff8e40ed4c4ef69584ce5abc3",
+          "sha256": "78b50ec632bffec24c89e33334a696442c4309002d7e9dc175096154f710067f",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "4b0a9f64bf3d2d5ab2842af585431c719fcf1135e22f484300e8c46540db4c60"
+        "sha256": "b55e663de4e56f55b2b5926199ff08f742047bb0566c840524384718b87751ed"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -1410,6 +1553,11 @@
           "versions": ">=8"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "d6fbc771184a4b61dd0a3c06d9a63811ce1231b6962fc9b9d7039d3fb331319b",
+          "versions": ">=8"
+        },
+        {
           "id": "pipeline.entry",
           "sha256": "f16943ed54774dab8c396cdc1ac1f32ff2dc1149804a9b6e89ba9393925c0bf2",
           "versions": ">=8"
@@ -1507,11 +1655,37 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/AccountEvent.java",
+          "sha256": "7dc70588ef1912f627165f75a89c8ec8ce2fe14882fbbc0b573a662fbe30f66c"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1527,11 +1701,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1547,11 +1724,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1566,7 +1746,7 @@
             "ir:operations.createPayment"
           ],
           "path": "src/main/java/com/example/payments/CreatePaymentParams.java",
-          "sha256": "927f37da2b4752b3fac24a58a35fc9923712001a5b99fdac61ce6b1b1c287cad"
+          "sha256": "8cd0f96be69b146a757c9636062bfeebc16d2e0e9f9de76810893d9d15648079"
         },
         {
           "from": [
@@ -1574,11 +1754,37 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/main/java/com/example/payments/EventPage.java",
+          "sha256": "741679a4a9a9f2335f43a6fb2f86104dc7375285fc45951df07f250729732eb8"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1590,10 +1796,17 @@
         },
         {
           "from": [
+            "ir:operations.listEvents"
+          ],
+          "path": "src/main/java/com/example/payments/ListEventsParams.java",
+          "sha256": "a5d6155c7b6ff3dabb825db4d32c3237209587667c57822cb9d94f00db567500"
+        },
+        {
+          "from": [
             "ir:operations.listPayments"
           ],
           "path": "src/main/java/com/example/payments/ListPaymentsParams.java",
-          "sha256": "557843a21ebbfc5b82c3f11cd2c26ab31c7369c438e8777354bf1d14866f4a99"
+          "sha256": "f15157d21cb3f3b145a6e45507a7dc39911477c629d699ddf53589fb57f1b5b9"
         },
         {
           "from": [
@@ -1601,11 +1814,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1621,11 +1837,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1641,11 +1860,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1661,11 +1883,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1681,11 +1906,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1701,11 +1929,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1721,13 +1952,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "e46a73c46bcefb06ff816b46248b0b74703d7b6a83db4ec6edc2787166f239f5"
+          "sha256": "f6df6eb14e5c89726b6cada34a871a92bfbdea0aea124d674c4ccdb11207c424"
         },
         {
           "from": [
@@ -1735,11 +1967,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1764,11 +1999,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -1969,6 +2207,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Pages.java",
+          "sha256": "a369466d5fa060a530066dfff386a77200f7419a11f74e25ee76e459236ae7d5"
+        },
+        {
+          "from": [
             "block:pipeline.run"
           ],
           "path": "src/main/java/com/example/payments/runtime/Pipeline.java",
@@ -2053,8 +2298,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2062,7 +2309,7 @@
             "ir:types.Problem"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "c80e1dc5c1f0d41963c56783180e4fbf54d00f6a8777569d8c2cacea2ceb1290"
+          "sha256": "c43c1f4ffa827366dd45be76ba1cba8121c325fcad157a7ead02db82412a3f9e"
         },
         {
           "from": [
@@ -2070,26 +2317,27 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "3daedabe76c603ebf77028478ff766425683734574d183f89c3d49c6b91332aa"
+          "sha256": "955642ef81ed8871c0ab8c6c78acfc8b609b2ae8d5602872239e26a043974d3c"
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "f5458ed321ad899b99248bc0720d4e2c3635f9fd8502810e910bc0132f4db198",
+          "sha256": "42e47eccb44ff251434bba5bc7ac830d0dc440c10d619275fd3dd6c3a6a591ed",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "cf27b32530b889e2ae62ba570aa2f8841f2b3767232c3abd0013bc1d086ea933"
+        "sha256": "e3c49fac77597023be834df8c390c8f492e13e3ad9624b27169f09ba7020dad3"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.1.0"
@@ -2152,6 +2400,11 @@
           "versions": ">=2.7"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "c74c531bb0b8b39994455b15c0d58b8ebb9994a143472f98d76ad4f0f778299e",
+          "versions": ">=2.7"
+        },
+        {
           "id": "pipeline.run",
           "sha256": "de4da9775019b6ba2862e9795e842517538f6ae46838b8240e2106c32a945e51",
           "versions": ">=2.7"
@@ -2191,7 +2444,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "32a0f650a3833ad82325e28436bde8fd027c80b94fb4e7fda5dae20bea501f57"
+          "sha256": "436cc4989bddad0f94dd030abfd26d7f542f1de8fa64bc6812507011f6b21535"
         },
         {
           "from": [],
@@ -2253,6 +2506,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "payments/_runtime/pagination.py",
+          "sha256": "8aea6d5f62ec359919a9d2dfd19b8d6c74acc38b430fea75d7edda4a82136c6d"
+        },
+        {
+          "from": [
             "block:pipeline.run"
           ],
           "path": "payments/_runtime/pipeline.py",
@@ -2280,13 +2540,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "dfd4247d508af807124280c4f3ed15178e6b1b09ee643ce34daa3f88c072aa9b"
+          "sha256": "4d810dc1dbff41d9f86077fe962ce804e05ac67230529f311ca016f656fec3ce"
         },
         {
           "from": [
@@ -2294,6 +2555,7 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
@@ -2312,8 +2574,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2321,7 +2585,7 @@
             "ir:types.Problem"
           ],
           "path": "payments/models.py",
-          "sha256": "e14c75804b68cd4ac80e1461f967a4e7783440f2f90659ea6655aee880ba8fda"
+          "sha256": "b5a78252484b337300a4f52f9bf057edde730d376573cc6763cc41ad326577d7"
         },
         {
           "from": [
@@ -2336,11 +2600,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2348,7 +2615,7 @@
             "ir:types.Problem"
           ],
           "path": "payments/testing.py",
-          "sha256": "9ca30b58a5c9f48b166e393cc308d970d497ad06c5efbfe568fa529f5afcfbe2"
+          "sha256": "160a40c9183657f7ee2629d5640ffa281d1b38b87205e19202ee728a368ccba0"
         },
         {
           "from": [
@@ -2359,17 +2626,17 @@
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "2dc24840746e39f920b758c31715f0e79a20dfd5b4ffb0c580f4409226be9e99",
+          "sha256": "0bb9edcfa4bf61c7986b74e007141d7ff02bb880b09bfabc399abd8fc77b472e",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "570a51fe3c0ce8cf9d19d146c2b51dc9b6424b8457d0a26a721b6d073f265c4d"
+        "sha256": "3c9fb3770f71143494fcf2ed3633c56eeca87518f6264a6fd6cbf8ff5d0fb2f8"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -2432,6 +2699,11 @@
           "versions": ">=2.7"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "c74c531bb0b8b39994455b15c0d58b8ebb9994a143472f98d76ad4f0f778299e",
+          "versions": ">=2.7"
+        },
+        {
           "id": "pipeline.run",
           "sha256": "de4da9775019b6ba2862e9795e842517538f6ae46838b8240e2106c32a945e51",
           "versions": ">=2.7"
@@ -2471,7 +2743,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "32a0f650a3833ad82325e28436bde8fd027c80b94fb4e7fda5dae20bea501f57"
+          "sha256": "436cc4989bddad0f94dd030abfd26d7f542f1de8fa64bc6812507011f6b21535"
         },
         {
           "from": [],
@@ -2533,6 +2805,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "payments/_runtime/pagination.py",
+          "sha256": "9a72daeee19c73ec1f4c059a76fb6ea78490ed764d9929d1e64692f5b11aa968"
+        },
+        {
+          "from": [
             "block:pipeline.run"
           ],
           "path": "payments/_runtime/pipeline.py",
@@ -2560,13 +2839,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "cfc6113d0cc18c9ce6474040c22affe5e959c2818de0ffd5c7a36a9d47b170ca"
+          "sha256": "08d3ead8b922f37b5065e09180b68e56d4c4d82db20ddba839d8cb3e270992cc"
         },
         {
           "from": [
@@ -2574,6 +2854,7 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
@@ -2592,8 +2873,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2601,7 +2884,7 @@
             "ir:types.Problem"
           ],
           "path": "payments/models.py",
-          "sha256": "8e5780b996e85c3732288eb1fc1de9916b65a7ab207522468ab88b44531ba6a5"
+          "sha256": "7284166d3cd48da123ed0e081e6e156794c16e9e155079eb098420aa646c7b81"
         },
         {
           "from": [
@@ -2616,11 +2899,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2628,7 +2914,7 @@
             "ir:types.Problem"
           ],
           "path": "payments/testing.py",
-          "sha256": "048e5785db338605d6f2a8c2c57c86fc4d7a4de6182bcb0644636d0e92055865"
+          "sha256": "44dc6c208d26d75cb679ef4cb1a2ac24ae467749e49e70f9aa091a0c856a88cf"
         },
         {
           "from": [
@@ -2639,17 +2925,17 @@
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "2dc24840746e39f920b758c31715f0e79a20dfd5b4ffb0c580f4409226be9e99",
+          "sha256": "0bb9edcfa4bf61c7986b74e007141d7ff02bb880b09bfabc399abd8fc77b472e",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "642c2d9bf1a1d792fb4bc59b0bad0a406f745b681b845626908ec5ecd081a319"
+        "sha256": "f97b6cb7b94a7b00f4b619f7cf28e3991b60314d797760ebed3940c993faa74e"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"
@@ -2707,6 +2993,11 @@
           "versions": ">=1.70"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "41a7b077f3a646c2eb28ee7307b251fe2fcada5ab0bc411dd01bd32edbef2f93",
+          "versions": ">=1.70"
+        },
+        {
           "id": "testing.fake_clock",
           "sha256": "ac64d8c2089e033beeeb1bd9a7839d3bfe0726f71069707c71c9efc5f3bd6bac",
           "versions": ">=1.70"
@@ -2749,20 +3040,21 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "552f5250ebfd619348452fa135496d5a392fa17212a9969f4c92a4efbad10cd6"
+          "sha256": "c74bb04d1d41da992327c13f69785cbfc4074d14ee6cb75ba19e22578279d2df"
         },
         {
           "from": [
             "ir"
           ],
           "path": "src/lib.rs",
-          "sha256": "42eef8b508db8f2ab9224e2301961278ba7ecc94623536018bd7140ddeeab74e"
+          "sha256": "b0b5b5f8c82494ad413ea96008740f352c57384cb3e2ef322d7221f921f393a7"
         },
         {
           "from": [
@@ -2779,11 +3071,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2791,12 +3086,14 @@
             "ir:types.Problem"
           ],
           "path": "src/mock.rs",
-          "sha256": "8a4c8a5246db603911a88b444cc9158a371bf7651ea640b20232245e3648943a"
+          "sha256": "9395a6c28da1d3c8794f51201a69554abf3e6d3c73390f3ddf50292cd320c2dc"
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -2804,7 +3101,7 @@
             "ir:types.Problem"
           ],
           "path": "src/models.rs",
-          "sha256": "076beccb8ea867802bb3c18a22a731bc6c5c2ff095c9f21facb8cfb5e5ef1dc7"
+          "sha256": "a90809c62c701613a715c74f670c5f3859111f1ef1f5532c1d70ef2ba84a15ea"
         },
         {
           "from": [
@@ -2853,7 +3150,7 @@
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "58dce829429314db08d4dd36adb22f7420f5ebfda79acb9b05ffb3b24ce9d312"
+          "sha256": "ac36ddde7ef03f42e52ed975a29d4b4525a68045f382d9e9a7fbd3df891fc176"
         },
         {
           "from": [
@@ -2862,6 +3159,13 @@
           ],
           "path": "src/runtime/models.rs",
           "sha256": "58879f73f183243af9cde19bbd9e8c52e97e7d375ca0419f0b14324255245ce8"
+        },
+        {
+          "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "src/runtime/pagination.rs",
+          "sha256": "0a0238d926d41057eed6d5f1683791f2c264520c72d2d459f44d69c977d966f0"
         },
         {
           "from": [
@@ -2881,17 +3185,17 @@
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "rust",
-          "sha256": "ca0176ef89b61bc0a4939b7050e12f16ed5979f57c6f111d9fa88c43b0b7869a",
+          "sha256": "49069e945cf17baefc555f689135fa0a1d02ace488bbab3d140625c512b0529e",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "b90f2e912ab3e71b095a3da92767b8d409c5634d792c27ba3359a82cb3dacf78"
+        "sha256": "2dd44f80bb9c00c0e1c77941601679ad6e68dee389d57a3a87d9b59f371e705e"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"
@@ -2944,6 +3248,11 @@
           "versions": ">=18"
         },
         {
+          "id": "pagination.iterate",
+          "sha256": "f82b192749d9d38ebca50d5e167a01e94087abdd46498feb4a64b14e72ca4894",
+          "versions": ">=18"
+        },
+        {
           "id": "pipeline.run",
           "sha256": "16b73f63aaa5a3268cd9475f9b1c1a411b1db68d0757da24e9d802c87f80029b",
           "versions": ">=18"
@@ -2981,7 +3290,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "afcbb0197c4e00ac1ac152b0fc6f84d2ce7e1e7646ac07c1ff522cee360e101f"
+          "sha256": "962bf2fc4ac4f35769a6e16205675a396b9caaf02bde89987f3301ab6a74544a"
         },
         {
           "from": [
@@ -2996,13 +3305,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "1d79538e7493f603c4f7088c271abee6cff7933e6d09e17d85381e321c6cd43f"
+          "sha256": "5e5bf34f29799910e3ae558e70641752c3788f46aac7661a25f5387d03db4ec2"
         },
         {
           "from": [
@@ -3010,6 +3320,7 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence"
@@ -3035,8 +3346,10 @@
         },
         {
           "from": [
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -3044,7 +3357,7 @@
             "ir:types.Problem"
           ],
           "path": "src/models.ts",
-          "sha256": "5ce8908d4f796e7f04bc9acf7c106dbd1b3861979e557e17597fa69245b16fad"
+          "sha256": "133073cbfb3c8f334ec71e08a3d12e7899b52551219ada95793e17eea0e16549"
         },
         {
           "from": [
@@ -3087,6 +3400,13 @@
         },
         {
           "from": [
+            "block:pagination.iterate"
+          ],
+          "path": "src/runtime/pagination.ts",
+          "sha256": "72e16a2b408072057ae2d6dbc612dfdf58bd968c5849403441598b8e0536ffc8"
+        },
+        {
+          "from": [
             "block:pipeline.run"
           ],
           "path": "src/runtime/pipeline.ts",
@@ -3115,11 +3435,14 @@
             "ir:operations.createPayment",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
+            "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
             "ir:operations.uploadEvidence",
+            "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
+            "ir:types.EventPage",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentMethod",
@@ -3127,21 +3450,21 @@
             "ir:types.Problem"
           ],
           "path": "src/testing.ts",
-          "sha256": "71c94e5a55ee75d364e269b77fbc004b8349e50724ce9ec384a5f464166f1451"
+          "sha256": "e64f9615f6a00a86516be388170f18cbe73cff79349a0802302acb6d3c111ae5"
         }
       ],
       "ir": {
-        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+        "sha256": "8329c1cd9331ef733c49e982fd48abbc1ba298f55b7b53a3eaa5909e8f161355"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "0d9d6f6b9380f1d849b5b33ab646b5f0f9057a44d4db85cdc242974100b8bf28",
+          "sha256": "ef65c9a7148f5d11b50040dc6dd1e8e90af959134b306144bf36fdd4a7f0b6a3",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "c1247975fe2dc90486a478b01bb25429b8b60279e074cfd414e6df4c8a4ab896"
+        "sha256": "b2aa25067fa4ae67cbb76a50d92e67e9d6b80d2495c111766dbda6782d40560b"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

@@ -129,7 +129,7 @@ function emitLib(input: RustInput, header: string): string {
     .line()
     .line("pub use client::*;")
     .line("pub use models::*;")
-    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, Json, MiddlewareEntry, RawResult, Request, Response, ToJson, Transport};")
+    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, Json, MiddlewareEntry, Pager, RawResult, Request, Response, ToJson, Transport};")
     .toString();
 }
 

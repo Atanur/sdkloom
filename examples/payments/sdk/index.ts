@@ -1,6 +1,6 @@
 // A realistic payments SDK, written by us to check that sdkloom works the way an SDK author needs.
 
-import { del, get, middleware, model, post, sdk, t, union } from "@sdkloom/core";
+import { del, get, middleware, model, page, post, sdk, t, union } from "@sdkloom/core";
 
 const CURRENCIES = ["TRY", "USD", "EUR"] as const;
 
@@ -22,6 +22,13 @@ const Payment = model(
   },
   { doc: "A payment." },
 );
+
+const AccountEvent = model("AccountEvent", {
+  id: t.string(),
+  type: t.string({ doc: "What happened, e.g. payment.succeeded." }),
+});
+
+const EventPage = model("EventPage", { events: t.list(AccountEvent) });
 
 const PaymentPage = model("PaymentPage", {
   items: t.list(Payment),
@@ -84,7 +91,14 @@ export default sdk("Payments", {
     listPayments: get("/payments", {
       query: { limit: t.optional(t.int({ doc: "At most this many payments; default 20." })), cursor: t.optional(t.string()) },
       returns: PaymentPage,
+      paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" }),
       doc: "Lists payments, newest first.",
+    }),
+    listEvents: get("/events", {
+      query: { limit: t.optional(t.int({ doc: "At most this many events per page." })), offset: t.optional(t.int({ doc: "Events to skip." })) },
+      returns: EventPage,
+      paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
+      doc: "Lists account events, oldest first.",
     }),
     refundPayment: post("/payments/{id}/refund", {
       path: id,

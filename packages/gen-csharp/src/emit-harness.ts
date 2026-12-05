@@ -7,6 +7,16 @@ import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
 import { csharp, decoder, encoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
+/** The item type of a paginated operation, or undefined. */
+function itemsType(ir: Ir, operation: Operation): TypeNode | undefined {
+  const paginate = operation.paginate;
+  const returns = operation.returns;
+  if (paginate === undefined || returns?.kind !== "ref") return undefined;
+  const page = ir.types.find((named) => named.name === returns.name);
+  const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
+  return field?.type.kind === "list" ? field.type.item : undefined;
+}
+
 function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
   writer.line(`case ${str(operation.name)}:`).line("{").indent((body) => {
     const call: string[] = [];
@@ -32,6 +42,16 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       });
       call.push("parameters");
     }
+    const items = itemsType(ir, operation);
+    if (items !== undefined) {
+      // all: the operation's iterator over every page.
+      body.line("if (all)").line("{").indent((branch) => {
+        branch.line("var items = new List<Json>();");
+        branch.line(`await foreach (var item in client.${pascal(operation.name)}AllAsync(${call.join(", ")}))`).line("{").indent((loop) => loop.line(`items.Add(${encoder(ir, items, "item")});`)).line("}");
+        branch.line("return Json.Array(items);");
+      });
+      body.line("}");
+    }
     const invoke = `await client.${methodName(operation)}(${call.join(", ")})`;
     const result = kindOf(operation.returns);
     if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
@@ -42,13 +62,14 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
 }
 
 const SERVER = `
-private static (string Url, Func<Json?> Received, Action Stop) Serve(Json respond)
+/// <summary>Answers requests in order (the last answer repeats) and records every request.</summary>
+private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Serve(Json answers)
 {
     var listener = new TcpListener(IPAddress.Loopback, 0);
     listener.Start();
     var url = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
     var gate = new object();
-    Json? received = null;
+    var received = new List<Json>();
     var stop = new CancellationTokenSource();
     _ = Task.Run(async () =>
     {
@@ -105,7 +126,13 @@ private static (string Url, Func<Json?> Received, Action Stop) Serve(Json respon
 
                 lock (gate)
                 {
-                    received = Json.Object(("method", start[0]), ("url", start.Length > 1 ? start[1] : ""), ("headers", Json.Object(headers)), ("body", Encoding.UTF8.GetString(body)));
+                    received.Add(Json.Object(("method", start[0]), ("url", start.Length > 1 ? start[1] : ""), ("headers", Json.Object(headers)), ("body", Encoding.UTF8.GetString(body))));
+                }
+
+                Json respond;
+                lock (gate)
+                {
+                    respond = answers.Items[Math.Min(received.Count - 1, answers.Items.Count - 1)];
                 }
 
                 var status = respond.Get("status")?.AsLong() ?? 200;
@@ -128,7 +155,7 @@ private static (string Url, Func<Json?> Received, Action Stop) Serve(Json respon
             }
         }
     });
-    return (url, () => { lock (gate) { return received; } }, () => { stop.Cancel(); listener.Stop(); });
+    return (url, () => { lock (gate) { return received.ToArray(); } }, () => { stop.Cancel(); listener.Stop(); });
 }
 `;
 
@@ -158,7 +185,7 @@ export function emitHarness(ir: Ir, namespace: string): string {
       });
       body.line("}").line();
 
-      body.line("private static async Task<Json> Invoke(Client client, string op, Json args)").line("{").indent((fn) => {
+      body.line("private static async Task<Json> Invoke(Client client, string op, Json args, bool all)").line("{").indent((fn) => {
         fn.line("switch (op)").line("{").indent((arms) => {
           ir.operations.forEach((operation) => emitCall(arms, ir, operation));
           arms.line("default:").indent((arm) => arm.line('throw new SdkException("UnknownOperation: " + op);'));
@@ -186,19 +213,19 @@ export function emitHarness(ir: Ir, namespace: string): string {
       body.line("}").line();
 
       body.line("private static async Task<Json> Scenario(Json plan)").line("{").indent((fn) => {
-        fn.line('var (url, received, stop) = Serve(plan.Get("respond") ?? Json.Null);');
+        fn.line('var (url, received, stop) = Serve(plan.Get("answers") ?? Json.Array(Json.Object()));');
         fn.line("Json outcome;");
         fn.line("try").line("{").indent((inner) => {
           inner.line('var options = Configure(plan.Get("config") ?? Json.Object());');
           inner.line("options.BaseUrl = url;").line("options.TimeoutMs = 5000;");
-          inner.line('var value = await Invoke(new Client(options), plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object());');
+          inner.line('var value = await Invoke(new Client(options), plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object(), plan.Get("all")?.AsBool() == true);');
           inner.line('outcome = Json.Object(("ok", true), ("value", value));');
         });
         fn.line("}").line("catch (Exception error)").line("{").indent((inner) => inner.line("outcome = Failure(error);")).line("}");
         fn.line("stop();");
         fn.line('var observation = Json.Object(("id", plan.Get("id") ?? Json.Null), ("outcome", outcome));');
         fn.line("var seen = received();");
-        fn.line('return seen == null ? observation : observation.With("received", seen);');
+        fn.line('return seen.Count == 0 ? observation : observation.With("received", seen[0]).With("requests", Json.Array(seen));');
       });
       body.line("}").line();
 

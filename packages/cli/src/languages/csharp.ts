@@ -13,7 +13,7 @@ import { printOutput } from "../packaging.ts";
 import { nugetUpload } from "../registries.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { resolveToolchain } from "../toolchains.ts";
-import type { CallOutcome, Observation } from "../scenarios.ts";
+import { answersOf, type CallOutcome, type Observation } from "../scenarios.ts";
 import type { ColumnContext, LanguageModule, SuiteContext, Workspace } from "./types.ts";
 
 /** Native C# tests live in <tests>/csharp/: public static methods of classes whose names end in "Tests". */
@@ -246,7 +246,7 @@ export const csharpLanguage: LanguageModule = {
   },
 
   observe: (column, scenarios) => {
-    const cases = scenarios.map((scenario) => ({ id: scenario.id, op: scenario.call.op, args: scenario.call.args, config: scenario.config ?? {}, respond: scenario.respond }));
+    const cases = scenarios.map((scenario) => ({ id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, config: scenario.config ?? {}, answers: answersOf(scenario) }));
     const reported = runHarness(column, { mode: "scenarios", cases }) as (Observation & { readonly id: string })[];
     return new Map(reported.map(({ id, ...observation }) => [id, observation]));
   },

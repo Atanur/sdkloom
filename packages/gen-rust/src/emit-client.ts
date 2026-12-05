@@ -1,7 +1,7 @@
 // src/client.rs: Options, Client, one method per operation, RawClient, params structs, specs and error names.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
 import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
@@ -157,6 +157,46 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
   writer.line("}").line();
 }
 
+/** <name>_all: a Pager over every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
+  const returns = operation.returns;
+  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
+  const fields = page?.type.kind === "object" ? page.type.fields : [];
+  const field = fields.find((item) => item.name === paginate.items);
+  if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const name = snake(operation.name);
+  const params = paramsType(operation);
+  const { declaration, call } = signature(operation);
+  // Every borrowed argument lives as long as the pager: it calls the operation again for each page.
+  const borrowed = declaration.replaceAll("&self", "&'a self").replace(/: &(?!')/g, ": &'a ");
+  const items = `page.${snake(paginate.items)}`;
+  doc(writer, [`Every item of every ${name} page, fetched as you iterate: \`for item in client.${name}_all(…) { let item = item?; … }\`.`]);
+  if (operation.deprecated !== undefined) writer.line(`#[deprecated(note = ${str(operation.deprecated)})]`);
+  writer.line(`pub fn ${name}_all<'a>(${borrowed}) -> Pager<'a, ${rustType(field.type.item)}> {`).indent((fn) => {
+    fn.line(`Pager::new(params.clone(), move |current: &${params}| self.${name}(${call.replace(/\bparams\b/, "current")}), |current: &${params}, page: ${resultType(operation)}| {`).indent((step) => {
+      const param = snake(paginate.param);
+      if (paginate.kind === "cursor") {
+        const next = fields.find((entry) => entry.name === paginate.next);
+        if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
+        const read = `page.${snake(paginate.next)}`;
+        const cursor = next.optional && next.nullable ? `${read}.clone().flatten()` : next.optional || next.nullable ? `${read}.clone()` : `Some(${read}.clone())`;
+        step.line(`let next = match ${cursor} {`).indent((arms) => {
+          arms.line(`Some(cursor) if !cursor.is_empty() => Some(${params} { ${param}: Some(cursor), ..current.clone() }),`);
+          arms.line("_ => None,");
+        });
+        step.line("};");
+      } else {
+        step.line(`let count = ${items}.len() as i64;`);
+        const short = paginate.limit === undefined ? "" : ` || current.${snake(paginate.limit)}.map(|limit| count < limit).unwrap_or(false)`;
+        step.line(`let next = if count == 0${short} { None } else { Some(${params} { ${param}: Some(current.${param}.unwrap_or(0) + count), ..current.clone() }) };`);
+      }
+      step.line(`(${items}, next)`);
+    });
+    fn.line("})");
+  });
+  writer.line("}").line();
+}
+
 function configEntry(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
@@ -229,7 +269,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("}").line();
     doc(body, ["The operations that also return the response."]);
     body.line("pub fn raw(&self) -> RawClient<'_> {").indent((fn) => fn.line("RawClient { runtime: &self.runtime }")).line("}").line();
-    ir.operations.forEach((operation) => emitMethod(body, operation));
+    ir.operations.forEach((operation) => {
+      emitMethod(body, operation);
+      if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+    });
   });
   writer.line("}").line();
 
@@ -248,7 +291,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, Json, Kind, MiddlewareEntry, OperationSpec, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, Json, Kind, MiddlewareEntry, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
 
   doc(writer, ["The API's servers by name."]);

@@ -7,7 +7,7 @@ Decoding keeps object fields and enum values the SDK does not know about (forwar
 A value that does not match the expected shape fails with the JSON path of the mismatch, the expected type and the actual value.
 
 ### SDKL-JSON-003 (MUST) — status: stable
-`optional` and `nullable` are independent: an absent field is accepted only when it is optional, and null only when it is nullable.
+`optional` and `nullable` are independent: an absent field is accepted only when it is optional, and null only when it is nullable. One tolerance: null for an optional field that cannot be null reads as absent, because many servers send null for a field they leave out.
 
 ### SDKL-JSON-004 (MUST) — status: stable
 Encoding leaves out fields that are not set and sends text as UTF-8.
@@ -26,3 +26,6 @@ A mock transport fails a request that no route answers, naming the method and th
 
 ### SDKL-MOCK-002 (MUST) — status: stable
 Operation mocks validate the values they return against the response type, answer in order while repeating the last answer, and record every call.
+
+### SDKL-PAGE-001 (MUST) — status: stable
+A paginated operation also has an iterator over every item: it fetches pages lazily as the caller iterates, yields each page's items in order, and stops when the definition's rule says the page was the last (no cursor, or an empty or short page). An error fetching a page ends the iteration with that error.

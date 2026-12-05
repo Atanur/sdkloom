@@ -2,8 +2,9 @@
 // exception class per declared error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
+import { propertyName } from "./emit-models.ts";
 import { csharp, csType, decode, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
@@ -77,6 +78,9 @@ function emitParams(writer: CodeWriter, ir: Ir, operation: Operation): void {
       const presence = { type: param.type, optional: param.optional, nullable: false };
       body.line(`public ${fieldType(ir, presence)} ${pascal(param.name)} { get; set; }${initializer(ir, presence)}`);
     });
+    body.line();
+    doc(body, ["A copy, e.g. to change one parameter for the next call."]);
+    body.line(`public ${paramsType(operation)} Copy() => (${paramsType(operation)})MemberwiseClone();`);
   });
   writer.line("}").line();
 }
@@ -157,6 +161,51 @@ function emitMethod(writer: CodeWriter, ir: Ir, operation: Operation): void {
   writer.line(`public async Task<${type}> ${methodName(operation)}(${all.join(", ")}) => (await ${raw}.ConfigureAwait(false)).Data;`).line();
 }
 
+/** <Name>AllAsync: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
+  const returns = operation.returns;
+  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
+  const fields = page?.type.kind === "object" ? page.type.fields : [];
+  const field = fields.find((item) => item.name === paginate.items);
+  if (page === undefined || field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const item = csType(ir, field.type.item);
+  const params = paramsType(operation);
+  const { parameters, call } = signature(ir, operation);
+  const fetchArgs = [...call.map((arg) => (arg === "parameters" ? "current" : arg)), "token"];
+  const property = (name: string): string => propertyName(page.name, name);
+  const name = `${pascal(operation.name)}AllAsync`;
+  doc(writer, [`Every item of every ${pascal(operation.name)} page, fetched as you iterate: await foreach (var item in client.${name}(...)).`]);
+  if (operation.deprecated !== undefined) writer.line(`[Obsolete(${str(operation.deprecated)})]`);
+  writer.line(`public IAsyncEnumerable<${item}> ${name}(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")}) =>`).indent((body) => {
+    body.line("Pages.Iterate(").indent((args) => {
+      args.line(`parameters ?? new ${params}(),`);
+      args.line(`(current, token) => ${methodName(operation)}(${fetchArgs.join(", ")}),`);
+      args.line(`page => page.${property(paginate.items)},`);
+      args.line("(current, page, items) =>").line("{").indent((fn) => {
+        const param = `following.${pascal(paginate.param)}`;
+        if (paginate.kind === "cursor") {
+          const next = fields.find((entry) => entry.name === paginate.next);
+          if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
+          const read = `page.${property(paginate.next)}`;
+          fn.line(`var cursor = ${next.optional && next.nullable ? `${read}.IsSet ? ${read}.Value : null` : read};`);
+          fn.line("if (string.IsNullOrEmpty(cursor))").line("{").indent((branch) => branch.line(`return default(Maybe<${params}>);`)).line("}").line();
+          fn.line("var following = current.Copy();");
+          fn.line(`${param} = cursor;`);
+        } else {
+          const limit = paginate.limit === undefined ? "" : ` || (current.${pascal(paginate.limit)}.HasValue && items.Count < current.${pascal(paginate.limit)}.Value)`;
+          fn.line(`if (items.Count == 0${limit})`).line("{").indent((branch) => branch.line(`return default(Maybe<${params}>);`)).line("}").line();
+          fn.line("var following = current.Copy();");
+          fn.line(`${param} = (current.${pascal(paginate.param)} ?? 0) + items.Count;`);
+        }
+        fn.line(`return new Maybe<${params}>(following);`);
+      });
+      args.line("},");
+      args.line("cancellationToken);");
+    });
+  });
+  writer.line();
+}
+
 function configEntry(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
@@ -221,7 +270,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("}").line();
     doc(body, ["The operations that also return the response and take per-call options."]);
     body.line("public RawClient Raw { get; }").line();
-    ir.operations.forEach((operation) => emitMethod(body, ir, operation));
+    ir.operations.forEach((operation) => {
+      emitMethod(body, ir, operation);
+      if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+    });
     body.line("private static KeyValuePair<string, Json> P(string name, Json value) => new KeyValuePair<string, Json>(name, value);");
   });
   writer.line("}").line();

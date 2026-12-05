@@ -158,6 +158,7 @@ export function extract(definition: SdkDef): Extraction {
       errors: Object.entries(spec.errors ?? {}).map(([status, error]) => toError(status, error, `${base}.errors.${status}`)),
       stability: spec.stability ?? "stable",
       use: useMiddleware(spec.use),
+      ...(spec.paginate === undefined ? {} : { paginate: spec.paginate }),
       ...(spec.doc === undefined ? {} : { doc: spec.doc }),
       ...(spec.deprecated === undefined ? {} : { deprecated: spec.deprecated }),
     };

@@ -1,0 +1,122 @@
+{
+  "id": "0007-list-every-payment",
+  "name": "listPaymentsAll follows nextCursor page by page and yields every payment, stopping when the cursor is null",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-PAGINATION"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "listPayments",
+    "args": {
+      "limit": 2
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/payments?limit=2"
+    },
+    {
+      "method": "GET",
+      "path": "/payments?limit=2&cursor=c+2"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "items": [
+          {
+            "id": "pay_1",
+            "amount": "1.00",
+            "currency": "EUR",
+            "status": "succeeded",
+            "method": {
+              "type": "card",
+              "brand": "visa",
+              "last4": "4242"
+            },
+            "createdAt": "2026-12-05T10:00:00Z"
+          },
+          {
+            "id": "pay_2",
+            "amount": "2.00",
+            "currency": "EUR",
+            "status": "succeeded",
+            "method": {
+              "type": "card",
+              "brand": "visa",
+              "last4": "4242"
+            },
+            "createdAt": "2026-12-05T10:00:00Z"
+          }
+        ],
+        "nextCursor": "c 2"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "items": [
+          {
+            "id": "pay_3",
+            "amount": "3.00",
+            "currency": "EUR",
+            "status": "succeeded",
+            "method": {
+              "type": "card",
+              "brand": "visa",
+              "last4": "4242"
+            },
+            "createdAt": "2026-12-05T10:00:00Z"
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "pay_1",
+        "amount": "1.00",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      },
+      {
+        "id": "pay_2",
+        "amount": "2.00",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      },
+      {
+        "id": "pay_3",
+        "amount": "3.00",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      }
+    ]
+  }
+}

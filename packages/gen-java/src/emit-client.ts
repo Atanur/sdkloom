@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, Param, TypeNode } from "@sdkloom/ir";
+import type { Field, Ir, Operation, Pagination, Param, TypeNode } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
@@ -157,6 +157,51 @@ function emitMethods(body: CodeWriter, operation: Operation): void {
   }
 }
 
+/** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
+  const returns = operation.returns;
+  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
+  const fields = page?.type.kind === "object" ? page.type.fields : [];
+  const field = fields.find((item) => item.name === paginate.items);
+  if (page === undefined || field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const item = javaType(field.type.item, `operations.${operation.name}.paginate`);
+  const pageType = javaType({ kind: "ref", name: page.name }, `operations.${operation.name}.returns`);
+  const params = paramsClass(operation);
+  const name = `${camel(operation.name)}All`;
+  const full = signature(operation, true);
+  const call = (args: string): string => `${camel(operation.name)}(${[full.args, args].filter((part) => part !== "").join(", ")})`;
+  const next = (): string => {
+    if (paginate.kind === "cursor") {
+      const nextField = fields.find((entry) => entry.name === paginate.next);
+      const read = nextField?.optional === true ? `page.${camel(paginate.next)}().orElse(null)` : `page.${camel(paginate.next)}()`;
+      return `(${params} current, ${pageType} page, List<${item}> items) -> {\n    String cursor = ${read};\n    return cursor == null || cursor.isEmpty() ? null : current.toBuilder().${camel(paginate.param)}(cursor).build();\n}`;
+    }
+    const limit = paginate.limit === undefined ? "" : ` || (current.${camel(paginate.limit)}() != null && items.size() < current.${camel(paginate.limit)}())`;
+    const offset = `current.${camel(paginate.param)}()`;
+    return `(${params} current, ${pageType} page, List<${item}> items) -> items.isEmpty()${limit} ? null : current.toBuilder().${camel(paginate.param)}((${offset} == null ? 0L : ${offset}) + items.size()).build()`;
+  };
+  const doc = [`Every item of every ${operation.name} page, fetched as you iterate: for (${item} item : client.${name}(...)) { ... }.`];
+  if (!hasRequiredNamed(operation)) {
+    const short = signature(operation, false);
+    body.line();
+    javadoc(body, doc);
+    body.line(`public Iterable<${item}> ${name}(${short.params}) {`).indent((fn) => fn.line(`return ${name}(${[short.args, `${params}.builder().build()`].filter((part) => part !== "").join(", ")});`)).line("}");
+  }
+  body.line();
+  javadoc(body, doc);
+  body.line(`public Iterable<${item}> ${name}(${full.params}) {`).indent((fn) => {
+    fn.line("return Pages.iterate(").indent((args) => {
+      args.line("params,");
+      args.line(`(${params} current) -> ${call("current")},`);
+      args.line(`(${pageType} page) -> page.${camel(paginate.items)}(),`);
+      next()
+        .split("\n")
+        .forEach((line, index, all) => args.line(index === all.length - 1 ? `${line});` : line));
+    });
+  });
+  body.line("}");
+}
+
 function configType(item: Field): string {
   return javaType(item.type, `config.${item.name}`);
 }
@@ -221,7 +266,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "RawResult", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {
@@ -249,7 +294,10 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     body.line();
     javadoc(body, ["The same operations, returning RawResult so the HTTP status and headers are available."]);
     body.line("public Raw raw() {").indent((fn) => fn.line("return raw;")).line("}");
-    ir.operations.forEach((operation) => emitMethods(body, operation));
+    ir.operations.forEach((operation) => {
+      emitMethods(body, operation);
+      if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+    });
 
     body.line();
     body.line("private static Map<String, String> servers$() {").indent((fn) => {
@@ -296,6 +344,14 @@ export function emitParams(operation: Operation, header: string, pkg: string): s
     body.line();
     javadoc(body, [`A new builder for ${name}.`]);
     body.line("public static Builder builder() {").indent((fn) => fn.line("return new Builder();")).line("}");
+    body.line();
+    javadoc(body, ["A builder that starts from these parameters, e.g. to change one of them."]);
+    body.line("public Builder toBuilder() {").indent((fn) => {
+      fn.line("Builder builder = new Builder();");
+      params.forEach((param) => fn.line(`builder.${camel(param.name)} = ${camel(param.name)};`));
+      fn.line("return builder;");
+    });
+    body.line("}");
     params.forEach((param) => {
       body.line();
       javadoc(body, [`${param.doc ?? param.name} (${param.in} parameter "${param.name}"); null when not set.`]);

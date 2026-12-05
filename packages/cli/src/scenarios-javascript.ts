@@ -6,7 +6,7 @@ import type { Ir } from "@sdkloom/ir";
 import { toJavaScript } from "@sdkloom/packager";
 import type { TargetBuild } from "./build.ts";
 import { spawnCommand } from "./runtimes.ts";
-import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
+import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
 import type { SchemaSample } from "./schema.ts";
 
 const HARNESS = join(import.meta.dirname, "js", "harness.mjs");
@@ -38,7 +38,7 @@ export function observeJavaScript(node: readonly string[], sdk: string, ir: Ir, 
   const cases = scenarios.map((scenario) => {
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
     const hasArgs = operation !== undefined && (operation.params.length > 0 || operation.body !== undefined);
-    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, hasArgs, config: scenario.config ?? {}, respond: scenario.respond };
+    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, hasArgs, config: scenario.config ?? {}, answers: answersOf(scenario) };
   });
   const reported = JSON.parse(runHarness(node, { mode: "scenarios", sdk, client: `${ir.name}Client`, cases }, "scenarios")) as (Observation & { readonly id: string })[];
   return new Map(reported.map(({ id, ...observation }) => [id, observation]));

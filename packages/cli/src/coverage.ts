@@ -4,7 +4,7 @@
 // the operation also mocks it with .fails(<status>). Comment lines are ignored.
 
 import type { Ir } from "@sdkloom/ir";
-import type { LoadedScenario } from "./scenarios.ts";
+import { answersOf, type LoadedScenario } from "./scenarios.ts";
 
 export interface TestSource {
   readonly file: string;
@@ -55,7 +55,7 @@ export function apiCoverage(ir: Ir, scenarios: readonly LoadedScenario[], source
   const untestedErrors = errors
     .filter(
       (error) =>
-        !valid.some((scenario) => scenario.call.op === error.operation && scenario.respond.status === error.status) &&
+        !valid.some((scenario) => scenario.call.op === error.operation && answersOf(scenario).some((answer) => answer.status === error.status)) &&
         !tests.some((source) => calls(source.text, error.operation) && mocksFailure(source.text, error.operation, error.status)),
     )
     .map((error) => `${error.operation} ${error.status} ${error.name}`)

@@ -113,6 +113,12 @@
       "errors": [],
       "method": "GET",
       "name": "listPayments",
+      "paginate": {
+        "items": "items",
+        "kind": "cursor",
+        "next": "nextCursor",
+        "param": "cursor"
+      },
       "params": [
         {
           "in": "query",
@@ -137,6 +143,44 @@
       "returns": {
         "kind": "ref",
         "name": "PaymentPage"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listEvents",
+      "paginate": {
+        "items": "events",
+        "kind": "offset",
+        "limit": "limit",
+        "param": "offset"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        }
+      ],
+      "path": "/events",
+      "returns": {
+        "kind": "ref",
+        "name": "EventPage"
       },
       "stability": "stable",
       "use": []
@@ -252,6 +296,32 @@
   ],
   "types": [
     {
+      "name": "AccountEvent",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "type",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
       "name": "BankTransfer",
       "type": {
         "fields": [
@@ -288,6 +358,26 @@
             "type": {
               "kind": "primitive",
               "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "EventPage",
+      "type": {
+        "fields": [
+          {
+            "name": "events",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "AccountEvent"
+              },
+              "kind": "list"
             }
           }
         ],

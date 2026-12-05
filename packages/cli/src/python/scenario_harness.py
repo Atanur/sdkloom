@@ -28,19 +28,21 @@ class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
 
-def _serve(respond):
-    seen = {}
+def _serve(answers):
+    """Answers requests in order (the last answer repeats) and records every request."""
+    seen = []
 
     class Handler(BaseHTTPRequestHandler):
         def _handle(self):
             length = int(self.headers.get("content-length") or 0)
             body = self.rfile.read(length) if length else b""
-            seen["received"] = {
+            respond = answers[min(len(seen), len(answers) - 1)]
+            seen.append({
                 "method": self.command,
                 "url": self.path,
                 "headers": {name.lower(): value for name, value in self.headers.items()},
                 "body": body.decode("utf-8", "replace"),
-            }
+            })
             payload = b"" if respond.get("json") is None else json.dumps(respond["json"]).encode("utf-8")
             self.send_response(respond["status"])
             if respond.get("json") is not None:
@@ -71,7 +73,7 @@ def _resolve(module, path):
 
 
 def _observe(sdk, models, plain, case):
-    server, seen = _serve(case["respond"])
+    server, seen = _serve(case["answers"])
     try:
         base_url = "http://127.0.0.1:%d" % server.server_address[1]
         try:
@@ -80,16 +82,22 @@ def _observe(sdk, models, plain, case):
             body = case.get("body")
             if body is not None:
                 positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
-            value = getattr(client, case["method"])(*positional, **case["keywords"])
-            outcome = {"ok": True, "value": plain(value)}
+            if case.get("all"):
+                # The operation's iterator over every page, e.g. list_payments_all.
+                items = getattr(client, case["method"] + "_all")(*positional, **case["keywords"])
+                outcome = {"ok": True, "value": [plain(item) for item in items]}
+            else:
+                value = getattr(client, case["method"])(*positional, **case["keywords"])
+                outcome = {"ok": True, "value": plain(value)}
         except Exception as error:  # noqa: BLE001 - one scenario's failure must not stop the others
             outcome = {"ok": False, "error": getattr(error, "name", None) or type(error).__name__, "message": text(error)}
     finally:
         server.shutdown()
         server.server_close()
     observation = {"id": case["id"], "outcome": outcome}
-    if "received" in seen:
-        observation["received"] = seen["received"]
+    if seen:
+        observation["received"] = seen[0]
+        observation["requests"] = list(seen)
     return observation
 
 

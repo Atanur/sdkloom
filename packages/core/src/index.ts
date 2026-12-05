@@ -15,7 +15,7 @@ export {
   type SdkResponse,
   type State,
 } from "./middleware.ts";
-export { del, get, patch, post, put, type ErrorSpec, type OperationDef, type OperationSpec } from "./operations.ts";
+export { del, get, page, patch, post, put, type ErrorSpec, type OperationDef, type OperationSpec } from "./operations.ts";
 export { sdk, type SdkDef, type SdkOptions } from "./sdk.ts";
 export {
   model,

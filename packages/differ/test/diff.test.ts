@@ -163,3 +163,24 @@ test("Python positional construction: reordered fields and fields inserted befor
   assert.deepEqual(appended.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "minor", csharp: "minor" });
   assert.deepEqual(inserted.bump, { typescript: "minor", python: "major", java: "minor", go: "minor", rust: "minor", csharp: "minor" });
 });
+
+test("pagination: adding the iterator is minor, removing it major, another items field major, another cursor minor", async () => {
+  const { page } = await import("@sdkloom/core");
+  const Page = model("PetPage", { pets: t.list(Pet), others: t.list(Pet), next: t.optional(t.string()), after: t.optional(t.string()) });
+  const list = (paginate?: ReturnType<typeof page.cursor>): SdkOptions => ({
+    ...BASE,
+    operations: { ...operations, listPets: get("/pets", { query: { cursor: t.optional(t.string()) }, returns: Page, ...(paginate === undefined ? {} : { paginate }) }) },
+  });
+  const plain = ir(list());
+  const paged = ir(list(page.cursor({ items: "pets", next: "next", param: "cursor" })));
+  const rule = (before: Ir, after: Ir): [string, string] => {
+    const found = diffApi(before, after);
+    assert.equal(found.length, 1, JSON.stringify(found));
+    return [found[0]?.rule ?? "", found[0]?.bump.go ?? ""];
+  };
+
+  assert.deepEqual(rule(plain, paged), ["PAGINATION-ADDED", "minor"]);
+  assert.deepEqual(rule(paged, plain), ["PAGINATION-REMOVED", "major"]);
+  assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "pets", next: "after", param: "cursor" })))), ["PAGINATION-CHANGED", "minor"]);
+  assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "others", next: "next", param: "cursor" })))), ["PAGINATION-CHANGED", "major"]);
+});

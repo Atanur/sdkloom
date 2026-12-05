@@ -33,6 +33,14 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string)
       });
       call.push("&params");
     }
+    if (operation.paginate !== undefined) {
+      // all: the operation's iterator over every page.
+      body.line("if all {").indent((branch) => {
+        branch.line(`let items: Result<Vec<_>, Error> = client.${snake(operation.name)}_all(${call.join(", ")}).collect();`);
+        branch.line("return Ok(Json::Array(items?.iter().map(|item| item.to_json()).collect()));");
+      });
+      body.line("}");
+    }
     const invoke = `client.${snake(operation.name)}(${call.join(", ")})?`;
     const result = kindOf(operation.returns);
     if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
@@ -43,11 +51,12 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string)
 }
 
 const SERVER = `
-fn serve(respond: Json) -> (String, Arc<Mutex<Option<Json>>>, Arc<AtomicBool>) {
+/// Answers requests in order (the last answer repeats) and records every request.
+fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     listener.set_nonblocking(true).unwrap();
-    let received = Arc::new(Mutex::new(None));
+    let received = Arc::new(Mutex::new(Vec::new()));
     let stop = Arc::new(AtomicBool::new(false));
     let (seen, done) = (received.clone(), stop.clone());
     std::thread::spawn(move || {
@@ -83,12 +92,16 @@ fn serve(respond: Json) -> (String, Arc<Mutex<Option<Json>>>, Arc<AtomicBool>) {
             }
             let mut body = vec![0; length];
             let _ = reader.read_exact(&mut body);
-            *seen.lock().unwrap() = Some(Json::object(vec![
-                ("method", Json::str(parts.first().map(String::as_str).unwrap_or(""))),
-                ("url", Json::str(parts.get(1).map(String::as_str).unwrap_or(""))),
-                ("headers", Json::Object(headers)),
-                ("body", Json::String(String::from_utf8_lossy(&body).into_owned())),
-            ]));
+            let respond = {
+                let mut list = seen.lock().unwrap();
+                list.push(Json::object(vec![
+                    ("method", Json::str(parts.first().map(String::as_str).unwrap_or(""))),
+                    ("url", Json::str(parts.get(1).map(String::as_str).unwrap_or(""))),
+                    ("headers", Json::Object(headers)),
+                    ("body", Json::String(String::from_utf8_lossy(&body).into_owned())),
+                ]));
+                answers[(list.len() - 1).min(answers.len().saturating_sub(1))].clone()
+            };
             let status = respond.get("status").and_then(Json::as_i64).unwrap_or(200);
             let payload = respond.get("json").map(Json::to_json_string).unwrap_or_default();
             let mut head = format!("HTTP/1.1 {} X\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n", status, payload.len());
@@ -132,7 +145,7 @@ export function emitHarness(ir: Ir, lib: string): string {
   });
   writer.line("}").line();
 
-  writer.line(`fn call(client: &${lib}::Client, op: &str, args: Json) -> Result<Json, Error> {`).indent((fn) => {
+  writer.line(`fn call(client: &${lib}::Client, op: &str, args: Json, all: bool) -> Result<Json, Error> {`).indent((fn) => {
     fn.line("match op {").indent((arms) => {
       ir.operations.forEach((operation) => emitCall(arms, ir, operation, lib));
       arms.line('_ => Err(Error::thrown(format!("UnknownOperation: {}", op))),');
@@ -162,17 +175,20 @@ export function emitHarness(ir: Ir, lib: string): string {
   writer.line("}").line();
 
   writer.line("fn scenario(plan: &Json) -> Json {").indent((fn) => {
-    fn.line('let (base, received, stop) = serve(plan.get("respond").cloned().unwrap_or(Json::Null));');
+    fn.line('let answers = match plan.get("answers") { Some(Json::Array(items)) if !items.is_empty() => items.clone(), _ => vec![Json::Null] };');
+    fn.line("let (base, received, stop) = serve(answers);");
+    fn.line('let all = plan.get("all").and_then(Json::as_bool).unwrap_or(false);');
     fn.line('let result = options(plan.get("config").unwrap_or(&Json::Object(vec![]))).and_then(|mut settings| {').indent((inner) => {
       inner.line("settings.base_url = Some(base);");
       inner.line("settings.timeout_ms = Some(5000);");
       inner.line(`let client = ${lib}::Client::new(settings)?;`);
-      inner.line('call(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])))');
+      inner.line('call(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])), all)');
     });
     fn.line("});");
     fn.line("stop.store(true, Ordering::Relaxed);");
     fn.line('let mut observation = Json::object(vec![("id", plan.get("id").cloned().unwrap_or(Json::Null)), ("outcome", outcome(result))]);');
-    fn.line("if let Some(seen) = received.lock().unwrap().clone() {").indent((branch) => branch.line('observation.set("received", seen);')).line("}");
+    fn.line("let requests = received.lock().unwrap().clone();");
+    fn.line("if let Some(first) = requests.first() {").indent((branch) => branch.line('observation.set("received", first.clone());').line('observation.set("requests", Json::Array(requests.clone()));')).line("}");
     fn.line("observation");
   });
   writer.line("}").line();

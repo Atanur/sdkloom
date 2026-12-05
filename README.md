@@ -87,6 +87,11 @@ Every generated SDK uses only its language's standard library and ships typed mo
 for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
 library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`.
 
+Lists page with `paginate: page.cursor({ items, next, param })` or `page.offset({ items, param, limit })` on the
+operation; every SDK then also has `<operation>All`, an iterator over every item that fetches pages as it goes: `for await`
+in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
+`IAsyncEnumerable` in C#.
+
 Middleware is written once, in TypeScript, and transpiled to Python, Java, Go, Rust and C#; a differential test runs
 each sample in all six languages and requires identical results. It must stay inside a small subset
 ([spec/subset.md](spec/subset.md)); anything outside it stops the build with a rule number and the line. To keep a

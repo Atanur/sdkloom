@@ -57,13 +57,17 @@ public final class ScenarioHarness {
     }
 
     private static Object observe(Class<?> json, Map<String, Object> plan, Map<String, Object> scenario) throws Exception {
-        Map<String, Object> received = new LinkedHashMap<>();
-        Map<String, Object> respond = asMap(scenario.get("respond"));
+        // Answers in order, the last one repeats; every request is recorded.
+        List<Object> requests = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<?> answers = (List<?>) scenario.get("answers");
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", (exchange) -> {
             byte[] body = readAll(exchange.getRequestBody());
             Map<String, Object> headers = new LinkedHashMap<>();
             exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(java.util.Locale.ROOT), String.join(", ", values)));
+            Map<String, Object> respond = asMap(answers.get(Math.min(requests.size(), answers.size() - 1)));
+            Map<String, Object> received = new LinkedHashMap<>();
+            requests.add(received);
             received.put("method", exchange.getRequestMethod());
             received.put("url", exchange.getRequestURI().getRawPath() + (exchange.getRequestURI().getRawQuery() == null ? "" : "?" + exchange.getRequestURI().getRawQuery()));
             received.put("headers", headers);
@@ -91,6 +95,14 @@ public final class ScenarioHarness {
         try {
             Object client = client(plan, scenario, "http://127.0.0.1:" + server.getAddress().getPort());
             Object value = invoke(client, scenario);
+            if (Boolean.TRUE.equals(scenario.get("all"))) {
+                // The operation's iterator over every page, e.g. listPaymentsAll.
+                List<Object> items = new ArrayList<>();
+                for (Object item : (Iterable<?>) value) {
+                    items.add(item);
+                }
+                value = items;
+            }
             outcome.put("ok", true);
             outcome.put("value", value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : value);
         } catch (Exception error) {
@@ -105,8 +117,9 @@ public final class ScenarioHarness {
         Map<String, Object> observation = new LinkedHashMap<>();
         observation.put("id", scenario.get("id"));
         observation.put("outcome", outcome);
-        if (!received.isEmpty()) {
-            observation.put("received", received);
+        if (!requests.isEmpty()) {
+            observation.put("received", requests.get(0));
+            observation.put("requests", new ArrayList<>(requests));
         }
         return observation;
     }

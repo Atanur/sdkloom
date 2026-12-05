@@ -345,3 +345,59 @@ test("requires optional texts to be strings", () => {
     ["doc: must be a string", "operations[1].deprecated: must be a string"],
   );
 });
+
+/** An IR with a paginated listOrders: OrderPage { data: Order[], next?: string | null }, query cursor? and offset?, limit?. */
+function withPages(paginate: Loose, change: (ir: Loose) => void = () => {}): string[] {
+  return issuesAfter((ir) => {
+    const optional = (name: string, kind: string): Loose => ({ name, in: "query", type: { kind: "primitive", name: kind }, optional: true });
+    ir["types"].push({
+      name: "OrderPage",
+      type: {
+        kind: "object",
+        fields: [
+          { name: "data", type: { kind: "list", item: { kind: "ref", name: "Order" } }, optional: false, nullable: false },
+          { name: "next", type: STRING, optional: true, nullable: true },
+        ],
+      },
+    });
+    ir["operations"].push({
+      name: "listOrders",
+      method: "GET",
+      path: "/orders",
+      params: [optional("cursor", "string"), optional("offset", "int"), optional("limit", "int")],
+      returns: { kind: "ref", name: "OrderPage" },
+      errors: [],
+      stability: "stable",
+      use: [],
+      paginate,
+    });
+    change(ir);
+  });
+}
+
+test("a paginated operation returns a page with a list of items and chains through an optional query parameter", () => {
+  assert.deepEqual(withPages({ kind: "cursor", items: "data", next: "next", param: "cursor" }), []);
+  assert.deepEqual(withPages({ kind: "offset", items: "data", param: "offset", limit: "limit" }), []);
+  const at = (path: string, message: string): string => `operations[2].paginate${path}: ${message}`;
+  assert.deepEqual(withPages({ kind: "cursor", items: "next", next: "data", param: "limit" }), [
+    at(".items", "must name a required list field of the page"),
+    at(".next", "must name a string field of the page"),
+    at(".param", "must name a string query parameter"),
+  ]);
+  assert.deepEqual(withPages({ kind: "offset", items: "data", param: "cursor", limit: "nope" }), [
+    at(".limit", "must name an int query parameter"),
+    at(".param", "must name an int query parameter"),
+  ]);
+  assert.deepEqual(
+    withPages({ kind: "cursor", items: "data", next: "next", param: "cursor" }, (ir) => {
+      ir["operations"][2]["returns"] = { kind: "list", item: { kind: "ref", name: "Order" } };
+    }),
+    [at("", "needs an operation that returns a model (one page)")],
+  );
+  assert.deepEqual(
+    withPages({ kind: "cursor", items: "data", next: "next", param: "cursor" }, (ir) => {
+      ir["operations"][2]["params"][0]["optional"] = false;
+    }),
+    [at(".param", "must be optional: the first page is fetched without it")],
+  );
+});

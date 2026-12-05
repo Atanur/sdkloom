@@ -26,15 +26,19 @@ const wire = (value) => {
 
 const failure = (error) => (error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" });
 
+/** The answers in order; the last one repeats. */
+const answerFor = (answers, index) => answers[Math.min(index, answers.length - 1)];
+
 async function scenario(item) {
-  let received;
+  const requests = [];
   const server = createServer((request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
     request.on("end", () => {
-      received = { method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") };
-      const json = item.respond.json;
-      response.writeHead(item.respond.status, { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(item.respond.headers ?? {}) });
+      const answer = answerFor(item.answers, requests.length);
+      requests.push({ method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
+      const json = answer.json;
+      response.writeHead(answer.status, { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(answer.headers ?? {}) });
       response.end(json === undefined ? "" : JSON.stringify(json));
     });
   });
@@ -43,14 +47,22 @@ async function scenario(item) {
     const Client = sdk[plan.client];
     const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
     let outcome;
-    if (typeof client[item.op] !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownOperation", message: item.op } };
+    // all: the operation's iterator over every page, e.g. listPaymentsAll.
+    const method = item.all ? `${item.op}All` : item.op;
+    if (typeof client[method] !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownOperation", message: method } };
     try {
-      const value = item.hasArgs ? await client[item.op](item.args) : await client[item.op]();
-      outcome = { ok: true, value: wire(value) };
+      if (item.all) {
+        const items = [];
+        for await (const entry of item.hasArgs ? client[method](item.args) : client[method]()) items.push(wire(entry));
+        outcome = { ok: true, value: items };
+      } else {
+        const value = item.hasArgs ? await client[method](item.args) : await client[method]();
+        outcome = { ok: true, value: wire(value) };
+      }
     } catch (error) {
       outcome = failure(error);
     }
-    return { id: item.id, outcome, ...(received === undefined ? {} : { received }) };
+    return { id: item.id, outcome, ...(requests.length === 0 ? {} : { received: requests[0], requests }) };
   } finally {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));

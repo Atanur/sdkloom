@@ -11,7 +11,7 @@ import { loadKit, lockOf, profilesOf, RUST_MIDDLEWARE_FILE, SDKLOOM_VERSION, typ
 import { printOutput } from "../packaging.ts";
 import { cratesUpload } from "../registries.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
-import type { CallOutcome, Observation } from "../scenarios.ts";
+import { answersOf, type CallOutcome, type Observation } from "../scenarios.ts";
 import type { ColumnContext, LanguageModule, SuiteContext } from "./types.ts";
 
 /** Native Rust tests live in <tests>/rust/ and run as the integration tests of a crate that uses the SDK. */
@@ -145,7 +145,7 @@ export const rustLanguage: LanguageModule = {
   },
 
   observe: (column, scenarios) => {
-    const cases = scenarios.map((scenario) => ({ id: scenario.id, op: scenario.call.op, args: scenario.call.args, config: scenario.config ?? {}, respond: scenario.respond }));
+    const cases = scenarios.map((scenario) => ({ id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, config: scenario.config ?? {}, answers: answersOf(scenario) }));
     const reported = runHarness(column, { mode: "scenarios", cases }) as (Observation & { readonly id: string })[];
     return new Map(reported.map(({ id, ...observation }) => [id, observation]));
   },

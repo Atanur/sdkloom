@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { snake } from "@sdkloom/gen-python";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
 import type { SchemaSample } from "./schema.ts";
-import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
+import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
 
 const HARNESS = join(import.meta.dirname, "python", "scenario_harness.py");
 const ROUND_TRIP = join(import.meta.dirname, "python", "schema_roundtrip.py");
@@ -41,7 +41,8 @@ function planCase(ir: Ir, scenario: Scenario, operation: Operation): Record<stri
     positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
     keywords: Object.fromEntries(named.map((param) => [snake(param.name), args[param.name]])),
     ...(operation.body === undefined ? {} : { body: { value: args["body"], decode: bodyDecoder(ir, operation.body) } }),
-    respond: scenario.respond,
+    answers: answersOf(scenario),
+    all: scenario.call.all ?? false,
   };
 }
 

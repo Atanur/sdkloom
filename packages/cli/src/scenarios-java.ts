@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { camel, paramsClass } from "@sdkloom/gen-java";
 import type { Ir, Operation } from "@sdkloom/ir";
 import { compileJava, runJava, type JavaResult } from "./java.ts";
-import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
+import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
 import type { SchemaSample } from "./schema.ts";
 
 const HARNESS = join(import.meta.dirname, "java", "ScenarioHarness.java");
@@ -28,11 +28,12 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
     id: scenario.id,
     timeoutMs: SCENARIO_TIMEOUT_MS,
     config: Object.fromEntries(Object.entries(scenario.config ?? {}).map(([key, value]) => [camel(key), value])),
-    method: camel(operation.name),
     positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
     ...(operation.body === undefined ? {} : { body: args["body"] }),
     ...(needsParams ? { params: { class: `${pkg}.${paramsClass(operation)}`, values: Object.fromEntries(given.map((param) => [camel(param.name), args[param.name]])) } } : {}),
-    respond: scenario.respond,
+    method: scenario.call.all === true ? `${camel(operation.name)}All` : camel(operation.name),
+    all: scenario.call.all ?? false,
+    answers: answersOf(scenario),
   };
 }
 

@@ -2,7 +2,7 @@
 // A change can break one language and not another: path parameters are positional in Python and Java but named in
 // TypeScript, and Java exposes optional fields as Optional<T>, so making one required changes its accessor type.
 
-import type { Field, Ir, NamedType, Operation, Param, TypeNode } from "@sdkloom/ir";
+import type { Field, Ir, NamedType, Operation, Pagination, Param, TypeNode } from "@sdkloom/ir";
 
 export const LANGUAGES = ["typescript", "python", "java", "go", "rust", "csharp"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -298,6 +298,7 @@ class Differ {
     this.namedParams(path, before.params.filter((param) => param.in !== "path"), after.params.filter((param) => param.in !== "path"));
     this.body(path, before.body, after.body);
     this.returns(path, before.returns, after.returns);
+    this.pagination(path, before, after);
     const oldErrors = new Map(before.errors.map((error) => [error.status, error]));
     const newErrors = new Map(after.errors.map((error) => [error.status, error]));
     oldErrors.forEach((error, status) => {
@@ -368,6 +369,18 @@ class Differ {
     });
   }
 
+  /** paginate adds the <name>All iterator; its item type comes from the items field. */
+  private pagination(path: string, before: Operation, after: Operation): void {
+    const old = before.paginate;
+    const now = after.paginate;
+    if (old === undefined && now !== undefined) this.add("PAGINATION-ADDED", `${path}.paginate`, `${before.name} can be iterated item by item (${before.name}All)`, all("minor"));
+    else if (old !== undefined && now === undefined) this.add("PAGINATION-REMOVED", `${path}.paginate`, `${before.name}All, the iterator over every item, was removed`, all("major"));
+    else if (old !== undefined && now !== undefined && !same(old, now)) {
+      // Another items field changes what the iterator yields; another cursor or parameter only how it fetches.
+      this.add("PAGINATION-CHANGED", `${path}.paginate`, `${before.name}All now pages by ${describePagination(now)} instead of ${describePagination(old)}`, all(old.items === now.items ? "minor" : "major"));
+    }
+  }
+
   private body(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
     if (before === undefined && after !== undefined) this.add("BODY-ADDED", `${path}.body`, "the operation now takes a body", all("major"));
     else if (before !== undefined && after === undefined) this.add("BODY-REMOVED", `${path}.body`, "the operation no longer takes a body", all("major"));
@@ -385,6 +398,10 @@ class Differ {
       this.add("RETURNS-CHANGED", `${path}.returns`, `the operation returns ${describe(after)} instead of ${describe(before)}`, all("major"));
     }
   }
+}
+
+function describePagination(paginate: Pagination): string {
+  return paginate.kind === "cursor" ? `cursor ${paginate.next} → ${paginate.param} (items ${paginate.items})` : `offset ${paginate.param} (items ${paginate.items})`;
 }
 
 /** Documentation is not part of the API: editing a doc string is never a change. */

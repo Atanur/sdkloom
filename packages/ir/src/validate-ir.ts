@@ -181,8 +181,59 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   checkOptionalText(operation, "deprecated", path, context.report);
 }
 
-function checkOperations(value: unknown, context: OperationContext): void {
+type Fields = readonly Record<string, unknown>[];
+
+/** The fields of a named object type, or undefined. */
+function objectFields(types: unknown, name: unknown): Fields | undefined {
+  if (!Array.isArray(types)) return undefined;
+  const named: unknown = types.find((entry: unknown) => isRecord(entry) && entry["name"] === name);
+  if (!isRecord(named) || !isRecord(named["type"]) || named["type"]["kind"] !== "object") return undefined;
+  const fields = named["type"]["fields"];
+  return Array.isArray(fields) ? fields.filter(isRecord) : undefined;
+}
+
+function isPrimitive(field: Record<string, unknown> | undefined, name: string): boolean {
+  const type = field?.["type"];
+  return isRecord(type) && type["kind"] === "primitive" && type["name"] === name;
+}
+
+/** paginate: the result is a model with a list field of items, and the chaining parameter is an optional query parameter. */
+function checkPagination(operation: Record<string, unknown>, path: string, types: unknown, report: Report): void {
+  const at = `${path}.paginate`;
+  const paginate = operation["paginate"];
+  if (!isRecord(paginate)) {
+    report(at, "must be an object");
+    return;
+  }
+  checkOneOf(paginate["kind"], ["cursor", "offset"], `${at}.kind`, report);
+  const returns = operation["returns"];
+  const fields = isRecord(returns) && returns["kind"] === "ref" ? objectFields(types, returns["name"]) : undefined;
+  if (fields === undefined) {
+    report(at, "needs an operation that returns a model (one page)");
+    return;
+  }
+  const field = (name: unknown): Record<string, unknown> | undefined => fields.find((entry) => entry["name"] === name);
+  const items = field(paginate["items"]);
+  if (items === undefined || !isRecord(items["type"]) || items["type"]["kind"] !== "list" || items["optional"] === true || items["nullable"] === true) {
+    report(`${at}.items`, "must name a required list field of the page");
+  }
+  const params = Array.isArray(operation["params"]) ? operation["params"].filter(isRecord) : [];
+  const queryParam = (name: unknown, type: string): boolean => params.some((param) => param["name"] === name && param["in"] === "query" && isPrimitive(param, type));
+  if (paginate["kind"] === "cursor") {
+    if (!isPrimitive(field(paginate["next"]), "string")) report(`${at}.next`, "must name a string field of the page");
+    if (!queryParam(paginate["param"], "string")) report(`${at}.param`, "must name a string query parameter");
+  }
+  if (paginate["kind"] === "offset") {
+    if (!queryParam(paginate["param"], "int")) report(`${at}.param`, "must name an int query parameter");
+    if ("limit" in paginate && !queryParam(paginate["limit"], "int")) report(`${at}.limit`, "must name an int query parameter");
+  }
+  const chained = params.find((param) => param["name"] === paginate["param"]);
+  if (chained !== undefined && chained["optional"] !== true) report(`${at}.param`, "must be optional: the first page is fetched without it");
+}
+
+function checkOperations(value: unknown, context: OperationContext, types: unknown): void {
   const track = createDuplicateTracker("operation", context.report);
+  const names = new Set(listAt(value, "operations", () => {}).map((operation) => (isRecord(operation) ? operation["name"] : undefined)));
   listAt(value, "operations", context.report).forEach((operation, index) => {
     const path = `operations[${index}]`;
     if (!isRecord(operation)) {
@@ -193,6 +244,11 @@ function checkOperations(value: unknown, context: OperationContext): void {
     if (typeof name === "string" && IDENTIFIER.test(name)) track(name, `${path}.name`);
     else context.report(`${path}.name`, "must be an identifier");
     checkOperation(operation, path, context);
+    if ("paginate" in operation) {
+      checkPagination(operation, path, types, context.report);
+      // SDKs add <name>All, the iterator over every item.
+      if (names.has(`${String(name)}All`)) context.report(`${path}.paginate`, `the iterator ${String(name)}All would clash with the operation of that name`);
+    }
   });
 }
 
@@ -215,7 +271,7 @@ export function validateIr(value: unknown): string[] {
   const context: OperationContext = { ...typeContext, middlewares: checkMiddlewares(value["middlewares"], typeContext) };
   checkUse(value["use"], "use", context.middlewares, report);
   checkTypes(value["types"], context);
-  checkOperations(value["operations"], context);
+  checkOperations(value["operations"], context, value["types"]);
 
   return issues.sort();
 }

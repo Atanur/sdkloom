@@ -1,7 +1,7 @@
 // src/client.ts, src/errors.ts and src/middleware.ts.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Middleware, Operation } from "@sdkloom/ir";
+import type { Field, Ir, Middleware, Operation, Pagination } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyKind, bodyType, decoderExpr, resultType, tsType } from "./types.ts";
@@ -263,7 +263,39 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         method.line(returnType(operation) === "void" ? `await ${call};` : `return (await ${call}).data;`);
       });
       body.line("}");
+      if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
     });
+  });
+  writer.line("}");
+}
+
+/** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
+  const returns = operation.returns;
+  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
+  const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
+  if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const read = (object: string, name: string): string => `${object}[${quote(name)}]`;
+  const args = argsName(operation);
+  writer.line();
+  docComment(writer, [`Every item of every ${operation.name} page, fetched as you iterate: \`for await (const item of client.${operation.name}All(…))\`.`]);
+  writer.line(`${operation.name}All(${signature(operation)}): AsyncGenerator<${tsType(field.type.item)}, void, undefined> {`).indent((method) => {
+    method.line("return paginate(").indent((call) => {
+      call.line(hasArgs(operation) ? "args," : "{},");
+      call.line(hasArgs(operation) ? `(params: ${args}) => this.${operation.name}(params, options),` : `() => this.${operation.name}(options),`);
+      call.line(`(page) => ${read("page", paginate.items)},`);
+      if (paginate.kind === "cursor") {
+        call.line("(params, page) => {").indent((fn) => {
+          fn.line(`const cursor = ${read("page", paginate.next)};`);
+          fn.line(`return cursor === undefined || cursor === null || cursor === "" ? undefined : { ...params, ${propertyKey(paginate.param)}: cursor };`);
+        });
+        call.line("},");
+      } else {
+        const short = paginate.limit === undefined ? "" : ` || items.length < (${read("params", paginate.limit)} ?? 0)`;
+        call.line(`(params, _page, items) => (items.length === 0${short} ? undefined : { ...params, ${propertyKey(paginate.param)}: (${read("params", paginate.param)} ?? 0) + items.length }),`);
+      }
+    });
+    method.line(");");
   });
   writer.line("}");
 }
@@ -273,6 +305,7 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
+  ["./runtime/pagination.ts", ["paginate"], []],
 ];
 
 /** Identity of the generated SDK, shown to middleware as ctx.sdk. */

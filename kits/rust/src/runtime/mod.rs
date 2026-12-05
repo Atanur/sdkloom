@@ -7,6 +7,7 @@ pub mod http;
 pub mod json;
 pub mod lang;
 pub mod models;
+pub mod pagination;
 pub mod testing;
 pub mod transport;
 
@@ -16,5 +17,6 @@ pub use errors::{ApiError, DecodeError, Error, ErrorFactory, TransportError};
 pub use http::{Request, Response};
 pub use json::Json;
 pub use models::{Decimal, ToJson};
+pub use pagination::Pager;
 pub use testing::{DecodeFn, FakeClock, MockRoute, MockTransport, OperationMock, RecordedEvent};
 pub use transport::{SendOptions, StdTransport, Transport};

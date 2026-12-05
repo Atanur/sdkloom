@@ -1,7 +1,7 @@
 // Names and shapes that broke generators in review: field names that shadow generated locals, union bodies and
 // results, nullable unions, backslashes in docs and a nullable self-reference. Every generator must handle it.
 
-import { extract, model, post, put, sdk, t, union } from "@sdkloom/core";
+import { extract, get, model, page, post, put, sdk, t, union } from "@sdkloom/core";
 import type { Ir } from "@sdkloom/ir";
 
 const Leaf = model("Leaf", { value: t.string() });
@@ -21,12 +21,29 @@ const Box = model(
   { doc: 'Ends with a quote: "' },
 );
 
+/** A page whose items are a union, with a required nullable cursor and a field named like the page. */
+const BoxPage = model("BoxPage", { shapes: t.list(Shape), cursor: t.nullable(t.string()), boxPage: t.optional(t.string()) });
+
 export const edgeDefinition = sdk("Edge", {
   servers: { production: "https://edge.example.com" },
   operations: {
     putShape: post("/shapes", { body: Shape, returns: Shape }),
     putShapes: post("/shapes/many", { body: t.list(Shape), returns: t.list(Shape) }),
     putBox: put("/boxes/{id}", { path: { id: t.string() }, headers: { "x-flag": t.optional(t.bool()) }, body: Box, returns: Box }),
+    // Paginated with a path parameter, a body and a header: every argument outlives the iterator.
+    searchShapes: post("/boxes/{id}/shapes", {
+      path: { id: t.string() },
+      query: { cursor: t.optional(t.string()), "page-size": t.optional(t.int()) },
+      headers: { "x-flag": t.optional(t.bool()) },
+      body: Box,
+      returns: BoxPage,
+      paginate: page.cursor({ items: "shapes", next: "cursor", param: "cursor" }),
+    }),
+    listShapes: get("/shapes", {
+      query: { offset: t.optional(t.int()), limit: t.optional(t.int()) },
+      returns: BoxPage,
+      paginate: page.offset({ items: "shapes", param: "offset", limit: "limit" }),
+    }),
   },
 });
 

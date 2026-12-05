@@ -23,30 +23,50 @@ function checkCall(value: unknown, report: Report): void {
   }
   if (typeof value["op"] !== "string" || !IDENTIFIER.test(value["op"])) report("call.op", "must be an identifier");
   if (!isRecord(value["args"])) report("call.args", "must be an object");
+  if ("all" in value && typeof value["all"] !== "boolean") report("call.all", "must be a boolean");
 }
 
-function checkExpectedRequest(value: unknown, report: Report): void {
+function checkExpectedRequest(value: unknown, report: Report, at = "expectRequest"): void {
   if (!isRecord(value)) {
-    report("expectRequest", "must be an object");
+    report(at, "must be an object");
     return;
   }
-  checkOneOf(value["method"], METHODS, "expectRequest.method", report);
+  checkOneOf(value["method"], METHODS, `${at}.method`, report);
   const path = value["path"];
-  if (typeof path !== "string" || !path.startsWith("/")) report("expectRequest.path", "must start with /");
-  checkStringMap(value, "query", "expectRequest", report);
-  checkStringMap(value, "headers", "expectRequest", report);
+  if (typeof path !== "string" || !path.startsWith("/")) report(`${at}.path`, "must start with /");
+  checkStringMap(value, "query", at, report);
+  checkStringMap(value, "headers", at, report);
 }
 
-function checkResponse(value: unknown, report: Report): void {
+/** Every request, in order: for calls that send more than one (pagination, retries). */
+function checkExpectedRequests(value: unknown, report: Report): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    report("expectRequests", "must list at least one request");
+    return;
+  }
+  value.forEach((entry: unknown, index) => checkExpectedRequest(entry, report, `expectRequests[${index}]`));
+}
+
+function checkOneResponse(value: unknown, report: Report, at: string): void {
   if (!isRecord(value)) {
-    report("respond", "must be an object");
+    report(at, "must be an object");
     return;
   }
   const status = value["status"];
   if (typeof status !== "number" || !Number.isInteger(status) || status < MIN_STATUS || status > MAX_STATUS) {
-    report("respond.status", `must be an integer from ${MIN_STATUS} to ${MAX_STATUS}`);
+    report(`${at}.status`, `must be an integer from ${MIN_STATUS} to ${MAX_STATUS}`);
   }
-  checkStringMap(value, "headers", "respond", report);
+  checkStringMap(value, "headers", at, report);
+}
+
+/** One response, or a list answered in order (the last one repeats). */
+function checkResponse(value: unknown, report: Report): void {
+  if (!Array.isArray(value)) {
+    checkOneResponse(value, report, "respond");
+    return;
+  }
+  if (value.length === 0) report("respond", "must list at least one response");
+  value.forEach((entry: unknown, index) => checkOneResponse(entry, report, `respond[${index}]`));
 }
 
 function checkExpectation(value: unknown, report: Report): void {
@@ -73,6 +93,7 @@ export function validateCase(value: unknown): string[] {
     checkRequirements(value["requirements"], report);
     checkCall(value["call"], report);
     if ("expectRequest" in value) checkExpectedRequest(value["expectRequest"], report);
+    if ("expectRequests" in value) checkExpectedRequests(value["expectRequests"], report);
     checkResponse(value["respond"], report);
     checkExpectation(value["expect"], report);
   });

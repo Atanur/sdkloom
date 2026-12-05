@@ -1,7 +1,7 @@
 // client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
 import { errorType } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
@@ -167,6 +167,51 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
   writer.line("}").line();
 }
 
+/** The Go statements that set `cursor` from a page field, by how the field may be absent or null. */
+function readCursor(field: Field, read: string): string[] {
+  if (field.optional && field.nullable) return [`if ${read}.Set && ${read}.Value != nil {`, `\tcursor = *${read}.Value`, "}"];
+  if (field.optional) return [`if ${read}.Set {`, `\tcursor = ${read}.Value`, "}"];
+  if (field.nullable) return [`if ${read} != nil {`, `\tcursor = *${read}`, "}"];
+  return [`cursor = ${read}`];
+}
+
+/** <Name>All: a Pager over every item of every page, fetched as Next is called (kit block pagination.iterate). */
+function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
+  const returns = operation.returns;
+  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
+  const fields = page?.type.kind === "object" ? page.type.fields : [];
+  const field = fields.find((item) => item.name === paginate.items);
+  if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const name = exported(operation.name);
+  const item = goType(field.type.item);
+  const pageType = resultType(operation);
+  const params = paramsType(operation);
+  const { declaration, call } = signature(operation);
+  const fetchCall = call.replace(/\bparams\b/, "current");
+  doc(writer, [`${name}All iterates over every item of every ${name} page, fetching pages as Next is called.`]);
+  writer.line(`func (c *Client) ${name}All(${declaration}) *${RUNTIME}.Pager[${item}] {`).indent((fn) => {
+    fn.line(`return ${RUNTIME}.NewPager(ctx, params, func(ctx context.Context, current ${params}) (${pageType}, error) {`).indent((inner) => inner.line(`return c.${name}(${fetchCall})`));
+    fn.line(`}, func(page ${pageType}) []${item} {`).indent((inner) => inner.line(`return page.${exported(paginate.items)}`));
+    fn.line(`}, func(current ${params}, page ${pageType}, items []${item}) (${params}, bool) {`).indent((inner) => {
+      const param = `current.${exported(paginate.param)}`;
+      if (paginate.kind === "cursor") {
+        const next = fields.find((entry) => entry.name === paginate.next);
+        if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
+        inner.line('cursor := ""');
+        readCursor(next, `page.${exported(paginate.next)}`).forEach((line) => inner.line(line.replace(/^\t/, "    ").replace(/^    /, "\t")));
+        inner.line(`${param} = ${RUNTIME}.Some(cursor)`);
+        inner.line('return current, cursor != ""');
+      } else {
+        const limit = paginate.limit === undefined ? "" : ` && !(current.${exported(paginate.limit)}.Set && int64(len(items)) < current.${exported(paginate.limit)}.Value)`;
+        inner.line(`${param} = ${RUNTIME}.Some(${param}.Or(0) + int64(len(items)))`);
+        inner.line(`return current, len(items) > 0${limit}`);
+      }
+    });
+    fn.line("})");
+  });
+  writer.line("}").line();
+}
+
 function configValue(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
@@ -269,7 +314,10 @@ export function emitClientFile(ir: Ir, header: string, pkg: string, module: stri
   ir.operations.forEach((operation) => emitParams(body, operation));
   ir.operations.forEach((operation) => emitSpec(body, ir, operation));
   emitClient(body, ir, sdk);
-  ir.operations.forEach((operation) => emitMethod(body, operation));
+  ir.operations.forEach((operation) => {
+    emitMethod(body, operation);
+    if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+  });
   ir.operations.forEach((operation) => emitRaw(body, ir, operation));
   const text = body.toString();
 

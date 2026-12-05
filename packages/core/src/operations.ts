@@ -1,6 +1,6 @@
 // HTTP operations: get(), post(), put(), patch(), del().
 
-import type { HttpMethod, Stability } from "@sdkloom/ir";
+import type { HttpMethod, Pagination, Stability } from "@sdkloom/ir";
 import type { MiddlewareDef } from "./middleware.ts";
 import type { Fields, Type } from "./types.ts";
 
@@ -20,6 +20,8 @@ export interface OperationSpec {
   readonly errors?: Readonly<Record<number, string | ErrorSpec>>;
   /** Middleware for this operation only, applied after the SDK-wide `use`. */
   readonly use?: readonly MiddlewareDef[];
+  /** The operation returns one page; SDKs also get an iterator over every item (see page.cursor, page.offset). */
+  readonly paginate?: Pagination;
   readonly stability?: Stability;
   readonly doc?: string;
   readonly deprecated?: string;
@@ -35,6 +37,14 @@ export interface OperationDef {
 function operation(method: HttpMethod): (path: string, spec?: OperationSpec) => OperationDef {
   return (path, spec = {}) => ({ kind: "operation", method, path, spec });
 }
+
+/** How pages chain, for `paginate`. */
+export const page = {
+  /** Each page names the next one: `next` is a field of the page, sent back as query parameter `param`. */
+  cursor: (spec: { readonly items: string; readonly next: string; readonly param: string }): Pagination => ({ kind: "cursor", ...spec }),
+  /** Query parameter `param` advances by the number of items; `limit` (a query parameter) ends on a short page. */
+  offset: (spec: { readonly items: string; readonly param: string; readonly limit?: string }): Pagination => ({ kind: "offset", ...spec }),
+};
 
 export const get = operation("GET");
 export const post = operation("POST");

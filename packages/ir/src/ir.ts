@@ -87,6 +87,15 @@ export interface ErrorResponse {
   readonly type?: TypeNode;
 }
 
+/**
+ * How an operation's pages chain. cursor: each page names the next in its `next` field, sent back as query parameter
+ * `param`; the last page has no cursor (absent, null or ""). offset: query parameter `param` advances by the number of
+ * items; an empty page, or one shorter than query parameter `limit` when that is set, is the last.
+ */
+export type Pagination =
+  | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string }
+  | { readonly kind: "offset"; readonly items: string; readonly param: string; readonly limit?: string };
+
 export interface Operation {
   readonly name: string;
   readonly method: HttpMethod;
@@ -98,6 +107,8 @@ export interface Operation {
   readonly stability: Stability;
   /** Middleware names applied to this operation, in order. */
   readonly use: readonly string[];
+  /** The operation returns one page of a list; generated SDKs also offer an iterator over every item. */
+  readonly paginate?: Pagination;
   readonly doc?: string;
   readonly deprecated?: string;
 }
