@@ -1,0 +1,22 @@
+{
+  "description": "Primary sources a kit block may cite. A domain also allows its subdomains; an entry with a path allows that path and everything under it.",
+  "sources": [
+    "docs.python.org",
+    "peps.python.org",
+    "docs.oracle.com",
+    "openjdk.org/jeps",
+    "nodejs.org/api",
+    "nodejs.org/docs",
+    "learn.microsoft.com",
+    "github.com/dotnet/csharplang",
+    "doc.rust-lang.org",
+    "rust-lang.github.io/rfcs",
+    "go.dev",
+    "pkg.go.dev",
+    "tc39.es",
+    "rfc-editor.org",
+    "developer.mozilla.org",
+    "fetch.spec.whatwg.org",
+    "url.spec.whatwg.org"
+  ]
+}

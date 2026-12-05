@@ -13,6 +13,14 @@ out/
 # Generated SDKs
 generated/
 
+# Language tool caches (kits and examples run their own tests)
+__pycache__/
+*.pyc
+*.class
+target/
+bin/
+obj/
+
 # Logs
 *.log
 npm-debug.log*

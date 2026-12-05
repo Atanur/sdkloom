@@ -14,6 +14,18 @@ sdkloom is an open-source toolchain for SDK authors:
 - **Version safely** — API-surface diffs drive semver bumps, with language-aware breaking-change detection.
 - **Ship** — package, sign and publish to npm, PyPI, Maven Central, NuGet and crates.io from one command.
 
+## Development
+
+Requires Node.js 24+. No runtime dependencies; the TypeScript compiler is the only dev dependency.
+
+```sh
+npm install
+npm run verify      # typecheck, tests + 80% coverage, kit/spec/conformance checks
+node packages/cli/src/main.ts help
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [Apache-2.0](LICENSE)

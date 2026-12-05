@@ -1,0 +1,4 @@
+{
+  "description": "Synthetic allow-list for the sample kit. Real kits use kits/allowed-sources.json.",
+  "sources": ["docs.example.org"]
+}

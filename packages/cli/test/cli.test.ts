@@ -82,6 +82,18 @@ test("kit check lists issues and fails", () => {
   assert.deepEqual(result.out, ["src/http.py:1 KIT001 http.send: missing @summary", "kit sample: 1 block, 1 issue"]);
 });
 
+test("kit check only reads source files of the kit's language", () => {
+  const files = {
+    ...baseFiles(),
+    "kits/sample/src/notes.txt": "# @block never.closed\n",
+    "kits/sample/src/__pycache__/http.cpython-315.pyc": "# @block also.never.closed\n",
+  };
+  const result = runIn(files, ["kit", "check", "kits/sample"]);
+
+  assert.equal(result.code, 0);
+  assert.deepEqual(result.out, ["kit sample: 1 block, no issues"]);
+});
+
 test("kit check reports parse errors", () => {
   const files = { ...baseFiles(), "kits/sample/src/http.py": SEND_BLOCK.slice(0, -1).join("\n") };
   const result = runIn(files, ["kit", "check", "kits/sample"]);

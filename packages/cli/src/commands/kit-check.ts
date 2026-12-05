@@ -1,21 +1,27 @@
 // sdkloom kit check <dir> [--allowed-sources <file>]
 
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { checkKit, checkVersionPolicy, parseBlocks, type Block, type KitManifest, type ParseError } from "@sdkloom/kit";
 import { compareText, listFiles, plural, readJson, summary, toPosix, type Io } from "../io.ts";
 
-const COMMENT_PREFIX: Readonly<Record<string, string>> = {
-  python: "#",
-  ruby: "#",
-  typescript: "//",
-  javascript: "//",
-  java: "//",
-  kotlin: "//",
-  csharp: "//",
-  go: "//",
-  rust: "//",
-  swift: "//",
+interface LanguageSyntax {
+  readonly commentPrefix: string;
+  /** Only files with these extensions are read as kit sources. */
+  readonly extensions: readonly string[];
+}
+
+const LANGUAGES: Readonly<Record<string, LanguageSyntax>> = {
+  python: { commentPrefix: "#", extensions: [".py"] },
+  ruby: { commentPrefix: "#", extensions: [".rb"] },
+  typescript: { commentPrefix: "//", extensions: [".ts", ".mts", ".cts"] },
+  javascript: { commentPrefix: "//", extensions: [".js", ".mjs", ".cjs"] },
+  java: { commentPrefix: "//", extensions: [".java"] },
+  kotlin: { commentPrefix: "//", extensions: [".kt"] },
+  csharp: { commentPrefix: "//", extensions: [".cs"] },
+  go: { commentPrefix: "//", extensions: [".go"] },
+  rust: { commentPrefix: "//", extensions: [".rs"] },
+  swift: { commentPrefix: "//", extensions: [".swift"] },
 };
 
 const MANIFEST_FIELDS = ["name", "language", "version", "supports"] as const;
@@ -52,10 +58,10 @@ function readAllowedSources(path: string, display: string, io: Io): readonly str
   return sources;
 }
 
-function parseKitSources(dir: string, commentPrefix: string): { blocks: Block[]; errors: ParseError[] } {
-  const results = listFiles(join(dir, "src")).map((path) =>
-    parseBlocks(readFileSync(join(dir, "src", path), "utf8"), { commentPrefix, file: `src/${path}` }),
-  );
+function parseKitSources(dir: string, syntax: LanguageSyntax): { blocks: Block[]; errors: ParseError[] } {
+  const results = listFiles(join(dir, "src"))
+    .filter((path) => syntax.extensions.includes(extname(path)))
+    .map((path) => parseBlocks(readFileSync(join(dir, "src", path), "utf8"), { commentPrefix: syntax.commentPrefix, file: `src/${path}` }));
   return { blocks: results.flatMap((result) => [...result.blocks]), errors: results.flatMap((result) => [...result.errors]) };
 }
 
@@ -77,8 +83,8 @@ export function kitCheck(dirArg: string | undefined, allowedSourcesArg: string |
 
   const manifest = readManifest(dir, display, io);
   if (manifest === null) return 1;
-  const commentPrefix = COMMENT_PREFIX[manifest.language];
-  if (commentPrefix === undefined) {
+  const syntax = LANGUAGES[manifest.language];
+  if (syntax === undefined) {
     io.err(`${display}/kit.json: unsupported language ${manifest.language}`);
     return 1;
   }
@@ -88,7 +94,7 @@ export function kitCheck(dirArg: string | undefined, allowedSourcesArg: string |
   const allowedSources = readAllowedSources(allowedPath, allowedDisplay, io);
   if (allowedSources === null) return 1;
 
-  const { blocks, errors } = parseKitSources(dir, commentPrefix);
+  const { blocks, errors } = parseKitSources(dir, syntax);
   const issues = checkKit(manifest, blocks, {
     allowedSources,
     testExists: (ref) => existsSync(join(dir, ref.split("::")[0] ?? "")),
