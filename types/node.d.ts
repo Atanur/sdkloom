@@ -60,9 +60,17 @@ declare module "node:child_process" {
 declare module "node:crypto" {
   interface Hash {
     update(data: string, encoding: "utf8"): Hash;
-    digest(encoding: "hex"): string;
+    update(data: Uint8Array): Hash;
+    digest(encoding: "hex" | "base64" | "base64url"): string;
   }
-  export function createHash(algorithm: "sha256"): Hash;
+  export function createHash(algorithm: "sha256" | "sha1" | "md5" | "sha512"): Hash;
+}
+
+declare module "node:zlib" {
+  export function gzipSync(data: Uint8Array, options?: { readonly level?: number }): Uint8Array;
+  export function gunzipSync(data: Uint8Array): Uint8Array;
+  export function deflateRawSync(data: Uint8Array, options?: { readonly level?: number }): Uint8Array;
+  export function crc32(data: Uint8Array | string, value?: number): number;
 }
 
 declare module "node:fs" {
@@ -72,9 +80,10 @@ declare module "node:fs" {
   }
   export function existsSync(path: string): boolean;
   export function readFileSync(path: string, encoding: "utf8"): string;
+  export function readFileSync(path: string): Uint8Array;
   export function readdirSync(path: string, options?: { readonly recursive: true }): string[];
   export function statSync(path: string): Stats;
-  export function writeFileSync(path: string, content: string): void;
+  export function writeFileSync(path: string, content: string | Uint8Array): void;
   export function mkdirSync(path: string, options: { readonly recursive: true }): void;
   export function mkdtempSync(prefix: string): string;
   export function rmSync(path: string, options?: { readonly recursive: true; readonly force: true }): void;

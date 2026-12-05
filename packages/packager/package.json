@@ -1,0 +1,12 @@
+{
+  "name": "@sdkloom/packager",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Builds registry-ready packages (npm tarball, Python wheel, Maven bundle) and SBOMs, deterministically.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {}
+}
