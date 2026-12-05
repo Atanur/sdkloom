@@ -419,3 +419,22 @@ test("a webhook names a payload type and an HMAC-SHA256 signature whose signed t
     "webhooks[0].signature.timestamp.toleranceSeconds: must be a positive integer",
   ]);
 });
+
+test("an event stream operation names the type of its events' data and neither returns a result nor paginates", () => {
+  const stream = (change: (operation: Loose) => void = () => {}): string[] =>
+    issuesAfter((ir) => {
+      const operation: Loose = { name: "watchOrders", method: "GET", path: "/orders/events", params: [], events: { kind: "ref", name: "Order" }, errors: [], stability: "stable", use: [] };
+      change(operation);
+      ir["operations"].push(operation);
+    });
+
+  assert.deepEqual(stream(), []);
+  assert.deepEqual(stream((operation) => (operation["events"] = { kind: "primitive", name: "string" })), []);
+  assert.deepEqual(
+    stream((operation) => {
+      operation["returns"] = { kind: "ref", name: "Order" };
+      operation["events"] = { kind: "ref", name: "Missing" };
+    }),
+    ["operations[2].events: an operation returns either a result or events, not both", "operations[2].events: unknown type Missing"],
+  );
+});

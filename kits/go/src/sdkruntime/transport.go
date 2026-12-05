@@ -10,11 +10,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"time"
 )
 
 // @block       transport.nethttp
-// @summary     The default transport, built on net/http with timeouts, an optional proxy (the environment's otherwise) and an optional TLS configuration. Redirects are not followed; non-2xx responses are returned, not errors.
+// @summary     The default transport, built on net/http with timeouts, an optional proxy (the environment's otherwise) and an optional TLS configuration. Redirects are not followed; non-2xx responses are returned, not errors. A successful body is handed over as it arrives when the caller asks for a stream.
 // @versions    >=1.18
 // @source      [1] https://pkg.go.dev/net/http
 // @quote       [1] "Clients and Transports are safe for concurrent use by multiple goroutines and for efficiency should only be created once and re-used."
@@ -28,7 +29,10 @@ import (
 
 // SendOptions change how one request is sent.
 type SendOptions struct {
+	// TimeoutMs bounds the whole exchange; for a stream, only the wait for the response headers.
 	TimeoutMs Opt[int64]
+	// Stream hands a successful response's body over as it arrives, in Response.Stream (event streams).
+	Stream bool
 }
 
 // Transport sends one request and returns its response, whatever the status; it fails only without a response.
@@ -76,10 +80,30 @@ func (t *HTTPTransport) Send(ctx context.Context, request Request, options SendO
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	// A timer instead of a context deadline: for a stream it stops once the headers are in.
+	var timer *time.Timer
+	var timedOut int32
 	if timeout, ok := options.TimeoutMs.Get(); ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
-		defer cancel()
+		timer = time.AfterFunc(time.Duration(timeout)*time.Millisecond, func() {
+			atomic.StoreInt32(&timedOut, 1)
+			cancel()
+		})
+	}
+	streaming := false
+	defer func() {
+		if !streaming {
+			if timer != nil {
+				timer.Stop()
+			}
+			cancel()
+		}
+	}()
+	fail := func(err error) error {
+		if atomic.LoadInt32(&timedOut) == 1 {
+			return &TransportError{Reason: "timeout", Cause: err}
+		}
+		return &TransportError{Reason: reason(ctx, err), Cause: err}
 	}
 	var body io.Reader
 	if request.Body != nil {
@@ -94,12 +118,7 @@ func (t *HTTPTransport) Send(ctx context.Context, request Request, options SendO
 	}
 	response, err := t.client.Do(raw)
 	if err != nil {
-		return Response{}, &TransportError{Reason: reason(ctx, err), Cause: err}
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(response.Body)
-	if err != nil {
-		return Response{}, &TransportError{Reason: reason(ctx, err), Cause: err}
+		return Response{}, fail(err)
 	}
 	headers := make([]Header, 0, len(response.Header))
 	for name, values := range response.Header {
@@ -107,7 +126,35 @@ func (t *HTTPTransport) Send(ctx context.Context, request Request, options SendO
 			headers = append(headers, Header{Name: name, Value: value})
 		}
 	}
+	if options.Stream && response.StatusCode >= 200 && response.StatusCode <= 299 && (timer == nil || timer.Stop()) {
+		streaming = true
+		return Response{Status: response.StatusCode, Headers: headers, Body: []byte{}, Stream: &streamBody{body: response.Body, cancel: cancel}}, nil
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(response.Body)
+	if err != nil {
+		return Response{}, fail(err)
+	}
 	return Response{Status: response.StatusCode, Headers: headers, Body: data}, nil
+}
+
+// streamBody is a streamed response body: read errors become TransportErrors and Close ends the request.
+type streamBody struct {
+	body   io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (s *streamBody) Read(buffer []byte) (int, error) {
+	count, err := s.body.Read(buffer)
+	if err != nil && err != io.EOF {
+		return count, &TransportError{Reason: "network", Cause: err}
+	}
+	return count, err
+}
+
+func (s *streamBody) Close() error {
+	s.cancel()
+	return s.body.Close()
 }
 
 func reason(ctx context.Context, err error) string {

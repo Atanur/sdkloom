@@ -138,6 +138,7 @@ declare module "node:http" {
   }
   export interface ServerResponse {
     writeHead(status: number, headers?: Readonly<Record<string, string>>): this;
+    write(chunk: string | Uint8Array): boolean;
     end(body?: string | Uint8Array): void;
   }
   export interface Server {
@@ -156,8 +157,22 @@ interface FetchInit {
   readonly body?: Uint8Array;
   readonly signal?: AbortSignal;
 }
+interface ReadableStreamReadResult {
+  readonly done: boolean;
+  readonly value: Uint8Array;
+}
+interface ReadableStreamDefaultReader {
+  read(): Promise<ReadableStreamReadResult>;
+  releaseLock(): void;
+}
+interface ReadableStream {
+  getReader(): ReadableStreamDefaultReader;
+  cancel(reason?: unknown): Promise<void>;
+}
 interface FetchResponse {
   readonly status: number;
+  readonly ok: boolean;
+  readonly body: ReadableStream | null;
   readonly headers: Iterable<[string, string]>;
   arrayBuffer(): Promise<ArrayBuffer>;
 }
@@ -177,7 +192,7 @@ declare class TextEncoder {
   encode(input?: string): Uint8Array;
 }
 declare class TextDecoder {
-  decode(input?: Uint8Array): string;
+  decode(input?: Uint8Array, options?: { readonly stream?: boolean }): string;
 }
 declare class URLSearchParams {
   append(name: string, value: string): void;

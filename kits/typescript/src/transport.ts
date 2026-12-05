@@ -12,15 +12,18 @@ import { collectBytes, HttpResponse, type HttpRequest } from "./http.ts";
 // @tests       tests/transport.test.ts
 // @requirement SDKL-HTTP-004
 export interface SendOptions {
+  /** For a streamed response, the time until the headers arrive; the body may then take as long as it needs. */
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  /** Hand a successful response's body over as it arrives instead of reading it first (event streams). */
+  readonly stream?: boolean;
 }
 
 export type Transport = (request: HttpRequest, options: SendOptions) => Promise<HttpResponse>;
 // @end
 
 // @block       transport.fetch
-// @summary     The default transport, built on the global fetch() with timeouts and cancellation. Bodies are buffered in memory.
+// @summary     The default transport, built on the global fetch() with timeouts and cancellation. Bodies are buffered in memory, except a successful response's body when the caller asks for a stream.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch
 // @quote       [1] "The fetch() method of the Window interface starts the process of fetching a resource from the network, returning a promise that is fulfilled once the response is available."
@@ -49,7 +52,13 @@ export function fetchTransport(): Transport {
             timedOut = true;
             controller.abort();
           }, options.timeoutMs);
+    const cleanUp = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onAbort);
+    };
+    const failure = (error: unknown): TransportError => new TransportError(timedOut ? "timeout" : aborted() ? "aborted" : "network", error);
 
+    let streaming = false;
     try {
       const body = request.body === undefined ? undefined : await collectBytes(request.body);
       const response = await fetch(request.url, {
@@ -58,14 +67,34 @@ export function fetchTransport(): Transport {
         ...(body === undefined ? {} : { body }),
         signal: controller.signal,
       });
+      const reader = options.stream === true && response.ok ? response.body?.getReader() : undefined;
+      if (reader !== undefined) {
+        // The timeout covers the wait for the headers; the caller's signal still cancels the stream.
+        if (timer !== undefined) clearTimeout(timer);
+        streaming = true;
+        const chunks = async function* (): AsyncGenerator<Uint8Array> {
+          try {
+            for (;;) {
+              const { done, value } = await reader.read().catch((error: unknown) => {
+                throw failure(error);
+              });
+              if (done) return;
+              yield value;
+            }
+          } finally {
+            cleanUp();
+            reader.releaseLock();
+            await response.body?.cancel().catch(() => undefined);
+          }
+        };
+        return new HttpResponse(response.status, [...response.headers], chunks());
+      }
       const bytes = new Uint8Array(await response.arrayBuffer());
       return new HttpResponse(response.status, [...response.headers], bytes);
     } catch (error: unknown) {
-      const reason = timedOut ? "timeout" : aborted() ? "aborted" : "network";
-      throw new TransportError(reason, error);
+      throw failure(error);
     } finally {
-      if (timer !== undefined) clearTimeout(timer);
-      options.signal?.removeEventListener("abort", onAbort);
+      if (!streaming) cleanUp();
     }
   };
 }

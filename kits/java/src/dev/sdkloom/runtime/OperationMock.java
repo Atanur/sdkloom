@@ -1,6 +1,7 @@
 // sdkloom Java kit: a typed mock for one operation.
 package dev.sdkloom.runtime;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -18,13 +19,20 @@ public final class OperationMock {
     private final MockRoute route;
     private final Decoder<?> decode;
     private final Function<Object, Object> encode;
+    private final boolean events;
 
     /** encode turns a value given to returns() into its JSON tree, e.g. adding a union tag; null when no help is needed. */
     public OperationMock(String name, MockRoute route, Decoder<?> decode, Function<Object, Object> encode) {
+        this(name, route, decode, encode, false);
+    }
+
+    /** For an event stream (events true), returns() takes a List of ServerSentEvent; decode and encode apply to each data. */
+    public OperationMock(String name, MockRoute route, Decoder<?> decode, Function<Object, Object> encode, boolean events) {
         this.name = name;
         this.route = route;
         this.decode = decode;
         this.encode = encode;
+        this.events = events;
     }
 
     public OperationMock(String name, MockRoute route, Decoder<?> decode) {
@@ -37,6 +45,19 @@ public final class OperationMock {
 
     /** Answers with a success; the value is checked against the operation's response type first. */
     public OperationMock returns(Object value) {
+        if (events) {
+            List<ServerSentEvent<Object>> written = new ArrayList<>();
+            for (Object item : (List<?>) value) {
+                ServerSentEvent<?> event = (ServerSentEvent<?>) item;
+                Object wire = event.data() == null || encode == null ? event.data() : encode.apply(event.data());
+                if (decode != null) {
+                    decode.decode(Json.parse(Json.write(wire)), "$");
+                }
+                written.add(new ServerSentEvent<>(event.event(), event.id(), wire));
+            }
+            route.replyEvents(200, EventStream.encode(written));
+            return this;
+        }
         if (value instanceof byte[]) {
             route.replyBytes(200, (byte[]) value);
             return this;
@@ -74,7 +95,7 @@ public final class OperationMock {
 
     /** A mock for the same operation that only answers requests matching the predicate. */
     public OperationMock when(Predicate<HttpRequest> predicate) {
-        return new OperationMock(name, route.narrow(predicate), decode, encode);
+        return new OperationMock(name, route.narrow(predicate), decode, encode, events);
     }
 
     public List<HttpRequest> calls() {

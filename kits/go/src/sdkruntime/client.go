@@ -42,6 +42,8 @@ const (
 	KindJSON   = "json"
 	KindBytes  = "bytes"
 	KindStream = "stream"
+	// KindEvents is a result of server-sent events, read with NewEventStream.
+	KindEvents = "events"
 )
 
 // OperationSpec is what generated code knows about one operation.
@@ -49,7 +51,7 @@ type OperationSpec struct {
 	Name   string
 	Method string
 	Path   string
-	// Body and Result are "", KindJSON, KindBytes or KindStream.
+	// Body is "", KindJSON, KindBytes or KindStream; Result may also be KindEvents.
 	Body   string
 	Result string
 	Errors map[int]ErrorFactory
@@ -139,7 +141,9 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 		return Request{}, err
 	}
 	accept := "application/json"
-	if spec.Result == KindBytes || spec.Result == KindStream {
+	if spec.Result == KindEvents {
+		accept = "text/event-stream"
+	} else if spec.Result == KindBytes || spec.Result == KindStream {
 		accept = "*/*"
 	}
 	request := NewRequest(spec.Method, url).WithHeader("accept", accept)
@@ -202,7 +206,7 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		timeout = options.TimeoutMs
 	}
 	send := func(current Request) (Response, error) {
-		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout})
+		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents})
 	}
 	state := runtime.State
 	if state == nil {

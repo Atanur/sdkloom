@@ -174,6 +174,11 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   checkParams(operation, path, context);
   if ("body" in operation) checkTypeNode(operation["body"], `${path}.body`, context, { allowStream: true });
   if ("returns" in operation) checkTypeNode(operation["returns"], `${path}.returns`, context, { allowStream: true });
+  if ("events" in operation) {
+    checkTypeNode(operation["events"], `${path}.events`, context);
+    if ("returns" in operation) context.report(`${path}.events`, "an operation returns either a result or events, not both");
+    if ("paginate" in operation) context.report(`${path}.events`, "an event stream cannot be paginated");
+  }
   checkErrors(operation["errors"], `${path}.errors`, context);
   checkOneOf(operation["stability"], STABILITIES, `${path}.stability`, context.report);
   checkUse(operation["use"], `${path}.use`, context.middlewares, context.report);

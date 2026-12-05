@@ -3,6 +3,7 @@ package sdkruntime
 
 import (
 	"bytes"
+	"io"
 	"net/url"
 	"regexp"
 	"strings"
@@ -88,7 +89,7 @@ func (r Request) WithBody(body []byte) Request {
 // @end
 
 // @block       http.response
-// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it.
 // @versions    >=1.18
 // @source      [1] https://pkg.go.dev/encoding/json
 // @quote       [1] "UseNumber causes the Decoder to unmarshal a number into an interface value as a Number instead of as a float64."
@@ -96,11 +97,21 @@ func (r Request) WithBody(body []byte) Request {
 // @tests       tests/http_test.go
 // @requirement SDKL-HTTP-003
 
-// Response is a received HTTP response; Body holds all of it.
+// Response is a received HTTP response; Body holds all of it, except for a streamed response (an event stream), whose
+// Body is empty and whose bytes are read from Stream as they arrive. Close Stream when done.
 type Response struct {
 	Status  int
 	Headers []Header
 	Body    []byte
+	Stream  io.ReadCloser
+}
+
+// BodyReader returns the body as it arrives: Stream for a streamed response, else the buffered Body.
+func (r Response) BodyReader() io.ReadCloser {
+	if r.Stream != nil {
+		return r.Stream
+	}
+	return io.NopCloser(bytes.NewReader(r.Body))
 }
 
 // Header returns the first value of the named header, or nil when it is absent.

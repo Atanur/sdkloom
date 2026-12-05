@@ -90,6 +90,12 @@ test("validates the response status", () => {
     }),
     ["respond.status: must be an integer from 100 to 599"],
   );
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.respond = [{ status: 200, text: "data: x\n\n" }, { status: 200, text: 1 }, { status: 200, text: "", json: {} }];
+    }),
+    ["respond[1].text: must be a string", "respond[2]: has either json or text, not both"],
+  );
 });
 
 test("requires exactly one of expect.equals and expect.error", () => {

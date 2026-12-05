@@ -79,7 +79,7 @@ fn error_statuses_redirects_and_chunked_bodies_are_responses() {
 fn reports_timeouts_network_failures_and_https() {
     let base = server();
     let transport = StdTransport::default();
-    match transport.send(&Request::new("GET", &format!("{}/slow", base)), &SendOptions { timeout_ms: Some(50) }) {
+    match transport.send(&Request::new("GET", &format!("{}/slow", base)), &SendOptions { timeout_ms: Some(50), ..SendOptions::default() }) {
         Err(Error::Transport(error)) => assert_eq!(error.reason, "timeout"),
         other => panic!("{:?}", other),
     }
@@ -123,7 +123,7 @@ fn raw_server(reply: &'static [u8]) -> (String, thread::JoinHandle<String>) {
 }
 
 fn get(url: &str) -> Result<sdkruntime::runtime::Response, Error> {
-    StdTransport::default().send(&Request::new("GET", url), &SendOptions { timeout_ms: Some(5000) })
+    StdTransport::default().send(&Request::new("GET", url), &SendOptions { timeout_ms: Some(5000), ..SendOptions::default() })
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_huge_content_length_fails_without_allocating_it() {
 #[test]
 fn head_and_304_responses_have_no_body_and_interim_responses_are_skipped() {
     let (url, _) = raw_server(b"HTTP/1.1 200 OK\r\ncontent-length: 120\r\ntransfer-encoding: chunked\r\n\r\n");
-    let head = StdTransport::default().send(&Request::new("HEAD", &format!("{}/", url)), &SendOptions { timeout_ms: Some(5000) }).unwrap();
+    let head = StdTransport::default().send(&Request::new("HEAD", &format!("{}/", url)), &SendOptions { timeout_ms: Some(5000), ..SendOptions::default() }).unwrap();
     assert_eq!((head.status, head.body.len()), (200, 0));
 
     let (url, _) = raw_server(b"HTTP/1.1 304 Not Modified\r\ncontent-length: 50\r\n\r\n");
@@ -184,4 +184,35 @@ fn line_breaks_in_headers_are_refused() {
     let error = StdTransport::default().send(&request, &SendOptions::default()).unwrap_err();
 
     assert!(error.to_string().contains("line break"), "{}", error);
+}
+
+#[test]
+fn stream_hands_over_a_chunked_body_as_it_arrives_past_the_whole_response_timeout() {
+    use sdkruntime::runtime::EventStream;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap() > 0 && line != "\r\n" {
+            line.clear();
+        }
+        stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\nb\r\ndata: one\n\n\r\n").unwrap();
+        stream.flush().unwrap();
+        // Each wait is shorter than the timeout, together they are longer: only a whole-response deadline would end it.
+        for _ in 0..3 {
+            thread::sleep(Duration::from_millis(100));
+            stream.write_all(b"1\r\n:\r\n1\r\n\n\r\n").unwrap();
+            stream.flush().unwrap();
+        }
+        stream.write_all(b"b\r\ndata: two\n\n\r\n0\r\n\r\n").unwrap();
+    });
+    let response = StdTransport::default()
+        .send(&Request::new("GET", &format!("http://{}/events", address)), &SendOptions { timeout_ms: Some(250), stream: true })
+        .unwrap();
+    let events: Vec<String> = EventStream::text(&response).map(|event| event.unwrap().data).collect();
+
+    assert_eq!(response.body, Vec::<u8>::new());
+    assert_eq!(events, vec!["one".to_string(), "two".to_string()]);
 }

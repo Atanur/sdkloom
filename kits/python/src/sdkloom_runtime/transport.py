@@ -9,14 +9,14 @@ from .errors import TransportError
 from .http import HttpResponse
 
 try:  # type names for type checkers; Python 2.7 has no typing module
-    from typing import Callable, Optional  # noqa: F401
+    from typing import Callable, Iterator, Optional  # noqa: F401
 
     from .http import HttpRequest  # noqa: F401
 except ImportError:  # pragma: no cover
     pass
 
 # @block       transport.urllib
-# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised.
+# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised. A successful response's body is handed over as it arrives when the caller asks for a stream.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/urllib.request.html#urllib.request.urlopen
 # @quote       [1] "Open url, which can be either a string containing a valid, properly encoded URL, or a Request object."
@@ -30,10 +30,11 @@ except ImportError:  # pragma: no cover
 # @tests       tests/test_transport.py
 # @requirement SDKL-HTTP-004
 class SendOptions(Record):
-    """timeout_ms: the time a request may take, or None for no limit."""
+    """timeout_ms: the time a request may take, or None for no limit; for a streamed response, the longest wait for the
+    headers and then for each piece of the body. stream: hand a successful response's body over as it arrives."""
 
-    _fields = ("timeout_ms",)
-    _defaults = {"timeout_ms": None}
+    _fields = ("timeout_ms", "stream")
+    _defaults = {"timeout_ms": None, "stream": False}
 
 
 try:
@@ -79,6 +80,8 @@ class UrllibTransport(object):
         timeout = None if options.timeout_ms is None else options.timeout_ms / 1000
         try:
             response = self._opener.open(raw, timeout=timeout)
+            if options.stream:
+                return HttpResponse(_status(response), _headers(response.info()), b"", stream=_chunks(response))
             try:
                 return HttpResponse(_status(response), _headers(response.info()), response.read())
             finally:
@@ -91,6 +94,23 @@ class UrllibTransport(object):
         # HTTPException: a connection closed before or during the response (BadStatusLine on 2.7, IncompleteRead).
         except (URLError, HTTPException, socket.error, IOError, OSError) as error:
             raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
+
+
+def _chunks(response):
+    # type: (object) -> Iterator[bytes]
+    """The body as it arrives. read1 returns what is there instead of waiting for a full buffer; Python 2.7 reads lines."""
+    read = getattr(response, "read1", None)
+    try:
+        while True:
+            try:
+                chunk = read(8192) if read is not None else response.readline()
+            except (HTTPException, socket.error, IOError, OSError) as error:
+                raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
+            if not chunk:
+                return
+            yield chunk
+    finally:
+        response.close()
 
 
 def _native(text):

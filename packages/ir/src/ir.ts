@@ -109,6 +109,11 @@ export interface Operation {
   readonly use: readonly string[];
   /** The operation returns one page of a list; generated SDKs also offer an iterator over every item. */
   readonly paginate?: Pagination;
+  /**
+   * The response is a stream of server-sent events (text/event-stream) whose `data` has this type; generated SDKs return
+   * an iterator over the events. A string type keeps the data as text, any other type reads it as JSON.
+   */
+  readonly events?: TypeNode;
   readonly doc?: string;
   readonly deprecated?: string;
 }

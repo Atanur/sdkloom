@@ -44,7 +44,11 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string)
     }
     const invoke = `client.${snake(operation.name)}(${call.join(", ")})?`;
     const result = kindOf(operation.returns);
-    if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
+    if (operation.events !== undefined) {
+      // Server-sent events: every event the stream delivers, with its data as JSON.
+      body.line(`let events: Result<Vec<Json>, Error> = ${invoke}.map(|event| event.map(|event| Json::object(vec![("event", Json::String(event.event)), ("id", Json::String(event.id)), ("data", event.data.to_json())]))).collect();`);
+      body.line("Ok(Json::Array(events?))");
+    } else if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
     else if (result !== "json") body.line(`Ok(Json::String(String::from_utf8_lossy(&${invoke}).into_owned()))`);
     else body.line(`Ok(${invoke}.to_json())`);
   });
@@ -104,7 +108,7 @@ fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>)
                 answers[(list.len() - 1).min(answers.len().saturating_sub(1))].clone()
             };
             let status = respond.get("status").and_then(Json::as_i64).unwrap_or(200);
-            let payload = respond.get("json").map(Json::to_json_string).unwrap_or_default();
+            let payload = respond.get("text").and_then(Json::as_str).map(str::to_string).unwrap_or_else(|| respond.get("json").map(Json::to_json_string).unwrap_or_default());
             let mut head = format!("HTTP/1.1 {} X\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n", status, payload.len());
             if respond.get("json").is_some() {
                 head.push_str("content-type: application/json\\r\\n");

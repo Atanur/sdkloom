@@ -52,7 +52,18 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string)
       body.line("}");
     }
     const result = kindOf(operation.returns);
-    if (result === undefined) {
+    if (operation.events !== undefined) {
+      // Server-sent events: every event the stream delivers, with its data as JSON.
+      body.line(`events := ${call}`);
+      body.line("defer events.Close()");
+      body.line("found := []any{}");
+      body.line("for events.Next() {").indent((loop) => {
+        loop.line("event := events.Event()");
+        loop.line(`found = append(found, map[string]any{"event": event.Event, "id": event.ID, "data": ${encode(ir, operation.events as TypeNode, "event.Data", prefix)}})`);
+      });
+      body.line("}");
+      body.line("return found, events.Err()");
+    } else if (result === undefined) {
       body.line(`return nil, ${call}`);
     } else {
       body.line(`result, err := ${call}`);
@@ -192,6 +203,7 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
       handler.line("if hasJSON {").indent((branch) => branch.line('w.Header().Set("content-type", "application/json")')).line("}");
       handler.line(`w.WriteHeader(int(${RUNTIME}.ToInt64(respond["status"])))`);
       handler.line("if hasJSON {").indent((branch) => branch.line(`encoded, _ := ${RUNTIME}.EncodeJSON(payload)`).line("_, _ = w.Write(encoded)")).line("}");
+      handler.line(`if text, ok := respond["text"].(string); ok {`).indent((branch) => branch.line("_, _ = w.Write([]byte(text))")).line("}");
     });
     fn.line("}))");
     fn.line("defer server.Close()");

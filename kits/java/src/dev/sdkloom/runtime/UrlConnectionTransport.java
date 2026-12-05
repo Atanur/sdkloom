@@ -121,6 +121,10 @@ public final class UrlConnectionTransport implements Transport {
             }
         }
         int status = connection.getResponseCode();
+        if (options != null && options.stream() && status >= 200 && status <= 299) {
+            // Handed over unread; the read timeout still bounds each wait for more of the body.
+            return new HttpResponse(status, headers(connection), new byte[0], connection.getInputStream());
+        }
         return new HttpResponse(status, headers(connection), readBody(connection, status));
     }
 

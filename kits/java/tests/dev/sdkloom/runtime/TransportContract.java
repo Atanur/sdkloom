@@ -101,6 +101,41 @@ public abstract class TransportContract {
     }
 
     @Test
+    public void streamHandsOverASuccessfulBodyAsItArrivesAndStillReadsAnErrorBody() throws Exception {
+        HttpServer server = server();
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        server.createContext("/events", (exchange) -> {
+            exchange.getResponseHeaders().add("content-type", "text/event-stream");
+            exchange.sendResponseHeaders(200, 0);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write("data: one\n\n".getBytes(StandardCharsets.UTF_8));
+                out.flush();
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                out.write("data: two\n\n".getBytes(StandardCharsets.UTF_8));
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            String base = serve(server);
+            HttpResponse response = transport().send(new HttpRequest("GET", base + "/events"), new SendOptions(5000L, true));
+            EventStream<String> events = new EventStream<>(response.bodyStream(), null);
+            String first = events.next().data();
+            release.countDown();
+            String second = events.next().data();
+            HttpResponse missing = transport().send(new HttpRequest("GET", base + "/missing"), new SendOptions(null, true));
+
+            assertEquals("one", first);
+            assertEquals("two", second);
+            assertEquals(false, events.hasNext());
+            assertEquals(404, missing.status());
+            assertEquals(Json.parse("{\"message\":\"no\"}"), missing.json());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     public void anEmptyPostSendsContentLengthZero() throws IOException {
         HttpServer server = server();
         try {

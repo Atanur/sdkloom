@@ -1,6 +1,6 @@
 // Maps IR types to TypeScript types, decoders and example values.
 
-import type { PrimitiveName, TypeNode } from "@sdkloom/ir";
+import type { Operation, PrimitiveName, TypeNode } from "@sdkloom/ir";
 import { quote } from "./naming.ts";
 
 /** Discriminator value used for union variants the SDK does not know yet. */
@@ -112,6 +112,16 @@ export function bodyKind(node: TypeNode | undefined): BodyKind | undefined {
   if (node === undefined) return undefined;
   if (node.kind === "primitive" && (node.name === "stream" || node.name === "bytes")) return node.name;
   return "json";
+}
+
+/** An event stream whose data stays text: no decoder, the data is a string. */
+export function textEvents(node: TypeNode): boolean {
+  return node.kind === "primitive" && node.name === "string";
+}
+
+/** What an operation's raw call resolves to: its result, or the stream of its events. */
+export function operationResultType(operation: Operation): string {
+  return operation.events === undefined ? resultType(operation.returns) : `AsyncIterable<ServerSentEvent<${tsType(operation.events)}>>`;
 }
 
 /** TypeScript type of an operation result. */

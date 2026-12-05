@@ -22,6 +22,8 @@ export interface OperationSpec {
   readonly use?: readonly MiddlewareDef[];
   /** The operation returns one page; SDKs also get an iterator over every item (see page.cursor, page.offset). */
   readonly paginate?: Pagination;
+  /** The response is a stream of server-sent events whose data has this type; SDKs return an iterator over them. */
+  readonly events?: Type<unknown>;
   readonly stability?: Stability;
   readonly doc?: string;
   readonly deprecated?: string;

@@ -27,8 +27,14 @@ export function kindOf(node: TypeNode | undefined): Kind {
   return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
 }
 
+/** An event stream whose data stays text: no decoder, the data is a string. */
+export function textEvents(node: TypeNode): boolean {
+  return node.kind === "primitive" && node.name === "string";
+}
+
 /** The Go type an operation returns: struct{} for nothing, []byte, io.Reader, or the decoded type. */
 export function resultType(operation: Operation, prefix = ""): string {
+  if (operation.events !== undefined) return `*${RUNTIME}.EventStream[${goType(operation.events, prefix)}]`;
   const kind = kindOf(operation.returns);
   if (kind === undefined) return "struct{}";
   if (kind === "bytes") return "[]byte";
@@ -79,7 +85,7 @@ function emitParams(writer: CodeWriter, operation: Operation): void {
 
 function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
   const body = kindOf(operation.body);
-  const result = kindOf(operation.returns);
+  const result = operation.events === undefined ? kindOf(operation.returns) : "events";
   writer.line(`var ${specName(operation)} = ${RUNTIME}.OperationSpec{`).indent((spec) => {
     spec.line(`Name: ${str(operation.name)},`);
     spec.line(`Method: ${str(operation.method)},`);
@@ -103,6 +109,7 @@ function operationDoc(operation: Operation): string[] {
     `${exported(operation.name)} ${operation.doc ?? ""}`.trim(),
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.events === undefined ? [] : ["", "Server-sent events, read as they arrive: the request is sent by the first Next; the stream's Err reports", "errors, including the ones listed here. Close it to stop early."]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Returns ${errorType(error.name)} for HTTP ${error.status}.`),
     `Returns *${RUNTIME}.APIError for any other non-2xx response.`,
@@ -135,7 +142,10 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     fn.line(`response, err := ${RUNTIME}.Call(ctx, r.runtime, ${specName(operation)}, args, opts...)`);
     fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
     const kind = kindOf(operation.returns);
-    if (kind === undefined) fn.line(`return ${result}{Response: response}, nil`);
+    if (operation.events !== undefined) {
+      const decode = textEvents(operation.events) ? "nil" : decoder(ir, operation.events, `operations.${operation.name}.events`);
+      fn.line(`return ${result}{Data: ${RUNTIME}.NewEventStream[${goType(operation.events)}](response, ${decode}), Response: response}, nil`);
+    } else if (kind === undefined) fn.line(`return ${result}{Response: response}, nil`);
     else if (kind === "bytes") fn.line(`return ${result}{Data: response.Body, Response: response}, nil`);
     else if (kind === "stream") fn.line(`return ${result}{Data: bytes.NewReader(response.Body), Response: response}, nil`);
     else {
@@ -153,7 +163,16 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
   const name = exported(operation.name);
   const { declaration, call } = signature(operation);
   doc(writer, operationDoc(operation));
-  if (kindOf(operation.returns) === undefined) {
+  if (operation.events !== undefined) {
+    const type = resultType(operation);
+    writer.line(`func (c *Client) ${name}(${declaration}) ${type} {`).indent((fn) => {
+      fn.line(`return ${RUNTIME}.LazyEvents(func() (${type}, error) {`).indent((inner) => {
+        inner.line(`result, err := c.Raw().${name}(${call})`);
+        inner.line("return result.Data, err");
+      });
+      fn.line("})");
+    });
+  } else if (kindOf(operation.returns) === undefined) {
     writer.line(`func (c *Client) ${name}(${declaration}) error {`).indent((fn) => {
       fn.line(`_, err := c.Raw().${name}(${call})`);
       fn.line("return err");

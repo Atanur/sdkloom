@@ -43,7 +43,10 @@ def _serve(answers):
                 "headers": {name.lower(): value for name, value in self.headers.items()},
                 "body": body.decode("utf-8", "replace"),
             })
-            payload = b"" if respond.get("json") is None else json.dumps(respond["json"]).encode("utf-8")
+            if respond.get("text") is not None:
+                payload = respond["text"].encode("utf-8")
+            else:
+                payload = b"" if respond.get("json") is None else json.dumps(respond["json"]).encode("utf-8")
             self.send_response(respond["status"])
             if respond.get("json") is not None:
                 self.send_header("content-type", "application/json")
@@ -95,7 +98,11 @@ def _observe(sdk, models, plain, case):
             body = case.get("body")
             if body is not None:
                 positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
-            if case.get("all"):
+            if case.get("events"):
+                # Server-sent events: every event the stream delivers, with its data as JSON.
+                events = getattr(client, case["method"])(*positional, **case["keywords"])
+                outcome = {"ok": True, "value": [{"event": event.event, "id": event.id, "data": plain(event.data)} for event in events]}
+            elif case.get("all"):
                 # The operation's iterator over every page, e.g. list_payments_all.
                 items = getattr(client, case["method"] + "_all")(*positional, **case["keywords"])
                 outcome = {"ok": True, "value": [plain(item) for item in items]}

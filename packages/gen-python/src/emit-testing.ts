@@ -1,7 +1,7 @@
 // <module>/testing.py: mock_client() and deterministic examples.
 
 import type { Field, Ir } from "@sdkloom/ir";
-import { clientName, configFields } from "./emit-client.ts";
+import { clientName, configFields, textEvents } from "./emit-client.ts";
 import { python } from "./emit-models.ts";
 import { decoder, docstring, encoder, example, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
@@ -35,6 +35,14 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3): s
     body.line(def(style, "__init__", [["self"], ["transport", "MockTransport"], ["clock", "FakeClock"], ["events", "List[Tuple[str, Any]]"]], "None")).indent((fn) => {
       fn.line("self.transport = transport").line("self.clock = clock").line("self.events = events");
       ir.operations.forEach((operation) => {
+        if (operation.events !== undefined) {
+          const typed = !textEvents(operation.events);
+          const check = typed ? decoder(ir, operation.events, `operations.${operation.name}.events`) : "None";
+          const encoded = typed ? encoder(ir, operation.events, "value") : "value";
+          const encodeEvent = encoded === "value" ? "None" : `lambda value: ${encoded}`;
+          fn.line(`self.${snake(operation.name)} = OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)}), ${check}, ${encodeEvent}, events=True)`);
+          return;
+        }
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))
           ? `, ${decoder(ir, operation.returns, `operations.${operation.name}.returns`)}`
           : "";

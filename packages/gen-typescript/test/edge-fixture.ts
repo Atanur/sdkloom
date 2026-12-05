@@ -44,6 +44,9 @@ export const edgeDefinition = sdk("Edge", {
       returns: BoxPage,
       paginate: page.offset({ items: "shapes", param: "offset", limit: "limit" }),
     }),
+    // Event streams: typed data (a union) and text data, with a path parameter.
+    watchShapes: get("/boxes/{id}/shapes/events", { path: { id: t.string() }, events: Shape }),
+    watchLog: get("/log", { events: t.string() }),
   },
 });
 

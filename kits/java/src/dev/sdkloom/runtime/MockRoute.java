@@ -67,6 +67,12 @@ public final class MockRoute {
         return this;
     }
 
+    /** Answers with an event stream: text in the event-stream format. */
+    public synchronized MockRoute replyEvents(int status, String events) {
+        answers.add(new HttpResponse(status, Collections.<Map.Entry<String, String>>singletonList(new AbstractMap.SimpleImmutableEntry<>("content-type", "text/event-stream")), events.getBytes(StandardCharsets.UTF_8)));
+        return this;
+    }
+
     public synchronized MockRoute replyText(int status, String body) {
         return replyBytes(status, body.getBytes(StandardCharsets.UTF_8));
     }

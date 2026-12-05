@@ -57,6 +57,8 @@ function checkOneResponse(value: unknown, report: Report, at: string): void {
     report(`${at}.status`, `must be an integer from ${MIN_STATUS} to ${MAX_STATUS}`);
   }
   checkStringMap(value, "headers", at, report);
+  if ("text" in value && typeof value["text"] !== "string") report(`${at}.text`, "must be a string");
+  if ("text" in value && "json" in value) report(at, "has either json or text, not both");
 }
 
 /** One response, or a list answered in order (the last one repeats). */

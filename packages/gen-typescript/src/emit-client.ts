@@ -4,7 +4,7 @@ import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Middleware, Operation, Pagination } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, bodyType, decoderExpr, resultType, tsType } from "./types.ts";
+import { bodyKind, bodyType, decoderExpr, operationResultType, resultType, textEvents, tsType } from "./types.ts";
 
 const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock"];
 
@@ -158,9 +158,9 @@ function emitArgs(writer: CodeWriter, operation: Operation): void {
 }
 
 function emitSpec(writer: CodeWriter, operation: Operation): void {
-  const result = bodyKind(operation.returns);
+  const result = operation.events === undefined ? bodyKind(operation.returns) : "events";
   writer
-    .line(`const ${specName(operation)}: OperationSpec<${resultType(operation.returns)}> = {`)
+    .line(`const ${specName(operation)}: OperationSpec<${operationResultType(operation)}> = {`)
     .indent((body) => {
       body.line(`name: ${quote(operation.name)},`);
       body.line(`method: ${quote(operation.method)},`);
@@ -170,6 +170,7 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
       if (kind !== undefined) body.line(`body: ${quote(kind)},`);
       if (result !== undefined) body.line(`result: ${quote(result)},`);
       if (result === "json" && operation.returns !== undefined) body.line(`decode: ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)},`);
+      if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decodeEvent: ${decoderExpr(operation.events, `operations.${operation.name}.events`)},`);
       body.line("errors: {").indent((errors) =>
         operation.errors.forEach((error) =>
           errors.line(`${error.status}: (status, body, response) => new ${errorClassName(error.name)}(status, body, response, ${quote(error.name)}),`),
@@ -186,6 +187,7 @@ function operationDoc(operation: Operation): string[] {
   return [
     ...(operation.doc === undefined ? [] : [operation.doc, ""]),
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.events === undefined ? [] : [`Server-sent events, read as they arrive: \`for await (const event of client.${operation.name}(…))\`.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `@throws {${errorClassName(error.name)}} ${error.status}`),
     "@throws {ApiError} for any other non-2xx response",
@@ -213,7 +215,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
   if (ir.operations.some((operation) => operation.deprecated !== undefined)) emitDeprecationHelper(writer);
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   writer.line(`export interface ${ir.name}Raw {`).indent((body) =>
-    ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<RawResult<${resultType(operation.returns)}>>;`)),
+    ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<RawResult<${operationResultType(operation)}>>;`)),
   );
   writer.line("}").line();
 
@@ -258,6 +260,15 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       body.line();
       docComment(body, operationDoc(operation));
       const call = `this.raw.${operation.name}(${hasArgs(operation) ? "args, options" : "options"})`;
+      if (operation.events !== undefined) {
+        // The request is sent when iteration starts; events arrive as the server sends them.
+        body.line(`async *${operation.name}(${signature(operation)}): AsyncGenerator<ServerSentEvent<${tsType(operation.events)}>, void, undefined> {`).indent((method) => {
+          if (operation.deprecated !== undefined) method.line(`warnDeprecated(${quote(operation.name)}, ${quote(operation.deprecated)});`);
+          method.line(`yield* (await ${call}).data;`);
+        });
+        body.line("}");
+        return;
+      }
       body.line(`async ${operation.name}(${signature(operation)}): Promise<${returnType(operation)}> {`).indent((method) => {
         if (operation.deprecated !== undefined) method.line(`warnDeprecated(${quote(operation.name)}, ${quote(operation.deprecated)});`);
         method.line(returnType(operation) === "void" ? `await ${call};` : `return (await ${call}).data;`);
@@ -306,6 +317,7 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
   ["./runtime/pagination.ts", ["paginate"], []],
+  ["./runtime/sse.ts", [], ["ServerSentEvent"]],
 ];
 
 /** Identity of the generated SDK, shown to middleware as ctx.sdk. */

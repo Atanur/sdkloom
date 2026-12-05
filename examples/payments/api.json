@@ -186,6 +186,29 @@
       "use": []
     },
     {
+      "errors": [],
+      "events": {
+        "kind": "ref",
+        "name": "AccountEvent"
+      },
+      "method": "GET",
+      "name": "watchEvents",
+      "params": [
+        {
+          "in": "header",
+          "name": "last-event-id",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/events/stream",
+      "stability": "stable",
+      "use": []
+    },
+    {
       "errors": [
         {
           "name": "PaymentNotFound",

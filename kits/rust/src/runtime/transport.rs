@@ -1,13 +1,13 @@
 // sdkloom Rust kit: the transport that sends requests.
 
 use super::errors::Error;
-use super::http::{Request, Response};
+use super::http::{BodyStream, Request, Response};
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
 // @block       transport.std
-// @summary     The default transport: HTTP/1.1 over std::net; the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
+// @summary     The default transport: HTTP/1.1 over std::net; the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. A successful body is handed over as it arrives when the caller asks for a stream. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/net/struct.TcpStream.html#method.connect_timeout
 // @quote       [1] "Opens a TCP connection to a remote host with a timeout."
@@ -22,7 +22,10 @@ use std::time::{Duration, Instant};
 /// How one request is sent.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SendOptions {
+    /// Bounds the whole exchange; for a stream, the response head and then each wait for more of the body.
     pub timeout_ms: Option<i64>,
+    /// Hand a successful response's body over as it arrives, in Response::stream (event streams).
+    pub stream: bool,
 }
 
 /// Sends one request and returns its response, whatever the status; it fails only without a response.
@@ -176,6 +179,49 @@ fn read_chunked(reader: &mut impl BufRead) -> Result<Vec<u8>, Error> {
     }
 }
 
+/// A chunked body read as it arrives: each read returns bytes of the current chunk.
+struct ChunkedReader<R: BufRead> {
+    inner: R,
+    left: u64,
+    done: bool,
+}
+
+fn io_failure(error: Error) -> std::io::Error {
+    std::io::Error::new(ErrorKind::InvalidData, error.to_string())
+}
+
+impl<R: BufRead> Read for ChunkedReader<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if self.done || buffer.is_empty() {
+            return Ok(0);
+        }
+        if self.left == 0 {
+            let line = read_line(&mut self.inner).map_err(io_failure)?.ok_or_else(|| std::io::Error::new(ErrorKind::UnexpectedEof, "the response ended early"))?;
+            let size = u64::from_str_radix(line.trim().split(';').next().unwrap_or("0"), 16).map_err(|_| std::io::Error::new(ErrorKind::InvalidData, "bad chunk size"))?;
+            if size == 0 {
+                while let Some(trailer) = read_line(&mut self.inner).map_err(io_failure)? {
+                    if trailer.trim().is_empty() {
+                        break;
+                    }
+                }
+                self.done = true;
+                return Ok(0);
+            }
+            self.left = size;
+        }
+        let most = buffer.len().min(self.left.min(usize::MAX as u64) as usize);
+        let count = self.inner.read(&mut buffer[..most])?;
+        if count == 0 {
+            return Err(std::io::Error::new(ErrorKind::UnexpectedEof, "the response ended early"));
+        }
+        self.left -= count as u64;
+        if self.left == 0 {
+            read_line(&mut self.inner).map_err(io_failure)?;
+        }
+        Ok(count)
+    }
+}
+
 /// A status line and its header fields.
 fn read_head(reader: &mut impl BufRead) -> Result<(u16, Vec<(String, String)>), Error> {
     let status_line = read_line(reader)?.unwrap_or_default();
@@ -246,6 +292,20 @@ impl Transport for StdTransport {
         let response = Response::new(status, headers, Vec::new());
         let bodyless = request.method == "HEAD" || status == 204 || status == 304 || (100..200).contains(&status);
         let chunked = response.header("transfer-encoding").map(|value| value.to_ascii_lowercase().contains("chunked")).unwrap_or(false);
+        if options.stream && (200..300).contains(&status) && !bodyless {
+            // The whole-response deadline ends here; the read timeout still bounds each wait for more of the body.
+            reader.get_mut().deadline = None;
+            reader.get_ref().stream.set_read_timeout(timeout).map_err(failure)?;
+            let length = response.header("content-length").and_then(|value| value.trim().parse::<u64>().ok());
+            let stream = if chunked {
+                BodyStream::new(ChunkedReader { inner: reader, left: 0, done: false })
+            } else if let Some(length) = length {
+                BodyStream::new(reader.take(length))
+            } else {
+                BodyStream::new(reader)
+            };
+            return Ok(Response { stream: Some(stream), ..response });
+        }
         let body = if bodyless {
             Vec::new()
         } else if chunked {

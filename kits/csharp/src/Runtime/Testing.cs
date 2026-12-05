@@ -222,6 +222,42 @@ namespace Sdkloom.Runtime
             return this;
         }
 
+        /// <summary>
+        /// Answers an event stream with these events. Each data is checked and written as JSON; a stream without a decoder
+        /// (string data) writes the text as it is.
+        /// </summary>
+        public OperationMock<T> Emits(params ServerSentEvent<T>[] events)
+        {
+            var written = new List<ServerSentEvent<string>>();
+            foreach (var item in events)
+            {
+                var wire = _encode == null ? Json.Null : _encode(item.Data);
+                string data;
+                if (_decode == null && wire.AsString() != null)
+                {
+                    data = wire.AsString()!;
+                }
+                else
+                {
+                    try
+                    {
+                        _decode?.Invoke(wire, "$");
+                    }
+                    catch (DecodeException error)
+                    {
+                        throw new InvalidOperationException(Name + " mock: " + error.Message, error);
+                    }
+
+                    data = wire.ToJsonString();
+                }
+
+                written.Add(new ServerSentEvent<string>(item.Event, item.Id, data));
+            }
+
+            _route.Reply(200, Encoding.UTF8.GetBytes(EventStreams.Encode(written)), new[] { new KeyValuePair<string, string>("content-type", "text/event-stream") });
+            return this;
+        }
+
         /// <summary>Answers with raw bytes, for operations that return bytes.</summary>
         public OperationMock<T> ReturnsBytes(byte[] body)
         {

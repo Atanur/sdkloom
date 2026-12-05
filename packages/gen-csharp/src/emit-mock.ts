@@ -3,9 +3,9 @@
 // named like a model never hides it.
 
 import type { Ir, ObjectType, TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, resultType } from "./emit-client.ts";
+import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
 import { propertyName } from "./emit-models.ts";
-import { csharp, decoder, doc, encoder, example, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
+import { csharp, csType, decoder, doc, encoder, example, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 const OPTION_NAMES = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
@@ -33,6 +33,15 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
       body.line("internal Mock(MockTransport transport, FakeClock clock)").line("{").indent((fn) => {
         fn.line("Transport = transport;").line("Clock = clock;");
         ir.operations.forEach((operation) => {
+          if (operation.events !== undefined) {
+            // Emits() takes the events; their data is checked and written as JSON, or as text for a string stream.
+            const data = q(csType(ir, operation.events));
+            const text = textEvents(operation.events);
+            const decode = text ? "null" : q(decoder(ir, operation.events, `operations.${operation.name}.events`));
+            const encode = text ? "value => Json.Str(value)" : `value => ${q(encoder(ir, operation.events, "value"))}`;
+            fn.line(`${pascal(operation.name)} = new OperationMock<${data}>(${str(operation.name)}, transport.Route(${str(operation.method)}, ${str(operation.path)}), ${decode}, ${encode});`);
+            return;
+          }
           const type = q(resultType(ir, operation) ?? "object?");
           const json = kindOf(operation.returns) === "json";
           const decode = json ? q(decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)) : "null";
@@ -42,7 +51,10 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
       });
       body.line("}").line();
       body.line("public MockTransport Transport { get; }").line().line("public FakeClock Clock { get; }").line();
-      ir.operations.forEach((operation) => body.line(`public OperationMock<${q(resultType(ir, operation) ?? "object?")}> ${pascal(operation.name)} { get; }`).line());
+      ir.operations.forEach((operation) => {
+        const type = operation.events === undefined ? resultType(ir, operation) ?? "object?" : csType(ir, operation.events);
+        body.line(`public OperationMock<${q(type)}> ${pascal(operation.name)} { get; }`).line();
+      });
       doc(body, ["The events middleware emitted, in order."]);
       body.line("public IReadOnlyList<RecordedEvent> Events()").line("{").indent((fn) => fn.line("lock (_gate)").line("{").indent((inner) => inner.line("return _events.ToArray();")).line("}")).line("}").line();
       body.line("internal void Record(string name, Json fields)").line("{").indent((fn) => fn.line("lock (_gate)").line("{").indent((inner) => inner.line("_events.Add(new RecordedEvent(name, fields));")).line("}")).line("}");

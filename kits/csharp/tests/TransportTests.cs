@@ -101,5 +101,45 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("network", error.Reason);
             Check.Equal("TransportError", error.Name);
         }
+
+        public static async Task StreamHandsOverASuccessfulBodyAsItArrivesPastTheTimeout()
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var url = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
+            var release = new TaskCompletionSource<bool>();
+            var server = Task.Run(async () =>
+            {
+                using var client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                var stream = client.GetStream();
+                var reader = new StreamReader(stream, Encoding.ASCII);
+                for (var line = await reader.ReadLineAsync().ConfigureAwait(false); !string.IsNullOrEmpty(line); line = await reader.ReadLineAsync().ConfigureAwait(false))
+                {
+                }
+
+                var first = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\ndata: one\n\n");
+                await stream.WriteAsync(first, 0, first.Length).ConfigureAwait(false);
+                await release.Task.ConfigureAwait(false);
+                var second = Encoding.ASCII.GetBytes("data: two\n\n");
+                await stream.WriteAsync(second, 0, second.Length).ConfigureAwait(false);
+                listener.Stop();
+            });
+
+            var response = await new HttpClientTransport().Send(new HttpRequest("GET", url + "/events"), new SendOptions(100, CancellationToken.None, stream: true)).ConfigureAwait(false);
+            var events = new List<string>();
+            await foreach (var item in EventStreams.Read<string>(response, null).ConfigureAwait(false))
+            {
+                events.Add(item.Data);
+                if (events.Count == 1)
+                {
+                    await Task.Delay(200).ConfigureAwait(false);
+                    release.SetResult(true);
+                }
+            }
+
+            await server.ConfigureAwait(false);
+            Check.Equal(0, response.Body.Length);
+            Check.Equal("one,two", string.Join(",", events));
+        }
     }
 }

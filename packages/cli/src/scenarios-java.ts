@@ -33,6 +33,7 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
     ...(needsParams ? { params: { class: `${pkg}.${paramsClass(operation)}`, values: Object.fromEntries(given.map((param) => [camel(param.name), args[param.name]])) } } : {}),
     method: scenario.call.all === true ? `${camel(operation.name)}All` : camel(operation.name),
     all: scenario.call.all ?? false,
+    events: operation.events !== undefined,
     answers: answersOf(scenario),
   };
 }

@@ -52,7 +52,7 @@ async function scenario(item) {
       requests.push({ method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
       const json = answer.json;
       response.writeHead(answer.status, { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(answer.headers ?? {}) });
-      response.end(json === undefined ? "" : JSON.stringify(json));
+      response.end(answer.text ?? (json === undefined ? "" : JSON.stringify(json)));
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -64,7 +64,12 @@ async function scenario(item) {
     const method = item.all ? `${item.op}All` : item.op;
     if (typeof client[method] !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownOperation", message: method } };
     try {
-      if (item.all) {
+      if (item.events) {
+        // Server-sent events: every event the stream delivers, with its data as JSON.
+        const events = [];
+        for await (const event of item.hasArgs ? client[method](item.args) : client[method]()) events.push({ event: event.event, id: event.id, data: wire(event.data) });
+        outcome = { ok: true, value: events };
+      } else if (item.all) {
         const items = [];
         for await (const entry of item.hasArgs ? client[method](item.args) : client[method]()) items.push(wire(entry));
         outcome = { ok: true, value: items };

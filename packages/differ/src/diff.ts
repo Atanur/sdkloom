@@ -96,6 +96,7 @@ function positions(ir: Ir): { readonly request: Set<string>; readonly response: 
     operation.params.forEach((param) => walk(param.type, request));
     walk(operation.body, request);
     walk(operation.returns, response);
+    walk(operation.events, response);
     operation.errors.forEach((error) => walk(error.type, response));
   });
   ir.middlewares.forEach((entry) => entry.config.forEach((item) => walk(item.type, request)));
@@ -320,6 +321,7 @@ class Differ {
     this.namedParams(path, before.params.filter((param) => param.in !== "path"), after.params.filter((param) => param.in !== "path"));
     this.body(path, before.body, after.body);
     this.returns(path, before.returns, after.returns);
+    this.events(path, before.events, after.events);
     this.pagination(path, before, after);
     const oldErrors = new Map(before.errors.map((error) => [error.status, error]));
     const newErrors = new Map(after.errors.map((error) => [error.status, error]));
@@ -408,6 +410,15 @@ class Differ {
     else if (before !== undefined && after === undefined) this.add("BODY-REMOVED", `${path}.body`, "the operation no longer takes a body", all("major"));
     else if (before !== undefined && after !== undefined && !same(before, after)) {
       this.add("BODY-CHANGED", `${path}.body`, `the body is now ${describe(after)} instead of ${describe(before)}`, all("major"));
+    }
+  }
+
+  /** An event stream is a different result in every language: any change to it breaks callers. */
+  private events(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
+    if (before === undefined && after !== undefined) this.add("EVENTS-ADDED", `${path}.events`, `the operation now streams ${describe(after)} events`, all("major"));
+    else if (before !== undefined && after === undefined) this.add("EVENTS-REMOVED", `${path}.events`, "the operation no longer streams events", all("major"));
+    else if (before !== undefined && after !== undefined && !same(before, after)) {
+      this.add("EVENTS-CHANGED", `${path}.events`, `the operation streams ${describe(after)} events instead of ${describe(before)}`, all("major"));
     }
   }
 

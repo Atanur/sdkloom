@@ -25,6 +25,7 @@ import java.util.Map;
 // @requirement SDKL-PIPE-001
 public final class ClientRuntime {
     private static final String JSON = "application/json";
+    private static final String EVENTS = "text/event-stream";
     private static final String BYTES = "application/octet-stream";
 
     private final String baseUrl;
@@ -98,7 +99,7 @@ public final class ClientRuntime {
             body = "json".equals(spec.body) ? Json.encode(bodyValue) : readAll(bodyValue);
             contentType = "json".equals(spec.body) ? JSON : BYTES;
         }
-        String accept = "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
+        String accept = "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
         HttpRequest request = new HttpRequest(spec.method, Urls.build(baseUrl, spec.path, pathParams, query), Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
         if (contentType != null) {
             request = request.withHeader("content-type", contentType);
@@ -120,6 +121,9 @@ public final class ClientRuntime {
         if ("stream".equals(spec.result)) {
             return new ByteArrayInputStream(response.body());
         }
+        if ("events".equals(spec.result)) {
+            return new EventStream<>(response.bodyStream(), spec.decode);
+        }
         return null;
     }
 
@@ -138,7 +142,7 @@ public final class ClientRuntime {
     @SuppressWarnings("unchecked")
     public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args) {
         HttpRequest request = buildRequest(spec, args);
-        SendOptions options = new SendOptions(timeoutMs);
+        SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result));
         Next send = (current) -> transport.send(current, options);
         Context base = new Context(null, new OperationInfo(spec.name, spec.method, spec.path), clock, state, emitter, send, sdk);
 

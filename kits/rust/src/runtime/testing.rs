@@ -4,6 +4,7 @@ use super::context::Clock;
 use super::errors::{DecodeError, Error};
 use super::http::{Request, Response};
 use super::json::Json;
+use super::sse::{encode_events, ServerSentEvent};
 use super::transport::{SendOptions, Transport};
 use std::sync::{Arc, Mutex};
 
@@ -184,6 +185,30 @@ impl<T> OperationMock<T> {
     /// Answers with raw bytes, for operations that return bytes.
     pub fn returns_bytes(&self, body: Vec<u8>) -> &Self {
         self.route.reply(200, body, Vec::new());
+        self
+    }
+
+    /// Answers an event stream with these events. Each data is checked and written as JSON; a stream without a decoder
+    /// (string data) writes the text as it is.
+    pub fn emits(&self, events: Vec<ServerSentEvent<T>>) -> &Self {
+        let written: Vec<ServerSentEvent<String>> = events
+            .iter()
+            .map(|event| {
+                let wire = self.encode.map(|encode| encode(&event.data)).unwrap_or(Json::Null);
+                let data = match (self.decode, &wire) {
+                    (None, Json::String(text)) => text.clone(),
+                    (Some(decode), _) => {
+                        if let Err(error) = decode(&wire, "$") {
+                            panic!("{} mock: {}: {}", self.name, error.path, error.message);
+                        }
+                        wire.to_json_string()
+                    }
+                    (None, _) => wire.to_json_string(),
+                };
+                ServerSentEvent { event: event.event.clone(), id: event.id.clone(), data }
+            })
+            .collect();
+        self.route.reply(200, encode_events(&written).into_bytes(), vec![("content-type".to_string(), "text/event-stream".to_string())]);
         self
     }
 

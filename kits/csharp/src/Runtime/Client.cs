@@ -50,6 +50,9 @@ namespace Sdkloom.Runtime
         Json,
         Bytes,
         Stream,
+
+        /// <summary>A result of server-sent events, read with EventStreams.Read.</summary>
+        Events,
     }
 
     /// <summary>Builds the declared error for a status.</summary>
@@ -172,7 +175,7 @@ namespace Sdkloom.Runtime
         private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options)
         {
             var url = Url.Build(options.BaseUrl ?? runtime.BaseUrl, spec.Path, args.Path, args.Query);
-            var accept = spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json";
+            var accept = spec.Result == BodyKind.Events ? "text/event-stream" : spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json";
             var request = new HttpRequest(spec.Method, url).WithHeader("accept", accept);
             if (spec.Body.HasValue && args.Body != null)
             {
@@ -215,7 +218,7 @@ namespace Sdkloom.Runtime
         {
             var settings = options ?? new CallOptions();
             var request = BuildRequest(runtime, spec, args, settings);
-            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken);
+            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events);
             Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);
             var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), new OperationInfo(spec.Name, spec.Method, spec.Path), runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
             var handlers = runtime.Middleware.Select(entry => entry.Run).ToList();

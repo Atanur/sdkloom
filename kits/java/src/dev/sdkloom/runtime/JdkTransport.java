@@ -2,6 +2,7 @@
 package dev.sdkloom.runtime;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,7 +16,7 @@ import java.util.Set;
 import javax.net.ssl.SSLContext;
 
 // @block       transport.jdk
-// @summary     The default transport, built on java.net.http.HttpClient with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not thrown.
+// @summary     The default transport, built on java.net.http.HttpClient with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not thrown. A successful body is handed over as it arrives when the caller asks for a stream.
 // @versions    >=11
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.net.http/java/net/http/HttpClient.html
 // @quote       [1] "Once built, an HttpClient is immutable, and can be used to send multiple requests."
@@ -45,6 +46,12 @@ public final class JdkTransport implements Transport {
         this(null, null);
     }
 
+    private static List<Map.Entry<String, String>> headersOf(java.net.http.HttpResponse<?> response) {
+        List<Map.Entry<String, String>> headers = new ArrayList<>();
+        response.headers().map().forEach((name, values) -> values.forEach((value) -> headers.add(Map.entry(name, value))));
+        return headers;
+    }
+
     @Override
     public HttpResponse send(HttpRequest request, SendOptions options) {
         URI uri = URI.create(request.url());
@@ -65,10 +72,18 @@ public final class JdkTransport implements Transport {
             builder.timeout(Duration.ofMillis(options.timeoutMs()));
         }
         try {
+            if (options != null && options.stream()) {
+                java.net.http.HttpResponse<InputStream> response = client.send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+                List<Map.Entry<String, String>> headers = headersOf(response);
+                if (response.statusCode() >= 200 && response.statusCode() <= 299) {
+                    return new HttpResponse(response.statusCode(), headers, new byte[0], response.body());
+                }
+                try (InputStream errorBody = response.body()) {
+                    return new HttpResponse(response.statusCode(), headers, errorBody.readAllBytes());
+                }
+            }
             java.net.http.HttpResponse<byte[]> response = client.send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
-            List<Map.Entry<String, String>> headers = new ArrayList<>();
-            response.headers().map().forEach((name, values) -> values.forEach((value) -> headers.add(Map.entry(name, value))));
-            return new HttpResponse(response.statusCode(), headers, response.body());
+            return new HttpResponse(response.statusCode(), headersOf(response), response.body());
         } catch (HttpTimeoutException error) {
             throw new TransportException("timeout", error);
         } catch (IOException error) {

@@ -3,6 +3,7 @@
 import type { Clock } from "./context.ts";
 import { HttpResponse, type HeaderList, type HttpRequest } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
+import { encodeEvents, type ServerSentEvent } from "./sse.ts";
 import type { SendOptions } from "./transport.ts";
 
 // @block       testing.mock_transport
@@ -123,16 +124,26 @@ export class MockTransport {
 export class OperationMock<R> {
   readonly #name: string;
   readonly #route: MockRoute;
-  readonly #decode: Decoder<R> | undefined;
+  readonly #decode: Decoder<unknown> | undefined;
+  readonly #events: boolean;
 
-  constructor(name: string, route: MockRoute, decode?: Decoder<R>) {
+  /** For an event stream, R is the list of events to send and decode checks each event's data. */
+  constructor(name: string, route: MockRoute, decode?: Decoder<unknown>, kind?: "events") {
     this.#name = name;
     this.#route = route;
     this.#decode = decode;
+    this.#events = kind === "events";
   }
 
   /** Answers with a success; the value is checked against the operation's response type first. */
   returns(value: R): this {
+    if (this.#events) {
+      const events = value as readonly ServerSentEvent<unknown>[];
+      const decode = this.#decode;
+      if (decode !== undefined) events.forEach((event) => decode(JSON.parse(new TextDecoder().decode(encodeJson(event.data)) || "null") as unknown, "$"));
+      this.#route.reply({ status: 200, body: new TextEncoder().encode(encodeEvents(events)), headers: [["content-type", "text/event-stream"]] });
+      return this;
+    }
     if (value instanceof Uint8Array) {
       this.#route.reply({ status: 200, body: value });
       return this;
@@ -161,7 +172,7 @@ export class OperationMock<R> {
 
   /** A mock for the same operation that only answers requests matching `predicate`. */
   when(predicate: RequestPredicate): OperationMock<R> {
-    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode);
+    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode, this.#events ? "events" : undefined);
   }
 
   get calls(): readonly HttpRequest[] {

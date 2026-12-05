@@ -55,7 +55,15 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
     }
     const invoke = `await client.${methodName(operation)}(${call.join(", ")})`;
     const result = kindOf(operation.returns);
-    if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
+    if (operation.events !== undefined) {
+      // Server-sent events: every event the stream delivers, with its data as JSON.
+      body.line("var events = new List<Json>();");
+      body.line(`await foreach (var item in client.${methodName(operation)}(${call.join(", ")}))`).line("{").indent((loop) =>
+        loop.line(`events.Add(Json.Object(("event", Json.Str(item.Event)), ("id", Json.Str(item.Id)), ("data", ${encoder(ir, operation.events as TypeNode, "item.Data")})));`),
+      );
+      body.line("}");
+      body.line("return Json.Array(events);");
+    } else if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
     else if (result !== "json") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(${invoke}));`);
     else body.line(`var result = ${invoke};`).line(`return ${encoder(ir, operation.returns as TypeNode, "result")};`);
   });
@@ -137,7 +145,7 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                 }
 
                 var status = respond.Get("status")?.AsLong() ?? 200;
-                var payload = respond.Get("json")?.ToJsonString() ?? "";
+                var payload = respond.Get("text")?.AsString() ?? respond.Get("json")?.ToJsonString() ?? "";
                 var bytes = Encoding.UTF8.GetBytes(payload);
                 var text = new StringBuilder("HTTP/1.1 " + status + " X\\r\\ncontent-length: " + bytes.Length + "\\r\\nconnection: close\\r\\n");
                 if (respond.Get("json") != null)

@@ -8,7 +8,7 @@ from .compat import Record, json_loads, quote, quote_plus, replace, text_type, t
 from .lang import js_str
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
-    from typing import Any, Mapping, Optional, Sequence, Tuple, Union  # noqa: F401
+    from typing import Any, Iterator, Mapping, Optional, Sequence, Tuple, Union  # noqa: F401
 except ImportError:  # pragma: no cover
     pass
 
@@ -64,7 +64,7 @@ class HttpRequest(Record):
 # @end
 
 # @block       http.response
-# @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+# @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/json.html#json.loads
 # @quote       [1] "deserialize s (a str, bytes or bytearray instance containing a JSON document) to a Python object"
@@ -72,9 +72,22 @@ class HttpRequest(Record):
 # @tests       tests/test_http.py
 # @requirement SDKL-HTTP-003
 class HttpResponse(Record):
-    """status, headers (a tuple of (name, value) pairs) and body (bytes)."""
+    """status, headers (a tuple of (name, value) pairs) and body (bytes).
 
-    _fields = ("status", "headers", "body")
+    A streamed response (an event stream) has an empty body and its bytes in stream, an iterator of chunks that is read
+    once, as they arrive.
+    """
+
+    _fields = ("status", "headers", "body", "stream")
+    _defaults = {"stream": None}
+    _hidden = ("stream",)
+
+    def chunks(self):
+        # type: () -> Iterator[bytes]
+        """The body as it arrives: the stream's chunks, or the buffered body as one chunk."""
+        if self.stream is None:
+            return iter([self.body])
+        return iter(self.stream)
 
     def header(self, name):
         # type: (str) -> Optional[str]

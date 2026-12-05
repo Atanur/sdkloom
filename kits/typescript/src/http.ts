@@ -58,7 +58,7 @@ export class HttpRequest {
 // @end
 
 // @block       http.response
-// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder
 // @quote       [1] "A decoder takes an array of bytes as input and returns a JavaScript string."
@@ -98,6 +98,15 @@ export class HttpResponse {
   bytes(): Promise<Uint8Array> {
     this.#bytes ??= collectBytes(this.#body);
     return this.#bytes;
+  }
+
+  /** The body as it arrives, for a streamed response; a buffered body comes as one chunk. Read it once. */
+  async *chunks(): AsyncGenerator<Uint8Array, void, undefined> {
+    if (this.#body instanceof Uint8Array || this.#bytes !== undefined) {
+      yield await this.bytes();
+      return;
+    }
+    yield* this.#body;
   }
 
   async text(): Promise<string> {

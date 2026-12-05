@@ -5,7 +5,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
 import { propertyName } from "./emit-models.ts";
-import { csharp, csType, decode, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
+import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
@@ -30,9 +30,15 @@ export function kindOf(node: TypeNode | undefined): Kind {
 
 /** What an operation's data is: byte[] for bytes and streams, the decoded type, or nothing. */
 export function resultType(ir: Ir, operation: Operation): string | undefined {
+  if (operation.events !== undefined) return `IAsyncEnumerable<ServerSentEvent<${csType(ir, operation.events)}>>`;
   const kind = kindOf(operation.returns);
   if (kind === undefined) return undefined;
   return kind === "json" ? csType(ir, operation.returns as TypeNode) : "byte[]";
+}
+
+/** An event stream whose data stays text: no decoder, the data is a string. */
+export function textEvents(node: TypeNode): boolean {
+  return node.kind === "primitive" && node.name === "string";
 }
 
 export function paramsType(operation: Operation): string {
@@ -100,7 +106,7 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
     spec.line(`${str(operation.method)},`);
     spec.line(`${str(operation.path)},`);
     spec.line(`${body === undefined ? "null" : KIND[body]},`);
-    spec.line(`${result === undefined ? "null" : KIND[result]},`);
+    spec.line(`${operation.events !== undefined ? "BodyKind.Events" : result === undefined ? "null" : KIND[result]},`);
     spec.line(`new Dictionary<int, ErrorFactory> {${errors.length === 0 ? "" : ` ${errors.join(", ")} `}},`);
     spec.line(`new string[] {${operation.use.length === 0 ? "" : ` ${operation.use.map(str).join(", ")} `}});`);
   });
@@ -112,6 +118,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? pascal(operation.name),
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.events === undefined ? [] : [`Server-sent events, read as they arrive: await foreach (var item in client.${methodName(operation)}(...)). The request is sent when iteration starts.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Throws ${exceptionName(error.name)} for HTTP ${error.status}.`),
     "Throws ApiException for any other non-2xx response, TransportException when there is no response.",
@@ -140,7 +147,11 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     fn.line(`var args = new CallArgs(${pairs(path)}, ${pairs(query)}, ${pairs(headers)}, ${body});`);
     fn.line(`var response = await Call.Send(_runtime, ${specName(operation)}, args, options, cancellationToken).ConfigureAwait(false);`);
     const result = kindOf(operation.returns);
-    if (result === undefined) fn.line("return response;");
+    if (operation.events !== undefined) {
+      const data = csType(ir, operation.events);
+      const decode = textEvents(operation.events) ? "null" : decoder(ir, operation.events, `operations.${operation.name}.events`);
+      fn.line(`return new RawResult<${type ?? ""}>(EventStreams.Read<${data}>(response, ${decode}, cancellationToken), response);`);
+    } else if (result === undefined) fn.line("return response;");
     else if (result !== "json") fn.line(`return new RawResult<byte[]>(response.Body, response);`);
     else fn.line(`return new RawResult<${type ?? ""}>(${decode(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, "response.Json()", '"$"')}, response);`);
   });
@@ -154,6 +165,16 @@ function emitMethod(writer: CodeWriter, ir: Ir, operation: Operation): void {
   if (operation.deprecated !== undefined) writer.line(`[Obsolete(${str(operation.deprecated)})]`);
   const all = [...parameters, "CancellationToken cancellationToken = default"];
   const raw = `Raw.${methodName(operation)}(${[...call, "null", "cancellationToken"].join(", ")})`;
+  if (operation.events !== undefined) {
+    // An async iterator: the request is sent when iteration starts.
+    const events = all.map((parameter) => (parameter.startsWith("CancellationToken ") ? `[EnumeratorCancellation] ${parameter}` : parameter));
+    writer.line(`public async ${type ?? ""} ${methodName(operation)}(${events.join(", ")})`).line("{").indent((fn) => {
+      fn.line(`var result = await ${raw}.ConfigureAwait(false);`);
+      fn.line("await foreach (var item in result.Data.ConfigureAwait(false))").line("{").indent((loop) => loop.line("yield return item;")).line("}");
+    });
+    writer.line("}").line();
+    return;
+  }
   if (type === undefined) {
     writer.line(`public Task ${methodName(operation)}(${all.join(", ")}) => ${raw};`).line();
     return;
@@ -316,7 +337,7 @@ export function emitClientFile(ir: Ir, header: string, namespace: string, sdk: {
     if (TAKEN.includes(pascal(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${pascal(operation.name)} member; rename the operation`);
   });
   const writer = csharp().line(header).line("#pragma warning disable CS0618 // the client calls its own deprecated operations").line();
-  ["System", "System.Collections.Generic", "System.Linq", "System.Threading", "System.Threading.Tasks", `${namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));
+  ["System", "System.Collections.Generic", "System.Linq", "System.Runtime.CompilerServices", "System.Threading", "System.Threading.Tasks", `${namespace}.Runtime`].forEach((name) => writer.line(`using ${name};`));
   writer.line().line(`namespace ${namespace}`).line("{").indent((body) => {
     emitOptions(body, ir);
     ir.operations.forEach((operation) => emitParams(body, ir, operation));

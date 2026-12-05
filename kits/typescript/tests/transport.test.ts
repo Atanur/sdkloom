@@ -94,3 +94,34 @@ test("reports a cancellation", async () => {
 test("reports a network failure", async () => {
   await assert.rejects(fetchTransport()(new HttpRequest("GET", "http://127.0.0.1:1/"), {}), reason("network"));
 });
+
+test("stream: a successful body arrives chunk by chunk, past the timeout; an error body is still read whole", async () => {
+  let release: () => void = () => undefined;
+  const later = new Promise<void>((resolve) => (release = resolve));
+  await withServer(
+    (request, response) => {
+      if (request.url === "/missing") {
+        response.writeHead(404, { "content-type": "application/json" });
+        response.end('{"error":"no"}');
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write("data: one\n\n");
+      void later.then(() => response.end("data: two\n\n"));
+    },
+    async (baseUrl) => {
+      const streamed = await fetchTransport()(new HttpRequest("GET", `${baseUrl}/events`), { stream: true, timeoutMs: 50 });
+      const chunks = streamed.chunks();
+      const first = await chunks.next();
+      await new Promise<void>((resolve) => setTimeout(() => resolve(), 80));
+      release();
+      const rest: string[] = [];
+      for await (const chunk of chunks) rest.push(new TextDecoder().decode(chunk));
+      const missing = await fetchTransport()(new HttpRequest("GET", `${baseUrl}/missing`), { stream: true });
+
+      assert.equal(new TextDecoder().decode(first.value ?? new Uint8Array()), "data: one\n\n");
+      assert.equal(rest.join(""), "data: two\n\n");
+      assert.deepEqual([missing.status, await missing.json()], [404, { error: "no" }]);
+    },
+  );
+});

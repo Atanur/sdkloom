@@ -66,8 +66,13 @@ function specName(operation: Operation): string {
   return `_${snake(operation.name).toUpperCase()}`;
 }
 
+/** An event stream whose data stays text: no decoder, the data is a str. */
+export function textEvents(node: TypeNode): boolean {
+  return node.kind === "primitive" && node.name === "string";
+}
+
 function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
-  const result = kind(operation.returns);
+  const result = operation.events === undefined ? kind(operation.returns) : "events";
   writer.line(`${specName(operation)} = OperationSpec(`).indent((body) => {
     body.line(`name=${str(operation.name)},`);
     body.line(`method=${str(operation.method)},`);
@@ -76,6 +81,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     if (operation.body !== undefined) body.line(`body=${str(kind(operation.body) ?? "json")},`);
     if (result !== undefined) body.line(`result=${str(result)},`);
     if (result === "json" && operation.returns !== undefined) body.line(`decode=${decoder(ir, operation.returns, `operations.${operation.name}.returns`)},`);
+    if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decode_event=${decoder(ir, operation.events, `operations.${operation.name}.events`)},`);
     body.line("errors={").indent((errors) =>
       operation.errors.forEach((error) => errors.line(`${error.status}: lambda status, body, response: ${errorClass(error.name)}(status, body, response, ${str(error.name)}),`)),
     );
@@ -90,6 +96,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? operation.name,
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.events === undefined ? [] : [`Server-sent events, read as they arrive; each data is ${pyType(operation.events)}. The request is sent when iteration starts.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Raises ${errorClass(error.name)} for HTTP ${error.status}.`),
     "Raises ApiError for any other non-2xx response.",
@@ -151,10 +158,12 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
     });
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
-      body.line().line(def(style, snake(operation.name), params, resultType(operation.returns))).indent((fn) => {
+      const returns = operation.events === undefined ? resultType(operation.returns) : "Iterator[ServerSentEvent]";
+      body.line().line(def(style, snake(operation.name), params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${snake(operation.name)} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
-        fn.line(`return self.raw.${snake(operation.name)}(${call}).data`);
+        if (operation.events === undefined) fn.line(`return self.raw.${snake(operation.name)}(${call}).data`);
+        else fn.line(`for event in self.raw.${snake(operation.name)}(${call}).data:`).indent((loop) => loop.line("yield event"));
       });
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate, style);
     });
@@ -218,6 +227,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.pagination import paginate  # noqa: F401");
+  writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
   writer.line("from .models import *  # noqa: F401,F403").line().line();

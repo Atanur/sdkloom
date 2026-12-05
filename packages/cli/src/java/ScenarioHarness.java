@@ -99,7 +99,9 @@ public final class ScenarioHarness {
             received.put("headers", headers);
             received.put("body", new String(body, StandardCharsets.UTF_8));
             byte[] payload = new byte[0];
-            if (respond.get("json") != null) {
+            if (respond.get("text") != null) {
+                payload = ((String) respond.get("text")).getBytes(StandardCharsets.UTF_8);
+            } else if (respond.get("json") != null) {
                 exchange.getResponseHeaders().add("content-type", "application/json");
                 try {
                     payload = ((String) call(json, "write", respond.get("json"))).getBytes(StandardCharsets.UTF_8);
@@ -121,7 +123,18 @@ public final class ScenarioHarness {
         try {
             Object client = client(plan, scenario, "http://127.0.0.1:" + server.getAddress().getPort());
             Object value = invoke(client, scenario);
-            if (Boolean.TRUE.equals(scenario.get("all"))) {
+            if (Boolean.TRUE.equals(scenario.get("events"))) {
+                // Server-sent events: every event the stream delivers, read through ServerSentEvent's accessors.
+                List<Object> events = new ArrayList<>();
+                for (Object event : (Iterable<?>) value) {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    for (String field : new String[] {"event", "id", "data"}) {
+                        entry.put(field, event.getClass().getMethod(field).invoke(event));
+                    }
+                    events.add(entry);
+                }
+                value = events;
+            } else if (Boolean.TRUE.equals(scenario.get("all"))) {
                 // The operation's iterator over every page, e.g. listPaymentsAll.
                 List<Object> items = new ArrayList<>();
                 for (Object item : (Iterable<?>) value) {

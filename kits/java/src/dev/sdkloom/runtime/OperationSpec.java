@@ -35,7 +35,7 @@ public final class OperationSpec {
     final List<Param> params;
     /** "json", "bytes", "stream" or null. */
     final String body;
-    /** "json", "bytes", "stream" or null. */
+    /** "json", "bytes", "stream", "events" (server-sent events; decode reads each event's data, null keeps text) or null. */
     final String result;
     final Decoder<?> decode;
     final Map<Integer, ErrorFactory> errors;

@@ -1,9 +1,9 @@
 // src/mock.rs: mock_client() gives a client answered by typed mocks, a fake clock and recorded events; examples gives
 // small valid values.
 
-import type { Ir, ObjectType, TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, resultType } from "./emit-client.ts";
-import { boxed, decoder, doc, example, pascal, rust, snake, str, typeName } from "./names.ts";
+import type { Ir, ObjectType, Operation, TypeNode } from "@sdkloom/ir";
+import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
+import { boxed, decoder, doc, example, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -15,6 +15,11 @@ function placeholder(type: TypeNode): string | undefined {
 
 /** Fields of Mock besides the operation mocks. */
 const MOCK_FIELDS = ["transport", "clock", "events"];
+
+/** The mock's value type: the result, or for an event stream each event's data (see OperationMock::emits). */
+function mockType(operation: Operation): string {
+  return operation.events === undefined ? resultType(operation) : rustType(operation.events);
+}
 
 export function emitMock(ir: Ir, header: string): string {
   ir.operations.forEach((operation) => {
@@ -28,7 +33,7 @@ export function emitMock(ir: Ir, header: string): string {
   doc(writer, ["One typed mock per operation, plus the transport, the fake clock and the events middleware emitted."]);
   writer.line("pub struct Mock {").indent((body) => {
     body.line("pub transport: Arc<MockTransport>,").line("pub clock: Arc<FakeClock>,");
-    ir.operations.forEach((operation) => body.line(`pub ${snake(operation.name)}: OperationMock<${resultType(operation)}>,`));
+    ir.operations.forEach((operation) => body.line(`pub ${snake(operation.name)}: OperationMock<${mockType(operation)}>,`));
     body.line("events: Arc<Mutex<Vec<RecordedEvent>>>,");
   });
   writer.line("}").line();
@@ -61,8 +66,15 @@ export function emitMock(ir: Ir, header: string): string {
     fn.line("let mock = Mock {").indent((fields) => {
       fields.line("transport: transport.clone(),").line("clock,");
       ir.operations.forEach((operation) => {
-        const type = resultType(operation);
+        const type = mockType(operation);
         const route = `transport.route(${str(operation.method)}, ${str(operation.path)}, None)`;
+        if (operation.events !== undefined) {
+          // emits() takes the events; their data is checked and written as JSON, or as text for a string stream.
+          const text = textEvents(operation.events);
+          const decode = text ? "None" : `Some((|v: &Json, p: &str| (${decoder(ir, operation.events, `operations.${operation.name}.events`)})(v, p)) as DecodeFn<${type}>)`;
+          fields.line(`${snake(operation.name)}: OperationMock::new(${str(operation.name)}, ${route}, ${decode}, Some((|value: &${type}| value.to_json()) as fn(&${type}) -> Json)),`);
+          return;
+        }
         const json = kindOf(operation.returns) === "json";
         // Casts: Some(closure) is not an Option of a function pointer until told so.
         const decode = json ? `Some((|v: &Json, p: &str| (${decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)})(v, p)) as DecodeFn<${type}>)` : "None";

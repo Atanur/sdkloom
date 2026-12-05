@@ -1,0 +1,52 @@
+{
+  "id": "0012-watch-events",
+  "name": "watchEvents reads server-sent events as they arrive: event types, ids, comments, multi-line JSON data, and drops an unfinished event",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-EVENTS"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "watchEvents",
+    "args": {
+      "last-event-id": "ev_0"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/events/stream",
+    "headers": {
+      "accept": "text/event-stream",
+      "last-event-id": "ev_0"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/event-stream"
+    },
+    "text": ": connected\r\n\r\nevent: account.event\r\nid: ev_1\r\ndata: {\"id\": \"ev_1\",\r\ndata:  \"type\": \"payment.succeeded\"}\r\n\r\nretry: 1000\ndata: {\"id\":\"ev_2\",\"type\":\"payment.refunded\"}\n\nevent: ping\n\ndata: {\"id\":\"ev_3\","
+  },
+  "expect": {
+    "equals": [
+      {
+        "event": "account.event",
+        "id": "ev_1",
+        "data": {
+          "id": "ev_1",
+          "type": "payment.succeeded"
+        }
+      },
+      {
+        "event": "message",
+        "id": "ev_1",
+        "data": {
+          "id": "ev_2",
+          "type": "payment.refunded"
+        }
+      }
+    ]
+  }
+}

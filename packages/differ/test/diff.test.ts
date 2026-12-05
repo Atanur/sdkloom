@@ -202,3 +202,18 @@ test("webhooks: adding one is minor, removing it or changing its payload major, 
   assert.deepEqual(rule(hooked, ir(hooks(model("Other", { id: t.string() })))), ["WEBHOOK-PAYLOAD-CHANGED", "major"]);
   assert.deepEqual(rule(hooked, ir(hooks(Pet, hmacSignature({ header: "x-signature-256", encoding: "hex", signed: "{body}", secret: "text" })))), ["WEBHOOK-SIGNATURE-CHANGED", "minor"]);
 });
+
+test("event streams: adding, removing or changing the events of an operation is major", () => {
+  const stream = (events?: typeof Pet): SdkOptions => ({ ...BASE, operations: { ...operations, watchPets: get("/pets/events", events === undefined ? {} : { events }) } });
+  const rule = (before: Ir, after: Ir): [string, string] => {
+    const found = diffApi(before, after).filter((change) => change.rule.startsWith("EVENTS"));
+    assert.equal(found.length, 1, JSON.stringify(found));
+    return [found[0]?.rule ?? "", found[0]?.bump.java ?? ""];
+  };
+  const plain = ir(stream());
+  const pets = ir(stream(Pet));
+
+  assert.deepEqual(rule(plain, pets), ["EVENTS-ADDED", "major"]);
+  assert.deepEqual(rule(pets, plain), ["EVENTS-REMOVED", "major"]);
+  assert.deepEqual(rule(pets, ir({ ...BASE, operations: { ...operations, watchPets: get("/pets/events", { events: t.string() }) } })), ["EVENTS-CHANGED", "major"]);
+});

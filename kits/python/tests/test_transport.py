@@ -15,6 +15,9 @@ from sdkloom_runtime.http import HttpRequest  # noqa: E402
 from sdkloom_runtime.transport import SendOptions, UrllibTransport  # noqa: E402
 
 
+RELEASE = threading.Event()
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("content-length") or 0))
@@ -32,6 +35,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/slow":
             time.sleep(0.5)
+        if self.path == "/events":
+            # HTTP/1.0 style: no length, the body ends when the connection closes.
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(b"data: one\n\n")
+            self.wfile.flush()
+            RELEASE.wait(5)
+            self.wfile.write(b"data: two\n\n")
+            self.close_connection = True
+            return
         status, body = (404, b'{"message":"no"}') if self.path == "/missing" else (200, self.path.encode("utf-8"))
         self.send_response(status)
         self.end_headers()
@@ -54,6 +68,20 @@ class TransportTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
+
+    def test_stream_hands_over_a_successful_body_as_it_arrives_and_still_reads_an_error_body(self):
+        response = UrllibTransport()(HttpRequest("GET", self.base + "/events"), SendOptions(timeout_ms=5000, stream=True))
+        chunks = response.chunks()
+        first = next(chunks)
+        RELEASE.set()
+        rest = b"".join(chunks)
+        missing = UrllibTransport()(HttpRequest("GET", self.base + "/missing"), SendOptions(stream=True))
+
+        # Python 3 hands over what has arrived; Python 2.7 reads line by line.
+        self.assertEqual((response.status, response.body), (200, b""))
+        self.assertTrue(first.startswith(b"data: one\n"))
+        self.assertEqual(first + rest, b"data: one\n\ndata: two\n\n")
+        self.assertEqual((missing.status, missing.json()), (404, {"message": "no"}))
 
     def test_sends_method_headers_and_body(self):
         request = HttpRequest("POST", self.base + "/echo", (("x-test", "1"),), b"hi")

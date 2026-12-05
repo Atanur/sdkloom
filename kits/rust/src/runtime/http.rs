@@ -3,6 +3,9 @@
 use super::errors::Error;
 use super::json::Json;
 use super::lang::js_str;
+use std::fmt;
+use std::io::Read;
+use std::sync::{Arc, Mutex};
 
 // @block       http.request
 // @summary     An HTTP request value whose header names are matched case-insensitively; its with_ methods return changed copies.
@@ -61,7 +64,7 @@ impl Request {
 // @end
 
 // @block       http.response
-// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it.
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/string/struct.String.html#method.from_utf8_lossy
 // @quote       [1] "Converts a slice of bytes to a string, including invalid characters."
@@ -69,17 +72,55 @@ impl Request {
 // @tests       tests/http.rs
 // @requirement SDKL-HTTP-003
 
-/// A received HTTP response; body holds all of it.
+/// A body read as it arrives, shared by the copies of its response: whoever reads first gets the bytes.
+#[derive(Clone)]
+pub struct BodyStream(Arc<Mutex<Box<dyn Read + Send>>>);
+
+impl BodyStream {
+    pub fn new(reader: impl Read + Send + 'static) -> BodyStream {
+        BodyStream(Arc::new(Mutex::new(Box::new(reader))))
+    }
+}
+
+impl Read for BodyStream {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).read(buffer)
+    }
+}
+
+impl fmt::Debug for BodyStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("BodyStream")
+    }
+}
+
+impl PartialEq for BodyStream {
+    fn eq(&self, other: &BodyStream) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// A received HTTP response; body holds all of it, except for a streamed response (an event stream), whose body is
+/// empty and whose bytes are read from stream as they arrive.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    pub stream: Option<BodyStream>,
 }
 
 impl Response {
     pub fn new(status: u16, headers: Vec<(String, String)>, body: Vec<u8>) -> Response {
-        Response { status, headers, body }
+        Response { status, headers, body, stream: None }
+    }
+
+    /// The body as it arrives: the stream of a streamed response, else the buffered body.
+    pub fn body_reader(&self) -> BodyStream {
+        match &self.stream {
+            Some(stream) => stream.clone(),
+            None => BodyStream::new(std::io::Cursor::new(self.body.clone())),
+        }
     }
 
     pub fn header(&self, name: &str) -> Option<String> {

@@ -28,10 +28,16 @@ export function kindOf(node: TypeNode | undefined): Kind {
 
 /** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, else the decoded type. */
 export function resultType(operation: Operation): string {
+  if (operation.events !== undefined) return `EventStream<${rustType(operation.events)}>`;
   const kind = kindOf(operation.returns);
   if (kind === undefined) return "()";
   if (kind !== "json") return "Vec<u8>";
   return rustType(operation.returns as TypeNode);
+}
+
+/** An event stream whose data stays text: no decoder, the data is a String. */
+export function textEvents(node: TypeNode): boolean {
+  return node.kind === "primitive" && node.name === "string";
 }
 
 export function paramsType(operation: Operation): string {
@@ -85,12 +91,13 @@ const KIND: Readonly<Record<"json" | "bytes" | "stream", string>> = { json: "Kin
 function emitSpec(writer: CodeWriter, operation: Operation): void {
   const body = kindOf(operation.body);
   const result = kindOf(operation.returns);
+  const resultKind = operation.events !== undefined ? "Some(Kind::Events)" : result === undefined ? "None" : `Some(${KIND[result]})`;
   writer.line(`static ${specName(operation)}: OperationSpec = OperationSpec {`).indent((spec) => {
     spec.line(`name: ${str(operation.name)},`);
     spec.line(`method: ${str(operation.method)},`);
     spec.line(`path: ${str(operation.path)},`);
     spec.line(`body: ${body === undefined ? "None" : `Some(${KIND[body]})`},`);
-    spec.line(`result: ${result === undefined ? "None" : `Some(${KIND[result]})`},`);
+    spec.line(`result: ${resultKind},`);
     spec.line(`errors: &[${operation.errors.map((error) => `(${error.status}, ${errorFactory(error.name)})`).join(", ")}],`);
     spec.line(`uses: &[${operation.use.map(str).join(", ")}],`);
   });
@@ -102,6 +109,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? snake(operation.name),
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.events === undefined ? [] : ["", `Server-sent events, read as they arrive: \`for event in client.${snake(operation.name)}(…)? { let event = event?; … }\`. Drop the stream to stop early.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Fails with errors::${constant(error.name)} for HTTP ${error.status}.`),
     "Fails with an ApiError for any other non-2xx response.",
@@ -136,7 +144,10 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     fn.line("};");
     fn.line(`let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
     const kind = kindOf(operation.returns);
-    if (kind === undefined) fn.line("Ok(RawResult { data: (), response })");
+    if (operation.events !== undefined) {
+      const stream = textEvents(operation.events) ? "EventStream::text(&response)" : `EventStream::json(&response, ${decoder(ir, operation.events, `operations.${operation.name}.events`)})`;
+      fn.line(`Ok(RawResult { data: ${stream}, response })`);
+    } else if (kind === undefined) fn.line("Ok(RawResult { data: (), response })");
     else if (kind !== "json") fn.line("Ok(RawResult { data: response.body.clone(), response })");
     else {
       fn.line("let value = response.json()?;");
@@ -291,7 +302,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, Json, Kind, MiddlewareEntry, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
 
   doc(writer, ["The API's servers by name."]);

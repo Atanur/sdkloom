@@ -122,6 +122,11 @@ export default sdk("Payments", {
       paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
       doc: "Lists account events, oldest first.",
     }),
+    watchEvents: get("/events/stream", {
+      headers: { "last-event-id": t.optional(t.string({ doc: "Resume after this event: the id of the last event received." })) },
+      events: AccountEvent,
+      doc: "Account events as they happen, as server-sent events.",
+    }),
     refundPayment: post("/payments/{id}/refund", {
       path: id,
       returns: Payment,

@@ -94,3 +94,40 @@ func TestRoutesRequestsThroughAProxy(t *testing.T) {
 		t.Fatalf("%v %v", response, err)
 	}
 }
+
+func TestStreamHandsOverASuccessfulBodyAsItArrivesPastTheTimeout(t *testing.T) {
+	release := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/missing" {
+			w.WriteHeader(404)
+			_, _ = w.Write([]byte(`{"message":"no"}`))
+			return
+		}
+		w.Header().Set("content-type", "text/event-stream")
+		_, _ = w.Write([]byte("data: one\n\n"))
+		w.(http.Flusher).Flush()
+		<-release
+		_, _ = w.Write([]byte("data: two\n\n"))
+	}))
+	t.Cleanup(s.Close)
+	transport, _ := NewHTTPTransport("", nil)
+
+	response, err := transport.Send(context.Background(), NewRequest("GET", s.URL+"/events"), SendOptions{TimeoutMs: Some[int64](50), Stream: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := NewEventStream[string](response, nil)
+	defer events.Close()
+	if !events.Next() || events.Event().Data != "one" {
+		t.Fatalf("first event: %v %v", events.Event(), events.Err())
+	}
+	time.Sleep(80 * time.Millisecond)
+	close(release)
+	if !events.Next() || events.Event().Data != "two" || events.Next() || events.Err() != nil {
+		t.Fatalf("second event: %v %v", events.Event(), events.Err())
+	}
+	missing, err := transport.Send(context.Background(), NewRequest("GET", s.URL+"/missing"), SendOptions{Stream: true})
+	if err != nil || missing.Status != 404 || missing.Stream != nil || missing.Text() != `{"message":"no"}` {
+		t.Fatalf("error body: %v %v", missing, err)
+	}
+}

@@ -1,9 +1,9 @@
 // <pkg>mock/mock.go: New() gives a client answered by typed mocks, a fake clock and recorded events; Examples gives
 // small valid values.
 
-import type { Ir, ObjectType, TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, resultType } from "./emit-client.ts";
-import { decoder, doc, encoderFunc, example, exported, go, RUNTIME, str } from "./names.ts";
+import type { Ir, ObjectType, Operation, TypeNode } from "@sdkloom/ir";
+import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
+import { decoder, doc, encoderFunc, example, exported, go, goType, RUNTIME, str } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -12,6 +12,11 @@ function placeholder(type: TypeNode): string | undefined {
   if (type.kind !== "primitive") return undefined;
   if (["string", "secret", "datetime"].includes(type.name)) return str("test");
   return undefined;
+}
+
+/** What Returns takes: the result, or for an event stream the events to send. */
+function mockType(operation: Operation, prefix: string): string {
+  return operation.events === undefined ? resultType(operation, prefix) : `[]${RUNTIME}.ServerSentEvent[${goType(operation.events, prefix)}]`;
 }
 
 export function emitMock(ir: Ir, header: string, pkg: string, module: string): string {
@@ -27,7 +32,7 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
   writer.line("type Mock struct {").indent((body) => {
     body.line(`Transport *${RUNTIME}.MockTransport`);
     body.line(`Clock *${RUNTIME}.FakeClock`);
-    ir.operations.forEach((operation) => body.line(`${exported(operation.name)} *${RUNTIME}.OperationMock[${resultType(operation, prefix)}]`));
+    ir.operations.forEach((operation) => body.line(`${exported(operation.name)} *${RUNTIME}.OperationMock[${mockType(operation, prefix)}]`));
     body.line("mutex sync.Mutex");
     body.line(`events []${RUNTIME}.RecordedEvent`);
   });
@@ -63,6 +68,14 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
     fn.line("if err != nil {").indent((branch) => branch.line("panic(err)")).line("}");
     ir.operations.forEach((operation) => {
       const type = resultType(operation, prefix);
+      if (operation.events !== undefined) {
+        const route = `transport.Route(${str(operation.method)}, ${str(operation.path)}, nil)`;
+        const text = textEvents(operation.events);
+        const decode = text ? "nil" : decoder(ir, operation.events, `operations.${operation.name}.events`, prefix);
+        const encode = text ? "nil" : encoderFunc(ir, operation.events, prefix);
+        fn.line(`mock.${exported(operation.name)} = ${RUNTIME}.NewEventsMock[${goType(operation.events, prefix)}](${str(operation.name)}, ${route}, ${decode}, ${encode})`);
+        return;
+      }
       const route = `transport.Route(${str(operation.method)}, ${str(operation.path)}, nil)`;
       const json = kindOf(operation.returns) === "json";
       const decode = json ? decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, prefix) : "nil";

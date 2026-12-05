@@ -17,6 +17,8 @@ export interface Answer {
   readonly status: number;
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
+  /** A body sent as it is, e.g. an event stream; give its content-type in headers. */
+  readonly text?: string;
 }
 
 /** A request the API sent to the SDK's user: the SDK verifies its signature at `now` and reads its body. */

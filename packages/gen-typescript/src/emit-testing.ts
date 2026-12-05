@@ -5,7 +5,7 @@ import type { Field, Ir, NamedType, Operation } from "@sdkloom/ir";
 import { clientName, configFields } from "./emit-client.ts";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { docComment, importLine, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, decoderExpr, exampleExpr, resultType } from "./types.ts";
+import { bodyKind, decoderExpr, exampleExpr, resultType, textEvents, tsType } from "./types.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -22,12 +22,17 @@ function placeholder(field: Field): string {
 
 /** Mocks for stream results answer with bytes, like the transport does. */
 function mockType(operation: Operation): string {
+  if (operation.events !== undefined) return `readonly ServerSentEvent<${tsType(operation.events)}>[]`;
   const kind = bodyKind(operation.returns);
   return kind === "stream" || kind === "bytes" ? "Uint8Array" : resultType(operation.returns);
 }
 
 function mockExpr(operation: Operation): string {
   const route = `transport.route(${quote(operation.method)}, ${quote(operation.path)})`;
+  if (operation.events !== undefined) {
+    const check = textEvents(operation.events) ? "undefined" : decoderExpr(operation.events, `operations.${operation.name}.events`);
+    return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}, ${check}, "events")`;
+  }
   const decoder =
     bodyKind(operation.returns) === "json" && operation.returns !== undefined
       ? `, ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)}`
@@ -122,6 +127,7 @@ export function emitTesting(ir: Ir, header: string): string {
   const writer = createCodeWriter().line(header).line();
   writer.line('import { FakeClock, MockTransport, OperationMock } from "./runtime/testing.ts";');
   writer.line('import type { EventFields } from "./runtime/context.ts";');
+  importLine(writer, "./runtime/sse.ts", [], usedNames(text, ["ServerSentEvent"]));
   importLine(writer, "./runtime/models.ts", usedNames(text, MODEL_HELPERS), []);
   importLine(writer, "./client.ts", [client], [`${ir.name}Options`]);
   const typeNames = ir.types.map((named) => named.name);

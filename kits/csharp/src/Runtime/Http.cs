@@ -63,7 +63,7 @@ namespace Sdkloom.Runtime
     // @end
 
     // @block       http.response
-    // @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times.
+    // @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15
     // @quote       [1] "The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any)."
@@ -71,15 +71,25 @@ namespace Sdkloom.Runtime
     // @tests       tests/HttpTests.cs
     // @requirement SDKL-HTTP-003
 
-    /// <summary>A received HTTP response; Body holds all of it.</summary>
+    /// <summary>
+    /// A received HTTP response; Body holds all of it, except for a streamed response (an event stream), whose Body is
+    /// empty and whose bytes are read from Stream as they arrive.
+    /// </summary>
     public sealed class HttpResponse
     {
-        public HttpResponse(int status, IReadOnlyList<KeyValuePair<string, string>>? headers = null, byte[]? body = null)
+        public HttpResponse(int status, IReadOnlyList<KeyValuePair<string, string>>? headers = null, byte[]? body = null, System.IO.Stream? stream = null)
         {
             Status = status;
             Headers = headers ?? Array.Empty<KeyValuePair<string, string>>();
             Body = body ?? Array.Empty<byte>();
+            Stream = stream;
         }
+
+        /// <summary>The body of a streamed response, read once as it arrives; null when Body holds it.</summary>
+        public System.IO.Stream? Stream { get; }
+
+        /// <summary>The body as it arrives: Stream for a streamed response, else the buffered Body.</summary>
+        public System.IO.Stream OpenBody() => Stream ?? new System.IO.MemoryStream(Body, false);
 
         public int Status { get; }
 

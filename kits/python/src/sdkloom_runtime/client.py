@@ -7,6 +7,7 @@ from .errors import ApiError
 from .http import HttpRequest, build_url, scalar
 from .models import UNSET, encode_json
 from .pipeline import run_pipeline
+from .sse import decode_events, parse_events
 from .transport import SendOptions
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
@@ -38,6 +39,7 @@ except NameError:  # pragma: no cover - Python 2.7
     Middleware = object
 _JSON = "application/json"
 _BYTES = "application/octet-stream"
+_EVENTS = "text/event-stream"
 
 
 class MiddlewareEntry(Record):
@@ -57,10 +59,10 @@ class ParamSpec(Record):
 
 
 class OperationSpec(Record):
-    """What generated code knows about one operation: name, method, path, params, body and result kinds, decoder, error factories and middleware."""
+    """What generated code knows about one operation: name, method, path, params, body and result kinds ("events" for an event stream, with decode_event for its data), decoder, error factories and middleware."""
 
-    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use")
-    _defaults = {"params": (), "body": None, "result": None, "decode": None, "errors": factory(dict), "use": ()}
+    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event")
+    _defaults = {"params": (), "body": None, "result": None, "decode": None, "errors": factory(dict), "use": (), "decode_event": None}
 
 
 class ClientRuntime(Record):
@@ -118,7 +120,7 @@ def _build_request(runtime, spec, args, options):
     query = [(param.name, args.get(param.name) if _present(args.get(param.name)) else None) for param in params("query")]
     header_params = [(param.name, scalar(args[param.name])) for param in params("header") if _present(args.get(param.name))]
     body = _encode_body(spec.body, args.get("body"))
-    accept = "*/*" if spec.result in ("bytes", "stream") else _JSON
+    accept = _EVENTS if spec.result == "events" else "*/*" if spec.result in ("bytes", "stream") else _JSON
     headers = [("accept", accept)] + ([("content-type", body[1])] if body else []) + header_params + list((options.headers or {}).items())
 
     request = HttpRequest(spec.method, build_url(options.base_url or runtime.base_url, spec.path, path_params, query), (), body[0] if body else None)
@@ -136,6 +138,8 @@ def _read_result(spec, response):
         return response.body
     if spec.result == "stream":
         return iter([response.body])
+    if spec.result == "events":
+        return decode_events(parse_events(response.chunks()), spec.decode_event)
     return None
 
 
@@ -160,7 +164,7 @@ def call_operation(runtime, spec, args, options=None):
     # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions]) -> RawResult
     options = options or CallOptions()
     request = _build_request(runtime, spec, args, options)
-    send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms)
+    send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms, stream=spec.result == "events")
 
     def send(current):
         # type: (HttpRequest) -> HttpResponse

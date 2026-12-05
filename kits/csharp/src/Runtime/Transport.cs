@@ -25,13 +25,18 @@ namespace Sdkloom.Runtime
     /// <summary>How one request is sent.</summary>
     public sealed class SendOptions
     {
-        public SendOptions(long? timeoutMs, CancellationToken cancellationToken)
+        public SendOptions(long? timeoutMs, CancellationToken cancellationToken, bool stream = false)
         {
             TimeoutMs = timeoutMs;
             CancellationToken = cancellationToken;
+            Stream = stream;
         }
 
+        /// <summary>Bounds the whole exchange; for a stream, only the wait for the response headers.</summary>
         public long? TimeoutMs { get; }
+
+        /// <summary>Hand a successful response's body over as it arrives, in HttpResponse.Stream (event streams).</summary>
+        public bool Stream { get; }
 
         public CancellationToken CancellationToken { get; }
     }
@@ -42,7 +47,7 @@ namespace Sdkloom.Runtime
         Task<HttpResponse> Send(HttpRequest request, SendOptions options);
     }
 
-    /// <summary>The default transport, on HttpClient.</summary>
+    /// <summary>The default transport, on HttpClient. A successful body is handed over as it arrives when the caller asks for a stream.</summary>
     public sealed class HttpClientTransport : ITransport
     {
         private static readonly Lazy<HttpClient> Shared = new Lazy<HttpClient>(() =>
@@ -70,12 +75,26 @@ namespace Sdkloom.Runtime
             using var message = ToMessage(request);
             try
             {
+                if (options.Stream)
+                {
+                    var streamed = await (_client ?? Shared.Value).SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                    var status = (int)streamed.StatusCode;
+                    if (status >= 200 && status <= 299)
+                    {
+                        // The timeout covered the headers; disposing the body stream ends the request.
+                        var stream = await streamed.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                        return new HttpResponse(status, HeadersOf(streamed), Array.Empty<byte>(), new ResponseStream(stream, streamed));
+                    }
+
+                    using (streamed)
+                    {
+                        return new HttpResponse(status, HeadersOf(streamed), await streamed.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
+                    }
+                }
+
                 using var response = await (_client ?? Shared.Value).SendAsync(message, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false);
                 var body = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                var headers = response.Headers.Concat(response.Content.Headers)
-                    .SelectMany(header => header.Value.Select(value => new KeyValuePair<string, string>(header.Key.ToLowerInvariant(), value)))
-                    .ToArray();
-                return new HttpResponse((int)response.StatusCode, headers, body);
+                return new HttpResponse((int)response.StatusCode, HeadersOf(response), body);
             }
             catch (OperationCanceledException error) when (timeout.IsCancellationRequested && !options.CancellationToken.IsCancellationRequested)
             {
@@ -84,6 +103,87 @@ namespace Sdkloom.Runtime
             catch (HttpRequestException error)
             {
                 throw new TransportException("network", error);
+            }
+        }
+
+        private static KeyValuePair<string, string>[] HeadersOf(HttpResponseMessage response) =>
+            response.Headers.Concat(response.Content.Headers)
+                .SelectMany(header => header.Value.Select(value => new KeyValuePair<string, string>(header.Key.ToLowerInvariant(), value)))
+                .ToArray();
+
+        /// <summary>A response body that also disposes its response, and reports failed reads as TransportException.</summary>
+        private sealed class ResponseStream : System.IO.Stream
+        {
+            private readonly System.IO.Stream _inner;
+            private readonly HttpResponseMessage _response;
+
+            public ResponseStream(System.IO.Stream inner, HttpResponseMessage response)
+            {
+                _inner = inner;
+                _response = response;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => false;
+
+            public override bool CanWrite => false;
+
+            public override long Length => throw new NotSupportedException();
+
+            public override long Position
+            {
+                get => throw new NotSupportedException();
+                set => throw new NotSupportedException();
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                try
+                {
+                    return _inner.Read(buffer, offset, count);
+                }
+                catch (System.IO.IOException error)
+                {
+                    throw new TransportException("network", error);
+                }
+            }
+
+            public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                try
+                {
+                    return await _inner.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+                }
+                catch (System.IO.IOException error)
+                {
+                    throw new TransportException("network", error);
+                }
+                catch (HttpRequestException error)
+                {
+                    throw new TransportException("network", error);
+                }
+            }
+
+            public override void Flush()
+            {
+            }
+
+            public override long Seek(long offset, System.IO.SeekOrigin origin) => throw new NotSupportedException();
+
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    _inner.Dispose();
+                    _response.Dispose();
+                }
+
+                base.Dispose(disposing);
             }
         }
 

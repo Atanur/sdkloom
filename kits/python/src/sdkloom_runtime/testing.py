@@ -6,6 +6,7 @@ import re
 from .compat import PY2, json_loads, urlsplit
 from .http import HttpResponse
 from .models import encode_json
+from .sse import encode_events
 
 try:  # type names for type checkers; Python 2.7 has no typing module
     from typing import Any, Callable, List, Optional, Sequence, Tuple  # noqa: F401
@@ -124,13 +125,17 @@ class MockTransport(object):
 # @tests       tests/test_testing.py
 # @requirement SDKL-MOCK-002
 class OperationMock(object):
-    def __init__(self, name, route, decode=None, encode=None):
-        # type: (str, MockRoute, Optional[Decoder[Any]], Optional[Callable[[Any], Any]]) -> None
-        """encode turns a value given to returns() into its JSON form, e.g. adding a union tag; None when no help is needed."""
+    def __init__(self, name, route, decode=None, encode=None, events=False):
+        # type: (str, MockRoute, Optional[Decoder[Any]], Optional[Callable[[Any], Any]], bool) -> None
+        """encode turns a value given to returns() into its JSON form, e.g. adding a union tag; None when no help is needed.
+
+        For an event stream (events=True) returns() takes a list of ServerSentEvent; decode and encode apply to each data.
+        """
         self.name = name
         self._route = route
         self._decode = decode
         self._encode = encode
+        self._events = events
 
     def returns(self, value):
         # type: (Any) -> OperationMock
@@ -138,6 +143,8 @@ class OperationMock(object):
 
         bytes answer a bytes operation as they are; on Python 2.7, where "abc" is bytes, pass a bytearray instead.
         """
+        if self._events:
+            return self._emit(value)
         if isinstance(value, bytearray) or (isinstance(value, bytes) and not PY2):
             self._route.reply(200, body=bytes(value))
             return self
@@ -146,6 +153,17 @@ class OperationMock(object):
         if self._decode is not None:
             self._decode(json_loads(encode_json(value).decode("utf-8")), "$")
         self._route.reply(200, json=value) if value is not None else self._route.reply(200)
+        return self
+
+    def _emit(self, events):
+        # type: (Sequence[Any]) -> OperationMock
+        written = []
+        for event in events:
+            data = self._encode(event.data) if self._encode is not None else event.data
+            if self._decode is not None:
+                self._decode(json_loads(encode_json(data).decode("utf-8")), "$")
+            written.append(type(event)(event.event, event.id, data))
+        self._route.reply(200, body=encode_events(written), headers=(("content-type", "text/event-stream"),))
         return self
 
     def fails(self, status, body=_NO_JSON):
@@ -169,7 +187,7 @@ class OperationMock(object):
     def when(self, predicate):
         # type: (RequestPredicate) -> OperationMock
         """A mock for the same operation that only answers requests matching predicate."""
-        return OperationMock(self.name, self._route.narrow(predicate), self._decode, self._encode)
+        return OperationMock(self.name, self._route.narrow(predicate), self._decode, self._encode, self._events)
 
     @property
     def calls(self):

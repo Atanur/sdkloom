@@ -92,6 +92,11 @@ operation; every SDK then also has `<operation>All`, an iterator over every item
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 
+An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each
+event (`event`, `id`, `data`) comes out of an iterator as soon as it is complete: an async generator in TypeScript, a
+generator in Python, an `EventStream` (Iterable, Closeable) in Java, `Next`/`Event`/`Err` in Go, an `Iterator` of
+`Result` in Rust and an `IAsyncEnumerable` in C#. Typed data is read as JSON; `events: t.string()` keeps it as text.
+
 Webhooks the API sends are declared under `webhooks:` with `webhook({ payload, signature: hmacSignature({...}) })`:
 which header carries the HMAC-SHA256 signature, how it is encoded, what text is signed (`"{webhook-id}.{webhook-timestamp}.{body}"`
 for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may be. Every SDK then has a verify function

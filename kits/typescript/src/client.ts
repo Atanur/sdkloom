@@ -5,6 +5,7 @@ import { ApiError, type ErrorFactory } from "./errors.ts";
 import { buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
+import { decodeEvents, parseEvents } from "./sse.ts";
 import type { SendOptions, Transport } from "./transport.ts";
 
 // @block       client.call
@@ -32,6 +33,9 @@ export function entry<C>(name: string, middleware: Middleware<C>, config: C): Mi
 
 export type BodyKind = "json" | "bytes" | "stream";
 
+/** What a successful response holds: a body kind, or a stream of server-sent events. */
+export type ResultKind = BodyKind | "events";
+
 export interface ParamSpec {
   readonly name: string;
   readonly in: "path" | "query" | "header";
@@ -43,8 +47,10 @@ export interface OperationSpec<R> {
   readonly path: string;
   readonly params: readonly ParamSpec[];
   readonly body?: BodyKind;
-  readonly result?: BodyKind;
+  readonly result?: ResultKind;
   readonly decode?: Decoder<R>;
+  /** For an events result: reads each event's JSON data; without it the data stays text. */
+  readonly decodeEvent?: Decoder<unknown>;
   readonly errors: Readonly<Record<number, ErrorFactory>>;
   /** Operation-level middleware names, looked up in the client's registry. */
   readonly use: readonly string[];
@@ -81,6 +87,7 @@ export interface RawResult<R> {
 export type Args = Readonly<Record<string, unknown>>;
 
 const JSON_TYPE = "application/json";
+const EVENTS_TYPE = "text/event-stream";
 const BYTES_TYPE = "application/octet-stream";
 const FIRST_SUCCESS = 200;
 const LAST_SUCCESS = 299;
@@ -102,7 +109,7 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
 
   const body = await encodeBody(spec.body, args["body"]);
   const headers: [string, string][] = [
-    ["accept", spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE],
+    ["accept", spec.result === "events" ? EVENTS_TYPE : spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE],
     ...(body === undefined ? [] : [["content-type", body.type] as [string, string]]),
     ...headerParams,
     ...Object.entries(options.headers ?? {}),
@@ -127,6 +134,8 @@ async function readResult<R>(spec: OperationSpec<R>, response: HttpResponse): Pr
       return (await response.bytes()) as R;
     case "stream":
       return (await singleChunk(await response.bytes())) as R;
+    case "events":
+      return decodeEvents(parseEvents(response.chunks()), spec.decodeEvent) as R;
     default:
       return undefined as R;
   }
@@ -155,6 +164,7 @@ export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSp
   const sendOptions: SendOptions = {
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(spec.result === "events" ? { stream: true } : {}),
   };
   const send: Next = (current) => runtime.transport(current, sendOptions);
   const base: ContextBase = {

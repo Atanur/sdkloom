@@ -31,7 +31,13 @@ function kind(node: TypeNode | undefined): Kind | undefined {
 }
 
 function resultType(operation: Operation): string {
+  if (operation.events !== undefined) return `EventStream<${javaType(operation.events, `operations.${operation.name}.events`)}>`;
   return operation.returns === undefined ? "Void" : javaType(operation.returns, `operations.${operation.name}.returns`);
+}
+
+/** An event stream whose data stays text: no decoder, the data is a String. */
+function textEvents(node: TypeNode): boolean {
+  return node.kind === "primitive" && node.name === "string";
 }
 
 function namedParams(operation: Operation): Param[] {
@@ -83,13 +89,14 @@ function hasRequiredNamed(operation: Operation): boolean {
 }
 
 function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
-  const result = kind(operation.returns);
+  const result = operation.events === undefined ? kind(operation.returns) : "events";
   const chain = [
     `OperationSpec.builder(${str(operation.name)}, ${str(operation.method)}, ${str(operation.path)})`,
     ...operation.params.map((param) => `.param(${str(param.name)}, ${str(param.in)})`),
     ...(operation.body === undefined ? [] : [`.body(${str(kind(operation.body) ?? "json")})`]),
     ...(result === undefined ? [] : [`.result(${str(result)})`]),
     ...(result === "json" && operation.returns !== undefined ? [`.decode(${decoder(ir, operation.returns, `operations.${operation.name}.returns`)})`] : []),
+    ...(operation.events !== undefined && !textEvents(operation.events) ? [`.decode(${decoder(ir, operation.events, `operations.${operation.name}.events`)})`] : []),
     ...operation.errors.map((error) => `.error(${error.status}, ${exceptionName(error.name)}::new)`),
     ...operation.use.map((name) => `.use(${str(name)})`),
     ".build();",
@@ -102,6 +109,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? operation.name,
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.events === undefined ? [] : ["Server-sent events, read as they arrive: for (ServerSentEvent<...> event : client.op(...)). The request is sent when iteration starts; close the stream to stop early."]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Throws ${exceptionName(error.name)} for HTTP ${error.status}.`),
     "Throws ApiException for any other non-2xx response and TransportException when no response arrives.",
@@ -153,7 +161,8 @@ function emitMethods(body: CodeWriter, operation: Operation): void {
     body.line();
     javadoc(body, operationDoc(operation), tags);
     if (tags.length > 0) body.line("@Deprecated");
-    body.line(`public ${returns} ${camel(operation.name)}(${sig.params}) {`).indent((fn) => fn.line(returns === "void" ? `${call};` : `return ${call}.data();`)).line("}");
+    const read = operation.events !== undefined ? `return EventStream.lazy(() -> ${call}.data());` : returns === "void" ? `${call};` : `return ${call}.data();`;
+    body.line(`public ${returns} ${camel(operation.name)}(${sig.params}) {`).indent((fn) => fn.line(read)).line("}");
   }
 }
 
@@ -266,7 +275,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "RawResult", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {

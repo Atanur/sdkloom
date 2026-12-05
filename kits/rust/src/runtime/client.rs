@@ -44,6 +44,8 @@ pub enum Kind {
     Json,
     Bytes,
     Stream,
+    /// Server-sent events, read with EventStream.
+    Events,
 }
 
 /// What generated code knows about one operation.
@@ -99,7 +101,11 @@ pub struct RawResult<T> {
 fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Request, Error> {
     let base = options.base_url.as_deref().unwrap_or(&runtime.base_url);
     let url = build_url(base, spec.path, &args.path, &args.query)?;
-    let accept = if matches!(spec.result, Some(Kind::Bytes) | Some(Kind::Stream)) { "*/*" } else { "application/json" };
+    let accept = match spec.result {
+        Some(Kind::Events) => "text/event-stream",
+        Some(Kind::Bytes) | Some(Kind::Stream) => "*/*",
+        _ => "application/json",
+    };
     let mut request = Request::new(spec.method, &url).with_header("accept", accept);
     if let Some(kind) = spec.body {
         if args.body.is_some() {
@@ -135,7 +141,7 @@ fn run_chain(handlers: &[Middleware], index: usize, request: Request, ctx: &Cont
 /// Sends one operation through the middleware chain; returns the 2xx response, or the error for any other.
 pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Response, Error> {
     let request = build_request(runtime, spec, args, options)?;
-    let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms) };
+    let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms), stream: matches!(spec.result, Some(Kind::Events)) };
     let transport = runtime.transport.clone();
     let send = move |current: Request| transport.send(&current, &send_options);
     let ctx = Context {

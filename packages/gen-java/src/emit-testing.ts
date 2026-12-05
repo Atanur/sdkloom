@@ -49,6 +49,14 @@ export function emitMock(ir: Ir, header: string, pkg: string): string {
     body.line(`private final ${client} client$;`).line();
     body.line(`private ${name}(Consumer<${client}.Builder> configure) {`).indent((fn) => {
       ir.operations.forEach((operation) => {
+        if (operation.events !== undefined) {
+          // returns() takes the list of ServerSentEvent to send; each event's data is checked and encoded.
+          const text = operation.events.kind === "primitive" && operation.events.name === "string";
+          const check = text ? "null" : decoder(ir, operation.events, `operations.${operation.name}.events`);
+          const encode = text ? undefined : wire(ir, operation.events, "value");
+          fn.line(`${camel(operation.name)}$ = new OperationMock(${str(operation.name)}, transport$.route(${str(operation.method)}, ${str(operation.path)}), ${check}, ${encode === undefined ? "null" : `(value) -> ${encode}`}, true);`);
+          return;
+        }
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))
           ? decoder(ir, operation.returns, `operations.${operation.name}.returns`)
           : "null";

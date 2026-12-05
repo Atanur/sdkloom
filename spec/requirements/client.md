@@ -32,3 +32,6 @@ A paginated operation also has an iterator over every item: it fetches pages laz
 
 ### SDKL-HOOK-001 (MUST) — status: stable
 A webhook is read only after its HMAC-SHA256 signature is verified as the definition describes it: the signed text is built from the raw body and the named headers, any one of several signatures in the header may match, signatures are compared in constant time, and with a timestamp header a webhook signed further from now than the tolerance is refused. Every refusal is a WebhookSignatureError.
+
+### SDKL-SSE-001 (MUST) — status: stable
+An operation that streams server-sent events returns an iterator over them that yields each event as soon as its blank line arrives, without waiting for the response to end. Lines end in CRLF, LF or CR, also when split across reads; a leading byte order mark and comment lines are ignored; data lines join with LF; the event type is "message" unless the server named one; the last event ID carries over to later events; an event without data is not dispatched and an unfinished event at the end is dropped. Typed data is read as JSON (a DecodeError otherwise), string data stays text. Error responses are read whole and raise their declared errors.

@@ -173,6 +173,8 @@ type OperationMock[T any] struct {
 	route  *MockRoute
 	decode Decoder[T]
 	encode func(T) any
+	// reply answers Returns itself, for results that are not JSON (event streams).
+	reply func(route *MockRoute, value T)
 }
 
 // NewOperationMock is used by generated mocks; decode checks values given to Returns, encode writes them (a union tag, say).
@@ -182,6 +184,10 @@ func NewOperationMock[T any](name string, route *MockRoute, decode Decoder[T], e
 
 // Returns answers with a success; the value is checked against the operation's response type first.
 func (m *OperationMock[T]) Returns(value T) *OperationMock[T] {
+	if m.reply != nil {
+		m.reply(m.route, value)
+		return m
+	}
 	if raw, ok := any(value).([]byte); ok {
 		m.route.Reply(200, raw)
 		return m
@@ -205,6 +211,34 @@ func (m *OperationMock[T]) Returns(value T) *OperationMock[T] {
 	}
 	m.route.Reply(200, encoded, Header{Name: "content-type", Value: "application/json"})
 	return m
+}
+
+// NewEventsMock is used by generated mocks of an event stream: Returns takes the events to send; decode checks each
+// event's data and encode writes it as JSON (both nil for text data).
+func NewEventsMock[T any](name string, route *MockRoute, decode Decoder[T], encode func(T) any) *OperationMock[[]ServerSentEvent[T]] {
+	mock := &OperationMock[[]ServerSentEvent[T]]{Name: name, route: route}
+	mock.reply = func(target *MockRoute, events []ServerSentEvent[T]) {
+		if decode != nil {
+			for _, event := range events {
+				encoded, err := EncodeJSON(encode(event.Data))
+				if err == nil {
+					var parsed any
+					if parsed, err = ParseJSON(encoded); err == nil {
+						_, err = decode(parsed, "$")
+					}
+				}
+				if err != nil {
+					panic(fmt.Sprintf("%s mock: %v", name, err))
+				}
+			}
+		}
+		body, err := EncodeEvents(events, encode)
+		if err != nil {
+			panic(err)
+		}
+		target.Reply(200, body, Header{Name: "content-type", Value: "text/event-stream"})
+	}
+	return mock
 }
 
 // ReturnsNothing answers with an empty success, for operations without a result.
@@ -236,7 +270,9 @@ func (m *OperationMock[T]) Then() *OperationMock[T] {
 
 // When is a mock for the same operation that only answers requests matching predicate.
 func (m *OperationMock[T]) When(predicate func(Request) bool) *OperationMock[T] {
-	return NewOperationMock(m.Name, m.route.transport.Route(m.route.Method, m.route.Template, predicate), m.decode, m.encode)
+	narrowed := NewOperationMock(m.Name, m.route.transport.Route(m.route.Method, m.route.Template, predicate), m.decode, m.encode)
+	narrowed.reply = m.reply
+	return narrowed
 }
 
 // Calls returns the requests this operation received.
