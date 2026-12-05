@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, PaymentDeclinedError } from "../generated/typescript/src/index.ts";
+import { AlreadyRefundedError, ApiError, InvalidPaymentError, PaymentDeclinedError, PaymentNotFoundError } from "../generated/typescript/src/index.ts";
 import { examples, mockClient } from "../generated/typescript/src/testing.ts";
 
 const card = { type: "card", brand: "visa", last4: "4242" } as const;
@@ -86,4 +86,26 @@ test("raw results expose the response; receipts download as bytes", async () => 
   assert.equal(refund.response.status, 200);
   assert.equal(refund.data.status, "refunded");
   assert.deepEqual(await client.downloadReceipt({ id: "pay_5" }), new Uint8Array([37, 80, 68, 70]));
+});
+
+test("invalid payments and refund conflicts become their named errors", async () => {
+  const { client, mock } = mockClient();
+  mock.createPayment.fails(422, { code: "invalid_amount", message: "Amount must be positive." });
+  mock.refundPayment.fails(404, { code: "not_found", message: "No such payment." }).then.fails(409, { code: "already_refunded", message: "Refunded." });
+
+  await assert.rejects(client.createPayment({ body: { amount: "-1.00", currency: "TRY", method: card } }), InvalidPaymentError);
+  await assert.rejects(client.refundPayment({ id: "pay_6" }), PaymentNotFoundError);
+  await assert.rejects(client.refundPayment({ id: "pay_6" }), AlreadyRefundedError);
+});
+
+test("evidence uploads stream the body; the deprecated cancel still works", async () => {
+  const { client, mock } = mockClient();
+  mock.uploadEvidence.returns(undefined);
+  mock.cancelPayment.returns(undefined);
+
+  await client.uploadEvidence({ id: "pay_7", body: new TextEncoder().encode("%PDF") });
+  await client.cancelPayment({ id: "pay_7" });
+
+  assert.equal(new TextDecoder().decode(mock.uploadEvidence.calls[0]?.body as Uint8Array), "%PDF");
+  assert.equal(mock.cancelPayment.calls[0]?.method, "DELETE");
 });

@@ -1,12 +1,13 @@
 // sdkloom test — builds, runs every scenario against every target, then runs the author's tests per language.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderMatrix, type Outcome } from "@sdkloom/conformance";
 import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
+import { apiCoverage, renderCoverage, type TestSource } from "../coverage.ts";
 import { listFiles, toPosix, type Io } from "../io.ts";
 import { className, compileJava, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
@@ -185,6 +186,13 @@ function runAuthorTests(root: string, dir: string, target: TargetBuild, java: Ja
   return java !== undefined && runJavaTests(root, dir, target, java, io);
 }
 
+/** Every author test file, in any language, for the API coverage report. */
+function testSources(root: string, dir: string): TestSource[] {
+  return listFiles(join(root, dir))
+    .filter((path) => path.endsWith(".test.ts") || /(^|\/)test_[^/]*\.py$/.test(path) || path.endsWith("Test.java"))
+    .map((path) => ({ file: `${dir}/${path}`, text: readFileSync(join(root, dir, path), "utf8") }));
+}
+
 export async function testCommand(io: Io): Promise<number> {
   let java: JavaWorkspace | undefined;
   try {
@@ -195,10 +203,12 @@ export async function testCommand(io: Io): Promise<number> {
 
     const javaTarget = result.targets.find((target) => target.language === "java");
     java = javaTarget === undefined ? undefined : javaWorkspace(io.cwd, javaTarget, io);
-    const scenariosPassed = await runScenarios(io.cwd, loadScenarios(io.cwd, project.config.scenarios ?? "scenarios"), result.targets, result.ir, io, java);
+    const scenarios = loadScenarios(io.cwd, project.config.scenarios ?? "scenarios");
+    const scenariosPassed = await runScenarios(io.cwd, scenarios, result.targets, result.ir, io, java);
     const schemaPassed = await runSchemaRoundTrip(io.cwd, result.targets, result.ir, io, java);
     const testsDir = project.config.tests ?? "tests";
     const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, testsDir, target, java, io));
+    renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, testsDir))).forEach((line) => io.out(line));
     return scenariosPassed && schemaPassed && testsPassed.every(Boolean) ? 0 : 1;
   } catch (error: unknown) {
     io.err(messageOf(error));

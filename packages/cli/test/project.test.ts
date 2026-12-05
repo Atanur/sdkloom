@@ -86,6 +86,8 @@ test("test runs the scenarios and the author's tests", async () => {
   assert.ok(result.out.some((line) => /^Pet +✓$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.includes("2 cases · 2 passed · 0 failed · 0 n/a · 0 not run"), result.out.join("\n"));
   assert.ok(result.out.some((line) => /# pass 2/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.includes("API coverage: 1/3 operations, 1/1 declared errors"), result.out.join("\n"));
+  assert.ok(result.out.includes("  untested operations: createPet, listPets"), result.out.join("\n"));
 });
 
 test("a failing scenario is reported with its reason", async () => {
