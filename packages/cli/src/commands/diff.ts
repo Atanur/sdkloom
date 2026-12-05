@@ -1,8 +1,8 @@
 // sdkloom diff [--against <ref>] — API changes since a release, classified per language, with the version they need.
 
-import { bumpOf, diffApi, LANGUAGES, nextVersion, type Change } from "@sdkloom/differ";
+import { bumpOf, diffApi, diffSupport, LANGUAGES, nextVersion, type Change, type Language } from "@sdkloom/differ";
 import type { Ir } from "@sdkloom/ir";
-import { API_FILE, buildInMemory } from "../build.ts";
+import { API_FILE, buildInMemory, LOCK_FILE } from "../build.ts";
 import { gitHasRef, gitShow } from "../git.ts";
 import type { Io } from "../io.ts";
 import { loadProject, type Project } from "../project.ts";
@@ -22,14 +22,25 @@ export function baselineRef(root: string, version: string, against: string | und
   return gitHasRef(root, `v${version}`) ? `v${version}` : "HEAD";
 }
 
+/** language → supported range, from the profiles in a lock ("python@>=3.8"). */
+function supportOf(lockText: string | undefined): Partial<Record<Language, string>> {
+  if (lockText === undefined) return {};
+  const lock = JSON.parse(lockText) as { readonly targets?: Readonly<Record<string, { readonly profile?: string }>> };
+  return Object.fromEntries(
+    Object.entries(lock.targets ?? {}).flatMap(([language, target]) => (target.profile === undefined ? [] : [[language, target.profile.slice(target.profile.indexOf("@") + 1)]])),
+  );
+}
+
 export async function compare(root: string, against: string | undefined): Promise<Comparison> {
   const project = await loadProject(root);
-  const after = buildInMemory(project).ir;
+  const build = buildInMemory(project);
+  const after = build.ir;
   const ref = baselineRef(root, project.config.version, against);
   const text = gitShow(root, ref, API_FILE);
   if (text === undefined) throw new Error(`no ${API_FILE} at ${ref}; build and commit it first, or pass --against <ref>`);
   const before = JSON.parse(text) as Ir;
-  return { project, ref, before, after, changes: diffApi(before, after) };
+  const support = diffSupport(supportOf(gitShow(root, ref, LOCK_FILE)), supportOf(build.lock));
+  return { project, ref, before, after, changes: [...diffApi(before, after), ...support] };
 }
 
 function bumps(change: Change): string {

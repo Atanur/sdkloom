@@ -123,3 +123,13 @@ test("documentation is not part of the API", () => {
   const documented = withPet({ id: t.string({ doc: "The id." }), name: t.string({ doc: "Shown to people." }), tag: t.optional(t.string()), status: t.enum(["available", "sold"]), method: Method });
   assert.deepEqual(changes(ir({ ...documented, doc: "Pets." })), []);
 });
+
+test("raising a language's minimum version is major in that language only", async () => {
+  const { diffSupport } = await import("../src/index.ts");
+  const found = diffSupport({ python: ">=3.8", java: ">=11", typescript: ">=18" }, { python: ">=3.9", java: ">=8", typescript: ">=18" });
+
+  assert.deepEqual(found.map((change) => [change.rule, change.path, change.bump.python, change.bump.java]), [
+    ["SUPPORT-NARROWED", "support.python", "major", "patch"],
+    ["SUPPORT-WIDENED", "support.java", "patch", "minor"],
+  ]);
+});
