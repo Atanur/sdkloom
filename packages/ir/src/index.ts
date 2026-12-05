@@ -1,4 +1,5 @@
 export type {
+  ApiVersions,
   EnumType,
   ErrorResponse,
   Field,

@@ -1,4 +1,5 @@
 // @requirement SDKL-ERR-001
+// @requirement SDKL-VERSION-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
 package dev.sdkloom.runtime;
@@ -251,5 +252,15 @@ public class ClientTest {
         long start = system.now();
         system.sleep(5);
         assertTrue(system.now() - start >= 4, "the clock moved");
+    }
+
+    @Test
+    public void anOperationNewerThanThePinnedApiVersionIsRefusedAndUnknownVersionsToo() {
+        ClientRuntime.ApiVersion version = new ClientRuntime.ApiVersion("api-version", "2024-06-20", java.util.Arrays.asList("2024-06-20", "2025-01-01"));
+        version.check("getOrder", "2024-06-20");
+        version.check("getOrder", null);
+        assertEquals("refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20",
+            Assert.assertThrows(ArgumentException.class, () -> version.check("refundOrder", "2025-01-01")).getMessage());
+        Assert.assertThrows(ArgumentException.class, () -> new ClientRuntime.ApiVersion("api-version", "1999", java.util.Arrays.asList("2024-06-20")).check("getOrder", null));
     }
 }

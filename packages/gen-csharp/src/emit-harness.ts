@@ -204,6 +204,7 @@ export function emitHarness(ir: Ir, namespace: string): string {
         configFields(ir).forEach((item) => {
           fn.line(`if (config.Get(${str(item.name)}) != null)`).line("{").indent((branch) => branch.line(`options.${pascal(item.name)} = Arg(config, ${str(item.name)}, ${decoder(ir, item.type, "config")});`)).line("}");
         });
+        if (ir.apiVersions !== undefined) fn.line('options.ApiVersion = config.Get("apiVersion")?.AsString() ?? options.ApiVersion;');
         fn.line("return options;");
       });
       body.line("}").line();

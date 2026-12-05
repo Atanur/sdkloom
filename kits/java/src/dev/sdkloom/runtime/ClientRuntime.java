@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 // @block       client.call
-// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
 // @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -38,6 +38,31 @@ public final class ClientRuntime {
     private final Emitter emitter;
     private final Long timeoutMs;
     private final SdkInfo sdk;
+    private final ApiVersion apiVersion;
+
+    /** The API version a client is pinned to (value), the header that carries it and every version, oldest first. */
+    public static final class ApiVersion {
+        final String header;
+        final String value;
+        final List<String> values;
+
+        public ApiVersion(String header, String value, List<String> values) {
+            this.header = header;
+            this.value = value;
+            this.values = Collections.unmodifiableList(new ArrayList<>(values));
+        }
+
+        /** Refuses an operation newer than the pinned version, or a version the SDK does not know. */
+        public void check(String operation, String since) {
+            int pinned = values.indexOf(value);
+            if (pinned < 0) {
+                throw new ArgumentException("unknown API version " + value + "; this SDK knows " + String.join(", ", values));
+            }
+            if (since != null && values.indexOf(since) > pinned) {
+                throw new ArgumentException(operation + " needs API version " + since + " or later; this client uses " + value);
+            }
+        }
+    }
 
     public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
             List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs) {
@@ -46,6 +71,12 @@ public final class ClientRuntime {
 
     public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
             List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk) {
+        this(baseUrl, transport, clock, middleware, registry, userMiddleware, listeners, timeoutMs, sdk, null);
+    }
+
+    public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
+            List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion) {
+        this.apiVersion = apiVersion;
         this.sdk = sdk;
         this.baseUrl = baseUrl;
         this.transport = transport;
@@ -108,6 +139,9 @@ public final class ClientRuntime {
         String accept = "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
         String target = url == null ? Urls.build(baseUrl, spec.path, pathParams, query) : Links.resolve(baseUrl, url);
         HttpRequest request = new HttpRequest(spec.method, target, Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
+        if (apiVersion != null) {
+            request = request.withHeader(apiVersion.header, apiVersion.value);
+        }
         if (contentType != null) {
             request = request.withHeader("content-type", contentType);
         }
@@ -158,6 +192,9 @@ public final class ClientRuntime {
     /** Calls an operation at url instead of the URL its path and query make (the next page a Link header named). */
     @SuppressWarnings("unchecked")
     public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args, String url) {
+        if (apiVersion != null) {
+            apiVersion.check(spec.name, spec.since);
+        }
         HttpRequest request = buildRequest(spec, args, url);
         SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result));
         Next send = (current) -> transport.send(current, options);

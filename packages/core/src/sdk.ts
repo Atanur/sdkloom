@@ -15,6 +15,11 @@ export interface SdkOptions {
   readonly operations: Readonly<Record<string, OperationDef>>;
   /** Requests the API sends to its users; SDKs verify and read them. */
   readonly webhooks?: Readonly<Record<string, WebhookDef>>;
+  /**
+   * API versions a client can pin, oldest first, sent in `header` on every request; clients default to the newest. An
+   * operation's `since` names the first version that has it.
+   */
+  readonly apiVersions?: { readonly header: string; readonly values: readonly string[] };
 }
 
 export interface SdkDef extends SdkOptions {

@@ -108,7 +108,7 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
     spec.line(`${body === undefined ? "null" : KIND[body]},`);
     spec.line(`${operation.events !== undefined ? "BodyKind.Events" : result === undefined ? "null" : KIND[result]},`);
     spec.line(`new Dictionary<int, ErrorFactory> {${errors.length === 0 ? "" : ` ${errors.join(", ")} `}},`);
-    spec.line(`new string[] {${operation.use.length === 0 ? "" : ` ${operation.use.map(str).join(", ")} `}});`);
+    spec.line(`new string[] {${operation.use.length === 0 ? "" : ` ${operation.use.map(str).join(", ")} `}}${operation.since === undefined ? "" : `, ${str(operation.since)}`});`);
   });
   writer.line();
 }
@@ -118,6 +118,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? pascal(operation.name),
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.since === undefined ? [] : [`Since API version ${operation.since}.`]),
     ...(operation.events === undefined ? [] : [`Server-sent events, read as they arrive: await foreach (var item in client.${methodName(operation)}(...)). The request is sent when iteration starts.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Throws ${exceptionName(error.name)} for HTTP ${error.status}.`),
@@ -288,6 +289,13 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     option(["Receives every event middleware emits."], "public EventListener? OnEvent { get; set; }");
     doc(body, ["Measures time and waits; the system clock when null."]);
     body.line("public IClock? Clock { get; set; }");
+    const versions = ir.apiVersions;
+    if (versions !== undefined) {
+      if (configFields(ir).some((item) => pascal(item.name) === "ApiVersion")) throw new Error("a middleware config field apiVersion collides with the ApiVersion client option of apiVersions");
+      body.line();
+      doc(body, [`The API version to use, sent as ${versions.header}: ${versions.values.join(", ")}. Defaults to ${versions.values.at(-1) ?? ""}, the newest.`]);
+      body.line("public string? ApiVersion { get; set; }");
+    }
   });
   writer.line("}").line();
 }
@@ -318,7 +326,12 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         args.line("settings.Middleware.ToArray(),");
         args.line("settings.OnEvent == null ? Array.Empty<EventListener>() : new[] { settings.OnEvent },");
         args.line("settings.TimeoutMs ?? DefaultTimeoutMs,");
-        args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"));`);
+        const versions = ir.apiVersions;
+        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"));`);
+        else {
+          args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"),`);
+          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }));`);
+        }
       });
       fn.line("Raw = new RawClient(runtime);");
     });

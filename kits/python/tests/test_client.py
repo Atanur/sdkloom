@@ -1,4 +1,5 @@
 # @requirement SDKL-ERR-001
+# @requirement SDKL-VERSION-001
 # @requirement SDKL-PIPE-001
 # @requirement SDKL-PIPE-002
 # @requirement SDKL-JSON-002
@@ -251,6 +252,23 @@ class ContextTests(unittest.TestCase):
         before = clock.now()
         clock.sleep(5)
         self.assertGreaterEqual(clock.now(), before + 4)
+
+
+
+class ApiVersionTest(unittest.TestCase):
+    def test_an_operation_newer_than_the_pinned_version_is_refused_and_unknown_versions_too(self):
+        from sdkloom_runtime.client import ApiVersion, check_api_version
+        from sdkloom_runtime.http import ArgumentError
+
+        version = ApiVersion("api-version", "2024-06-20", ("2024-06-20", "2025-01-01"))
+        check_api_version(version, "getOrder", "2024-06-20")
+        check_api_version(version, "getOrder", None)
+        check_api_version(None, "getOrder", "anything")
+        with self.assertRaises(ArgumentError) as raised:
+            check_api_version(version, "refundOrder", "2025-01-01")
+        self.assertEqual(str(raised.exception), "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20")
+        with self.assertRaises(ArgumentError):
+            check_api_version(ApiVersion("api-version", "1999", version.values), "getOrder", None)
 
 
 if __name__ == "__main__":

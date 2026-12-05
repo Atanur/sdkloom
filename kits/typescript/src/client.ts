@@ -2,7 +2,7 @@
 
 import { createEmitter, type Clock, type Context, type ContextBase, type EventListener, type SdkInfo, type State } from "./context.ts";
 import { ApiError, type ErrorFactory } from "./errors.ts";
-import { buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
+import { ArgumentError, buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
 import { encodeMultipart, type MultipartForm } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
@@ -10,7 +10,7 @@ import { decodeEvents, parseEvents } from "./sse.ts";
 import type { SendOptions, Transport } from "./transport.ts";
 
 // @block       client.call
-// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -55,6 +55,8 @@ export interface OperationSpec<R> {
   readonly errors: Readonly<Record<number, ErrorFactory>>;
   /** Operation-level middleware names, looked up in the client's registry. */
   readonly use: readonly string[];
+  /** The first API version that has the operation. */
+  readonly since?: string;
 }
 
 export interface ClientRuntime {
@@ -69,6 +71,24 @@ export interface ClientRuntime {
   readonly timeoutMs?: number;
   /** Shown to middleware as ctx.sdk; empty name and version when not given. */
   readonly sdk?: SdkInfo;
+  /** The API version this client is pinned to, the header that carries it and every version, oldest first. */
+  readonly apiVersion?: ApiVersion;
+}
+
+export interface ApiVersion {
+  readonly header: string;
+  readonly value: string;
+  readonly values: readonly string[];
+}
+
+/** Refuses an operation newer than the pinned API version, or a version the SDK does not know. */
+export function checkApiVersion(version: ApiVersion | undefined, operation: string, since: string | undefined): void {
+  if (version === undefined) return;
+  const pinned = version.values.indexOf(version.value);
+  if (pinned < 0) throw new ArgumentError(`unknown API version ${version.value}; this SDK knows ${version.values.join(", ")}`);
+  if (since !== undefined && version.values.indexOf(since) > pinned) {
+    throw new ArgumentError(`${operation} needs API version ${since} or later; this client uses ${version.value}`);
+  }
 }
 
 const UNKNOWN_SDK: SdkInfo = { name: "", version: "", language: "typescript" };
@@ -125,6 +145,7 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
   const headers: [string, string][] = [
     ["accept", spec.result === "events" ? EVENTS_TYPE : spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE],
     ...(body === undefined ? [] : [["content-type", body.type] as [string, string]]),
+    ...(runtime.apiVersion === undefined ? [] : [[runtime.apiVersion.header, runtime.apiVersion.value] as [string, string]]),
     ...headerParams,
     ...Object.entries(options.headers ?? {}),
   ];
@@ -174,6 +195,7 @@ function lookup(registry: Readonly<Record<string, MiddlewareEntry>>, name: strin
 }
 
 export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSpec<R>, args: Args, options: CallOptions = {}): Promise<RawResult<R>> {
+  checkApiVersion(runtime.apiVersion, spec.name, spec.since);
   const request = await buildRequest(runtime, spec as OperationSpec<unknown>, args, options);
   const timeoutMs = options.timeoutMs ?? runtime.timeoutMs;
   const sendOptions: SendOptions = {

@@ -1,4 +1,5 @@
 // @requirement SDKL-ERR-001
+// @requirement SDKL-VERSION-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
 // @requirement SDKL-JSON-002
@@ -254,4 +255,15 @@ test("returns bytes and stream results and collects stream bodies", async () => 
   assert.deepEqual(chunks, [new Uint8Array([9, 8])]);
   assert.deepEqual(seen[1]?.body, new Uint8Array([1, 2]));
   assert.equal(seen[1]?.header("content-type"), "application/octet-stream");
+});
+
+test("an API version is sent on every request, and an operation newer than the pinned version is refused before sending", async () => {
+  const { checkApiVersion } = await import("../src/client.ts");
+  const version = { header: "api-version", value: "2024-06-20", values: ["2024-06-20", "2025-01-01"] };
+
+  assert.doesNotThrow(() => checkApiVersion(version, "getOrder", "2024-06-20"));
+  assert.doesNotThrow(() => checkApiVersion(version, "getOrder", undefined));
+  assert.throws(() => checkApiVersion(version, "refundOrder", "2025-01-01"), (error: unknown) => error instanceof Error && error.name === "ArgumentError" && error.message === "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20");
+  assert.throws(() => checkApiVersion({ ...version, value: "1999" }, "getOrder", undefined), /unknown API version 1999; this SDK knows 2024-06-20, 2025-01-01/);
+  assert.doesNotThrow(() => checkApiVersion(undefined, "getOrder", "anything"));
 });

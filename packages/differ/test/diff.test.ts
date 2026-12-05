@@ -237,3 +237,14 @@ test("long-running operations: adding the wait is minor, removing it major, anot
   assert.deepEqual(rule(waiting, plain), ["WAIT-REMOVED", "major"]);
   assert.deepEqual(rule(waiting, ir(withWait(poll({ ...spec, intervalMs: 5000 })))), ["WAIT-CHANGED", "minor"]);
 });
+
+test("API versions: a new version is minor, a removed one major, and an operation that needs a newer version major", () => {
+  const versioned = (values: readonly string[], since?: string): Ir =>
+    ir({ ...BASE, apiVersions: { header: "api-version", values }, operations: { ...operations, watchPets: get("/pets/watch", { returns: Pet, ...(since === undefined ? {} : { since }) }) } });
+  const rules = (before: Ir, after: Ir): [string, string][] => diffApi(before, after).map((change) => [change.rule, change.bump.python]);
+
+  assert.deepEqual(rules(versioned(["1"]), versioned(["1", "2"])), [["API-VERSION-ADDED", "minor"]]);
+  assert.deepEqual(rules(versioned(["1", "2"]), versioned(["2"])), [["API-VERSION-REMOVED", "major"]]);
+  assert.deepEqual(rules(versioned(["1", "2"]), versioned(["1", "2"], "2")), [["SINCE-CHANGED", "major"]]);
+  assert.deepEqual(rules(versioned(["1", "2"], "2"), versioned(["1", "2"])), [["SINCE-CHANGED", "minor"]]);
+});

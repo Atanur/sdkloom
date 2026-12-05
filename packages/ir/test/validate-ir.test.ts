@@ -476,3 +476,19 @@ test("multipart is only allowed as an operation body", () => {
   assert.deepEqual(issuesAfter((ir) => ir["operations"].push({ name: "upload", method: "POST", path: "/files", params: [], body: multipart, errors: [], stability: "stable", use: [] })), []);
   assert.deepEqual(issuesAfter((ir) => ir["operations"].push({ name: "download", method: "GET", path: "/files", params: [], returns: multipart, errors: [], stability: "stable", use: [] })), ["operations[2].returns: multipart is only allowed as an operation body"]);
 });
+
+test("API versions are a lower-case header and distinct values, and an operation's since is one of them", () => {
+  const versions = (apiVersions: Loose | undefined, since?: unknown): string[] =>
+    issuesAfter((ir) => {
+      if (apiVersions !== undefined) ir["apiVersions"] = apiVersions;
+      if (since !== undefined) ir["operations"][0]["since"] = since;
+    });
+
+  assert.deepEqual(versions({ header: "api-version", values: ["2024-06-20", "2025-01-01"] }, "2025-01-01"), []);
+  assert.deepEqual(versions({ header: "Api-Version", values: ["a", "a"] }, "b"), [
+    "apiVersions.header: must be a lower-case header name",
+    "apiVersions.values: a is listed twice",
+    "operations[0].since: must be one of apiVersions.values",
+  ]);
+  assert.deepEqual(versions(undefined, "a"), ["operations[0].since: needs apiVersions"]);
+});

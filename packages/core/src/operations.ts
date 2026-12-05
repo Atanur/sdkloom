@@ -26,6 +26,8 @@ export interface OperationSpec {
   readonly events?: Type<unknown>;
   /** A long-running operation: SDKs also get <name>AndWait, polling another operation until the work is done (see poll()). */
   readonly wait?: Wait;
+  /** The first API version (of the SDK's apiVersions) that has this operation. */
+  readonly since?: string;
   readonly stability?: Stability;
   readonly doc?: string;
   readonly deprecated?: string;

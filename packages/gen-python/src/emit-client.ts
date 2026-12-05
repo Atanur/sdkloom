@@ -87,6 +87,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     );
     body.line("},");
     body.line(`use=(${operation.use.map((name) => `${str(name)}, `).join("")}),`);
+    if (operation.since !== undefined) body.line(`since=${str(operation.since)},`);
   });
   writer.line(")").line();
 }
@@ -97,6 +98,7 @@ function operationDoc(operation: Operation): string[] {
     "",
     `HTTP: ${operation.method} ${operation.path}`,
     ...(operation.events === undefined ? [] : [`Server-sent events, read as they arrive; each data is ${pyType(operation.events)}. The request is sent when iteration starts.`]),
+    ...(operation.since === undefined ? [] : [`Since API version ${operation.since}.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Raises ${errorClass(error.name)} for HTTP ${error.status}.`),
     "Raises ApiError for any other non-2xx response.",
@@ -136,6 +138,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
     ["clock", "Any", "None"],
     ["proxy", "Optional[str]", "None"],
     ["ssl_context", "Optional[_ssl.SSLContext]", "None"],
+    ...(ir.apiVersions === undefined ? [] : [["api_version", "Optional[str]", "None"] as Param]),
   ];
   writer.line(classLine(style, clientName(ir))).indent((body) => {
     docstring(body, [ir.doc ?? ir.name, "", "Thread-safe: one client can be shared between threads."]);
@@ -152,6 +155,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
         args.line("listeners=(on_event,) if on_event else (),");
         args.line("timeout_ms=timeout_ms,");
         args.line(`sdk=SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "python"),`);
+        const versions = ir.apiVersions;
+        if (versions !== undefined) args.line(`api_version=ApiVersion(${str(versions.header)}, api_version or ${str(versions.values.at(-1) ?? "")}, (${versions.values.map((value) => `${str(value)}, `).join("")})),`);
       });
       fn.line(")");
       fn.line("self.raw = _Raw(runtime)");
@@ -251,7 +256,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from decimal import Decimal  # noqa: F401");
   typingImport(writer, style, "Any, Dict, Iterable, Iterator, List, Optional, Sequence, Union").line();
   writer.line("from . import middleware as _middleware  # noqa: F401");
-  writer.line("from ._runtime.client import CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
+  writer.line("from ._runtime.client import ApiVersion, CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.compat import replace  # noqa: F401");

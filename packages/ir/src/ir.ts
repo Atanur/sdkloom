@@ -119,6 +119,8 @@ export interface Operation {
   readonly events?: TypeNode;
   /** A long-running operation: SDKs also offer <name>AndWait, which polls another operation until the work is done. */
   readonly wait?: Wait;
+  /** The first API version (of Ir.apiVersions) that has this operation; a client pinned to an older one refuses it. */
+  readonly since?: string;
   readonly doc?: string;
   readonly deprecated?: string;
 }
@@ -189,4 +191,11 @@ export interface Ir {
   readonly types: readonly NamedType[];
   readonly operations: readonly Operation[];
   readonly webhooks?: readonly Webhook[];
+  /** The API versions a client can pin, oldest first, sent in `header` on every request; the newest is the default. */
+  readonly apiVersions?: ApiVersions;
+}
+
+export interface ApiVersions {
+  readonly header: string;
+  readonly values: readonly string[];
 }

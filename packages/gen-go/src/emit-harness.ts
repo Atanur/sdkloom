@@ -158,6 +158,7 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
       const read = `arg(${decoder(ir, item.type, "config", prefix)}, value, ${str(item.name)})`;
       fn.line(`if value, ok := config[${str(item.name)}]; ok {`).indent((branch) => branch.line(`result.${exported(item.name)} = ${item.optional ? `${RUNTIME}.Some(${read})` : read}`)).line("}");
     });
+    if (ir.apiVersions !== undefined) fn.line('if value, ok := config["apiVersion"].(string); ok {').indent((branch) => branch.line("result.APIVersion = value")).line("}");
     fn.line("return result");
   });
   writer.line("}").line();

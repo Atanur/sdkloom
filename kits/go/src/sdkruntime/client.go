@@ -4,10 +4,11 @@ package sdkruntime
 import (
 	"context"
 	"io"
+	"strings"
 )
 
 // @block       client.call
-// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -58,6 +59,8 @@ type OperationSpec struct {
 	Result string
 	Errors map[int]ErrorFactory
 	Use    []string
+	// Since is the first API version that has the operation; "" for every version.
+	Since string
 }
 
 // Args are one call's parameters; a nil query or header value is left out.
@@ -113,6 +116,39 @@ type Runtime struct {
 	Listeners      []EventListener
 	TimeoutMs      Opt[int64]
 	SDK            SdkInfo
+	// APIVersion is the API version the client is pinned to, or nil when the API has none.
+	APIVersion *APIVersion
+}
+
+// APIVersion is the version a client is pinned to (Value), the header that carries it and every version, oldest first.
+type APIVersion struct {
+	Header string
+	Value  string
+	Values []string
+}
+
+func indexOf(values []string, value string) int {
+	for i, candidate := range values {
+		if candidate == value {
+			return i
+		}
+	}
+	return -1
+}
+
+// Check refuses an operation newer than the pinned version, or a version the SDK does not know.
+func (v *APIVersion) Check(operation, since string) error {
+	if v == nil {
+		return nil
+	}
+	pinned := indexOf(v.Values, v.Value)
+	if pinned < 0 {
+		return &ArgumentError{Message: "unknown API version " + v.Value + "; this SDK knows " + strings.Join(v.Values, ", ")}
+	}
+	if since != "" && indexOf(v.Values, since) > pinned {
+		return &ArgumentError{Message: operation + " needs API version " + since + " or later; this client uses " + v.Value}
+	}
+	return nil
 }
 
 func encodeBody(kind string, value any) ([]byte, string, error) {
@@ -164,6 +200,9 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 		accept = "*/*"
 	}
 	request := NewRequest(spec.Method, url).WithHeader("accept", accept)
+	if runtime.APIVersion != nil {
+		request = request.WithHeader(runtime.APIVersion.Header, runtime.APIVersion.Value)
+	}
 	if contentType != "" {
 		request = request.WithHeader("content-type", contentType)
 	}
@@ -213,6 +252,9 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 	options := CallOptions{}
 	for _, option := range opts {
 		option(&options)
+	}
+	if err := runtime.APIVersion.Check(spec.Name, spec.Since); err != nil {
+		return Response{}, err
 	}
 	request, err := buildRequest(runtime, spec, args, options)
 	if err != nil {

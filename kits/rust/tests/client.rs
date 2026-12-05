@@ -1,4 +1,5 @@
 // @requirement SDKL-ERR-001
+// @requirement SDKL-VERSION-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
 // @requirement SDKL-JSON-002
@@ -11,7 +12,7 @@ fn not_found(status: u16, body: Json, response: Response) -> Error {
     Error::api_error("NotFound", status, body, response)
 }
 
-static GET_ITEM: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[(404, not_found)], uses: &[] };
+static GET_ITEM: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[(404, not_found)], uses: &[], since: None };
 
 fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> Runtime {
     let clock: Arc<dyn Clock> = FakeClock::new(0);
@@ -26,6 +27,7 @@ fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> R
         listeners: vec![],
         timeout_ms: None,
         sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "rust".into() },
+        api_version: None,
     }
 }
 
@@ -33,7 +35,7 @@ fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> R
 fn a_call_sends_url_headers_and_body() {
     let transport = MockTransport::new();
     transport.route("POST", "/v1/items/{id}", None).reply_json(201, &Json::object(vec![("ok", Json::Bool(true))]));
-    let spec = OperationSpec { name: "putItem", method: "POST", path: "/v1/items/{id}", body: Some(Kind::Json), result: Some(Kind::Json), errors: &[], uses: &[] };
+    let spec = OperationSpec { name: "putItem", method: "POST", path: "/v1/items/{id}", body: Some(Kind::Json), result: Some(Kind::Json), errors: &[], uses: &[], since: None };
     let args = Args { path: vec![("id", Json::str("a 1"))], query: vec![("expand", Json::Array(vec![Json::str("x"), Json::str("y")]))], headers: vec![("x-trace", Json::str("t1")), ("x-none", Json::Null)], body: Some(r#"{"name":"ş"}"#.as_bytes().to_vec()) };
     let options = CallOptions { headers: vec![("x-extra".into(), "e".into())], ..CallOptions::default() };
 
@@ -91,7 +93,7 @@ fn middleware_runs_in_order_with_config_and_context() {
     rt.registry.insert("op".into(), entry("op", tag, config("op")));
     rt.user_middleware = vec![entry("user", tag, config("user"))];
     rt.listeners = vec![Arc::new(move |name: &str, _: &Json| seen.lock().unwrap().push(name.to_string()))];
-    static WITH_OP: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &["op"] };
+    static WITH_OP: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &["op"], since: None };
 
     let response = call(&rt, &WITH_OP, Args { path: vec![("id", Json::str("1"))], ..Args::default() }, &CallOptions::default()).unwrap();
 
@@ -137,4 +139,14 @@ fn state_is_shared_between_threads_and_expires() {
     assert_eq!(state.get("token"), Json::str("t"));
     clock.advance(1);
     assert_eq!(state.get("token"), Json::Null);
+}
+
+#[test]
+fn an_operation_newer_than_the_pinned_api_version_is_refused_and_unknown_versions_too() {
+    use sdkruntime::runtime::ApiVersion;
+    let version = ApiVersion { header: "api-version".into(), value: "2024-06-20".into(), values: vec!["2024-06-20".into(), "2025-01-01".into()] };
+    assert!(version.check("getOrder", Some("2024-06-20")).is_ok());
+    assert!(version.check("getOrder", None).is_ok());
+    assert_eq!(version.check("refundOrder", Some("2025-01-01")).unwrap_err().to_string(), "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20");
+    assert_eq!(ApiVersion { value: "1999".into(), ..version }.check("getOrder", None).unwrap_err().name(), "ArgumentError");
 }

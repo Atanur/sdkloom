@@ -100,6 +100,11 @@ the work and polls on the client's clock (instant with the fake clock in tests) 
 File uploads use `body: t.multipart()`: callers build the form with the SDK's `MultipartForm` (`.field(name,
 value)`, `.file(name, filename, contentType, bytes)`), sent as multipart/form-data.
 
+An API with dated versions declares `apiVersions: { header, values }` (oldest first); clients pin one with the
+`apiVersion` option (the newest by default), it is sent on every request, and an operation marked `since: "<version>"`
+is refused before sending when the client is pinned to an older version. Versions that change paths (`/v1`, `/v2`) are
+separate servers or separate SDK definitions.
+
 A path placeholder `{+key}` takes a value with slashes (`"2026/12/receipt.pdf"`), each segment encoded on its own.
 
 An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each

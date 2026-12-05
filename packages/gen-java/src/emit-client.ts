@@ -99,6 +99,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     ...(operation.events !== undefined && !textEvents(operation.events) ? [`.decode(${decoder(ir, operation.events, `operations.${operation.name}.events`)})`] : []),
     ...operation.errors.map((error) => `.error(${error.status}, ${exceptionName(error.name)}::new)`),
     ...operation.use.map((name) => `.use(${str(name)})`),
+    ...(operation.since === undefined ? [] : [`.since(${str(operation.since)})`]),
     ".build();",
   ];
   writer.line(`private static final OperationSpec ${specName(operation)} = ${chain[0] ?? ""}`).indent((body) => chain.slice(1).forEach((part) => body.line(part)));
@@ -109,6 +110,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? operation.name,
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.since === undefined ? [] : [`Since API version ${operation.since}.`]),
     ...(operation.events === undefined ? [] : ["Server-sent events, read as they arrive: for (ServerSentEvent<...> event : client.op(...)). The request is sent when iteration starts; close the stream to stop early."]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Throws ${exceptionName(error.name)} for HTTP ${error.status}.`),
@@ -273,7 +275,13 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     body.line("private String server = DEFAULT_SERVER;");
     body.line("private String baseUrl;").line("private Transport transport;").line("private Long timeoutMs = DEFAULT_TIMEOUT_MS;");
     body.line("private final List<MiddlewareEntry> middleware = new ArrayList<>();").line("private final List<EventListener> listeners = new ArrayList<>();");
-    body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;").line();
+    body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;");
+    const versions = ir.apiVersions;
+    if (versions !== undefined) {
+      if (config.some((item) => camel(item.name) === "apiVersion")) throw new Error("a middleware config field apiVersion collides with the apiVersion client option of apiVersions");
+      body.line(`private String apiVersion = ${str(versions.values.at(-1) ?? "")};`);
+    }
+    body.line();
     body.line("private Builder() {").line("}");
     const setter = (name: string, type: string, doc: string, assign: string): void => {
       body.line();
@@ -290,6 +298,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     setter("clock", "Clock", "The clock middleware uses to measure and wait; defaults to the system clock.", "this.clock = value;");
     setter("proxy", "ProxySelector", "Routes requests through a proxy (default transport only).", "this.proxy = value;");
     setter("sslContext", "SSLContext", "The TLS context, e.g. for a private CA (default transport only).", "this.sslContext = value;");
+    if (versions !== undefined) setter("apiVersion", "String", `The API version to use, sent as ${versions.header}: ${versions.values.join(", ")}. Defaults to ${versions.values.at(-1) ?? ""}, the newest.`, "this.apiVersion = value;");
     body.line();
     javadoc(body, [`Creates the client; throws IllegalStateException when required configuration is missing.`]);
     body.line(`public ${client} build() {`).indent((fn) => {
@@ -337,7 +346,9 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
       fn.line("Map<String, MiddlewareEntry> registry = new HashMap<>();");
       registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name, native)});`));
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
-      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java"));`);
+      const versions = ir.apiVersions;
+      const version = versions === undefined ? "" : `, new ClientRuntime.ApiVersion(${str(versions.header)}, builder.apiVersion, Arrays.asList(${versions.values.map(str).join(", ")}))`;
+      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version});`);
     });
     body.line("}");
     body.line();

@@ -1,4 +1,11 @@
 {
+  "apiVersions": {
+    "header": "payments-version",
+    "values": [
+      "2025-06-01",
+      "2026-12-01"
+    ]
+  },
   "defaultServer": "production",
   "irVersion": 0,
   "middlewares": [
@@ -199,6 +206,7 @@
         "kind": "ref",
         "name": "Export"
       },
+      "since": "2026-12-01",
       "stability": "stable",
       "use": [],
       "wait": {
@@ -263,6 +271,7 @@
         },
         "kind": "list"
       },
+      "since": "2026-12-01",
       "stability": "stable",
       "use": []
     },

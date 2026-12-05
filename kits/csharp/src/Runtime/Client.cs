@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       client.call
-    // @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
     // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -64,8 +64,9 @@ namespace Sdkloom.Runtime
     /// <summary>What generated code knows about one operation.</summary>
     public sealed class OperationSpec
     {
-        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses)
+        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null)
         {
+            Since = since;
             Name = name;
             Method = method;
             Path = path;
@@ -88,6 +89,9 @@ namespace Sdkloom.Runtime
         public IReadOnlyDictionary<int, ErrorFactory> Errors { get; }
 
         public IReadOnlyList<string> Uses { get; }
+
+        /// <summary>The first API version that has the operation; null for every version.</summary>
+        public string? Since { get; }
     }
 
     /// <summary>One call's parameters; null query and header values are left out.</summary>
@@ -126,8 +130,9 @@ namespace Sdkloom.Runtime
     /// <summary>Everything a client shares between calls. Thread-safe.</summary>
     public sealed class ClientRuntime
     {
-        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk)
+        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null)
         {
+            ApiVersion = apiVersion;
             BaseUrl = baseUrl;
             Transport = transport;
             Clock = clock;
@@ -159,6 +164,41 @@ namespace Sdkloom.Runtime
         public long? TimeoutMs { get; }
 
         public SdkInfo Sdk { get; }
+
+        /// <summary>The API version the client is pinned to; null when the API has none.</summary>
+        public ApiVersion? ApiVersion { get; }
+    }
+
+    /// <summary>The API version a client is pinned to (Value), the header that carries it and every version, oldest first.</summary>
+    public sealed class ApiVersion
+    {
+        public ApiVersion(string header, string value, IReadOnlyList<string> values)
+        {
+            Header = header;
+            Value = value;
+            Values = values;
+        }
+
+        public string Header { get; }
+
+        public string Value { get; }
+
+        public IReadOnlyList<string> Values { get; }
+
+        /// <summary>Refuses an operation newer than the pinned version, or a version the SDK does not know.</summary>
+        public void Check(string operation, string? since)
+        {
+            var pinned = Values.ToList().IndexOf(Value);
+            if (pinned < 0)
+            {
+                throw new SdkArgumentException("unknown API version " + Value + "; this SDK knows " + string.Join(", ", Values));
+            }
+
+            if (since != null && Values.ToList().IndexOf(since) > pinned)
+            {
+                throw new SdkArgumentException(operation + " needs API version " + since + " or later; this client uses " + Value);
+            }
+        }
     }
 
     /// <summary>A call's decoded data and the response it came from.</summary>
@@ -184,6 +224,10 @@ namespace Sdkloom.Runtime
             var url = options.Url == null ? Url.Build(baseUrl, spec.Path, args.Path, args.Query) : Links.Resolve(baseUrl, options.Url);
             var accept = spec.Result == BodyKind.Events ? "text/event-stream" : spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json";
             var request = new HttpRequest(spec.Method, url).WithHeader("accept", accept);
+            if (runtime.ApiVersion != null)
+            {
+                request = request.WithHeader(runtime.ApiVersion.Header, runtime.ApiVersion.Value);
+            }
             if (spec.Body.HasValue && args.Body != null)
             {
                 var contentType = spec.Body == BodyKind.Json ? "application/json" : spec.Body == BodyKind.Multipart ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body) : "application/octet-stream";
@@ -225,6 +269,7 @@ namespace Sdkloom.Runtime
         public static async Task<HttpResponse> Send(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions? options, CancellationToken cancellationToken)
         {
             var settings = options ?? new CallOptions();
+            runtime.ApiVersion?.Check(spec.Name, spec.Since);
             var request = BuildRequest(runtime, spec, args, settings);
             var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events);
             Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);

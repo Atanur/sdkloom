@@ -6,7 +6,7 @@ import re
 from .compat import Record, factory
 from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, create_emitter
 from .errors import ApiError
-from .http import HttpRequest, build_url, scalar
+from .http import ArgumentError, HttpRequest, build_url, scalar
 from .models import UNSET, encode_json
 from .multipart import encode_multipart
 from .pipeline import run_pipeline
@@ -26,7 +26,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       client.call
-# @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
+# @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 # @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -64,14 +64,14 @@ class ParamSpec(Record):
 class OperationSpec(Record):
     """What generated code knows about one operation: name, method, path, params, body and result kinds ("events" for an event stream, with decode_event for its data), decoder, error factories and middleware."""
 
-    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event")
-    _defaults = {"params": (), "body": None, "result": None, "decode": None, "errors": factory(dict), "use": (), "decode_event": None}
+    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event", "since")
+    _defaults = {"params": (), "body": None, "result": None, "decode": None, "errors": factory(dict), "use": (), "decode_event": None, "since": None}
 
 
 class ClientRuntime(Record):
     """Everything a client shares between calls."""
 
-    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "sdk")
+    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "sdk", "api_version")
     _defaults = {
         "clock": factory(SystemClock),
         "state": None,
@@ -81,7 +81,25 @@ class ClientRuntime(Record):
         "listeners": (),
         "timeout_ms": None,
         "sdk": UNKNOWN_SDK,
+        "api_version": None,
     }
+
+
+class ApiVersion(Record):
+    """The API version a client is pinned to (value), the header that carries it and every version, oldest first."""
+
+    _fields = ("header", "value", "values")
+
+
+def check_api_version(version, operation, since):
+    # type: (Optional[ApiVersion], str, Optional[str]) -> None
+    """Refuses an operation newer than the pinned API version, or a version the SDK does not know."""
+    if version is None:
+        return
+    if version.value not in version.values:
+        raise ArgumentError("unknown API version " + version.value + "; this SDK knows " + ", ".join(version.values))
+    if since is not None and list(version.values).index(since) > list(version.values).index(version.value):
+        raise ArgumentError(operation + " needs API version " + since + " or later; this client uses " + version.value)
 
 
 class CallOptions(Record):
@@ -137,7 +155,8 @@ def _build_request(runtime, spec, args, options):
     header_params = [(param.name, scalar(args[param.name])) for param in params("header") if _present(args.get(param.name))]
     body = _encode_body(spec.body, args.get("body"))
     accept = _EVENTS if spec.result == "events" else "*/*" if spec.result in ("bytes", "stream") else _JSON
-    headers = [("accept", accept)] + ([("content-type", body[1])] if body else []) + header_params + list((options.headers or {}).items())
+    version = [(runtime.api_version.header, runtime.api_version.value)] if runtime.api_version is not None else []
+    headers = [("accept", accept)] + ([("content-type", body[1])] if body else []) + version + header_params + list((options.headers or {}).items())
 
     base = options.base_url or runtime.base_url
     url = build_url(base, spec.path, path_params, query) if options.url is None else resolve_url(base, options.url)
@@ -181,6 +200,7 @@ def _lookup(registry, name):
 def call_operation(runtime, spec, args, options=None):
     # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions]) -> RawResult
     options = options or CallOptions()
+    check_api_version(runtime.api_version, spec.name, spec.since)
     request = _build_request(runtime, spec, args, options)
     send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms, stream=spec.result == "events")
 

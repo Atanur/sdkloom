@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 // @block       client.call
-// @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -59,6 +59,8 @@ pub struct OperationSpec {
     pub result: Option<Kind>,
     pub errors: &'static [(u16, ErrorFactory)],
     pub uses: &'static [&'static str],
+    /// The first API version that has the operation; None for every version.
+    pub since: Option<&'static str>,
 }
 
 /// One call's parameters; Null query and header values are left out.
@@ -93,6 +95,29 @@ pub struct Runtime {
     pub listeners: Vec<EventListener>,
     pub timeout_ms: Option<i64>,
     pub sdk: SdkInfo,
+    /// The API version the client is pinned to, or None when the API has none.
+    pub api_version: Option<ApiVersion>,
+}
+
+/// The API version a client is pinned to (value), the header that carries it and every version, oldest first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ApiVersion {
+    pub header: String,
+    pub value: String,
+    pub values: Vec<String>,
+}
+
+impl ApiVersion {
+    /// Refuses an operation newer than the pinned version, or a version the SDK does not know.
+    pub fn check(&self, operation: &str, since: Option<&str>) -> Result<(), Error> {
+        let pinned = self.values.iter().position(|value| *value == self.value).ok_or_else(|| Error::Argument(format!("unknown API version {}; this SDK knows {}", self.value, self.values.join(", "))))?;
+        if let Some(since) = since {
+            if self.values.iter().position(|value| value == since).map(|at| at > pinned).unwrap_or(false) {
+                return Err(Error::Argument(format!("{} needs API version {} or later; this client uses {}", operation, since, self.value)));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A call's decoded data and the response it came from.
@@ -114,6 +139,9 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
         _ => "application/json",
     };
     let mut request = Request::new(spec.method, &url).with_header("accept", accept);
+    if let Some(version) = &runtime.api_version {
+        request = request.with_header(&version.header, &version.value);
+    }
     if let Some(kind) = spec.body {
         if args.body.is_some() {
             let content_type = match kind {
@@ -152,6 +180,9 @@ fn run_chain(handlers: &[Middleware], index: usize, request: Request, ctx: &Cont
 
 /// Sends one operation through the middleware chain; returns the 2xx response, or the error for any other.
 pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Response, Error> {
+    if let Some(version) = &runtime.api_version {
+        version.check(spec.name, spec.since)?;
+    }
     let request = build_request(runtime, spec, args, options)?;
     let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms), stream: matches!(spec.result, Some(Kind::Events)) };
     let transport = runtime.transport.clone();

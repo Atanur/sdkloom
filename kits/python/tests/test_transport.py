@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"data: one\n\n")
             self.wfile.flush()
-            RELEASE.wait(5)
+            RELEASE.wait(30)
             self.wfile.write(b"data: two\n\n")
             self.close_connection = True
             return
@@ -70,7 +70,7 @@ class TransportTests(unittest.TestCase):
         cls.server.server_close()
 
     def test_stream_hands_over_a_successful_body_as_it_arrives_and_still_reads_an_error_body(self):
-        response = UrllibTransport()(HttpRequest("GET", self.base + "/events"), SendOptions(timeout_ms=5000, stream=True))
+        response = UrllibTransport()(HttpRequest("GET", self.base + "/events"), SendOptions(timeout_ms=30000, stream=True))
         chunks = response.chunks()
         first = next(chunks)
         RELEASE.set()

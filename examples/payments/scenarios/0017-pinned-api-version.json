@@ -1,0 +1,35 @@
+{
+  "id": "0017-pinned-api-version",
+  "name": "a client pinned to an older API version sends it in the version header",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-VERSION-001"
+  ],
+  "config": {
+    "apiKey": "sk_test",
+    "apiVersion": "2025-06-01"
+  },
+  "call": {
+    "op": "downloadDocument",
+    "args": {
+      "key": "2026/12/receipt ç#1.pdf"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/documents/2026/12/receipt%20%C3%A7%231.pdf",
+    "headers": {
+      "payments-version": "2025-06-01"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/pdf"
+    },
+    "text": "%PDF-1.7"
+  },
+  "expect": {
+    "equals": "%PDF-1.7"
+  }
+}

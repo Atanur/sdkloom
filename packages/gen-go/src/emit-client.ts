@@ -99,6 +99,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     );
     spec.line("},");
     spec.line(`Use: []string{${operation.use.map(str).join(", ")}},`);
+    if (operation.since !== undefined) spec.line(`Since: ${str(operation.since)},`);
   });
   writer.line("}").line();
   void ir;
@@ -109,6 +110,7 @@ function operationDoc(operation: Operation): string[] {
     `${exported(operation.name)} ${operation.doc ?? ""}`.trim(),
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.since === undefined ? [] : [`Since API version ${operation.since}.`]),
     ...(operation.events === undefined ? [] : ["", "Server-sent events, read as they arrive: the request is sent by the first Next; the stream's Err reports", "errors, including the ones listed here. Close it to stop early."]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Returns ${errorType(error.name)} for HTTP ${error.status}.`),
@@ -305,6 +307,12 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("Proxy string");
     doc(body, ["TLSConfig configures TLS (default transport only)."]);
     body.line("TLSConfig *tls.Config");
+    const versions = ir.apiVersions;
+    if (versions !== undefined) {
+      if (configFields(ir).some((item) => exported(item.name) === "APIVersion")) throw new Error("a middleware config field apiVersion collides with the APIVersion client option of apiVersions");
+      doc(body, [`APIVersion is the API version to use, sent as ${versions.header}: ${versions.values.join(", ")}. Defaults to ${versions.values.at(-1) ?? ""}, the newest.`]);
+      body.line("APIVersion string");
+    }
   });
   writer.line("}").line();
 
@@ -337,6 +345,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     fn.line("if !timeout.Set {").indent((branch) => branch.line(`timeout = ${RUNTIME}.Some[int64](DefaultTimeoutMs)`)).line("}");
     fn.line(`var listeners []${RUNTIME}.EventListener`);
     fn.line("if options.OnEvent != nil {").indent((branch) => branch.line("listeners = append(listeners, options.OnEvent)")).line("}");
+    if (ir.apiVersions !== undefined) {
+      fn.line("apiVersion := options.APIVersion");
+      fn.line('if apiVersion == "" {').indent((branch) => branch.line(`apiVersion = ${str(ir.apiVersions?.values.at(-1) ?? "")}`)).line("}");
+    }
     fn.line(`runtime := &${RUNTIME}.Runtime{`).indent((fields) => {
       fields.line("BaseURL: baseURL,");
       fields.line("Transport: transport,");
@@ -348,6 +360,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fields.line("Listeners: listeners,");
       fields.line("TimeoutMs: timeout,");
       fields.line(`SDK: ${RUNTIME}.SdkInfo{Name: ${str(sdk.name)}, Version: ${str(sdk.version)}, Language: "go"},`);
+      const versions = ir.apiVersions;
+      if (versions !== undefined) fields.line(`APIVersion: &${RUNTIME}.APIVersion{Header: ${str(versions.header)}, Value: apiVersion, Values: []string{${versions.values.map(str).join(", ")}}},`);
     });
     fn.line("}");
     fn.line("return &Client{runtime: runtime}, nil");

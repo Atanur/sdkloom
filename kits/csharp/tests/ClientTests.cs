@@ -1,3 +1,4 @@
+// @requirement SDKL-VERSION-001
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -113,6 +114,15 @@ namespace Sdkloom.Runtime.Tests
             var error = await Check.ThrowsAsync<SdkException>(() => Call.Send(Runtime(new MockTransport()), Spec("missing"), Args(), null, CancellationToken.None));
 
             Check.Equal("unknown middleware missing", error.Message);
+        }
+
+        public static void AnOperationNewerThanThePinnedApiVersionIsRefusedAndUnknownVersionsToo()
+        {
+            var version = new ApiVersion("api-version", "2024-06-20", new[] { "2024-06-20", "2025-01-01" });
+            version.Check("getOrder", "2024-06-20");
+            version.Check("getOrder", null);
+            Check.Equal("refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20", Check.Throws<SdkArgumentException>(() => version.Check("refundOrder", "2025-01-01")).Message);
+            Check.Throws<SdkArgumentException>(() => new ApiVersion("api-version", "1999", new[] { "2024-06-20" }).Check("getOrder", null));
         }
     }
 }

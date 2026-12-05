@@ -140,6 +140,12 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
       docComment(body, ["Receives events emitted by middleware. A listener that throws never breaks a call."]);
       body.line("readonly onEvent?: EventListener;");
       body.line("readonly clock?: Clock;");
+      const versions = ir.apiVersions;
+      if (versions !== undefined) {
+        if (configFields(ir).some((field) => field.name === "apiVersion")) throw new Error("a middleware config field apiVersion collides with the apiVersion client option of apiVersions");
+        docComment(body, [`The API version to use, sent as ${versions.header}. Defaults to ${quote(versions.values.at(-1) ?? "")}, the newest.`]);
+        body.line(`readonly apiVersion?: ${versions.values.map(quote).join(" | ")};`);
+      }
     })
     .line("}")
     .line();
@@ -182,6 +188,7 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
       );
       body.line("},");
       body.line(`use: [${operation.use.map(quote).join(", ")}],`);
+      if (operation.since !== undefined) body.line(`since: ${quote(operation.since)},`);
     })
     .line("};")
     .line();
@@ -192,6 +199,7 @@ function operationDoc(operation: Operation): string[] {
     ...(operation.doc === undefined ? [] : [operation.doc, ""]),
     `HTTP: ${operation.method} ${operation.path}`,
     ...(operation.events === undefined ? [] : [`Server-sent events, read as they arrive: \`for await (const event of client.${operation.name}(…))\`.`]),
+    ...(operation.since === undefined ? [] : [`Since API version ${operation.since}.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `@throws {${errorClassName(error.name)}} ${error.status}`),
     "@throws {ApiError} for any other non-2xx response",
@@ -248,6 +256,10 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         runtime.line("listeners: options.onEvent === undefined ? [] : [options.onEvent],");
         runtime.line("timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,");
         runtime.line(`sdk: { name: ${quote(sdk.name)}, version: ${quote(sdk.version)}, language: "typescript" },`);
+        const versions = ir.apiVersions;
+        if (versions !== undefined) {
+          runtime.line(`apiVersion: { header: ${quote(versions.header)}, value: options.apiVersion ?? ${quote(versions.values.at(-1) ?? "")}, values: [${versions.values.map(quote).join(", ")}] },`);
+        }
       });
       ctor.line("};");
       ctor.line("this.raw = {").indent((raw) =>

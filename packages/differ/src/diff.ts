@@ -129,6 +129,7 @@ class Differ {
     this.types();
     this.operations();
     this.webhooks();
+    this.apiVersions();
     return this.changes;
   }
 
@@ -292,6 +293,14 @@ class Differ {
     });
   }
 
+  /** A new version is something more to pin; a removed one breaks clients pinned to it. */
+  private apiVersions(): void {
+    const old = this.before.apiVersions?.values ?? [];
+    const now = this.after.apiVersions?.values ?? [];
+    now.filter((value) => !old.includes(value)).forEach((value) => this.add("API-VERSION-ADDED", "apiVersions", `API version ${value} was added${value === now.at(-1) ? " and is the new default" : ""}`, all("minor")));
+    old.filter((value) => !now.includes(value)).forEach((value) => this.add("API-VERSION-REMOVED", "apiVersions", `API version ${value} was removed`, all("major")));
+  }
+
   private webhooks(): void {
     const old = byName(this.before.webhooks ?? []);
     const now = byName(this.after.webhooks ?? []);
@@ -323,6 +332,11 @@ class Differ {
     this.returns(path, before.returns, after.returns);
     this.events(path, before.events, after.events);
     this.wait(path, before, after);
+    if (before.since !== after.since) {
+      const values = this.after.apiVersions?.values ?? [];
+      const later = after.since !== undefined && (before.since === undefined || values.indexOf(after.since) > values.indexOf(before.since));
+      this.add("SINCE-CHANGED", `${path}.since`, `${before.name} is available from API version ${after.since ?? "the first"} instead of ${before.since ?? "the first"}`, all(later ? "major" : "minor"));
+    }
     this.pagination(path, before, after);
     const oldErrors = new Map(before.errors.map((error) => [error.status, error]));
     const newErrors = new Map(after.errors.map((error) => [error.status, error]));

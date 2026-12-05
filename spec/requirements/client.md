@@ -41,3 +41,6 @@ Middleware helpers behave the same in every language: randomUUID() returns a ver
 
 ### SDKL-WAIT-001 (MUST) — status: stable
 A long-running operation also has a method that starts the work and then calls the poll operation with the id from the result, sleeping on the client's clock between polls, until the status field holds one of the done values; it returns that result. A result that is already done is returned without polling. When the next poll would come after the timeout it fails with a WaitTimeoutError; errors from the calls end the wait.
+
+### SDKL-VERSION-001 (MUST) — status: stable
+An SDK whose API has versions lets a client pin one (the newest by default) and sends it in the API's version header on every request. Calling an operation that only exists from a newer version than the pinned one, or pinning a version the SDK does not know, fails with an ArgumentError before any request is sent.

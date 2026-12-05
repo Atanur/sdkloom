@@ -100,6 +100,7 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
     spec.line(`result: ${resultKind},`);
     spec.line(`errors: &[${operation.errors.map((error) => `(${error.status}, ${errorFactory(error.name)})`).join(", ")}],`);
     spec.line(`uses: &[${operation.use.map(str).join(", ")}],`);
+    spec.line(`since: ${operation.since === undefined ? "None" : `Some(${str(operation.since)})`},`);
   });
   writer.line("};").line();
 }
@@ -109,6 +110,7 @@ function operationDoc(operation: Operation): string[] {
     operation.doc ?? snake(operation.name),
     "",
     `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.since === undefined ? [] : [`Since API version ${operation.since}.`]),
     ...(operation.events === undefined ? [] : ["", `Server-sent events, read as they arrive: \`for event in client.${snake(operation.name)}(…)? { let event = event?; … }\`. Drop the stream to stop early.`]),
     ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
     ...operation.errors.map((error) => `Fails with errors::${constant(error.name)} for HTTP ${error.status}.`),
@@ -275,6 +277,12 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub clock: Option<Arc<dyn Clock>>,");
     doc(body, ["\"http://host:port\" of an HTTP proxy (default transport only)."]);
     body.line("pub proxy: Option<String>,");
+    const versions = ir.apiVersions;
+    if (versions !== undefined) {
+      if (configFields(ir).some((item) => snake(item.name) === "api_version")) throw new Error("a middleware config field apiVersion collides with the api_version client option of apiVersions");
+      doc(body, [`The API version to use, sent as ${versions.header}: ${versions.values.join(", ")}. Defaults to ${versions.values.at(-1) ?? ""}, the newest.`]);
+      body.line("pub api_version: Option<String>,");
+    }
   });
   writer.line("}").line();
 
@@ -310,6 +318,12 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         fields.line("listeners: options.on_event.clone().into_iter().collect(),");
         fields.line("timeout_ms: Some(options.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),");
         fields.line(`sdk: SdkInfo { name: ${str(sdk.name)}.to_string(), version: ${str(sdk.version)}.to_string(), language: "rust".to_string() },`);
+        const versions = ir.apiVersions;
+        fields.line(
+          versions === undefined
+            ? "api_version: None,"
+            : `api_version: Some(ApiVersion { header: ${str(versions.header)}.to_string(), value: options.api_version.clone().unwrap_or_else(|| ${str(versions.values.at(-1) ?? "")}.to_string()), values: vec![${versions.values.map((value) => `${str(value)}.to_string()`).join(", ")}] }),`,
+        );
       });
       fn.line("};");
       fn.line("Ok(Client { runtime })");
@@ -340,7 +354,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
   writer.line("use crate::runtime::pagination::next_link;");
   writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();

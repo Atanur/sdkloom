@@ -16,7 +16,7 @@ pub mod transport;
 pub mod wait;
 pub mod webhooks;
 
-pub use client::{call, entry, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
+pub use client::{call, entry, ApiVersion, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
 pub use context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock};
 pub use errors::{ApiError, DecodeError, Error, ErrorFactory, TransportError};
 pub use http::{BodyStream, Request, Response};

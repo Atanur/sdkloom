@@ -40,8 +40,11 @@ public final class OperationSpec {
     final Decoder<?> decode;
     final Map<Integer, ErrorFactory> errors;
     final List<String> use;
+    /** The first API version that has the operation, or null. */
+    final String since;
 
     private OperationSpec(Builder builder) {
+        this.since = builder.since;
         this.name = builder.name;
         this.method = builder.method;
         this.path = builder.path;
@@ -71,6 +74,7 @@ public final class OperationSpec {
         private Decoder<?> decode;
         private final Map<Integer, ErrorFactory> errors = new LinkedHashMap<>();
         private final List<String> use = new ArrayList<>();
+        private String since;
 
         private Builder(String name, String method, String path) {
             this.name = name;
@@ -100,6 +104,11 @@ public final class OperationSpec {
 
         public Builder error(int status, ErrorFactory factory) {
             errors.put(status, factory);
+            return this;
+        }
+
+        public Builder since(String version) {
+            this.since = version;
             return this;
         }
 

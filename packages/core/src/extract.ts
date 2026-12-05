@@ -161,6 +161,7 @@ export function extract(definition: SdkDef): Extraction {
       ...(spec.paginate === undefined ? {} : { paginate: spec.paginate }),
       ...(spec.events === undefined ? {} : { events: toNode(spec.events.def, `${base}.events`) }),
       ...(spec.wait === undefined ? {} : { wait: spec.wait }),
+      ...(spec.since === undefined ? {} : { since: spec.since }),
       ...(spec.doc === undefined ? {} : { doc: spec.doc }),
       ...(spec.deprecated === undefined ? {} : { deprecated: spec.deprecated }),
     };
@@ -194,6 +195,7 @@ export function extract(definition: SdkDef): Extraction {
     types: [...types.values()].sort(byName),
     operations,
     ...(webhooks.length === 0 ? {} : { webhooks }),
+    ...(definition.apiVersions === undefined ? {} : { apiVersions: { header: definition.apiVersions.header, values: [...definition.apiVersions.values] } }),
   };
 
   const issues = validateIr(ir);

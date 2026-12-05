@@ -1,4 +1,5 @@
 // @requirement SDKL-ERR-001
+// @requirement SDKL-VERSION-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
 // @requirement SDKL-JSON-002
@@ -166,5 +167,19 @@ func TestStateIsSafeForConcurrentUseAndExpires(t *testing.T) {
 	state.Delete("x")
 	if state.Get("x") != nil {
 		t.Fatal("deleted")
+	}
+}
+
+func TestAPIVersionRefusesNewerOperationsAndUnknownVersions(t *testing.T) {
+	version := &APIVersion{Header: "api-version", Value: "2024-06-20", Values: []string{"2024-06-20", "2025-01-01"}}
+	if version.Check("getOrder", "2024-06-20") != nil || version.Check("getOrder", "") != nil || (*APIVersion)(nil).Check("getOrder", "x") != nil {
+		t.Fatal("refused an available operation")
+	}
+	var argument *ArgumentError
+	if err := version.Check("refundOrder", "2025-01-01"); !errors.As(err, &argument) || argument.Message != "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20" {
+		t.Fatal(err)
+	}
+	if err := (&APIVersion{Header: "api-version", Value: "1999", Values: version.Values}).Check("getOrder", ""); err == nil {
+		t.Fatal("accepted an unknown version")
 	}
 }

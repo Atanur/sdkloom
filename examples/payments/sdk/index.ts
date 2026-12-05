@@ -91,6 +91,7 @@ export default sdk("Payments", {
   doc: "Take, list and refund payments.",
   servers: { production: "https://api.payments.example.com/v1", sandbox: "https://sandbox.payments.example.com/v1" },
   use: [timing, bearer, retry],
+  apiVersions: { header: "payments-version", values: ["2025-06-01", "2026-12-01"] },
   webhooks: {
     paymentEvents: webhook({
       payload: PaymentEvent,
@@ -129,6 +130,7 @@ export default sdk("Payments", {
       doc: "Lists account events, oldest first.",
     }),
     startExport: post("/exports", {
+      since: "2026-12-01",
       body: model("ExportRequest", { from: t.datetime(), to: t.datetime() }),
       returns: Export,
       wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done: ["succeeded", "failed"], intervalMs: 20, timeoutMs: 5000 }),
@@ -136,6 +138,7 @@ export default sdk("Payments", {
     }),
     getExport: get("/exports/{id}", { path: { id: t.string() }, returns: Export, doc: "An export and its status." }),
     searchPayments: get("/payments/search", {
+      since: "2026-12-01",
       query: { q: t.string({ doc: "Words to look for in descriptions." }) },
       returns: t.list(Payment),
       paginate: page.link(),

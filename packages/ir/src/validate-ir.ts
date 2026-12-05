@@ -283,6 +283,32 @@ function checkWait(operation: Record<string, unknown>, path: string, operations:
   }
 }
 
+/** apiVersions: a lower-case header and distinct versions, oldest first; every operation's since is one of them. */
+function checkApiVersions(ir: Record<string, unknown>, report: Report): void {
+  const versions = ir["apiVersions"];
+  const known = new Set<unknown>();
+  if (versions !== undefined) {
+    if (!isRecord(versions)) {
+      report("apiVersions", "must be an object");
+      return;
+    }
+    if (typeof versions["header"] !== "string" || !HEADER_NAME.test(versions["header"])) report("apiVersions.header", "must be a lower-case header name");
+    const values = versions["values"];
+    if (!Array.isArray(values) || values.length === 0 || !values.every(isNonEmptyString)) report("apiVersions.values", "must list the versions, oldest first");
+    else {
+      values.forEach((value) => {
+        if (known.has(value)) report("apiVersions.values", `${String(value)} is listed twice`);
+        known.add(value);
+      });
+    }
+  }
+  listAt(ir["operations"], "operations", () => {}).forEach((operation, index) => {
+    if (!isRecord(operation) || !("since" in operation)) return;
+    if (versions === undefined) report(`operations[${index}].since`, "needs apiVersions");
+    else if (!known.has(operation["since"])) report(`operations[${index}].since`, "must be one of apiVersions.values");
+  });
+}
+
 function checkOperations(value: unknown, context: OperationContext, types: unknown): void {
   const track = createDuplicateTracker("operation", context.report);
   const names = new Set(listAt(value, "operations", () => {}).map((operation) => (isRecord(operation) ? operation["name"] : undefined)));
@@ -381,6 +407,7 @@ export function validateIr(value: unknown): string[] {
   checkTypes(value["types"], context);
   checkOperations(value["operations"], context, value["types"]);
   checkWebhooks(value["webhooks"], context);
+  checkApiVersions(value, context.report);
 
   return issues.sort();
 }

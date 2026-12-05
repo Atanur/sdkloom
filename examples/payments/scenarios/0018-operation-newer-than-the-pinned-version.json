@@ -1,0 +1,25 @@
+{
+  "id": "0018-operation-newer-than-the-pinned-version",
+  "name": "an operation newer than the pinned API version is refused with ArgumentError before any request",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-VERSION-001"
+  ],
+  "config": {
+    "apiKey": "sk_test",
+    "apiVersion": "2025-06-01"
+  },
+  "call": {
+    "op": "searchPayments",
+    "args": {
+      "q": "coffee"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": []
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}
