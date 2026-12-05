@@ -2,6 +2,8 @@
 
 from __future__ import absolute_import, division, unicode_literals
 
+import re
+
 try:  # type names for annotations; Python 2.7 has no typing module
     from typing import Any, Callable, Iterator, Optional, Sequence  # noqa: F401
 except ImportError:  # pragma: no cover - Python 2.7
@@ -27,4 +29,33 @@ def paginate(first, fetch, items, next_params):
         for item in found:
             yield item
         params = next_params(params, page, found)
+# @end
+
+
+# @block       pagination.link
+# @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next".
+# @versions    >=2.7
+# @source      [1] https://www.rfc-editor.org/rfc/rfc8288#section-3
+# @quote       [1] "The Link header field provides a means for serialising one or more links into HTTP headers."
+# @quote       [1] "The rel parameter can, however, contain multiple link relation types."
+# @quote       [1] "MUST be compared character by character in a case-insensitive fashion."
+# @retrieved   2026-12-06
+# @tests       tests/test_pagination.py
+# @requirement SDKL-PAGE-001
+
+_LINK_VALUE = re.compile(r"<([^>]*)>([^,]*)")
+
+
+def next_link(header):
+    # type: (Optional[str]) -> Optional[str]
+    """The URL of the link with relation type "next" in a Link header, or None."""
+    for target, params in _LINK_VALUE.findall(header or ""):
+        for param in params.split(";"):
+            name, _, value = param.partition("=")
+            if name.strip().lower() != "rel" or not value:
+                continue
+            if "next" in value.strip().strip('"').lower().split():
+                return target
+            break
+    return None
 # @end

@@ -117,7 +117,7 @@ namespace Sdkloom.Runtime
     // @end
 
     // @block       http.url
-    // @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
+    // @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded. A {+name} placeholder (RFC 6570 reserved expansion, limited to "/") takes a value that spans segments, each encoded on its own.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
     // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
@@ -125,6 +125,8 @@ namespace Sdkloom.Runtime
     // @quote       [2] "The application/x-www-form-urlencoded percent-encode set contains all code points, except the ASCII alphanumeric, U+002A (*), U+002D (-), U+002E (.), and U+005F (_)."
     // @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
     // @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
+    // @source      [4] https://www.rfc-editor.org/rfc/rfc6570#section-3.2.3
+    // @quote       [4] "is identical to simple string expansion except that the substituted values may also contain pct-encoded triplets and characters in the reserved set."
     // @retrieved   2026-12-05
     // @tests       tests/HttpTests.cs
     // @requirement SDKL-HTTP-002
@@ -189,9 +191,13 @@ namespace Sdkloom.Runtime
                 }
 
                 filled.Append(rest, 0, start);
-                var name = rest.Substring(start + 1, end - start - 1);
+                // {+name} (RFC 6570 reserved expansion, limited to "/"): the value may span segments, each encoded on its own.
+                var placeholder = rest.Substring(start + 1, end - start - 1);
+                var reserved = placeholder.StartsWith("+", StringComparison.Ordinal);
+                var name = reserved ? placeholder.Substring(1) : placeholder;
                 var found = path.Where(entry => entry.Key == name).Select(entry => entry.Value).FirstOrDefault() ?? throw new SdkArgumentException("missing path parameter " + name);
-                filled.Append(PathParameter(name, Scalar(found)));
+                var text = Scalar(found);
+                filled.Append(reserved ? string.Join("/", text.Split('/').Select(segment => PathParameter(name, segment))) : PathParameter(name, text));
                 rest = rest.Substring(end + 1);
             }
 

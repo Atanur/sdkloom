@@ -378,6 +378,8 @@ function withPages(paginate: Loose, change: (ir: Loose) => void = () => {}): str
 test("a paginated operation returns a page with a list of items and chains through an optional query parameter", () => {
   assert.deepEqual(withPages({ kind: "cursor", items: "data", next: "next", param: "cursor" }), []);
   assert.deepEqual(withPages({ kind: "offset", items: "data", param: "offset", limit: "limit" }), []);
+  assert.deepEqual(withPages({ kind: "link", items: "data" }), []);
+  assert.deepEqual(withPages({ kind: "link" }), ["operations[2].paginate: without items, a Link-header paginated operation must return a list"]);
   const at = (path: string, message: string): string => `operations[2].paginate${path}: ${message}`;
   assert.deepEqual(withPages({ kind: "cursor", items: "next", next: "data", param: "limit" }), [
     at(".items", "must name a required list field of the page"),
@@ -437,4 +439,14 @@ test("an event stream operation names the type of its events' data and neither r
     }),
     ["operations[2].events: an operation returns either a result or events, not both", "operations[2].events: unknown type Missing"],
   );
+});
+
+test("a {+name} placeholder names a string path parameter", () => {
+  const route = (type: Loose): string[] =>
+    issuesAfter((ir) => {
+      ir["operations"].push({ name: "getFile", method: "GET", path: "/files/{+key}", params: [{ name: "key", in: "path", type, optional: false }], errors: [], stability: "stable", use: [] });
+    });
+
+  assert.deepEqual(route({ kind: "primitive", name: "string" }), []);
+  assert.deepEqual(route({ kind: "primitive", name: "int" }), ["operations[2].params[0]: {+key} spans path segments, so key must be a string"]);
 });

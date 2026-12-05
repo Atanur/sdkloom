@@ -144,4 +144,13 @@ public class TestingTest {
         assertTrue(text.contains("ok Sample.passes"), text);
         assertTrue(text.endsWith("Ran 2 tests\nFAILED (failures=1)\n"), text);
     }
+
+    @Test
+    public void aReservedPlaceholderSpansSegmentsInUrlsAndRoutes() {
+        transport.route("GET", "/files/{+path}/meta").replyJson(200, mapOf("ok", true));
+        assertEquals(200, send("GET", "https://a.test/files/a/b/meta").status());
+        assertThrows(AssertionError.class, () -> send("GET", "https://a.test/files/meta"));
+        assertEquals("https://a.test/files/docs/a%20b/%C3%A7.txt", Urls.build("https://a.test", "/files/{+path}", mapOf("path", "docs/a b/\u00e7.txt"), TestData.<java.util.Map.Entry<String, ?>>listOf()));
+        assertThrows(ArgumentException.class, () -> Urls.build("https://a.test", "/files/{+path}", mapOf("path", "docs/../secret"), TestData.<java.util.Map.Entry<String, ?>>listOf()));
+    }
 }

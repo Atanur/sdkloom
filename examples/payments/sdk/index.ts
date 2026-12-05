@@ -122,6 +122,17 @@ export default sdk("Payments", {
       paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
       doc: "Lists account events, oldest first.",
     }),
+    searchPayments: get("/payments/search", {
+      query: { q: t.string({ doc: "Words to look for in descriptions." }) },
+      returns: t.list(Payment),
+      paginate: page.link(),
+      doc: "Payments matching the words; the Link header names the next page.",
+    }),
+    downloadDocument: get("/documents/{+key}", {
+      path: { key: t.string({ doc: 'Where the document is stored, e.g. "2026/12/receipt.pdf"; slashes stay slashes.' }) },
+      returns: t.bytes(),
+      doc: "Downloads a stored document.",
+    }),
     watchEvents: get("/events/stream", {
       headers: { "last-event-id": t.optional(t.string({ doc: "Resume after this event: the id of the last event received." })) },
       events: AccountEvent,

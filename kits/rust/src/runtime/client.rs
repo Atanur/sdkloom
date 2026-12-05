@@ -74,6 +74,8 @@ pub struct CallOptions {
     pub timeout_ms: Option<i64>,
     pub headers: Vec<(String, String)>,
     pub base_url: Option<String>,
+    /// Called instead of the URL the path and query make (the next page a Link header named); see resolve_url.
+    pub url: Option<String>,
 }
 
 /// Everything a client shares between calls. Thread-safe.
@@ -100,7 +102,10 @@ pub struct RawResult<T> {
 
 fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Request, Error> {
     let base = options.base_url.as_deref().unwrap_or(&runtime.base_url);
-    let url = build_url(base, spec.path, &args.path, &args.query)?;
+    let url = match &options.url {
+        Some(url) => super::pagination::resolve_url(base, url),
+        None => build_url(base, spec.path, &args.path, &args.query)?,
+    };
     let accept = match spec.result {
         Some(Kind::Events) => "text/event-stream",
         Some(Kind::Bytes) | Some(Kind::Stream) => "*/*",

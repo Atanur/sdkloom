@@ -77,3 +77,14 @@ fn a_route_with_answers_beats_a_later_one_without() {
     by_id.reply(204, Vec::new(), Vec::new());
     assert_eq!(get(&transport, "http://a.test/users/me").unwrap().status, 204);
 }
+
+#[test]
+fn a_reserved_placeholder_spans_segments_in_urls_and_routes() {
+    let transport = MockTransport::new();
+    transport.route("GET", "/files/{+path}/meta", None).reply(200, Vec::new(), Vec::new());
+    assert_eq!(get(&transport, "https://a.test/files/a/b/meta").unwrap().status, 200);
+    assert!(get(&transport, "https://a.test/files/meta").is_err());
+    let url = sdkruntime::runtime::http::build_url("https://a.test", "/files/{+path}", &[("path", sdkruntime::runtime::Json::str("docs/a b/\u{e7}.txt"))], &[]).unwrap();
+    assert_eq!(url, "https://a.test/files/docs/a%20b/%C3%A7.txt");
+    assert!(sdkruntime::runtime::http::build_url("https://a.test", "/files/{+path}", &[("path", sdkruntime::runtime::Json::str("docs/../secret"))], &[]).is_err());
+}

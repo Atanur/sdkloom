@@ -78,7 +78,7 @@ public final class ClientRuntime {
         }
     }
 
-    private HttpRequest buildRequest(OperationSpec spec, Map<String, Object> args) {
+    private HttpRequest buildRequest(OperationSpec spec, Map<String, Object> args, String url) {
         Map<String, Object> pathParams = new java.util.LinkedHashMap<>();
         List<Map.Entry<String, ?>> query = new ArrayList<>();
         List<String[]> headerParams = new ArrayList<>();
@@ -100,7 +100,8 @@ public final class ClientRuntime {
             contentType = "json".equals(spec.body) ? JSON : BYTES;
         }
         String accept = "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
-        HttpRequest request = new HttpRequest(spec.method, Urls.build(baseUrl, spec.path, pathParams, query), Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
+        String target = url == null ? Urls.build(baseUrl, spec.path, pathParams, query) : Links.resolve(baseUrl, url);
+        HttpRequest request = new HttpRequest(spec.method, target, Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
         if (contentType != null) {
             request = request.withHeader("content-type", contentType);
         }
@@ -139,9 +140,14 @@ public final class ClientRuntime {
     }
 
     /** Calls an operation; args holds parameters by their definition names and the body under "body". */
-    @SuppressWarnings("unchecked")
     public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args) {
-        HttpRequest request = buildRequest(spec, args);
+        return call(spec, args, null);
+    }
+
+    /** Calls an operation at url instead of the URL its path and query make (the next page a Link header named). */
+    @SuppressWarnings("unchecked")
+    public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args, String url) {
+        HttpRequest request = buildRequest(spec, args, url);
         SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result));
         Next send = (current) -> transport.send(current, options);
         Context base = new Context(null, new OperationInfo(spec.name, spec.method, spec.path), clock, state, emitter, send, sdk);

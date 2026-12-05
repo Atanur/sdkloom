@@ -1,7 +1,7 @@
 // client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
 import { errorType } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
@@ -199,18 +199,36 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   const returns = operation.returns;
   const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
   const fields = page?.type.kind === "object" ? page.type.fields : [];
-  const field = fields.find((item) => item.name === paginate.items);
-  if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const { item: itemNode, field: itemsField } = pagedItems(ir, operation);
   const name = exported(operation.name);
-  const item = goType(field.type.item);
+  const item = goType(itemNode);
   const pageType = resultType(operation);
   const params = paramsType(operation);
   const { declaration, call } = signature(operation);
   const fetchCall = call.replace(/\bparams\b/, "current");
   doc(writer, [`${name}All iterates over every item of every ${name} page, fetching pages as Next is called.`]);
+  if (paginate.kind === "link") {
+    // The Link header names the next page: the same operation is called at that URL.
+    const raw = `${RUNTIME}.Result[${pageType}]`;
+    writer.line(`func (c *Client) ${name}All(${declaration}) *${RUNTIME}.Pager[${item}] {`).indent((fn) => {
+      fn.line(`return ${RUNTIME}.NewPager(ctx, "", func(ctx context.Context, url string) (${raw}, error) {`).indent((inner) => {
+        inner.line("options := opts");
+        inner.line('if url != "" {').indent((branch) => branch.line(`options = append(append([]${RUNTIME}.CallOption{}, opts...), ${RUNTIME}.WithURL(url))`)).line("}");
+        inner.line(`return c.Raw().${name}(${call.replace("opts...", "options...")})`);
+      });
+      fn.line(`}, func(page ${raw}) []${item} {`).indent((inner) => inner.line(`return page.Data${itemsField === undefined ? "" : `.${exported(itemsField)}`}`));
+      fn.line(`}, func(url string, page ${raw}, items []${item}) (string, bool) {`).indent((inner) => {
+        inner.line(`next := ${RUNTIME}.NextLink(page.Response.Header("link"))`);
+        inner.line('return next, next != ""');
+      });
+      fn.line("})");
+    });
+    writer.line("}").line();
+    return;
+  }
   writer.line(`func (c *Client) ${name}All(${declaration}) *${RUNTIME}.Pager[${item}] {`).indent((fn) => {
     fn.line(`return ${RUNTIME}.NewPager(ctx, params, func(ctx context.Context, current ${params}) (${pageType}, error) {`).indent((inner) => inner.line(`return c.${name}(${fetchCall})`));
-    fn.line(`}, func(page ${pageType}) []${item} {`).indent((inner) => inner.line(`return page.${exported(paginate.items)}`));
+    fn.line(`}, func(page ${pageType}) []${item} {`).indent((inner) => inner.line(`return page.${exported(itemsField ?? "")}`));
     fn.line(`}, func(current ${params}, page ${pageType}, items []${item}) (${params}, bool) {`).indent((inner) => {
       const param = `current.${exported(paginate.param)}`;
       if (paginate.kind === "cursor") {

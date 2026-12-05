@@ -1,7 +1,7 @@
 // <module>/client.py: the client class, its raw variant and one OperationSpec per operation.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
@@ -172,17 +172,27 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
 
 /** <name>_all: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination, style: PythonStyle): void {
-  const returns = operation.returns;
-  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
-  const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
-  if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const { item, field } = pagedItems(ir, operation);
   const { params } = parameters(ir, operation);
   const names = [...operation.params.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), "options"];
   const name = snake(operation.name);
   const absent = (value: string): string => `${value} is UNSET or ${value} is None`;
-  writer.line().line(def(style, `${name}_all`, params, `Iterator[${pyType(field.type.item)}]`)).indent((fn) => {
+  writer.line().line(def(style, `${name}_all`, params, `Iterator[${pyType(item)}]`)).indent((fn) => {
     docstring(fn, [`Every item of every ${name} page, fetched as you iterate: \`for item in client.${name}_all(...)\`.`]);
-    fn.line(`first = {${names.map((item) => `${str(item)}: ${item}`).join(", ")}}`);
+    fn.line(`first = {${names.map((entry) => `${str(entry)}: ${entry}`).join(", ")}}`);
+    if (paginate.kind === "link") {
+      // The Link header names the next page: the same operation is called with that URL.
+      fn.line().line("def fetch(state):").indent((inner) => {
+        inner.line('settings = first["options"] or CallOptions()');
+        inner.line(`return self.raw.${name}(**dict(first, options=settings if state.get("url") is None else replace(settings, url=state["url"])))`);
+      });
+      fn.line().line("def next_params(state, page, items):").indent((inner) => {
+        inner.line('url = next_link(page.response.header("link"))');
+        inner.line('return None if url is None else {"url": url}');
+      });
+      fn.line().line(`return paginate({}, fetch, lambda page: ${field === undefined ? "page.data" : `page.data.${snake(field)}`}, next_params)`);
+      return;
+    }
     fn.line().line("def next_params(params, page, items):").indent((inner) => {
       const param = str(snake(paginate.param));
       if (paginate.kind === "cursor") {
@@ -198,7 +208,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
       }
     });
     fn.line();
-    fn.line(`return paginate(first, lambda params: self.${name}(**params), lambda page: page.${snake(paginate.items)}, next_params)`);
+    fn.line(`return paginate(first, lambda params: self.${name}(**params), lambda page: page.${snake(field ?? "")}, next_params)`);
   });
 }
 
@@ -226,7 +236,8 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.client import CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
-  writer.line("from ._runtime.pagination import paginate  # noqa: F401");
+  writer.line("from ._runtime.compat import replace  # noqa: F401");
+  writer.line("from ._runtime.pagination import next_link, paginate  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);

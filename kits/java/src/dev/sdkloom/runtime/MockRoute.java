@@ -32,14 +32,16 @@ public final class MockRoute {
         this.method = method;
         this.template = template;
         this.predicate = predicate;
+        // {name} matches one segment, {+name} one or more.
         StringBuilder regex = new StringBuilder("^");
-        String[] parts = template.split("\\{[^{}]+\\}", -1);
-        for (int i = 0; i < parts.length; i++) {
-            regex.append(Pattern.quote(parts[i]));
-            if (i < parts.length - 1) {
-                regex.append("[^/]+");
-            }
+        java.util.regex.Matcher placeholder = Pattern.compile("\\{([^{}]+)\\}").matcher(template);
+        int last = 0;
+        while (placeholder.find()) {
+            regex.append(Pattern.quote(template.substring(last, placeholder.start())));
+            regex.append(placeholder.group(1).startsWith("+") ? ".+" : "[^/]+");
+            last = placeholder.end();
         }
+        regex.append(Pattern.quote(template.substring(last)));
         this.pattern = Pattern.compile(regex.append("$").toString());
     }
 

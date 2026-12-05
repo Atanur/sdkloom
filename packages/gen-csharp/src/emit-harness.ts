@@ -3,19 +3,14 @@
 // scenario's arguments. Round-trips: every schema sample is decoded and encoded again.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
 import { webhookMethod, webhooksClass } from "./emit-webhooks.ts";
 import { csharp, decoder, encoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** The item type of a paginated operation, or undefined. */
 function itemsType(ir: Ir, operation: Operation): TypeNode | undefined {
-  const paginate = operation.paginate;
-  const returns = operation.returns;
-  if (paginate === undefined || returns?.kind !== "ref") return undefined;
-  const page = ir.types.find((named) => named.name === returns.name);
-  const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
-  return field?.type.kind === "list" ? field.type.item : undefined;
+  return operation.paginate === undefined ? undefined : pagedItems(ir, operation).item;
 }
 
 function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {

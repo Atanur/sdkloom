@@ -52,10 +52,22 @@ fn path_of(url: &str) -> &str {
     path.split('?').next().unwrap_or(path)
 }
 
+/// {name} matches one non-empty segment, {+name} one or more.
+fn matches_segments(wanted: &[&str], actual: &[&str]) -> bool {
+    match wanted.split_first() {
+        None => actual.is_empty(),
+        Some((want, rest)) if want.starts_with("{+") && want.ends_with('}') => (1..=actual.len()).any(|taken| matches_segments(rest, &actual[taken..])),
+        Some((want, rest)) => match actual.split_first() {
+            Some((have, others)) => ((want.starts_with('{') && want.ends_with('}') && !have.is_empty()) || want == have) && matches_segments(rest, others),
+            None => false,
+        },
+    }
+}
+
 fn matches_template(template: &str, path: &str) -> bool {
     let wanted: Vec<&str> = template.split('/').collect();
     let actual: Vec<&str> = path.split('/').collect();
-    wanted.len() == actual.len() && wanted.iter().zip(actual.iter()).all(|(want, have)| (want.starts_with('{') && want.ends_with('}') && !have.is_empty()) || want == have)
+    matches_segments(&wanted, &actual)
 }
 
 impl MockTransport {

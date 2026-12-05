@@ -66,5 +66,15 @@ namespace Sdkloom.Runtime.Tests
 
             Check.Equal(16L, clock.Now());
         }
+        public static async Task AReservedPlaceholderSpansSegmentsInUrlsAndRoutes()
+        {
+            var transport = new MockTransport();
+            transport.Route("GET", "/files/{+path}/meta").Reply(200);
+            Check.Equal(200, (await Get(transport, "https://a.test/files/a/b/meta").ConfigureAwait(false)).Status);
+            await Check.ThrowsAsync<SdkException>(() => Get(transport, "https://a.test/files/meta")).ConfigureAwait(false);
+            Check.Equal("https://a.test/files/docs/a%20b/%C3%A7.txt", Url.Build("https://a.test", "/files/{+path}", new[] { new System.Collections.Generic.KeyValuePair<string, Json>("path", "docs/a b/\u00e7.txt") }, new System.Collections.Generic.KeyValuePair<string, Json>[0]));
+            Check.Throws<SdkArgumentException>(() => Url.Build("https://a.test", "/files/{+path}", new[] { new System.Collections.Generic.KeyValuePair<string, Json>("path", "docs/../secret") }, new System.Collections.Generic.KeyValuePair<string, Json>[0]));
+        }
+
     }
 }

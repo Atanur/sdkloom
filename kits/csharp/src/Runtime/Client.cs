@@ -115,6 +115,9 @@ namespace Sdkloom.Runtime
         public IReadOnlyList<KeyValuePair<string, string>> Headers { get; set; } = Array.Empty<KeyValuePair<string, string>>();
 
         public string? BaseUrl { get; set; }
+
+        /// <summary>Called instead of the URL the path and query make (the next page a Link header named); see Links.Resolve.</summary>
+        public string? Url { get; set; }
     }
 
     /// <summary>Everything a client shares between calls. Thread-safe.</summary>
@@ -174,7 +177,8 @@ namespace Sdkloom.Runtime
     {
         private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options)
         {
-            var url = Url.Build(options.BaseUrl ?? runtime.BaseUrl, spec.Path, args.Path, args.Query);
+            var baseUrl = options.BaseUrl ?? runtime.BaseUrl;
+            var url = options.Url == null ? Url.Build(baseUrl, spec.Path, args.Path, args.Query) : Links.Resolve(baseUrl, options.Url);
             var accept = spec.Result == BodyKind.Events ? "text/event-stream" : spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json";
             var request = new HttpRequest(spec.Method, url).WithHeader("accept", accept);
             if (spec.Body.HasValue && args.Body != null)

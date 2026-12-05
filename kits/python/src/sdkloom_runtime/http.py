@@ -109,7 +109,7 @@ class HttpResponse(Record):
 # @end
 
 # @block       http.url
-# @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
+# @summary     Builds a request URL: percent-encodes path parameters and appends query parameters in order, exactly like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded. A {+name} placeholder (RFC 6570 reserved expansion, limited to "/") takes a value that spans segments, each encoded on its own.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 # @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
@@ -119,6 +119,8 @@ class HttpResponse(Record):
 # @quote       [3] "Convert a mapping object or a sequence of two-element tuples, which may contain str or bytes objects, to a percent-encoded ASCII text string."
 # @source      [4] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
 # @quote       [4] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
+# @source      [5] https://www.rfc-editor.org/rfc/rfc6570#section-3.2.3
+# @quote       [5] "is identical to simple string expansion except that the substituted values may also contain pct-encoded triplets and characters in the reserved set."
 # @retrieved   2026-12-05
 # @tests       tests/test_http.py
 # @requirement SDKL-HTTP-002
@@ -169,9 +171,13 @@ def build_url(base, template, path_params, query):
     # type: (str, str, Mapping[str, Any], Sequence[Tuple[str, Any]]) -> str
     def substitute(match):
         # type: (Any) -> str
-        name = match.group(1)
+        # {+name} (RFC 6570 reserved expansion, limited to "/"): the value may span segments, each encoded on its own.
+        reserved = match.group(1).startswith("+")
+        name = match.group(1)[1:] if reserved else match.group(1)
         if name not in path_params:
             raise ArgumentError("missing path parameter " + name)
+        if reserved:
+            return "/".join(path_segment(name, segment) for segment in scalar(path_params[name]).split("/"))
         return path_segment(name, path_params[name])
 
     path = _PLACEHOLDER.sub(substitute, template)

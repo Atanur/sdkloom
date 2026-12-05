@@ -93,3 +93,11 @@ test("a route with answers beats a later one without, e.g. /users/me next to /us
   byId.reply({ status: 204 });
   assert.equal((await transport.send(get("/users/me"), {})).status, 204, "the later route wins once both have answers");
 });
+
+test("a {+name} route matches one or more segments", async () => {
+  const transport = new MockTransport();
+  transport.route("GET", "/files/{+path}/meta").reply({ status: 200 });
+
+  assert.equal((await transport.send(get("/files/a/b%20c/meta"), {})).status, 200);
+  await assert.rejects(transport.send(get("/files/meta"), {}), /no mock/);
+});

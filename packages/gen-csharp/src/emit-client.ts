@@ -2,7 +2,7 @@
 // exception class per declared error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, Pagination, TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
 import { propertyName } from "./emit-models.ts";
 import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
@@ -187,21 +187,35 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   const returns = operation.returns;
   const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
   const fields = page?.type.kind === "object" ? page.type.fields : [];
-  const field = fields.find((item) => item.name === paginate.items);
-  if (page === undefined || field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
-  const item = csType(ir, field.type.item);
+  const { item: itemNode, field: itemsField } = pagedItems(ir, operation);
+  const item = csType(ir, itemNode);
   const params = paramsType(operation);
   const { parameters, call } = signature(ir, operation);
   const fetchArgs = [...call.map((arg) => (arg === "parameters" ? "current" : arg)), "token"];
-  const property = (name: string): string => propertyName(page.name, name);
+  const property = (name: string): string => propertyName(page?.name ?? "", name);
   const name = `${pascal(operation.name)}AllAsync`;
   doc(writer, [`Every item of every ${pascal(operation.name)} page, fetched as you iterate: await foreach (var item in client.${name}(...)).`]);
   if (operation.deprecated !== undefined) writer.line(`[Obsolete(${str(operation.deprecated)})]`);
+  if (paginate.kind === "link") {
+    // The Link header names the next page: the same operation is called at that URL ("" is the first page).
+    const raw = `RawResult<${resultType(ir, operation) ?? ""}>`;
+    writer.line(`public IAsyncEnumerable<${item}> ${name}(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")}) =>`).indent((body) => {
+      body.line("Pages.Iterate(").indent((args) => {
+        args.line('"",');
+        args.line(`(url, token) => Raw.${methodName(operation)}(${[...call, 'url.Length == 0 ? null : new CallOptions { Url = url }', "token"].join(", ")}),`);
+        args.line(`(${raw} page) => page.Data${itemsField === undefined ? "" : `.${property(itemsField)}`},`);
+        args.line(`(url, page, items) => Links.Next(page.Response.Header("link")) is string next ? new Maybe<string>(next) : default,`);
+        args.line("cancellationToken);");
+      });
+    });
+    writer.line();
+    return;
+  }
   writer.line(`public IAsyncEnumerable<${item}> ${name}(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")}) =>`).indent((body) => {
     body.line("Pages.Iterate(").indent((args) => {
       args.line(`parameters ?? new ${params}(),`);
       args.line(`(current, token) => ${methodName(operation)}(${fetchArgs.join(", ")}),`);
-      args.line(`page => page.${property(paginate.items)},`);
+      args.line(`page => page.${property(itemsField ?? "")},`);
       args.line("(current, page, items) =>").line("{").indent((fn) => {
         const param = `following.${pascal(paginate.param)}`;
         if (paginate.kind === "cursor") {

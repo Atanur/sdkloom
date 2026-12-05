@@ -87,10 +87,13 @@ Every generated SDK uses only its language's standard library and ships typed mo
 for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
 library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`.
 
-Lists page with `paginate: page.cursor({ items, next, param })` or `page.offset({ items, param, limit })` on the
-operation; every SDK then also has `<operation>All`, an iterator over every item that fetches pages as it goes: `for await`
+Lists page with `paginate: page.cursor({ items, next, param })`, `page.offset({ items, param, limit })` or
+`page.link({ items })` (the Link header's `rel="next"`, GitHub style; leave `items` out when the operation returns the
+list) on the operation; every SDK then also has `<operation>All`, an iterator over every item that fetches pages as it goes: `for await`
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
+
+A path placeholder `{+key}` takes a value with slashes (`"2026/12/receipt.pdf"`), each segment encoded on its own.
 
 An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each
 event (`event`, `id`, `data`) comes out of an iterator as soon as it is complete: an async generator in TypeScript, a

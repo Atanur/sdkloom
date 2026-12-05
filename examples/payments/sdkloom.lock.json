@@ -4,7 +4,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "8308a82bd4bfa2884374509245bcb52b2e3f29b19bd3963107ef590df0aff28c",
+          "sha256": "6ed77d1474fe2229157055bfaa913d8fff445090a9f65c7c0f16b9333dcecaef",
           "versions": ">=3"
         },
         {
@@ -29,7 +29,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "369b15562df0973214611599f0dcf84361fce53294d210392facfef331eabf50",
+          "sha256": "d5f97c2e1cc976310c53c685a2346e4af38f6a6821af4941e25bc45f26058fc2",
           "versions": ">=3"
         },
         {
@@ -58,6 +58,11 @@
           "versions": ">=3"
         },
         {
+          "id": "pagination.link",
+          "sha256": "329f59bb585d80d436a75e458ea6ef367f6b2e5ab257e61034213a483672ae47",
+          "versions": ">=3"
+        },
+        {
           "id": "sse.parse",
           "sha256": "92dc1653a8de06fcce9abbb231d8f9ab082bc792356f049dc04929d0e82ee39a",
           "versions": ">=3"
@@ -69,7 +74,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "41d98708be5f22e69f987c04e4c85cfc675467541dcb65b88b043ae7d12d9847",
+          "sha256": "2225b3b9241dc8006ae020f90aac3029903c901095cef102c08a2e5e067d5331",
           "versions": ">=3"
         },
         {
@@ -93,27 +98,31 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "d3ce87ed7428a8d73c656a70f6fffed7f7acf7653fdce11d6a98279afba0f326"
+          "sha256": "54e4a029e539119667c18b6602bf5b499d8a6b76aa0d7a5038e4b839ba4b532e"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
@@ -172,7 +181,7 @@
             "block:client.call"
           ],
           "path": "Runtime/Client.cs",
-          "sha256": "eb04086a18242b61714a8916cfc51a052b455d11b3b73e8e1603a20d69fc3cf4"
+          "sha256": "f6d66436549b1e4aa5eb321c561a5214a0dc3c4fba307a4517d48c53c8c9f863"
         },
         {
           "from": [
@@ -195,7 +204,7 @@
             "block:http.url"
           ],
           "path": "Runtime/Http.cs",
-          "sha256": "c955e142afebaf7ee808d00bb35cc780b4d5eca2d540d26a489d1466304354e6"
+          "sha256": "ccf895be2237f052d673bf72c1ac277a0c75403579013cfd213db5e604ec24b5"
         },
         {
           "from": [
@@ -221,10 +230,11 @@
         },
         {
           "from": [
-            "block:pagination.iterate"
+            "block:pagination.iterate",
+            "block:pagination.link"
           ],
           "path": "Runtime/Pagination.cs",
-          "sha256": "fe554b2d165a73bcf94137f00e81dd4d8e81f4bf19fd98fbf921dece67dd84d9"
+          "sha256": "96815716c4ffffb947ac213063a0e4e0b16ca2e6f5a582b7464f68957de1c245"
         },
         {
           "from": [
@@ -240,7 +250,7 @@
             "block:testing.operation_mock"
           ],
           "path": "Runtime/Testing.cs",
-          "sha256": "071cd7b2030df30821ba223bee04328193cca718fecffd5ba36d787425701f27"
+          "sha256": "9d78dd2aa9973b3f498268d2f313ad2a37738d985e533b468752a51391aa7697"
         },
         {
           "from": [
@@ -260,11 +270,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -279,21 +291,21 @@
             "ir:types.Problem"
           ],
           "path": "Testing.cs",
-          "sha256": "22af196ec0882f8be7a11cd1a715d40d2703df2d9207c9a9979b1d2d6da95d19"
+          "sha256": "9395abc0957799b38ff07d07503efb396f7dfc0e8e250fe4ddf8377dd4d40981"
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "csharp",
-          "sha256": "5ba08cff1d4cfd8506205eee5b713243e5f729753f2f055e41d393c85579abe0",
+          "sha256": "6a0a069650684f4e96be58fa19e23deef119c119a59497c63ac3f65f0410cf55",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "c5e270fe3e45db29e12fa3b9afdcc9e5acdb9bd649580818c9dba093ff7da976"
+        "sha256": "3bc2041f825cb7bcf6b37ec2bafac35f417996a5731ab801df65ae67e62d4059"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.1.0"
@@ -302,7 +314,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "98122dc8bd92f2eaa90cba2c9c555b31580afcfed6e7244b7092a410bc77fe2b",
+          "sha256": "04914d22ac2ac5c9890dd93e78a96a2122e20463875dd52b7ada674005e2ca61",
           "versions": ">=1.18"
         },
         {
@@ -332,7 +344,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "504ae5a4a6fdaed4d2c94e6078a80eee1134bf1a8dfb7845bf68291e700561ca",
+          "sha256": "3cdfb42950fef6ec9f15bdfb04e09c89cfe5ca861b42123767d7ee77e28698ee",
           "versions": ">=1.18"
         },
         {
@@ -361,6 +373,11 @@
           "versions": ">=1.18"
         },
         {
+          "id": "pagination.link",
+          "sha256": "b673ac0c72cec69636cf3ddd97856d08016c3b23af86fd05781443a02e3a540b",
+          "versions": ">=1.18"
+        },
+        {
           "id": "sse.parse",
           "sha256": "35b429edce1c70894a1afa17bc56f9dafc0bcf93af7ac297a00deab4cfdfbcdf",
           "versions": ">=1.18"
@@ -372,7 +389,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "70cb92e57f380ecd666bee561397643ea68b285ea63bebbf0f1e3514d96ab0a9",
+          "sha256": "c1f1cfe7d9a00031642ed1593269f2069ad63ebc76b2095e859273b6d8330872",
           "versions": ">=1.18"
         },
         {
@@ -404,27 +421,31 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "0f50b520d09b9e650bdaaeae084a320580fe43c88c2a9e8890998265d8dfe3c5"
+          "sha256": "2a058a2221ffc1eb8f7c9531b4b7f086eb17a4dbb7a6e1013bb62cfa112cad82"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
@@ -467,11 +488,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -486,14 +509,14 @@
             "ir:types.Problem"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "67a889680525ee53a5a02f060258a05af422166d719bd349e7ed53622de1a5bb"
+          "sha256": "373b7a83cf53851e07be9f614d66f6ab34f7a2c6a0b390d3772990e993e5c026"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "sdkruntime/client.go",
-          "sha256": "cf0b78ab86c4097ca8621ec9f85547411fe2524bc8d288f384cbb3bebeab78a4"
+          "sha256": "8bd2d30e3023f41ab2c7eb0a43187255814c2844ac55e81b9a848150a22577b3"
         },
         {
           "from": [
@@ -517,7 +540,7 @@
             "block:http.url"
           ],
           "path": "sdkruntime/http.go",
-          "sha256": "72e4aba7012555dd55b99ad6b1e5a3bce6f3daf08f0610d04fe6130a0dd2cbb6"
+          "sha256": "cf211a38905a7b371a77181e44660ad2730f0beca7dd22a795e01f2d705dd7c5"
         },
         {
           "from": [
@@ -537,10 +560,11 @@
         },
         {
           "from": [
-            "block:pagination.iterate"
+            "block:pagination.iterate",
+            "block:pagination.link"
           ],
           "path": "sdkruntime/pagination.go",
-          "sha256": "afae0db98c559b1cfaa43be2c86ae27da26965385e603077090033cdfbd7ec71"
+          "sha256": "056218551ad669be5b4ec2f48bfed566d3e63b0edbaafd29002ea59b1ac27bfc"
         },
         {
           "from": [
@@ -556,7 +580,7 @@
             "block:testing.operation_mock"
           ],
           "path": "sdkruntime/testing.go",
-          "sha256": "e9ae54032f432ee7209b2599fa52dce098adf6275e8f9f64724d6f0bbb1e9c0b"
+          "sha256": "a57981e0ee135b9b23db4894c29e5a34bc2a1e27a88466a86da89d98e0e6eb9c"
         },
         {
           "from": [
@@ -581,17 +605,17 @@
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "go",
-          "sha256": "54e5b39edab5be06357b259f53a75ca2b4a431b78b6d08d6c29288366d8d9ed7",
+          "sha256": "b16568db8e999eb2bf3d74926be253ae3d4f9b008a96c44256a06815ffd0c8c1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "594aba273094e4ca7569c8e2493d9b96bb94c29f8a4f0652dab3095034efb952"
+        "sha256": "d413d948d97e8fcecf7599a3ed038aed0945aacd0592d0289a3d4bbf2ca56530"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.1.0"
@@ -600,7 +624,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "1d8708695031b9c4e91c80ef083cc52eadc25b4d14b9af706b69ceb4ecc7773f",
+          "sha256": "4ff2de9e79524826ef466c0dd002d8bcf47fb2061b58b7a4d9811c6d725fc48f",
           "versions": ">=8"
         },
         {
@@ -685,7 +709,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "c4eb215542e29656462e1438e3547420d8fa23d4222a449724ce0e973937352b",
+          "sha256": "67186918c0595a7af75a5802127c680d4665abdbea9700926f9932ce9707cca3",
           "versions": ">=8"
         },
         {
@@ -721,6 +745,11 @@
         {
           "id": "pagination.iterate",
           "sha256": "d6fbc771184a4b61dd0a3c06d9a63811ce1231b6962fc9b9d7039d3fb331319b",
+          "versions": ">=8"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "a40687aec55f78b750747f85459931aa00e69865eea30fee040edbf97437d7da",
           "versions": ">=8"
         },
         {
@@ -765,7 +794,7 @@
         },
         {
           "id": "testing.mock_route",
-          "sha256": "6e507b112d694e69ba2a398ed784eacb15f42f9e376dbaa0a924c108c2eb8f93",
+          "sha256": "ebbb52ac76ddc5ca05316f0a3a9fed7dac34256581d340b2de310b03d8f41d21",
           "versions": ">=8"
         },
         {
@@ -839,11 +868,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -864,11 +895,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -889,11 +922,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -914,11 +949,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -946,11 +983,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -971,11 +1010,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1010,11 +1051,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1035,11 +1078,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1060,11 +1105,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1085,11 +1132,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1110,11 +1159,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1135,11 +1186,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1160,11 +1213,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1185,17 +1240,19 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "a68393b305a82bd85c9bf944ea31def8331a2c71218955819458d88a6111ab4d"
+          "sha256": "2ec07e236b80bc912fe3d88fdadb362ca359cc895f024aa98a5e9cc149545815"
         },
         {
           "from": [
@@ -1208,11 +1265,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1231,6 +1290,13 @@
         },
         {
           "from": [
+            "ir:operations.searchPayments"
+          ],
+          "path": "src/main/java/com/example/payments/SearchPaymentsParams.java",
+          "sha256": "b66682c6fa1b37c8f10783f977a3f1037cb864c21491590466f2783049262188"
+        },
+        {
+          "from": [
             "middleware:bearer",
             "middleware:retry",
             "middleware:timing"
@@ -1242,11 +1308,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1296,7 +1364,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/payments/runtime/ClientRuntime.java",
-          "sha256": "5495c5356f1394bb3aa2ed8c92e01bb6fa8c69ba59927e855b7c11461d62a75f"
+          "sha256": "aa97e31979c8a80593fef984d82259b1841211f13189c2130d07ba90161a163d"
         },
         {
           "from": [
@@ -1419,6 +1487,13 @@
         },
         {
           "from": [
+            "block:pagination.link"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Links.java",
+          "sha256": "9e900235bdc5e93afa765eb4a34fa1f59fa04dc86a921670233aa9ffb30c5089"
+        },
+        {
+          "from": [
             "block:pipeline.middleware"
           ],
           "path": "src/main/java/com/example/payments/runtime/Middleware.java",
@@ -1436,7 +1511,7 @@
             "block:testing.mock_route"
           ],
           "path": "src/main/java/com/example/payments/runtime/MockRoute.java",
-          "sha256": "9ff61f43228aee4ef941ab217c8f6ce520d3cbefc77c2f9e68bdb2df90a84479"
+          "sha256": "0b9e5dec029d2850bab76f3353af9fb29943d60c34281cfaa17c7f775bc554b3"
         },
         {
           "from": [
@@ -1562,7 +1637,7 @@
             "block:http.url"
           ],
           "path": "src/main/java/com/example/payments/runtime/Urls.java",
-          "sha256": "169d66e1fefbe14fe7710ce0cecb2081cf6637b2cec78e85db240f45d2363e4f"
+          "sha256": "bc81daea7410e1f3b88cbba98fc4a59a2004d19aa28b15b1df7ee90d187816e6"
         },
         {
           "from": [
@@ -1598,30 +1673,32 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "1dfe307a29fe7551fa8ce3c6686f225a0abf1f735fabf7d5b0d21acb2091f865"
+          "sha256": "2ea2137ed3822de94e87238eceb4a2ce545a5ac61a87d9ade4d899bea7423b6a"
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "703f021c43a25f503cd88266f892261a4e8fcdd60ee798b50b7f336d6408ee3a",
+          "sha256": "1740bcfdb25781a784d275454c53eeeaccaae408f8b7408356ff60b3953b160f",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "8a2e95172bd071948a3899a57bb72d098e327e1d3cd630d4dad912380eb0a0d0"
+        "sha256": "26207800b719c1ee4b85f1cf9d83495fd53e16861e4059c0551bf4a868de0a09"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -1630,7 +1707,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "1d8708695031b9c4e91c80ef083cc52eadc25b4d14b9af706b69ceb4ecc7773f",
+          "sha256": "4ff2de9e79524826ef466c0dd002d8bcf47fb2061b58b7a4d9811c6d725fc48f",
           "versions": ">=8"
         },
         {
@@ -1715,7 +1792,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "c4eb215542e29656462e1438e3547420d8fa23d4222a449724ce0e973937352b",
+          "sha256": "67186918c0595a7af75a5802127c680d4665abdbea9700926f9932ce9707cca3",
           "versions": ">=8"
         },
         {
@@ -1751,6 +1828,11 @@
         {
           "id": "pagination.iterate",
           "sha256": "d6fbc771184a4b61dd0a3c06d9a63811ce1231b6962fc9b9d7039d3fb331319b",
+          "versions": ">=8"
+        },
+        {
+          "id": "pagination.link",
+          "sha256": "a40687aec55f78b750747f85459931aa00e69865eea30fee040edbf97437d7da",
           "versions": ">=8"
         },
         {
@@ -1795,7 +1877,7 @@
         },
         {
           "id": "testing.mock_route",
-          "sha256": "6e507b112d694e69ba2a398ed784eacb15f42f9e376dbaa0a924c108c2eb8f93",
+          "sha256": "ebbb52ac76ddc5ca05316f0a3a9fed7dac34256581d340b2de310b03d8f41d21",
           "versions": ">=8"
         },
         {
@@ -1869,11 +1951,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1894,11 +1978,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1919,11 +2005,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1944,11 +2032,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -1976,11 +2066,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2001,11 +2093,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2040,11 +2134,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2065,11 +2161,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2090,11 +2188,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2115,11 +2215,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2140,11 +2242,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2165,11 +2269,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2190,11 +2296,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2215,17 +2323,19 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "b8398d060d42f49140c15e2baad6524bcc8c58d4e71513522a4a7ff8e66da58e"
+          "sha256": "aff79d168ece5a96b687de6f7ab4d4a40a3ca4a22de37c7a5bc6c9a6a8b3118f"
         },
         {
           "from": [
@@ -2238,11 +2348,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2261,6 +2373,13 @@
         },
         {
           "from": [
+            "ir:operations.searchPayments"
+          ],
+          "path": "src/main/java/com/example/payments/SearchPaymentsParams.java",
+          "sha256": "b66682c6fa1b37c8f10783f977a3f1037cb864c21491590466f2783049262188"
+        },
+        {
+          "from": [
             "middleware:bearer",
             "middleware:retry",
             "middleware:timing"
@@ -2272,11 +2391,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2326,7 +2447,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/payments/runtime/ClientRuntime.java",
-          "sha256": "5495c5356f1394bb3aa2ed8c92e01bb6fa8c69ba59927e855b7c11461d62a75f"
+          "sha256": "aa97e31979c8a80593fef984d82259b1841211f13189c2130d07ba90161a163d"
         },
         {
           "from": [
@@ -2442,6 +2563,13 @@
         },
         {
           "from": [
+            "block:pagination.link"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Links.java",
+          "sha256": "9e900235bdc5e93afa765eb4a34fa1f59fa04dc86a921670233aa9ffb30c5089"
+        },
+        {
+          "from": [
             "block:pipeline.middleware"
           ],
           "path": "src/main/java/com/example/payments/runtime/Middleware.java",
@@ -2459,7 +2587,7 @@
             "block:testing.mock_route"
           ],
           "path": "src/main/java/com/example/payments/runtime/MockRoute.java",
-          "sha256": "9ff61f43228aee4ef941ab217c8f6ce520d3cbefc77c2f9e68bdb2df90a84479"
+          "sha256": "0b9e5dec029d2850bab76f3353af9fb29943d60c34281cfaa17c7f775bc554b3"
         },
         {
           "from": [
@@ -2592,7 +2720,7 @@
             "block:http.url"
           ],
           "path": "src/main/java/com/example/payments/runtime/Urls.java",
-          "sha256": "169d66e1fefbe14fe7710ce0cecb2081cf6637b2cec78e85db240f45d2363e4f"
+          "sha256": "bc81daea7410e1f3b88cbba98fc4a59a2004d19aa28b15b1df7ee90d187816e6"
         },
         {
           "from": [
@@ -2628,30 +2756,32 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "1dfe307a29fe7551fa8ce3c6686f225a0abf1f735fabf7d5b0d21acb2091f865"
+          "sha256": "2ea2137ed3822de94e87238eceb4a2ce545a5ac61a87d9ade4d899bea7423b6a"
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "97e227134ef63944f205b7085088320d1ee5d005a53038a24974027374bfa799",
+          "sha256": "d10f7136c574a84beeac247f1622bad36ded323dce1979ef392667b47d41894b",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "8b24aeaa6a904e74f9e560f8fb6254b4bcbf77d78fc825e1d31a97ea89cf5eb9"
+        "sha256": "a6ec20fad95a9cf0af4fb663ddf2b3f01e1475784d6e03fc982256547725d688"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.1.0"
@@ -2660,7 +2790,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "9a454746a8f209e07edf59b913538a05e70792499ea067fa0f544ed1bc7d7df0",
+          "sha256": "53204c595245d9d516503fe1ebdaf880e193f6326564ce7c3bbcbd070a80bf18",
           "versions": ">=2.7"
         },
         {
@@ -2695,7 +2825,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "13fb9af57ef3331b9f10b8c174b4585973e9e7d5b11eb64bcbaf3677b440583b",
+          "sha256": "346c531041f4398eb89e27b2115b8dd80b45a41735ba83e1a1c104420f296e26",
           "versions": ">=2.7"
         },
         {
@@ -2724,6 +2854,11 @@
           "versions": ">=2.7"
         },
         {
+          "id": "pagination.link",
+          "sha256": "8ee8904c6b8b2834708d585944cf65b4a35be4410f2361f28b30da645b4fb5a3",
+          "versions": ">=2.7"
+        },
+        {
           "id": "pipeline.run",
           "sha256": "de4da9775019b6ba2862e9795e842517538f6ae46838b8240e2106c32a945e51",
           "versions": ">=2.7"
@@ -2740,7 +2875,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "ced8ad9ffc4e382fa30581aa06f2da6dc1269a5bb49a0833c7cf92fd1a167713",
+          "sha256": "d9da2a964ba161283973c3a326c89a195ca3f25398bf18323dae604a258dc6d5",
           "versions": ">=2.7"
         },
         {
@@ -2785,7 +2920,7 @@
             "block:client.call"
           ],
           "path": "payments/_runtime/client.py",
-          "sha256": "b0592306233f146c70990560001dac6be54338a260a14419daa724935396f69f"
+          "sha256": "4086f31190294c8110e1d269134bacb9b271be9605d82be945a19d899a4f9b42"
         },
         {
           "from": [
@@ -2816,7 +2951,7 @@
             "block:http.url"
           ],
           "path": "payments/_runtime/http.py",
-          "sha256": "caff26f365c1f57afe351d62fc592ce630fc22cea64d9c7666caad4886a8a210"
+          "sha256": "a563a03b5809f32ccb59383a66c08b0eb0cdb4550d2242deec13341d2518b8f7"
         },
         {
           "from": [
@@ -2836,10 +2971,11 @@
         },
         {
           "from": [
-            "block:pagination.iterate"
+            "block:pagination.iterate",
+            "block:pagination.link"
           ],
           "path": "payments/_runtime/pagination.py",
-          "sha256": "e0c583d41863b6734a58b056805d3e5127593d3f168956f87c8aa335c0922fdf"
+          "sha256": "7530c3738b81aaf4db56cc38092426dd9c0e6933603c5e93424c806f65a96c98"
         },
         {
           "from": [
@@ -2862,7 +2998,7 @@
             "block:testing.operation_mock"
           ],
           "path": "payments/_runtime/testing.py",
-          "sha256": "c9d142260fcef0030ace738d865d0665624158a64fe8b595a8aa71969b212555"
+          "sha256": "20a5147d59df4caeac8ddb9006bb8e84b1b53eec046e8636e0235f31d28d4447"
         },
         {
           "from": [
@@ -2882,27 +3018,31 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "fb01aff7bd9fc899d7df7d9b5b30dc7c5de9b23c0fa974d4cd4fe8e14cb7640c"
+          "sha256": "e33f44c16d209a5e7f8db8cf2bd58b37b90fd18de8067e5fd8ee6cdc47ad8aae"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
@@ -2945,11 +3085,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -2964,7 +3106,7 @@
             "ir:types.Problem"
           ],
           "path": "payments/testing.py",
-          "sha256": "2f25b1a848d12252c9a40a289c8bbaf2fdc87483f3d3f60e59e9dba90eb0eb69"
+          "sha256": "badf574520926aa45bac88d6d5f52085a6f801a148fcd12cf9ab34d56abce2e9"
         },
         {
           "from": [
@@ -2982,17 +3124,17 @@
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "66251e6023a460ab701f79ffe4e33f54d07ea8cee6cb1bfa2f1785cc51e22b91",
+          "sha256": "eb36cd4a6f26f2a9d0460ad6c5a774385850602ba05e8afe6e712448fc86bfb1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "d03688ffc8a9e6922f42cbcf1408840e85955c8e25535db6c1acc47215d8113e"
+        "sha256": "f230c2ba1a02a7b978e9dc8b475fc1c51b453868db3f94235cbe82996c6c9cab"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -3001,7 +3143,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "9a454746a8f209e07edf59b913538a05e70792499ea067fa0f544ed1bc7d7df0",
+          "sha256": "53204c595245d9d516503fe1ebdaf880e193f6326564ce7c3bbcbd070a80bf18",
           "versions": ">=2.7"
         },
         {
@@ -3036,7 +3178,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "13fb9af57ef3331b9f10b8c174b4585973e9e7d5b11eb64bcbaf3677b440583b",
+          "sha256": "346c531041f4398eb89e27b2115b8dd80b45a41735ba83e1a1c104420f296e26",
           "versions": ">=2.7"
         },
         {
@@ -3065,6 +3207,11 @@
           "versions": ">=2.7"
         },
         {
+          "id": "pagination.link",
+          "sha256": "8ee8904c6b8b2834708d585944cf65b4a35be4410f2361f28b30da645b4fb5a3",
+          "versions": ">=2.7"
+        },
+        {
           "id": "pipeline.run",
           "sha256": "de4da9775019b6ba2862e9795e842517538f6ae46838b8240e2106c32a945e51",
           "versions": ">=2.7"
@@ -3081,7 +3228,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "ced8ad9ffc4e382fa30581aa06f2da6dc1269a5bb49a0833c7cf92fd1a167713",
+          "sha256": "d9da2a964ba161283973c3a326c89a195ca3f25398bf18323dae604a258dc6d5",
           "versions": ">=2.7"
         },
         {
@@ -3126,7 +3273,7 @@
             "block:client.call"
           ],
           "path": "payments/_runtime/client.py",
-          "sha256": "6e9d17e44393a1610af030898c045b4c6a6e5a356a65ea5bfa38ef5fad02abe3"
+          "sha256": "f45994074abc5dfcdd3a51e92d62dc1a167a33b509240677bb1f61c58fbc7a1c"
         },
         {
           "from": [
@@ -3157,7 +3304,7 @@
             "block:http.url"
           ],
           "path": "payments/_runtime/http.py",
-          "sha256": "4b900d8dc8ae9099a29f241d0f10b9b9e1cf24f6ac59d17615792dc8d6c112cd"
+          "sha256": "6ab6ddf9148e2b8c19da53c838e53e9b8e27f7386602f6c58496f68c3a529812"
         },
         {
           "from": [
@@ -3177,10 +3324,11 @@
         },
         {
           "from": [
-            "block:pagination.iterate"
+            "block:pagination.iterate",
+            "block:pagination.link"
           ],
           "path": "payments/_runtime/pagination.py",
-          "sha256": "876923d1d8a83bcec4a7ed1c8ea471c88d851cafc68a895a7da0ddd389d77f49"
+          "sha256": "825a412f66092c2a9eeefa0dee2fb9272adb8762083326af94565543d64856d1"
         },
         {
           "from": [
@@ -3203,7 +3351,7 @@
             "block:testing.operation_mock"
           ],
           "path": "payments/_runtime/testing.py",
-          "sha256": "2557cd1ef8463656a2a81c2b8cedd21ef426f967909b8c3f4df04ba9f466f500"
+          "sha256": "61c58e6aa14227bf9cad2ed245dae325d67e992c40334656fe2d9e0657e2c331"
         },
         {
           "from": [
@@ -3223,27 +3371,31 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "62f9d62b98d67ce9adefb2dab0d66d5312c101b03ca0951c8d5e562a3b60003c"
+          "sha256": "cfa9e37186d98f0e3743a10f97ef465e1d3c0f731bcfa8c0b3dfd23ea097b8b3"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
@@ -3286,11 +3438,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -3305,7 +3459,7 @@
             "ir:types.Problem"
           ],
           "path": "payments/testing.py",
-          "sha256": "4c1561d6f96d3475f5d504ed86440ddd34f3a1204fb0cfb95e75691e3d0e58b5"
+          "sha256": "b24448cc1a2387a4a6a7d6fe5f01f2640905748da4e3289bd20930fe8bd247ac"
         },
         {
           "from": [
@@ -3323,17 +3477,17 @@
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "66251e6023a460ab701f79ffe4e33f54d07ea8cee6cb1bfa2f1785cc51e22b91",
+          "sha256": "eb36cd4a6f26f2a9d0460ad6c5a774385850602ba05e8afe6e712448fc86bfb1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "a7f1137cadb8fd1df787887dad5100d58de59efe618f3b458b1c6c14a0dc2c01"
+        "sha256": "37a649d48fc866834f285d5f9c79897c18f2dca199bbce3705bb1d2dece4e8a6"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"
@@ -3342,7 +3496,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "6d88634317c4d9915dcb3aacc9b149318ca05a79d659830d300bd46192c6c158",
+          "sha256": "e70642cb5287975eab89a59917a5d5ecd5b5d5068bed13766c4ff69f25a0007c",
           "versions": ">=1.70"
         },
         {
@@ -3372,7 +3526,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "3c2a9cc6723891e04f798df7cc578660e206b8f4bd4e11eead09cd55e27bce3f",
+          "sha256": "855e7fcacd29b6f5006910d5bbc7fa9851a6733950000b7c964ccf9cf89e693e",
           "versions": ">=1.70"
         },
         {
@@ -3406,6 +3560,11 @@
           "versions": ">=1.70"
         },
         {
+          "id": "pagination.link",
+          "sha256": "ac13a232d4e325f36f1243274c03bbe8cad2dc67a55b6221eea223c138633c7b",
+          "versions": ">=1.70"
+        },
+        {
           "id": "sse.parse",
           "sha256": "c6bfd2d8ca7066ffd19c1ffda39723f14b4c1f588773ae2306ac9d2aa5571dfa",
           "versions": ">=1.70"
@@ -3417,7 +3576,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "f4c73044e0de9862d701ce23ceea857ac23c93c2de178e0ff6e9352fd597d43f",
+          "sha256": "0de7a7fd52b416b90c35e74b2a5cb9dfaa8133beaa3238004237ef50358992be",
           "versions": ">=1.70"
         },
         {
@@ -3456,17 +3615,19 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "6abae83ce7f14c3bb0dac59f3ff18c1eae4a5a45f604cc9f2966b5c35f9bd434"
+          "sha256": "4262db9478b161a97813eb6372cadf6ca3b94e65bd50964405753fb9b70bcf76"
         },
         {
           "from": [
@@ -3488,11 +3649,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -3507,7 +3670,7 @@
             "ir:types.Problem"
           ],
           "path": "src/mock.rs",
-          "sha256": "b3d5b491b24dd5f1019295085c6325c268da305adba5e88737e571241e17e2f4"
+          "sha256": "d6598cc7eb410c42bb59022810d92a830dc3fc318c3167460a5fd59afcc9145c"
         },
         {
           "from": [
@@ -3530,7 +3693,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.rs",
-          "sha256": "0bdda55e7d68b90ddc85141d23bad54792c6b1222506b4038464b3c00be1aae7"
+          "sha256": "c05e5a15801c8fc96fc4d878090d1168715018f618274d9507959274565428db"
         },
         {
           "from": [
@@ -3560,7 +3723,7 @@
             "block:http.url"
           ],
           "path": "src/runtime/http.rs",
-          "sha256": "9e6b6a7beb04aa4771c3277375389ba9413782285b3a4904bdbe757b28d59b42"
+          "sha256": "e4ab73572c61bc1f27813c11e5f1b13b6d6058aaf937d79a72a77fa7ff8b2864"
         },
         {
           "from": [
@@ -3580,7 +3743,7 @@
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "8544aa188148c809d0c97ec3928ed8943c32dbe4964c53d2720803e7f67506f7"
+          "sha256": "f1fc3b76961a63407b9c2732f961990b049f81ef01455c3a78e7465a16b2818d"
         },
         {
           "from": [
@@ -3592,10 +3755,11 @@
         },
         {
           "from": [
-            "block:pagination.iterate"
+            "block:pagination.iterate",
+            "block:pagination.link"
           ],
           "path": "src/runtime/pagination.rs",
-          "sha256": "0a0238d926d41057eed6d5f1683791f2c264520c72d2d459f44d69c977d966f0"
+          "sha256": "70b2adb772748331b36734f7bac738e5920ed50819128c233905a463ef301b5c"
         },
         {
           "from": [
@@ -3611,7 +3775,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.rs",
-          "sha256": "ebd657cf30b235ed51ab317406c1acb4f19adac99cbe07007c8f6375a27bd422"
+          "sha256": "1e4141893dd0a3de9be0adbd03f7ac5affd9c8a5e9ec9f23dd9f7aacffb475fb"
         },
         {
           "from": [
@@ -3636,17 +3800,17 @@
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "rust",
-          "sha256": "f434f5a3eb475533c64444d9a62127db255fe27e1fe5fed36bb907a43d20ac66",
+          "sha256": "2a81b2be7c3378ab05555d0f2c56891fd1d85166bde48a26362aace6253978ac",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "63a511f45c23716c9cd297555d6b83d0a9fad580f8557364b7419fdc3b2f481a"
+        "sha256": "cffe562e0d5084a76a48aed525952b81e75349b74229535549bb39a0210ba905"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"
@@ -3655,7 +3819,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "2db7c10bb38e8a077520920a530bcb9d67dd7e12e82aec9417ac64e639bcfe0c",
+          "sha256": "b008bd97fc30b3511b7a9c24da82d5539b2fdd115f8330cc452450ab8a1ae50e",
           "versions": ">=18"
         },
         {
@@ -3690,7 +3854,7 @@
         },
         {
           "id": "http.url",
-          "sha256": "afff2db792619b06a723f8731529f243fac001989f015455c600f8eb24f443a6",
+          "sha256": "b398bdc28651e32d60ebd947d8beca4206f952d391af041f55668c0ea8bce118",
           "versions": ">=18"
         },
         {
@@ -3714,6 +3878,11 @@
           "versions": ">=18"
         },
         {
+          "id": "pagination.link",
+          "sha256": "4525f24e95c3083193830ec1cef0a9aa48da3a7733b140fd0740ab6c2a7b6c1f",
+          "versions": ">=18"
+        },
+        {
           "id": "pipeline.run",
           "sha256": "16b73f63aaa5a3268cd9475f9b1c1a411b1db68d0757da24e9d802c87f80029b",
           "versions": ">=18"
@@ -3730,7 +3899,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "ee98657c6298b0da749fdd730354e616ab70f5bfab09d053228e11393b29213f",
+          "sha256": "19747210cc9061a216e2edb93580b9a118fb889ef82a137c4875f8081e665930",
           "versions": ">=18"
         },
         {
@@ -3761,7 +3930,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "d9abd68bf1988f33fec20a70b9cdc09488bbf84fbfb37748aaea3d6032b636e1"
+          "sha256": "4a185cacaf51c85128647f91cc5020e3a24733eef113b2048133402384218d8e"
         },
         {
           "from": [
@@ -3774,27 +3943,31 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "ec236fa3b8061ea18ad041893ac00508cabea510515c92848dd77033094f2351"
+          "sha256": "bfe1ef48ea672447349fa6bfdc916bda9298fb370932ebf3cdef2b8d77bb6b65"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
@@ -3838,7 +4011,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "6ec06fe6daccf070f5826f1be0d5e2cfc80b8d4712ec2f19490cb305aa67c0f7"
+          "sha256": "567efe0ea0f8ad8b766942458ed336c035d9be239e68d958ea43c8d7f0eb0c4d"
         },
         {
           "from": [
@@ -3869,7 +4042,7 @@
             "block:http.url"
           ],
           "path": "src/runtime/http.ts",
-          "sha256": "1f9b5d985f4e3da2f34b3ac44b77d4c94adfde0bfd584b4027066e21567e456d"
+          "sha256": "f7f6d49b9fb29cb68420f306d3a984e7f436c1c182ca78cbe75b0f6f1f6223dc"
         },
         {
           "from": [
@@ -3881,10 +4054,11 @@
         },
         {
           "from": [
-            "block:pagination.iterate"
+            "block:pagination.iterate",
+            "block:pagination.link"
           ],
           "path": "src/runtime/pagination.ts",
-          "sha256": "72e16a2b408072057ae2d6dbc612dfdf58bd968c5849403441598b8e0536ffc8"
+          "sha256": "7ff3d5ccff0c3cadd0b0b02820fe1c520481f86b9ad38a4739a349086e7b009d"
         },
         {
           "from": [
@@ -3907,7 +4081,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "1002446111aa20e4c5fda1da2d658dbb6c539454756138297a95f1ee09062b63"
+          "sha256": "1cda7da6fa392f643b893346524f84b3f2fce5d5b034cfe07380c2ad5bca7963"
         },
         {
           "from": [
@@ -3929,11 +4103,13 @@
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
             "ir:operations.getPayment",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:types.AccountEvent",
@@ -3948,7 +4124,7 @@
             "ir:types.Problem"
           ],
           "path": "src/testing.ts",
-          "sha256": "700d97271a3e27da665c9a6757b7f16260a14725e1522939306e6f27f9b1d5bf"
+          "sha256": "37ab65d966b29bc545d2a48e117a89231bd5c957b3b88006a4885a9a0d764784"
         },
         {
           "from": [
@@ -3959,17 +4135,17 @@
         }
       ],
       "ir": {
-        "sha256": "d53b05971ed988a52671dc7cb31cf47e078778823596388e54b3196204c5bac2"
+        "sha256": "bcdec70e76791f886d85769bb6a9d392595cc5ffd7d1f835843a57e4deda910f"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "10148afb55acac928df7ce274f3941f32518c1807ada2375e8554d11934f52c8",
+          "sha256": "6181465ec35f8624d8d6ec14ea690ca35760d66abd34a22d9213232b10668979",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "009a99d23b984ada0ccef8b6e898c1f2e77c0c7df1a9b42bee8bd8ee3df8b826"
+        "sha256": "8aef0ddb59036f9b35b61924e44b12c68fcaaaaa535ac3b314a9572e4e557486"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

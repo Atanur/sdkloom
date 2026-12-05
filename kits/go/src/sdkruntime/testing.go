@@ -43,12 +43,22 @@ func NewMockTransport() *MockTransport {
 	return &MockTransport{}
 }
 
+// templatePattern matches a path: {name} is one segment, {+name} one or more.
 func templatePattern(template string) *regexp.Regexp {
-	parts := regexp.MustCompile(`\{[^{}]+\}`).Split(template, -1)
-	for i, part := range parts {
-		parts[i] = regexp.QuoteMeta(part)
+	placeholders := regexp.MustCompile(`\{[^{}]+\}`)
+	var pattern strings.Builder
+	last := 0
+	for _, found := range placeholders.FindAllStringIndex(template, -1) {
+		pattern.WriteString(regexp.QuoteMeta(template[last:found[0]]))
+		if strings.HasPrefix(template[found[0]:], "{+") {
+			pattern.WriteString(".+")
+		} else {
+			pattern.WriteString("[^/]+")
+		}
+		last = found[1]
 	}
-	return regexp.MustCompile("^" + strings.Join(parts, "[^/]+") + "$")
+	pattern.WriteString(regexp.QuoteMeta(template[last:]))
+	return regexp.MustCompile("^" + pattern.String() + "$")
 }
 
 // Route registers a route; predicate nil answers every matching request.

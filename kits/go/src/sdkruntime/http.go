@@ -140,7 +140,7 @@ func (r Response) JSON() (any, error) {
 // @end
 
 // @block       http.url
-// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
+// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded. A {+name} placeholder (RFC 6570 reserved expansion, limited to "/") takes a value that spans segments, each encoded on its own.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
@@ -148,6 +148,8 @@ func (r Response) JSON() (any, error) {
 // @quote       [2] "QueryEscape escapes the string so it can be safely placed inside a URL query."
 // @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
 // @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
+// @source      [4] https://www.rfc-editor.org/rfc/rfc6570#section-3.2.3
+// @quote       [4] "is identical to simple string expansion except that the substituted values may also contain pct-encoded triplets and characters in the reserved set."
 // @retrieved   2026-12-05
 // @tests       tests/http_test.go
 // @requirement SDKL-HTTP-002
@@ -184,19 +186,28 @@ func Form(text string) string {
 func BuildURL(base, template string, path map[string]any, query []QueryParam) (string, error) {
 	var problem error
 	filled := placeholder.ReplaceAllStringFunc(template, func(match string) string {
+		// {+name} (RFC 6570 reserved expansion, limited to "/"): the value may span segments, each encoded on its own.
 		name := match[1 : len(match)-1]
+		reserved := strings.HasPrefix(name, "+")
+		name = strings.TrimPrefix(name, "+")
 		value, ok := path[name]
 		if !ok {
 			problem = &ArgumentError{Message: "missing path parameter " + name}
 			return match
 		}
-		text := Scalar(value)
-		// URL parsers treat "." and "..", even percent-encoded, as steps up the path: the request would reach another
-		// resource.
-		if text == "." || text == ".." {
-			problem = &ArgumentError{Message: "path parameter " + name + ` cannot be "` + text + `": a URL would read it as a step up the path`}
+		segments := []string{Scalar(value)}
+		if reserved {
+			segments = strings.Split(segments[0], "/")
 		}
-		return PathSegment(text)
+		for i, text := range segments {
+			// URL parsers treat "." and "..", even percent-encoded, as steps up the path: the request would reach
+			// another resource.
+			if text == "." || text == ".." {
+				problem = &ArgumentError{Message: "path parameter " + name + ` cannot be "` + text + `": a URL would read it as a step up the path`}
+			}
+			segments[i] = PathSegment(text)
+		}
+		return strings.Join(segments, "/")
 	})
 	if problem != nil {
 		return "", problem

@@ -44,3 +44,26 @@ func TestPagerFetchesLazilyAndStopsOnError(t *testing.T) {
 		t.Fatalf("calls %d err %v", calls, pager.Err())
 	}
 }
+
+func TestNextLinkReadsRelNextAndResolveURLJoinsRelativeLinks(t *testing.T) {
+	text := func(value string) *string { return &value }
+	cases := map[string]string{
+		`<https://a.test/x?page=2&s=a,b>; rel="next", <https://a.test/x?page=9>; rel="last"`:      "https://a.test/x?page=2&s=a,b",
+		`<https://a.test/x?page=1>; rel="prev first", <https://a.test/x?page=3>; REL="Next last"`: "https://a.test/x?page=3",
+		`</x?page=4>; title=more; rel=next`:                                                     "/x?page=4",
+		`<https://a.test/x?page=1>; rel="prev"`:                                                 "",
+	}
+	for header, want := range cases {
+		if got := NextLink(text(header)); got != want {
+			t.Errorf("NextLink(%q) = %q, want %q", header, got, want)
+		}
+	}
+	if NextLink(nil) != "" {
+		t.Error("nil header")
+	}
+	for _, c := range [][3]string{{"https://a.test/v1/", "/v1/x?page=2", "https://a.test/v1/x?page=2"}, {"https://a.test/v1", "x?page=2", "https://a.test/v1/x?page=2"}, {"https://a.test/v1", "https://b.test/y", "https://b.test/y"}} {
+		if got := ResolveURL(c[0], c[1]); got != c[2] {
+			t.Errorf("ResolveURL(%q, %q) = %q", c[0], c[1], got)
+		}
+	}
+}

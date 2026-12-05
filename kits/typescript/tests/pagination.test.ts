@@ -60,3 +60,17 @@ test("an error fetching a page ends the iteration with that error", async () => 
   }, /page 2 failed/);
   assert.deepEqual(seen, [1]);
 });
+
+test("nextLink reads rel=next from a Link header, quoted or not, among several relation types, in any case", async () => {
+  const { nextLink } = await import("../src/pagination.ts");
+  const { resolveUrl } = await import("../src/client.ts");
+
+  assert.equal(nextLink('<https://a.test/x?page=2&s=a,b>; rel="next", <https://a.test/x?page=9>; rel="last"'), "https://a.test/x?page=2&s=a,b");
+  assert.equal(nextLink('<https://a.test/x?page=1>; rel="prev first", <https://a.test/x?page=3>; REL="Next last"'), "https://a.test/x?page=3");
+  assert.equal(nextLink("</x?page=4>; title=more; rel=next"), "/x?page=4");
+  assert.equal(nextLink('<https://a.test/x?page=1>; rel="prev"'), undefined);
+  assert.equal(nextLink(undefined), undefined);
+  assert.equal(resolveUrl("https://a.test/v1/", "/v1/x?page=2"), "https://a.test/v1/x?page=2");
+  assert.equal(resolveUrl("https://a.test/v1", "x?page=2"), "https://a.test/v1/x?page=2");
+  assert.equal(resolveUrl("https://a.test/v1", "https://b.test/y"), "https://b.test/y");
+});

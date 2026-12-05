@@ -1,6 +1,8 @@
 # sdkloom Python kit: calling one operation.
 from __future__ import absolute_import, division, unicode_literals
 
+import re
+
 from .compat import Record, factory
 from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, create_emitter
 from .errors import ApiError
@@ -82,10 +84,21 @@ class ClientRuntime(Record):
 
 
 class CallOptions(Record):
-    """Per-call settings: timeout_ms, extra headers and base_url."""
+    """Per-call settings: timeout_ms, extra headers, base_url, and url to call instead of the one built from the path and
+    query (the next page a Link header named; resolved against the base URL like resolve_url)."""
 
-    _fields = ("timeout_ms", "headers", "base_url")
-    _defaults = {"timeout_ms": None, "headers": None, "base_url": None}
+    _fields = ("timeout_ms", "headers", "base_url", "url")
+    _defaults = {"timeout_ms": None, "headers": None, "base_url": None, "url": None}
+
+
+def resolve_url(base, url):
+    # type: (str, str) -> str
+    """A URL from the API resolved against the base URL: absolute as is, "/path" on the base's origin, else after it."""
+    if re.match(r"(?i)^https?://", url):
+        return url
+    if url.startswith("/"):
+        return re.sub(r"(?i)^(https?://[^/]+).*$", r"\1", base) + url
+    return base.rstrip("/") + "/" + url
 
 
 class RawResult(Record):
@@ -123,7 +136,9 @@ def _build_request(runtime, spec, args, options):
     accept = _EVENTS if spec.result == "events" else "*/*" if spec.result in ("bytes", "stream") else _JSON
     headers = [("accept", accept)] + ([("content-type", body[1])] if body else []) + header_params + list((options.headers or {}).items())
 
-    request = HttpRequest(spec.method, build_url(options.base_url or runtime.base_url, spec.path, path_params, query), (), body[0] if body else None)
+    base = options.base_url or runtime.base_url
+    url = build_url(base, spec.path, path_params, query) if options.url is None else resolve_url(base, options.url)
+    request = HttpRequest(spec.method, url, (), body[0] if body else None)
     for name, value in headers:
         request = request.with_header(name, value)
     return request

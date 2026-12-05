@@ -20,7 +20,7 @@ pub use errors::{ApiError, DecodeError, Error, ErrorFactory, TransportError};
 pub use http::{BodyStream, Request, Response};
 pub use json::Json;
 pub use models::{Decimal, ToJson};
-pub use pagination::Pager;
+pub use pagination::{next_link, resolve_url, Pager};
 pub use sse::{EventStream, ServerSentEvent};
 pub use testing::{DecodeFn, FakeClock, MockRoute, MockTransport, OperationMock, RecordedEvent};
 pub use transport::{SendOptions, StdTransport, Transport};

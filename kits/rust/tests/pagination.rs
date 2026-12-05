@@ -46,3 +46,16 @@ fn fetches_lazily_and_ends_after_an_error() {
     assert!(pager.next().is_none());
     assert_eq!(*calls.borrow(), 2);
 }
+
+#[test]
+fn next_link_reads_rel_next_and_resolve_url_joins_relative_links() {
+    use sdkruntime::runtime::pagination::{next_link, resolve_url};
+    assert_eq!(next_link(Some("<https://a.test/x?page=2&s=a,b>; rel=\"next\", <https://a.test/x?page=9>; rel=\"last\"")).as_deref(), Some("https://a.test/x?page=2&s=a,b"));
+    assert_eq!(next_link(Some("<https://a.test/x?page=1>; rel=\"prev first\", <https://a.test/x?page=3>; REL=\"Next last\"")).as_deref(), Some("https://a.test/x?page=3"));
+    assert_eq!(next_link(Some("</x?page=4>; title=more; rel=next")).as_deref(), Some("/x?page=4"));
+    assert_eq!(next_link(Some("<https://a.test/x?page=1>; rel=\"prev\"")), None);
+    assert_eq!(next_link(None), None);
+    assert_eq!(resolve_url("https://a.test/v1/", "/v1/x?page=2"), "https://a.test/v1/x?page=2");
+    assert_eq!(resolve_url("https://a.test/v1", "x?page=2"), "https://a.test/v1/x?page=2");
+    assert_eq!(resolve_url("https://a.test/v1", "https://b.test/y"), "https://b.test/y");
+}

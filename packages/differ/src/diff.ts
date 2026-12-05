@@ -313,7 +313,7 @@ class Differ {
 
   private operation(before: Operation, after: Operation): void {
     const path = `operations.${before.name}`;
-    if (before.method !== after.method || before.path.replace(/\{[^}]+\}/g, "{}") !== after.path.replace(/\{[^}]+\}/g, "{}")) {
+    if (before.method !== after.method || before.path.replace(/\{(\+?)[^}]+\}/g, "{$1}") !== after.path.replace(/\{(\+?)[^}]+\}/g, "{$1}")) {
       this.add("ENDPOINT-CHANGED", path, `${before.name} now calls ${after.method} ${after.path} instead of ${before.method} ${before.path}`, all("minor"));
     }
     if (after.deprecated !== undefined && before.deprecated === undefined) this.add("OPERATION-DEPRECATED", path, `${before.name} is deprecated: ${after.deprecated}`, all("minor"));
@@ -434,7 +434,9 @@ class Differ {
 }
 
 function describePagination(paginate: Pagination): string {
-  return paginate.kind === "cursor" ? `cursor ${paginate.next} → ${paginate.param} (items ${paginate.items})` : `offset ${paginate.param} (items ${paginate.items})`;
+  if (paginate.kind === "cursor") return `cursor ${paginate.next} → ${paginate.param} (items ${paginate.items})`;
+  if (paginate.kind === "offset") return `offset ${paginate.param} (items ${paginate.items})`;
+  return `Link header (items ${paginate.items ?? "the result"})`;
 }
 
 /** Documentation is not part of the API: editing a doc string is never a change. */

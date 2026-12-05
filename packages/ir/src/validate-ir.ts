@@ -83,7 +83,7 @@ function checkTypes(value: unknown, context: TypeContext): void {
 }
 
 function checkParams(operation: Record<string, unknown>, path: string, context: TypeContext): void {
-  const pathParams: { readonly name: string; readonly path: string }[] = [];
+  const pathParams: { readonly name: string; readonly path: string; readonly type: unknown }[] = [];
   const trackers = new Map(LOCATIONS.map((location) => [location, createDuplicateTracker(`${location} parameter`, context.report)]));
 
   listAt(operation["params"], `${path}.params`, context.report).forEach((param, index) => {
@@ -103,13 +103,20 @@ function checkParams(operation: Record<string, unknown>, path: string, context: 
     checkOptionalText(param, "doc", paramPath, context.report);
     if (location === "path" && isNonEmptyString(name)) {
       if (param["optional"] === true) context.report(`${paramPath}.optional`, "path parameters cannot be optional");
-      pathParams.push({ name, path: paramPath });
+      pathParams.push({ name, path: paramPath, type: param["type"] });
     }
   });
 
   const route = operation["path"];
   if (typeof route !== "string") return;
-  const placeholders = new Set([...route.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ""));
+  // {+name}: RFC 6570 reserved expansion (limited to "/"), for a string that may span path segments.
+  const found = [...route.matchAll(PLACEHOLDER)].map((match) => match[1] ?? "");
+  const reserved = new Set(found.filter((name) => name.startsWith("+")).map((name) => name.slice(1)));
+  const placeholders = new Set(found.map((name) => name.replace(/^\+/, "")));
+  pathParams
+    .filter((param) => reserved.has(param.name))
+    .filter((param) => !(isRecord(param.type) && param.type["kind"] === "primitive" && param.type["name"] === "string"))
+    .forEach((param) => context.report(param.path, `{+${param.name}} spans path segments, so ${param.name} must be a string`));
   const declared = new Set(pathParams.map((param) => param.name));
   [...placeholders]
     .filter((name) => !declared.has(name))
@@ -210,8 +217,12 @@ function checkPagination(operation: Record<string, unknown>, path: string, types
     report(at, "must be an object");
     return;
   }
-  checkOneOf(paginate["kind"], ["cursor", "offset"], `${at}.kind`, report);
+  checkOneOf(paginate["kind"], ["cursor", "offset", "link"], `${at}.kind`, report);
   const returns = operation["returns"];
+  if (paginate["kind"] === "link" && !("items" in paginate)) {
+    if (!isRecord(returns) || returns["kind"] !== "list") report(at, "without items, a Link-header paginated operation must return a list");
+    return;
+  }
   const fields = isRecord(returns) && returns["kind"] === "ref" ? objectFields(types, returns["name"]) : undefined;
   if (fields === undefined) {
     report(at, "needs an operation that returns a model (one page)");

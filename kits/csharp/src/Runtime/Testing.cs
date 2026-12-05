@@ -93,11 +93,32 @@ namespace Sdkloom.Runtime
             return query < 0 ? path : path.Substring(0, query);
         }
 
-        private static bool Matches(string template, string path)
+        private static bool Matches(string template, string path) => Matches(template.Split('/'), 0, path.Split('/'), 0);
+
+        /// <summary>{name} matches one non-empty segment, {+name} one or more.</summary>
+        private static bool Matches(string[] wanted, int at, string[] actual, int from)
         {
-            var wanted = template.Split('/');
-            var actual = path.Split('/');
-            return wanted.Length == actual.Length && wanted.Zip(actual, (want, have) => (want.StartsWith("{", StringComparison.Ordinal) && want.EndsWith("}", StringComparison.Ordinal) && have.Length > 0) || want == have).All(ok => ok);
+            if (at == wanted.Length)
+            {
+                return from == actual.Length;
+            }
+
+            var want = wanted[at];
+            var placeholder = want.StartsWith("{", StringComparison.Ordinal) && want.EndsWith("}", StringComparison.Ordinal);
+            if (placeholder && want.StartsWith("{+", StringComparison.Ordinal))
+            {
+                for (var taken = 1; from + taken <= actual.Length; taken++)
+                {
+                    if (Matches(wanted, at + 1, actual, from + taken))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            return from < actual.Length && ((placeholder && actual[from].Length > 0) || want == actual[from]) && Matches(wanted, at + 1, actual, from + 1);
         }
     }
 

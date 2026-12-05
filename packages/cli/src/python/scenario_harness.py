@@ -126,7 +126,13 @@ def main():
     sys.path.insert(0, str(plan["sdk"]))
     sdk = importlib.import_module(str(plan["module"]))
     models = importlib.import_module(str(plan["module"] + ".models"))
-    plain = importlib.import_module(str(plan["module"] + "._runtime.models")).to_plain
+    to_plain = importlib.import_module(str(plan["module"] + "._runtime.models")).to_plain
+
+    def plain(value):
+        # A bytes result is compared as UTF-8 text, like the other languages' harnesses do.
+        if isinstance(value, (bytes, bytearray)) and not isinstance(value, str):
+            return bytes(value).decode("utf-8", "replace")
+        return to_plain(value)
     json.dump([_observe(sdk, models, plain, case) for case in plan["scenarios"]], sys.stdout, default=text)
 
 

@@ -1,0 +1,133 @@
+{
+  "id": "0014-search-follows-link-headers",
+  "name": "searchPaymentsAll follows rel=\"next\" in the Link header (origin-relative, among other relations) until there is none",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "searchPayments",
+    "args": {
+      "q": "coffee beans"
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/payments/search?q=coffee+beans"
+    },
+    {
+      "method": "GET",
+      "path": "/payments/search?q=coffee+beans&page=2"
+    },
+    {
+      "method": "GET",
+      "path": "/payments/search?q=coffee+beans&page=3"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "headers": {
+        "link": "</payments/search?q=coffee+beans&page=2>; rel=\"next\", </payments/search?q=coffee+beans&page=3>; rel=\"last\""
+      },
+      "json": [
+        {
+          "id": "pay_1",
+          "amount": "1.00",
+          "currency": "EUR",
+          "status": "succeeded",
+          "method": {
+            "type": "card",
+            "brand": "visa",
+            "last4": "4242"
+          },
+          "createdAt": "2026-12-05T10:00:00Z"
+        },
+        {
+          "id": "pay_2",
+          "amount": "1.00",
+          "currency": "EUR",
+          "status": "succeeded",
+          "method": {
+            "type": "card",
+            "brand": "visa",
+            "last4": "4242"
+          },
+          "createdAt": "2026-12-05T10:00:00Z"
+        }
+      ]
+    },
+    {
+      "status": 200,
+      "headers": {
+        "link": "</payments/search?q=coffee+beans&page=1>; rel=\"prev first\", </payments/search?q=coffee+beans&page=3>; rel=\"next last\""
+      },
+      "json": []
+    },
+    {
+      "status": 200,
+      "headers": {
+        "link": "</payments/search?q=coffee+beans&page=1>; rel=\"first\""
+      },
+      "json": [
+        {
+          "id": "pay_3",
+          "amount": "1.00",
+          "currency": "EUR",
+          "status": "succeeded",
+          "method": {
+            "type": "card",
+            "brand": "visa",
+            "last4": "4242"
+          },
+          "createdAt": "2026-12-05T10:00:00Z"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "pay_1",
+        "amount": "1.00",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      },
+      {
+        "id": "pay_2",
+        "amount": "1.00",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      },
+      {
+        "id": "pay_3",
+        "amount": "1.00",
+        "currency": "EUR",
+        "status": "succeeded",
+        "method": {
+          "type": "card",
+          "brand": "visa",
+          "last4": "4242"
+        },
+        "createdAt": "2026-12-05T10:00:00Z"
+      }
+    ]
+  }
+}

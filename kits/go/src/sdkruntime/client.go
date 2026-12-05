@@ -72,6 +72,8 @@ type CallOptions struct {
 	TimeoutMs Opt[int64]
 	Headers   []Header
 	BaseURL   string
+	// URL is called instead of the URL the path and query make (the next page a Link header named); see ResolveURL.
+	URL string
 }
 
 // CallOption changes one call, e.g. WithTimeout(5000).
@@ -90,6 +92,11 @@ func WithHeader(name, value string) CallOption {
 // WithBaseURL sends one call to another server.
 func WithBaseURL(url string) CallOption {
 	return func(options *CallOptions) { options.BaseURL = url }
+}
+
+// WithURL calls url instead of the URL the operation's path and query make, e.g. the next page a Link header named.
+func WithURL(url string) CallOption {
+	return func(options *CallOptions) { options.URL = url }
 }
 
 // Runtime is everything a client shares between calls. Safe for concurrent use.
@@ -132,9 +139,13 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 	if options.BaseURL != "" {
 		base = options.BaseURL
 	}
-	url, err := BuildURL(base, spec.Path, args.Path, args.Query)
-	if err != nil {
-		return Request{}, err
+	url := ResolveURL(base, options.URL)
+	if options.URL == "" {
+		built, err := BuildURL(base, spec.Path, args.Path, args.Query)
+		if err != nil {
+			return Request{}, err
+		}
+		url = built
 	}
 	body, contentType, err := encodeBody(spec.Body, args.Body)
 	if err != nil {

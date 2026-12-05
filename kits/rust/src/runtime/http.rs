@@ -149,7 +149,7 @@ impl Response {
 // @end
 
 // @block       http.url
-// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded.
+// @summary     Builds a request URL: percent-encodes path parameters like encodeURIComponent and appends query parameters in order as browsers encode forms, like the TypeScript kit. A path parameter of "." or ".." is refused with an ArgumentError: URL parsers read it as a step up the path, even percent-encoded. A {+name} placeholder (RFC 6570 reserved expansion, limited to "/") takes a value that spans segments, each encoded on its own.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-2.1
 // @quote       [1] "A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component."
@@ -157,6 +157,8 @@ impl Response {
 // @quote       [2] "The application/x-www-form-urlencoded percent-encode set contains all code points, except the ASCII alphanumeric, U+002A (*), U+002D (-), U+002E (.), and U+005F (_)."
 // @source      [3] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
 // @quote       [3] "also known as dot-segments, are defined for relative reference within the path name hierarchy."
+// @source      [4] https://www.rfc-editor.org/rfc/rfc6570#section-3.2.3
+// @quote       [4] "is identical to simple string expansion except that the substituted values may also contain pct-encoded triplets and characters in the reserved set."
 // @retrieved   2026-12-05
 // @tests       tests/http.rs
 // @requirement SDKL-HTTP-002
@@ -199,7 +201,7 @@ pub fn scalar(value: &Json) -> String {
     js_str(value)
 }
 
-/// Joins base and template, fills {name} from path (absent names fail) and appends the query; Null values are left out
+/// Joins base and template, fills {name} and {+name} from path (absent names fail) and appends the query; Null values are left out
 /// and arrays repeat the name.
 pub fn build_url(base: &str, template: &str, path: &[(&str, Json)], query: &[(&str, Json)]) -> Result<String, Error> {
     let mut filled = String::new();
@@ -207,9 +209,20 @@ pub fn build_url(base: &str, template: &str, path: &[(&str, Json)], query: &[(&s
     while let Some(start) = rest.find('{') {
         let end = rest[start..].find('}').map(|offset| start + offset).ok_or_else(|| Error::thrown(format!("invalid path template {}", template)))?;
         filled.push_str(&rest[..start]);
-        let name = &rest[start + 1..end];
+        // {+name} (RFC 6570 reserved expansion, limited to "/"): the value may span segments, each encoded on its own.
+        let placeholder = &rest[start + 1..end];
+        let (reserved, name) = match placeholder.strip_prefix('+') {
+            Some(name) => (true, name),
+            None => (false, placeholder),
+        };
         let value = path.iter().find(|(key, _)| *key == name).map(|(_, value)| value).ok_or_else(|| Error::Argument(format!("missing path parameter {}", name)))?;
-        filled.push_str(&path_parameter(name, &scalar(value))?);
+        let text = scalar(value);
+        if reserved {
+            let segments: Result<Vec<String>, Error> = text.split('/').map(|segment| path_parameter(name, segment)).collect();
+            filled.push_str(&segments?.join("/"));
+        } else {
+            filled.push_str(&path_parameter(name, &text)?);
+        }
         rest = &rest[end + 1..];
     }
     filled.push_str(rest);

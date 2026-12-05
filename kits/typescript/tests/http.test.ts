@@ -73,3 +73,8 @@ test("a path parameter of . or .. is refused: URL parsers read it as a step up t
   assert.equal(new URL("https://api.test/files/%2E%2E").pathname, "/", "why encoding is not enough");
   assert.equal(buildUrl("https://api.test", "/files/{id}", { id: "a..b" }, []), "https://api.test/files/a..b");
 });
+
+test("a {+name} placeholder keeps the value's slashes and encodes each segment; dot segments are refused", () => {
+  assert.equal(buildUrl("https://a.test", "/files/{+path}", { path: "docs/a b/ç.txt" }, []), "https://a.test/files/docs/a%20b/%C3%A7.txt");
+  assert.throws(() => buildUrl("https://a.test", "/files/{+path}", { path: "docs/../secret" }, []), /cannot be "\.\."/);
+});

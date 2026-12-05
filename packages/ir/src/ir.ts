@@ -94,7 +94,9 @@ export interface ErrorResponse {
  */
 export type Pagination =
   | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string }
-  | { readonly kind: "offset"; readonly items: string; readonly param: string; readonly limit?: string };
+  | { readonly kind: "offset"; readonly items: string; readonly param: string; readonly limit?: string }
+  /** The response's Link header names the next page (rel="next"); items is the list field, or absent when the result is the list. */
+  | { readonly kind: "link"; readonly items?: string };
 
 export interface Operation {
   readonly name: string;

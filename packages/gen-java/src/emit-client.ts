@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Operation, Pagination, Param, TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
@@ -136,7 +136,16 @@ function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
   body.line();
   javadoc(body, [`${operation.name} with the HTTP response.`], tags);
   annotate();
-  body.line(`public ${result} ${camel(operation.name)}(${full.params}) {`).indent((fn) => {
+  const link = operation.paginate?.kind === "link";
+  if (link) {
+    // The iterator calls the operation again at the URL the Link header named.
+    body.line(`public ${result} ${camel(operation.name)}(${full.params}) {`).indent((fn) => fn.line(`return ${camel(operation.name)}At(${[full.args, named.length > 0 ? "params" : "", "null"].filter((part) => part !== "").join(", ")});`)).line("}");
+    body.line();
+    javadoc(body, [`${operation.name} at url instead of the URL its path and query make (the next page a Link header named), with the HTTP response.`], tags);
+    annotate();
+  }
+  const atParams = link ? [full.params, "String url"].filter((part) => part !== "").join(", ") : full.params;
+  body.line(`public ${result} ${camel(operation.name)}${link ? "At" : ""}(${atParams}) {`).indent((fn) => {
     fn.line("Map<String, Object> args$ = new HashMap<>();");
     operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args$.put(${str(param.name)}, ${camel(param.name)});`));
     named.forEach((param) => fn.line(`args$.put(${str(param.name)}, params.${camel(param.name)}());`));
@@ -144,7 +153,7 @@ function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
       const encoded = kind(operation.body) === "json" ? encoder(ir, operation.body, "body") : "body";
       fn.line(`args$.put("body", body == null ? null : ${encoded});`);
     }
-    fn.line(`return ${clientName(ir)}.this.runtime.call(${specName(operation)}, args$);`);
+    fn.line(`return ${clientName(ir)}.this.runtime.call(${specName(operation)}, args$${link ? ", url" : ""});`);
   });
   body.line("}");
 }
@@ -168,18 +177,18 @@ function emitMethods(body: CodeWriter, operation: Operation): void {
 
 /** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
+  const { item: itemNode, field: itemsField } = pagedItems(ir, operation);
   const returns = operation.returns;
   const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
   const fields = page?.type.kind === "object" ? page.type.fields : [];
-  const field = fields.find((item) => item.name === paginate.items);
-  if (page === undefined || field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
-  const item = javaType(field.type.item, `operations.${operation.name}.paginate`);
-  const pageType = javaType({ kind: "ref", name: page.name }, `operations.${operation.name}.returns`);
+  const item = javaType(itemNode, `operations.${operation.name}.paginate`);
+  const pageType = returns === undefined ? "Void" : javaType(returns, `operations.${operation.name}.returns`);
   const params = paramsClass(operation);
   const name = `${camel(operation.name)}All`;
-  const full = signature(operation, true);
+  const full = signature(operation, namedParams(operation).length > 0);
   const call = (args: string): string => `${camel(operation.name)}(${[full.args, args].filter((part) => part !== "").join(", ")})`;
   const next = (): string => {
+    if (paginate.kind === "link") return "";
     if (paginate.kind === "cursor") {
       const nextField = fields.find((entry) => entry.name === paginate.next);
       const read = nextField?.optional === true ? `page.${camel(paginate.next)}().orElse(null)` : `page.${camel(paginate.next)}()`;
@@ -190,7 +199,7 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
     return `(${params} current, ${pageType} page, List<${item}> items) -> items.isEmpty()${limit} ? null : current.toBuilder().${camel(paginate.param)}((${offset} == null ? 0L : ${offset}) + items.size()).build()`;
   };
   const doc = [`Every item of every ${operation.name} page, fetched as you iterate: for (${item} item : client.${name}(...)) { ... }.`];
-  if (!hasRequiredNamed(operation)) {
+  if (namedParams(operation).length > 0 && !hasRequiredNamed(operation)) {
     const short = signature(operation, false);
     body.line();
     javadoc(body, doc);
@@ -199,10 +208,26 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
   body.line();
   javadoc(body, doc);
   body.line(`public Iterable<${item}> ${name}(${full.params}) {`).indent((fn) => {
+    if (paginate.kind === "link") {
+      // The Link header names the next page: the same operation is called at that URL.
+      const raw = `RawResult<${pageType}>`;
+      const at = (url: string): string => `raw.${camel(operation.name)}At(${[full.args, namedParams(operation).length > 0 ? "params" : "", url].filter((part) => part !== "").join(", ")})`;
+      fn.line("return Pages.iterate(").indent((args) => {
+        args.line("java.util.Optional.<String>empty(),");
+        args.line(`(java.util.Optional<String> url) -> ${at("url.orElse(null)")},`);
+        args.line(`(${raw} page) -> page.data()${itemsField === undefined ? "" : `.${camel(itemsField)}()`},`);
+        args.line(`(java.util.Optional<String> url, ${raw} page, List<${item}> items) -> {`).indent((inner) => {
+          inner.line('String next = Links.next(page.response().header("link"));');
+          inner.line("return next == null ? null : java.util.Optional.of(next);");
+        });
+        args.line("});");
+      });
+      return;
+    }
     fn.line("return Pages.iterate(").indent((args) => {
       args.line("params,");
       args.line(`(${params} current) -> ${call("current")},`);
-      args.line(`(${pageType} page) -> page.${camel(paginate.items)}(),`);
+      args.line(`(${pageType} page) -> page.${camel(itemsField ?? "")}(),`);
       next()
         .split("\n")
         .forEach((line, index, all) => args.line(index === all.length - 1 ? `${line});` : line));
@@ -275,7 +300,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {

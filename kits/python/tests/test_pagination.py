@@ -50,5 +50,21 @@ class PaginateTests(unittest.TestCase):
         self.assertEqual(seen, [1])
 
 
+
+class NextLinkTest(unittest.TestCase):
+    def test_reads_rel_next_quoted_or_not_among_several_types_in_any_case(self):
+        from sdkloom_runtime.client import resolve_url
+        from sdkloom_runtime.pagination import next_link
+
+        self.assertEqual(next_link('<https://a.test/x?page=2&s=a,b>; rel="next", <https://a.test/x?page=9>; rel="last"'), "https://a.test/x?page=2&s=a,b")
+        self.assertEqual(next_link('<https://a.test/x?page=1>; rel="prev first", <https://a.test/x?page=3>; REL="Next last"'), "https://a.test/x?page=3")
+        self.assertEqual(next_link("</x?page=4>; title=more; rel=next"), "/x?page=4")
+        self.assertIsNone(next_link('<https://a.test/x?page=1>; rel="prev"'))
+        self.assertIsNone(next_link(None))
+        self.assertEqual(resolve_url("https://a.test/v1/", "/v1/x?page=2"), "https://a.test/v1/x?page=2")
+        self.assertEqual(resolve_url("https://a.test/v1", "x?page=2"), "https://a.test/v1/x?page=2")
+        self.assertEqual(resolve_url("https://a.test/v1", "https://b.test/y"), "https://b.test/y")
+
+
 if __name__ == "__main__":
     unittest.main()

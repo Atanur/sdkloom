@@ -4,19 +4,14 @@
 // the SDK's types at compile time.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, paramsType, signature } from "./emit-client.ts";
 import { decoder, encode, exported, go, local, RUNTIME, str } from "./names.ts";
 import { webhookFunction } from "./emit-webhooks.ts";
 
 /** The item type of a paginated operation, or undefined. */
 function itemsType(ir: Ir, operation: Operation): TypeNode | undefined {
-  const paginate = operation.paginate;
-  const returns = operation.returns;
-  if (paginate === undefined || returns?.kind !== "ref") return undefined;
-  const page = ir.types.find((named) => named.name === returns.name);
-  const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
-  return field?.type.kind === "list" ? field.type.item : undefined;
+  return operation.paginate === undefined ? undefined : pagedItems(ir, operation).item;
 }
 
 function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string): void {

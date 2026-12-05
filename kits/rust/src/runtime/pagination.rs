@@ -65,3 +65,53 @@ impl<'a, T> Iterator for Pager<'a, T> {
 }
 
 // @end
+
+// @block       pagination.link
+// @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL.
+// @versions    >=1.70
+// @source      [1] https://www.rfc-editor.org/rfc/rfc8288#section-3
+// @quote       [1] "The Link header field provides a means for serialising one or more links into HTTP headers."
+// @quote       [1] "The rel parameter can, however, contain multiple link relation types."
+// @quote       [1] "MUST be compared character by character in a case-insensitive fashion."
+// @retrieved   2026-12-06
+// @tests       tests/pagination.rs
+// @requirement SDKL-PAGE-001
+
+/// The URL of the link with relation type "next" in a Link header, or None.
+pub fn next_link(header: Option<&str>) -> Option<String> {
+    let mut rest = header?;
+    while let Some(open) = rest.find('<') {
+        let close = open + rest[open..].find('>')?;
+        let target = &rest[open + 1..close];
+        let after = &rest[close + 1..];
+        let params_end = after.find(',').unwrap_or(after.len());
+        for param in after[..params_end].split(';') {
+            let Some((name, value)) = param.split_once('=') else { continue };
+            if !name.trim().eq_ignore_ascii_case("rel") {
+                continue;
+            }
+            if value.trim().trim_matches('"').split_whitespace().any(|kind| kind.eq_ignore_ascii_case("next")) {
+                return Some(target.to_string());
+            }
+            break;
+        }
+        rest = &after[params_end..];
+    }
+    None
+}
+
+/// A URL from the API resolved against the base URL: absolute as is, "/path" on the base's origin, else after it.
+pub fn resolve_url(base: &str, url: &str) -> String {
+    let lower = url.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return url.to_string();
+    }
+    if url.starts_with('/') {
+        let scheme_end = base.find("://").map(|at| at + 3).unwrap_or(0);
+        let origin_end = base[scheme_end..].find('/').map(|at| scheme_end + at).unwrap_or(base.len());
+        return format!("{}{}", &base[..origin_end], url);
+    }
+    format!("{}/{}", base.trim_end_matches('/'), url)
+}
+
+// @end

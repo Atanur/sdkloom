@@ -63,7 +63,9 @@ export function exampleValue(ir: Ir, node: TypeNode, stack: readonly string[] = 
 
 function matches(operation: Operation, method: string, path: string): boolean {
   if (operation.method !== method) return false;
-  const pattern = new RegExp(`^${operation.path.split(/\{[^}]+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^/]+")}$`);
+  // {name} matches one segment, {+name} one or more.
+  const parts = operation.path.split(/(\{[^}]+\})/);
+  const pattern = new RegExp(`^${parts.map((part, index) => (index % 2 === 0 ? part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : part.startsWith("{+") ? ".+" : "[^/]+")).join("")}$`);
   return pattern.test(path);
 }
 

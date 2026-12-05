@@ -28,7 +28,7 @@ A mock transport fails a request that no route answers, naming the method and th
 Operation mocks validate the values they return against the response type, answer in order while repeating the last answer, and record every call.
 
 ### SDKL-PAGE-001 (MUST) — status: stable
-A paginated operation also has an iterator over every item: it fetches pages lazily as the caller iterates, yields each page's items in order, and stops when the definition's rule says the page was the last (no cursor, or an empty or short page). An error fetching a page ends the iteration with that error.
+A paginated operation also has an iterator over every item: it fetches pages lazily as the caller iterates, yields each page's items in order, and stops when the definition's rule says the page was the last (no cursor, an empty or short page, or no link with relation type "next" in the Link header, which is read as RFC 8288 describes and followed by calling the same operation at that URL). An error fetching a page ends the iteration with that error.
 
 ### SDKL-HOOK-001 (MUST) — status: stable
 A webhook is read only after its HMAC-SHA256 signature is verified as the definition describes it: the signed text is built from the raw body and the named headers, any one of several signatures in the header may match, signatures are compared in constant time, and with a timestamp header a webhook signed further from now than the tolerance is refused. Every refusal is a WebhookSignatureError.

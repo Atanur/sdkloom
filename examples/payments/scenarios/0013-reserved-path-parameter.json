@@ -1,0 +1,31 @@
+{
+  "id": "0013-reserved-path-parameter",
+  "name": "a {+key} path parameter keeps its slashes and percent-encodes each segment",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-002"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "downloadDocument",
+    "args": {
+      "key": "2026/12/receipt ç#1.pdf"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/documents/2026/12/receipt%20%C3%A7%231.pdf"
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/pdf"
+    },
+    "text": "%PDF-1.7"
+  },
+  "expect": {
+    "equals": "%PDF-1.7"
+  }
+}

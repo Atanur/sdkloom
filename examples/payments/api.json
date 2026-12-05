@@ -187,6 +187,58 @@
     },
     {
       "errors": [],
+      "method": "GET",
+      "name": "searchPayments",
+      "paginate": {
+        "kind": "link"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "q",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/search",
+      "returns": {
+        "item": {
+          "kind": "ref",
+          "name": "Payment"
+        },
+        "kind": "list"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "downloadDocument",
+      "params": [
+        {
+          "in": "path",
+          "name": "key",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/documents/{+key}",
+      "returns": {
+        "kind": "primitive",
+        "name": "bytes"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
       "events": {
         "kind": "ref",
         "name": "AccountEvent"

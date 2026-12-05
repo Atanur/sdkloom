@@ -71,5 +71,24 @@ class ResponseTests(unittest.TestCase):
         self.assertIsNone(HttpResponse(204, (), b"").json())
 
 
+
+class ReservedExpansionTest(unittest.TestCase):
+    def test_a_reserved_placeholder_keeps_slashes_and_encodes_each_segment(self):
+        self.assertEqual(build_url("https://a.test", "/files/{+path}", {"path": "docs/a b/\u00e7.txt"}, []), "https://a.test/files/docs/a%20b/%C3%A7.txt")
+        with self.assertRaises(ArgumentError):
+            build_url("https://a.test", "/files/{+path}", {"path": "docs/../secret"}, [])
+
+    def test_a_reserved_route_matches_one_or_more_segments(self):
+        from sdkloom_runtime.http import HttpRequest
+        from sdkloom_runtime.testing import MockTransport
+        from sdkloom_runtime.transport import SendOptions
+
+        transport = MockTransport()
+        transport.route("GET", "/files/{+path}/meta").reply(status=200)
+        self.assertEqual(transport.send(HttpRequest("GET", "https://a.test/files/a/b/meta"), SendOptions()).status, 200)
+        with self.assertRaises(AssertionError):
+            transport.send(HttpRequest("GET", "https://a.test/files/meta"), SendOptions())
+
+
 if __name__ == "__main__":
     unittest.main()

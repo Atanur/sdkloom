@@ -46,6 +46,8 @@ export const page = {
   cursor: (spec: { readonly items: string; readonly next: string; readonly param: string }): Pagination => ({ kind: "cursor", ...spec }),
   /** Query parameter `param` advances by the number of items; `limit` (a query parameter) ends on a short page. */
   offset: (spec: { readonly items: string; readonly param: string; readonly limit?: string }): Pagination => ({ kind: "offset", ...spec }),
+  /** The response's Link header names the next page (rel="next"); `items` is the page's list field, or leave it out when the operation returns the list. */
+  link: (spec: { readonly items?: string } = {}): Pagination => ({ kind: "link", ...spec }),
 };
 
 export const get = operation("GET");

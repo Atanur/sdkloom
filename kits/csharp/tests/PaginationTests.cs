@@ -77,5 +77,17 @@ namespace Sdkloom.Runtime.Tests
                 }
             });
         }
+
+        public static void NextReadsRelNextAndResolveJoinsRelativeLinks()
+        {
+            Check.Equal("https://a.test/x?page=2&s=a,b", Links.Next("<https://a.test/x?page=2&s=a,b>; rel=\"next\", <https://a.test/x?page=9>; rel=\"last\""));
+            Check.Equal("https://a.test/x?page=3", Links.Next("<https://a.test/x?page=1>; rel=\"prev first\", <https://a.test/x?page=3>; REL=\"Next last\""));
+            Check.Equal("/x?page=4", Links.Next("</x?page=4>; title=more; rel=next"));
+            Check.Equal<string?>(null, Links.Next("<https://a.test/x?page=1>; rel=\"prev\""));
+            Check.Equal<string?>(null, Links.Next(null));
+            Check.Equal("https://a.test/v1/x?page=2", Links.Resolve("https://a.test/v1/", "/v1/x?page=2"));
+            Check.Equal("https://a.test/v1/x?page=2", Links.Resolve("https://a.test/v1", "x?page=2"));
+            Check.Equal("https://b.test/y", Links.Resolve("https://a.test/v1", "https://b.test/y"));
+        }
     }
 }

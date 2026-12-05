@@ -1,7 +1,11 @@
 // sdkloom Go kit: iterating over every item of a paginated operation.
 package sdkruntime
 
-import "context"
+import (
+	"context"
+	"regexp"
+	"strings"
+)
 
 // @block       pagination.iterate
 // @summary     Walks the pages of a paginated operation lazily, like bufio.Scanner: Next fetches pages as needed and reports whether there is an item, Item returns it, Err reports why iteration stopped early.
@@ -87,6 +91,60 @@ func (p *Pager[T]) All() ([]T, error) {
 		all = append(all, p.Item())
 	}
 	return all, p.Err()
+}
+
+// @end
+
+// @block       pagination.link
+// @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL.
+// @versions    >=1.18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc8288#section-3
+// @quote       [1] "The Link header field provides a means for serialising one or more links into HTTP headers."
+// @quote       [1] "The rel parameter can, however, contain multiple link relation types."
+// @quote       [1] "MUST be compared character by character in a case-insensitive fashion."
+// @retrieved   2026-12-06
+// @tests       tests/pagination_test.go
+// @requirement SDKL-PAGE-001
+
+var (
+	linkValue   = regexp.MustCompile(`<([^>]*)>([^,]*)`)
+	absoluteURL = regexp.MustCompile(`(?i)^https?://`)
+	originOf    = regexp.MustCompile(`(?i)^(https?://[^/]+)`)
+)
+
+// NextLink returns the URL of the link with relation type "next" in a Link header, or "".
+func NextLink(header *string) string {
+	if header == nil {
+		return ""
+	}
+	for _, match := range linkValue.FindAllStringSubmatch(*header, -1) {
+		for _, param := range strings.Split(match[2], ";") {
+			name, value, found := strings.Cut(param, "=")
+			if !found || !strings.EqualFold(strings.TrimSpace(name), "rel") {
+				continue
+			}
+			for _, kind := range strings.Fields(strings.ToLower(strings.Trim(strings.TrimSpace(value), `"`))) {
+				if kind == "next" {
+					return match[1]
+				}
+			}
+			break
+		}
+	}
+	return ""
+}
+
+// ResolveURL resolves a URL from the API against the base URL: absolute as is, "/path" on the base's origin, else
+// after it.
+func ResolveURL(base, url string) string {
+	switch {
+	case absoluteURL.MatchString(url):
+		return url
+	case strings.HasPrefix(url, "/"):
+		return originOf.FindString(base) + url
+	default:
+		return strings.TrimRight(base, "/") + "/" + url
+	}
 }
 
 // @end

@@ -39,7 +39,9 @@ class MockRoute(object):
         self.template = template
         self._transport = transport
         self._predicate = predicate or (lambda request: True)
-        self._pattern = re.compile("^" + "[^/]+".join(re.escape(part) for part in re.split(r"\{[^{}]+\}", template)) + "$")
+        # {name} matches one segment, {+name} one or more.
+        parts = re.split(r"(\{[^{}]+\})", template)
+        self._pattern = re.compile("^" + "".join(re.escape(part) if index % 2 == 0 else (".+" if part.startswith("{+") else "[^/]+") for index, part in enumerate(parts)) + "$")
         self._answers = []  # type: List[Any]
         self._calls = []  # type: List[HttpRequest]
 

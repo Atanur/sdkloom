@@ -77,6 +77,18 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
   readonly headers?: Readonly<Record<string, string>>;
   readonly baseUrl?: string;
+  /**
+   * Calls this URL instead of the one built from the path and query (the next page a Link header named); a path that
+   * starts with "/" is taken from the base URL's origin, any other relative URL is put after the base URL.
+   */
+  readonly url?: string;
+}
+
+/** A URL from the API (a Link header, say) resolved against the base URL. */
+export function resolveUrl(base: string, url: string): string {
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("/")) return `${base.replace(/^(https?:\/\/[^/]+).*$/i, "$1")}${url}`;
+  return `${base.replace(/\/+$/, "")}/${url}`;
 }
 
 export interface RawResult<R> {
@@ -114,7 +126,8 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
     ...headerParams,
     ...Object.entries(options.headers ?? {}),
   ];
-  const url = buildUrl(options.baseUrl ?? runtime.baseUrl, spec.path, pathParams, query);
+  const base = options.baseUrl ?? runtime.baseUrl;
+  const url = options.url === undefined ? buildUrl(base, spec.path, pathParams, query) : resolveUrl(base, options.url);
   return headers.reduce((request, [name, value]) => request.withHeader(name, value), new HttpRequest(spec.method, url, [], body?.content));
 }
 

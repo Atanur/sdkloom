@@ -44,6 +44,11 @@ export const edgeDefinition = sdk("Edge", {
       returns: BoxPage,
       paginate: page.offset({ items: "shapes", param: "offset", limit: "limit" }),
     }),
+    // Link-header pagination: a page field with a path parameter, and a bare list without parameters.
+    browseShapes: get("/boxes/{id}/browse", { path: { id: t.string() }, returns: BoxPage, paginate: page.link({ items: "shapes" }) }),
+    everyShape: get("/shapes/every", { returns: t.list(Shape), paginate: page.link() }),
+    // A {+name} path parameter spans segments.
+    getByKey: get("/stored/{+key}", { path: { key: t.string() }, returns: Shape }),
     // Event streams: typed data (a union) and text data, with a path parameter.
     watchShapes: get("/boxes/{id}/shapes/events", { path: { id: t.string() }, events: Shape }),
     watchLog: get("/log", { events: t.string() }),

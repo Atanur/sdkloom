@@ -101,3 +101,21 @@ func TestARouteWithAnswersBeatsALaterOneWithout(t *testing.T) {
 		t.Fatalf("later answered route should win, got %d", response.Status)
 	}
 }
+
+func TestReservedPlaceholderSpansSegmentsInURLsAndRoutes(t *testing.T) {
+	transport := NewMockTransport()
+	transport.Route("GET", "/files/{+path}/meta", nil).Reply(200, nil)
+	if response, err := send(transport, "GET", "https://a.test/files/a/b/meta"); err != nil || response.Status != 200 {
+		t.Fatalf("%v %v", response, err)
+	}
+	if _, err := send(transport, "GET", "https://a.test/files/meta"); err == nil {
+		t.Fatal("matched without a segment")
+	}
+	url, err := BuildURL("https://a.test", "/files/{+path}", map[string]any{"path": "docs/a b/ç.txt"}, nil)
+	if err != nil || url != "https://a.test/files/docs/a%20b/%C3%A7.txt" {
+		t.Fatalf("%q %v", url, err)
+	}
+	if _, err := BuildURL("https://a.test", "/files/{+path}", map[string]any{"path": "docs/../secret"}, nil); err == nil {
+		t.Fatal("dot segment accepted")
+	}
+}

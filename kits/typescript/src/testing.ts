@@ -46,7 +46,9 @@ export class MockRoute {
     this.method = method;
     this.template = template;
     this.#predicate = predicate;
-    this.#pattern = new RegExp(`^${template.split(/\{[^{}]+\}/).map(escapeForRegExp).join("[^/]+")}$`);
+    // {name} matches one segment, {+name} one or more.
+    const parts = template.split(/(\{[^{}]+\})/);
+    this.#pattern = new RegExp(`^${parts.map((part, index) => (index % 2 === 0 ? escapeForRegExp(part) : part.startsWith("{+") ? ".+" : "[^/]+")).join("")}$`);
   }
 
   matches(request: HttpRequest): boolean {

@@ -1,7 +1,7 @@
 // src/client.ts, src/errors.ts and src/middleware.ts.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, Middleware, Operation, Pagination } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Middleware, type Operation, type Pagination } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyKind, bodyType, decoderExpr, operationResultType, resultType, textEvents, tsType } from "./types.ts";
@@ -286,15 +286,28 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
 
 /** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
-  const returns = operation.returns;
-  const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
-  const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
-  if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${paginate.items}`);
+  const { item, field } = pagedItems(ir, operation);
   const read = (object: string, name: string): string => `${object}[${quote(name)}]`;
   const args = argsName(operation);
   writer.line();
   docComment(writer, [`Every item of every ${operation.name} page, fetched as you iterate: \`for await (const item of client.${operation.name}All(…))\`.`]);
-  writer.line(`${operation.name}All(${signature(operation)}): AsyncGenerator<${tsType(field.type.item)}, void, undefined> {`).indent((method) => {
+  writer.line(`${operation.name}All(${signature(operation)}): AsyncGenerator<${tsType(item)}, void, undefined> {`).indent((method) => {
+    if (paginate.kind === "link") {
+      // The Link header names the next page: the same operation is called with that URL.
+      const call = (callOptions: string): string => (hasArgs(operation) ? `this.raw.${operation.name}(args, ${callOptions})` : `this.raw.${operation.name}(${callOptions})`);
+      method.line("return paginate(").indent((inner) => {
+        inner.line("{} as { readonly url?: string },");
+        inner.line(`(state) => ${call("state.url === undefined ? options : { ...options, url: state.url }")},`);
+        inner.line(`(page) => ${field === undefined ? "page.data" : read("page.data", field)},`);
+        inner.line('(_state, page) => {').indent((fn) => {
+          fn.line('const url = nextLink(page.response.header("link"));');
+          fn.line("return url === undefined ? undefined : { url };");
+        });
+        inner.line("},");
+      });
+      method.line(");");
+      return;
+    }
     method.line("return paginate(").indent((call) => {
       call.line(hasArgs(operation) ? "args," : "{},");
       call.line(hasArgs(operation) ? `(params: ${args}) => this.${operation.name}(params, options),` : `() => this.${operation.name}(options),`);
@@ -320,7 +333,7 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
-  ["./runtime/pagination.ts", ["paginate"], []],
+  ["./runtime/pagination.ts", ["nextLink", "paginate"], []],
   ["./runtime/sse.ts", [], ["ServerSentEvent"]],
 ];
 
