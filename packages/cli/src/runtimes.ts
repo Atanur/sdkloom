@@ -2,12 +2,11 @@
 // each with the interpreter, JDK or Node.js found on this machine, or none.
 
 import { spawnSync } from "node:child_process";
-import type { Language } from "./build.ts";
-import { containerCommand, containerImage, containersAvailable, ensureImage } from "./containers.ts";
-import { JAVA, javaIn } from "./java.ts";
+import { containerCommand, containersAvailable, ensureImage } from "./containers.ts";
+import type { Language } from "./kits.ts";
+import { languageModule } from "./languages/index.ts";
 import type { KitProfile } from "./profiles.ts";
-import { PYTHON } from "./scenarios-python.ts";
-import { resolveToolchain } from "./toolchains.ts";
+import { resolveToolchain, toolchainVariable } from "./toolchains.ts";
 
 export interface Runtime {
   readonly language: Language;
@@ -28,25 +27,18 @@ export interface RuntimeOptions {
   readonly container?: { readonly projectRoot: string; /** False to only name the image (sdkloom doctor). */ readonly pull?: boolean };
 }
 
-const VARIABLES: Readonly<Record<Language, string>> = { python: "SDKLOOM_PYTHON", java: "SDKLOOM_JAVA_HOME", typescript: "SDKLOOM_NODE" };
-
-function fallback(language: Language): string {
-  if (language === "python") return PYTHON;
-  if (language === "java") return JAVA;
-  return process.execPath;
-}
-
 /** One runtime per version the target's kit line tests; target is "java" or "java-jdk8". */
 export function runtimesFor(language: Language, target: string, profile: KitProfile, options: RuntimeOptions = {}): Runtime[] {
-  if (profile.test.length === 0) return [{ language, target, label: target, command: [fallback(language)], hint: "" }];
+  const spec = languageModule(language).toolchain;
+  if (profile.test.length === 0) return [{ language, target, label: target, command: [spec.fallback], hint: "" }];
   return profile.test.map((version): Runtime => {
     const label = `${target}@${version}`;
     const found = resolveToolchain(language, version);
-    if (found !== undefined) return { language, target, label, command: [language === "java" ? javaIn(found.command) : found.command], hint: "" };
-    const hint = `install it, set ${VARIABLES[language]}_${version.replaceAll(".", "_")}, or run with --container`;
+    if (found !== undefined) return { language, target, label, command: [spec.executable(found.command)], hint: "" };
+    const hint = `install it, set ${toolchainVariable(spec, version)}, or run with --container`;
     if (options.container === undefined) return { language, target, label, command: undefined, hint };
     if (!containersAvailable()) return { language, target, label, command: undefined, hint: `${hint} (no container engine answered)` };
-    const image = containerImage(language, version);
+    const image = spec.image(version);
     if (options.container.pull !== false && !ensureImage(image)) return { language, target, label, command: undefined, hint: `${hint} (could not pull ${image})` };
     return { language, target, label, command: containerCommand(language, version, options.container.projectRoot), hint: "", image };
   });

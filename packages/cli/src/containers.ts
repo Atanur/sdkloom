@@ -4,7 +4,8 @@
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Language } from "./build.ts";
+import type { Language } from "./kits.ts";
+import { languageModule } from "./languages/index.ts";
 
 export const DOCKER = process.env["SDKLOOM_DOCKER"] ?? "docker";
 
@@ -15,12 +16,8 @@ const SDKLOOM_ROOT = join(import.meta.dirname, "..", "..", "..");
 const FORWARDED = ["PYTHONPATH", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING"];
 
 export function containerImage(language: Language, version: string): string {
-  if (language === "python") return `python:${version}-slim`;
-  if (language === "java") return `eclipse-temurin:${version}-jdk`;
-  return `node:${version}-slim`;
+  return languageModule(language).toolchain.image(version);
 }
-
-const TOOL: Readonly<Record<Language, string>> = { python: "python", java: "java", typescript: "node" };
 
 let available: boolean | undefined;
 
@@ -65,6 +62,6 @@ export function containerCommand(language: Language, version: string, projectRoo
     projectRoot,
     ...FORWARDED.flatMap((name) => ["-e", name]),
     containerImage(language, version),
-    TOOL[language],
+    languageModule(language).toolchain.tool,
   ];
 }
