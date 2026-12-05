@@ -45,14 +45,15 @@ becomes text: JavaScript prints it as `undefined`, Python and Java as `null`.
 ## What a middleware can use
 
 **SL-T010** Only these names exist: the three parameters, local variables, `Math.min`, `Math.max`, `Math.floor`,
-`Math.ceil`, `Math.abs`, `Math.random`, `String(value)`, `Number(text)` and `btoa(text)` (Base64 of text whose
-characters each fit in one byte; anything else fails, as in JavaScript).
+`Math.ceil`, `Math.abs`, `Math.random`, `String(value)`, `Number(text)`, `btoa(text)` (Base64 of text whose
+characters each fit in one byte; anything else fails, as in JavaScript) and `encodeURIComponent(text)` (for form bodies
+and query strings a middleware builds itself).
 
 **SL-T011** Only these members exist:
 
 | Value | Members |
 |---|---|
-| `req` (a request) | `method`, `url`, `header(name)`, `withHeader(name, value)`, `withoutHeader(name)`, `withUrl(url)` |
+| `req` (a request) | `method`, `url`, `header(name)`, `withHeader(name, value)`, `withoutHeader(name)`, `withUrl(url)`, `withBody(text)` (sent as UTF-8) |
 | a response | `status`, `header(name)`, `await text()`, `await json()` |
 | `ctx` | `config.<field>`, `operation.name`, `operation.method`, `operation.path`, `sdk.name`, `sdk.version`, `sdk.language`, `clock.now()`, `await clock.sleep(ms)`, `state.get(key)`, `state.set(key, value)`, `state.set(key, value, { ttlMs })`, `state.delete(key)`, `emit(name, { … })`, `request(method, url)`, `await send(request)` |
 | `next` | `await next(request)` |

@@ -1,7 +1,7 @@
 // testMiddleware(): runs one middleware in TypeScript with a scripted next(), a fake clock and state, and records
 // everything it did — the quickest way to test a middleware before it is transpiled to other languages.
 
-import type { MiddlewareContext, MiddlewareDef, SdkInfo, SdkRequest, SdkResponse, State } from "./middleware.ts";
+import type { JsonFields, MiddlewareContext, MiddlewareDef, SdkInfo, SdkRequest, SdkResponse, State } from "./middleware.ts";
 
 type HeaderPair = readonly [string, string];
 
@@ -50,11 +50,14 @@ class TestRequest implements SdkRequest {
   readonly method: string;
   readonly url: string;
   readonly headers: readonly HeaderPair[];
+  /** The body a middleware set with withBody, as text. */
+  readonly body: string | undefined;
 
-  constructor(method: string, url: string, headers: readonly HeaderPair[]) {
+  constructor(method: string, url: string, headers: readonly HeaderPair[], body?: string) {
     this.method = method;
     this.url = url;
     this.headers = headers;
+    this.body = body;
   }
 
   header(name: string): string | undefined {
@@ -62,15 +65,19 @@ class TestRequest implements SdkRequest {
   }
 
   withHeader(name: string, value: string): SdkRequest {
-    return new TestRequest(this.method, this.url, [...this.headers.filter(([candidate]) => candidate.toLowerCase() !== name.toLowerCase()), [name, value]]);
+    return new TestRequest(this.method, this.url, [...this.headers.filter(([candidate]) => candidate.toLowerCase() !== name.toLowerCase()), [name, value]], this.body);
   }
 
   withoutHeader(name: string): SdkRequest {
-    return new TestRequest(this.method, this.url, this.headers.filter(([candidate]) => candidate.toLowerCase() !== name.toLowerCase()));
+    return new TestRequest(this.method, this.url, this.headers.filter(([candidate]) => candidate.toLowerCase() !== name.toLowerCase()), this.body);
   }
 
   withUrl(url: string): SdkRequest {
-    return new TestRequest(this.method, url, this.headers);
+    return new TestRequest(this.method, url, this.headers, this.body);
+  }
+
+  withBody(body: string): SdkRequest {
+    return new TestRequest(this.method, this.url, this.headers, body);
   }
 }
 
@@ -82,7 +89,8 @@ function respond(answer: Answer): SdkResponse {
     headers,
     header: (name) => headers.find(([candidate]) => candidate.toLowerCase() === name.toLowerCase())?.[1],
     text: async () => text,
-    json: async () => (text === "" ? undefined : (JSON.parse(text) as unknown)),
+    // Like the kits: an empty body is no value; a field read on it fails as in JavaScript.
+    json: async () => (text === "" ? undefined : JSON.parse(text)) as JsonFields,
   };
 }
 

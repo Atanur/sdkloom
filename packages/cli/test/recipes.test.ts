@@ -9,13 +9,14 @@ import { apiKeyHeader } from "../recipes/apiKeyHeader.ts";
 import { apiVersionHeader } from "../recipes/apiVersionHeader.ts";
 import { basic } from "../recipes/basic.ts";
 import { bearer } from "../recipes/bearer.ts";
+import { oauthClientCredentials } from "../recipes/oauthClientCredentials.ts";
 import { retry } from "../recipes/retry.ts";
 import { timing } from "../recipes/timing.ts";
 import { userAgent } from "../recipes/userAgent.ts";
 
 const RECIPES = join(import.meta.dirname, "..", "recipes");
 
-test("every recipe is inside the subset and transpiles to Python and Java", async () => {
+test("every recipe is inside the subset and transpiles to every target language", async () => {
   const files = readdirSync(RECIPES).filter((file) => file.endsWith(".ts"));
   assert.ok(files.length >= 7, files.join(", "));
   for (const file of files) {
@@ -26,7 +27,7 @@ test("every recipe is inside the subset and transpiles to Python and Java", asyn
     const { ir, middlewareSources } = extract(sdk("Recipe", { servers: { production: "https://api.test" }, use: [recipe], operations: { ping: get("/ping") } }));
     const source = middlewareSources.get(recipe.name) ?? "";
     const config = ir.middlewares[0]?.config ?? [];
-    for (const target of ["python", "java"] as const) {
+    for (const target of ["python", "java", "go", "rust", "csharp"] as const) {
       assert.doesNotThrow(() => transpileMiddleware({ name: recipe.name, source, config }, target), `${file} → ${target}`);
     }
   }
@@ -115,9 +116,39 @@ test("recipe list shows every recipe; recipe add copies one into sdk/recipes and
 
     const unknown = await sdkloom("recipe", "add", "nope");
     assert.equal(unknown.code, 1);
-    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, retry, timing, userAgent/);
+    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, oauthClientCredentials, retry, timing, userAgent/);
     assert.equal(existsSync(join(root, "sdk", "recipes", "nope.ts")), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("oauthClientCredentials fetches a token with Basic client authentication, reuses it and refreshes it on 401", async () => {
+  const config = { clientId: "app 1", clientSecret: "s:cret", tokenUrl: "https://auth.test/token", scope: "read write" };
+  const token = (name: string, expiresIn?: number) => ({ status: 200, json: { access_token: name, token_type: "Bearer", ...(expiresIn === undefined ? {} : { expires_in: expiresIn }) } });
+  const first = await testMiddleware(oauthClientCredentials, { config, answers: [{ status: 200 }], sendAnswers: [token("t1", 3600)] });
+
+  const tokenRequest = first.sent[0];
+  assert.equal(tokenRequest?.method, "POST");
+  assert.equal(tokenRequest?.url, "https://auth.test/token");
+  assert.equal(tokenRequest?.header("authorization"), `Basic ${btoa("app%201:s%3Acret")}`);
+  assert.equal(tokenRequest?.header("content-type"), "application/x-www-form-urlencoded");
+  assert.equal((tokenRequest as { body?: string } | undefined)?.body, "grant_type=client_credentials&scope=read%20write");
+  assert.equal(first.requests[0]?.header("authorization"), "Bearer t1");
+
+  const reused = await testMiddleware(oauthClientCredentials, { config, after: first, advanceMs: 3_000_000, answers: [{ status: 200 }], sendAnswers: [token("t2")] });
+  assert.equal(reused.sent.length, 0, "the token is reused while it is valid");
+  assert.equal(reused.requests[0]?.header("authorization"), "Bearer t1");
+
+  const expired = await testMiddleware(oauthClientCredentials, { config, after: reused, advanceMs: 600_000, answers: [{ status: 200 }], sendAnswers: [token("t2")] });
+  assert.equal(expired.sent.length, 1, "a token is dropped 30 s before it expires");
+  assert.equal(expired.requests[0]?.header("authorization"), "Bearer t2");
+
+  const revoked = await testMiddleware(oauthClientCredentials, { config, after: expired, answers: [{ status: 401 }, { status: 200 }], sendAnswers: [token("t3")] });
+  assert.deepEqual(revoked.requests.map((request) => request.header("authorization")), ["Bearer t2", "Bearer t3"]);
+  assert.equal(revoked.response?.status, 200);
+
+  const refused = await testMiddleware(oauthClientCredentials, { config: { ...config, scope: undefined }, answers: [{ status: 200 }], sendAnswers: [{ status: 400, json: { error: "invalid_client" } }] });
+  assert.match(String(refused.error), /token endpoint answered 400: \{"error":"invalid_client"\}/);
+  assert.equal((refused.sent[0] as { body?: string } | undefined)?.body, "grant_type=client_credentials");
 });

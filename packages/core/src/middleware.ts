@@ -14,6 +14,13 @@ export interface SdkRequest {
   withHeader(name: string, value: string): SdkRequest;
   withoutHeader(name: string): SdkRequest;
   withUrl(url: string): SdkRequest;
+  /** A copy with another body; text is sent as UTF-8. */
+  withBody(body: string): SdkRequest;
+}
+
+/** A JSON body as middleware reads it: fields by name, each any JSON value. */
+export interface JsonFields {
+  readonly [name: string]: unknown;
 }
 
 export interface SdkResponse {
@@ -21,7 +28,8 @@ export interface SdkResponse {
   readonly headers: Headers;
   header(name: string): string | undefined;
   text(): Promise<string>;
-  json(): Promise<unknown>;
+  /** The body parsed as JSON; read its fields with \`.name\` (absent fields are undefined). */
+  json(): Promise<JsonFields>;
 }
 
 export type Next = (request: SdkRequest) => Promise<SdkResponse>;

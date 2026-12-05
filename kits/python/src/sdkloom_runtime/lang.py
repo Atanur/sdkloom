@@ -6,7 +6,7 @@ import math
 import re
 from decimal import Decimal
 
-from .compat import integer_types, is_text, message_of, number_text, text_type, to_text
+from .compat import integer_types, is_text, message_of, number_text, quote, text_type, to_text
 
 try:  # type names for type checkers; Python 2.7 has no typing module
     from typing import Any, Union  # noqa: F401
@@ -20,7 +20,7 @@ _INF = float("inf")
 _NAN = float("nan")
 
 # @block       lang.js
-# @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+# @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 # @versions    >=2.7
 # @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 # @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -110,6 +110,12 @@ def js_btoa(text):
     if any(ord(char) > 0xFF for char in text):
         raise ValueError("InvalidCharacterError: the string contains a character that does not fit in a single byte")
     return base64.b64encode(text.encode("latin-1")).decode("ascii")
+
+
+def js_encode_uri_component(text):
+    # type: (str) -> str
+    """encodeURIComponent(text): letters, digits and - _ . ! ~ * ' ( ) stay; everything else is UTF-8 percent-encoded."""
+    return quote(text, safe="!'()*")
 
 
 def js_same(left, right):

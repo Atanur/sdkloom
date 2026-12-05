@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 // @block       lang.js
-// @summary     String(value), Number(text), btoa(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 // @versions    >=8
 // @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 // @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -137,6 +137,16 @@ public final class Js {
             }
         }
         return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.ISO_8859_1));
+    }
+
+    /** encodeURIComponent(text): letters, digits and - _ . ! ~ * ' ( ) stay; everything else is UTF-8 percent-encoded. */
+    public static String encodeURIComponent(String text) {
+        return Urls.pathSegment(text);
+    }
+
+    /** Text as UTF-8 bytes, e.g. for a request body. */
+    public static byte[] utf8(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
     }
 
     /** a === b in the subset: numbers compare by value, null equals null, nothing is coerced. */

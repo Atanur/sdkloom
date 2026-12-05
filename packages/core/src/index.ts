@@ -4,6 +4,7 @@ export {
   middleware,
   type Clock,
   type Headers,
+  type JsonFields,
   type MiddlewareContext,
   type MiddlewareDef,
   type MiddlewareFn,

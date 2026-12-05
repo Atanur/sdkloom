@@ -15,12 +15,12 @@ export interface Type {
 /** What a call or member read means; emitters translate these instead of re-deriving them. */
 export type Builtin =
   | "next"
-  | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl"
+  | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl" | "req.withBody"
   | "res.status" | "res.header" | "res.text" | "res.json"
   | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path" | "ctx.sdk.name" | "ctx.sdk.version" | "ctx.sdk.language"
   | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
   | "json.get" | "error.message"
-  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa";
+  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent";
 
 export interface Checked {
   readonly fn: MiddlewareFunction;
@@ -39,6 +39,7 @@ const t = (base: Base, nullable = false): Type => ({ base, nullable });
 export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>> = {
   "req.header": [0], "req.withHeader": [0, 1], "req.withoutHeader": [0], "req.withUrl": [0], "res.header": [0], "ctx.request": [0, 1],
   "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0], btoa: [0],
+  "req.withBody": [0], encodeURIComponent: [0],
 };
 const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
 const DESCRIBE: Readonly<Record<Base, string>> = {
@@ -465,6 +466,7 @@ class Checker {
       if (callee.name === "String") return { id: "String", label: "String", returns: t("string"), arity: [1], args: ["any"] };
       if (callee.name === "Number") return { id: "Number", label: "Number", returns: t("float"), arity: [1], args: ["string"] };
       if (callee.name === "btoa") return { id: "btoa", label: "btoa", returns: t("string"), arity: [1], args: ["string"] };
+      if (callee.name === "encodeURIComponent") return { id: "encodeURIComponent", label: "encodeURIComponent", returns: t("string"), arity: [1], args: ["string"] };
       if (this.lookup(callee.name) === undefined) this.fail(expr.line, `${callee.name} is not available`, "SL-T010");
       return this.fail(expr.line, `${callee.name} cannot be called`, "SL-T011");
     }
@@ -511,6 +513,7 @@ class Checker {
         withHeader: { id: "req.withHeader", returns: t("request"), arity: [2], args: ["string", "string"] },
         withoutHeader: { id: "req.withoutHeader", returns: t("request"), arity: [1], args: ["string"] },
         withUrl: { id: "req.withUrl", returns: t("request"), arity: [1], args: ["string"] },
+        withBody: { id: "req.withBody", returns: t("request"), arity: [1], args: ["string"] },
       };
       const found = calls[name];
       if (found === undefined) this.fail(expr.line, `a request has no member ${name}`, "SL-T011");

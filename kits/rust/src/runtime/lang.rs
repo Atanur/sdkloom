@@ -1,10 +1,11 @@
 // sdkloom Rust kit: JavaScript semantics that transpiled middleware relies on.
 
 use super::errors::Error;
+use super::http::path_segment;
 use super::json::{number_string, Json};
 
 // @block       lang.js
-// @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 // @versions    >=1.70
 // @source      [1] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
 // @quote       [1] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
@@ -140,6 +141,11 @@ pub fn js_random() -> f64 {
 /// a % b for integers: the result takes the sign of the dividend; % 0 fails.
 pub fn js_rem(left: i64, right: i64) -> Result<i64, Error> {
     left.checked_rem(right).ok_or_else(|| Error::thrown("division by zero"))
+}
+
+/// encodeURIComponent(text): letters, digits and - _ . ! ~ * ' ( ) stay; everything else is UTF-8 percent-encoded.
+pub fn js_encode_uri_component(text: &str) -> String {
+    path_segment(text)
 }
 
 /// btoa(text): Base64 of a string whose characters each fit in one byte.

@@ -432,6 +432,8 @@ class GoEmitter {
         return `${target()}.WithoutHeader(${args.join(", ")})`;
       case "req.withUrl":
         return `${target()}.WithURL(${args.join(", ")})`;
+      case "req.withBody":
+        return `${target()}.WithBody([]byte(${args[0] ?? '""'}))`;
       case "res.text":
         return `${target()}.Text()`;
       case "res.json":
@@ -475,6 +477,8 @@ class GoEmitter {
         return `sdkruntime.JsNumber(${args.join(", ")})`;
       case "btoa":
         return `sdkruntime.Must(sdkruntime.JsBtoa(${args.join(", ")}))`;
+      case "encodeURIComponent":
+        return `sdkruntime.PathSegment(${args.join(", ")})`;
       default:
         throw new Error(`internal: ${builtin} is not a call`);
     }

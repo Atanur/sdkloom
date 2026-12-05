@@ -50,8 +50,9 @@ export class HttpRequest {
     return new HttpRequest(this.method, url, this.headers, this.body);
   }
 
-  withBody(body: RequestBody | undefined): HttpRequest {
-    return new HttpRequest(this.method, this.url, this.headers, body);
+  /** A copy with another body; text is sent as UTF-8. */
+  withBody(body: RequestBody | string | undefined): HttpRequest {
+    return new HttpRequest(this.method, this.url, this.headers, typeof body === "string" ? new TextEncoder().encode(body) : body);
   }
 }
 // @end

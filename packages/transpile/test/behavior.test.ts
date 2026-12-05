@@ -33,9 +33,36 @@ interface Sample {
 }
 
 const KIT = join(import.meta.dirname, "..", "..", "..", "kits");
-const field = (name: string, kind: "secret" | "int" | "bool", optional = false): Field => ({ name, type: { kind: "primitive", name: kind }, optional, nullable: false });
+const field = (name: string, kind: "secret" | "int" | "bool" | "string", optional = false): Field => ({ name, type: { kind: "primitive", name: kind }, optional, nullable: false });
 
 const SAMPLES: readonly Sample[] = [
+  {
+    // OAuth 2.0 client credentials: a form-encoded token request with Basic authentication, the token kept in state.
+    name: "clientCredentials",
+    fn: async (req, next, ctx) => {
+      let token = ctx.state.get("token");
+      if (token === undefined) {
+        const form = "grant_type=client_credentials&scope=" + encodeURIComponent(ctx.config.scope);
+        const tokenRequest = ctx
+          .request("POST", ctx.config.tokenUrl)
+          .withHeader("authorization", `Basic ${btoa(ctx.config.clientId + ":" + ctx.config.clientSecret)}`)
+          .withHeader("content-type", "application/x-www-form-urlencoded")
+          .withBody(form);
+        const answer = await ctx.send(tokenRequest);
+        if (answer.status !== 200) throw new Error(`token request failed with ${answer.status}`);
+        const granted = await answer.json();
+        token = granted.access_token;
+        ctx.state.set("token", token, { ttlMs: 60000 });
+      }
+      return next(req.withHeader("authorization", `Bearer ${token}`));
+    },
+    config: [field("clientId", "string"), field("clientSecret", "secret"), field("tokenUrl", "string"), field("scope", "string")],
+    values: { clientId: "app-1", clientSecret: "s3cr3t", tokenUrl: "https://auth.example.com/token", scope: "read:pets write/äöü ~*()'!" },
+    runs: 2,
+    advanceBetweenRuns: 1000,
+    answers: [{ status: 200 }],
+    sendAnswers: [{ status: 200, headers: [["content-type", "application/json"]], body: '{"access_token":"tok-1","expires_in":3600}' }],
+  },
   {
     name: "bearer",
     fn: async (req, next, ctx) => next(req.withHeader("authorization", `Bearer ${ctx.config.apiKey}`)),
@@ -181,7 +208,7 @@ interface Observed {
 const INITIAL = { method: "GET", url: "https://api.example.com/v1/things/1", headers: [["accept", "application/json"], ["x-remove", "1"]] as [string, string][] };
 
 function view(request: HttpRequest): unknown {
-  return { method: request.method, url: request.url, headers: request.headers.map(([name, value]) => [name, value]) };
+  return { method: request.method, url: request.url, headers: request.headers.map(([name, value]) => [name, value]), body: request.body instanceof Uint8Array ? new TextDecoder().decode(request.body) : "" };
 }
 
 function answer(list: readonly Answer[], index: number): HttpResponse {
@@ -241,13 +268,13 @@ function pythonProgram(): string {
     `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
     "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
-    "from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_message, js_mod, js_number, js_pow, js_same, js_str",
+    "from sdkloom_runtime.lang import js_btoa, js_div, js_encode_uri_component, js_get, js_message, js_mod, js_number, js_pow, js_same, js_str",
     "from sdkloom_runtime.testing import FakeClock",
     "",
     functions,
     "",
     "def view(request):",
-    "    return {'method': request.method, 'url': request.url, 'headers': [list(item) for item in request.headers]}",
+    "    return {'method': request.method, 'url': request.url, 'headers': [list(item) for item in request.headers], 'body': (request.body or b'').decode('utf-8')}",
     "",
     "def answer(items, index):",
     "    chosen = items[min(index, len(items) - 1)]",
@@ -307,7 +334,7 @@ ${methods}
     private static Object view(HttpRequest request) {
         List<Object> headers = new ArrayList<>();
         request.headers().forEach((header) -> headers.add(Js.list(header.getKey(), header.getValue())));
-        return Js.map("method", request.method(), "url", request.url(), "headers", headers);
+        return Js.map("method", request.method(), "url", request.url(), "headers", headers, "body", request.body() == null ? "" : new String(request.body(), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     @SuppressWarnings("unchecked")
@@ -392,7 +419,7 @@ func view(request sdkruntime.Request) any {
 	for _, header := range request.Headers {
 		headers = append(headers, []any{header.Name, header.Value})
 	}
-	return map[string]any{"method": request.Method, "url": request.URL, "headers": headers}
+	return map[string]any{"method": request.Method, "url": request.URL, "headers": headers, "body": string(request.Body)}
 }
 
 func answer(items []any, index int) sdkruntime.Response {
@@ -489,7 +516,8 @@ ${functions}
 
 fn view(request: &Request) -> Json {
     let headers = request.headers.iter().map(|(name, value)| Json::Array(vec![Json::str(name), Json::str(value)])).collect();
-    Json::object(vec![("method", Json::str(&request.method)), ("url", Json::str(&request.url)), ("headers", Json::Array(headers))])
+    let body = request.body.as_ref().map(|bytes| String::from_utf8_lossy(bytes).into_owned()).unwrap_or_default();
+    Json::object(vec![("method", Json::str(&request.method)), ("url", Json::str(&request.url)), ("headers", Json::Array(headers)), ("body", Json::String(body))])
 }
 
 fn answer(items: &Json, index: usize) -> Response {
@@ -590,7 +618,7 @@ ${functions}
     public static class Program
     {
         private static Json View(HttpRequest request) =>
-            Json.Object(("method", request.Method), ("url", request.Url), ("headers", Json.Array(request.Headers.Select(header => Json.Array(header.Key, header.Value)))));
+            Json.Object(("method", request.Method), ("url", request.Url), ("headers", Json.Array(request.Headers.Select(header => Json.Array(header.Key, header.Value)))), ("body", request.Text()));
 
         private static HttpResponse Answer(Json items, int index)
         {
