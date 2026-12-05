@@ -1,12 +1,15 @@
+# -*- coding: utf-8 -*-
 # @requirement SDKL-XPILE-001
+from __future__ import absolute_import, division, unicode_literals
+
 import math
-import os
-import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import support  # noqa: E402,F401 - puts the kit on the path
 
 from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str  # noqa: E402
+
+INF = float("inf")  # math.inf needs Python 3.5
 
 
 class StringTests(unittest.TestCase):
@@ -25,7 +28,7 @@ class NumberTests(unittest.TestCase):
         self.assertEqual(js_number("1e3"), 1000)
         self.assertEqual(js_number("0x10"), 16)
         self.assertEqual(js_number("-1.5"), -1.5)
-        self.assertEqual(js_number("Infinity"), math.inf)
+        self.assertEqual(js_number("Infinity"), INF)
         self.assertTrue(math.isnan(js_number("12px")))
         self.assertTrue(math.isnan(js_number("inf")))
 
@@ -48,12 +51,12 @@ class OperatorTests(unittest.TestCase):
         self.assertTrue(js_same("a", "a"))
 
     def test_division_and_powers_follow_ieee_instead_of_raising(self):
-        self.assertEqual(js_div(1, 0), math.inf)
-        self.assertEqual(js_div(-1, 0), -math.inf)
-        self.assertEqual(js_div(1, -0.0), -math.inf)
+        self.assertEqual(js_div(1, 0), INF)
+        self.assertEqual(js_div(-1, 0), -INF)
+        self.assertEqual(js_div(1, -0.0), -INF)
         self.assertTrue(math.isnan(js_div(0, 0)))
         self.assertEqual(js_div(7, 2), 3.5)
-        self.assertEqual(js_pow(0, -1), math.inf)
+        self.assertEqual(js_pow(0, -1), INF)
         self.assertEqual(js_pow(2, -1), 0.5)
         self.assertTrue(math.isnan(js_pow(-8, 1 / 3)))
 

@@ -1,16 +1,22 @@
 # sdkloom Python kit: decoding and encoding JSON values.
-from __future__ import annotations
+from __future__ import absolute_import, division, unicode_literals
 
 import json as _json
 import re
 from decimal import Decimal
-from typing import Any, Callable, Dict, List, Mapping, Sequence, TypeVar
 
-T = TypeVar("T")
+from .compat import integer_types, is_text, number_text, ordered_dict, text_type
+
+try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
+    from typing import Any, Callable, Dict, List, Mapping, Sequence, TypeVar  # noqa: F401
+
+    T = TypeVar("T")
+except ImportError:  # pragma: no cover
+    pass
 
 # @block       models.decode
 # @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Absent optional fields are UNSET, null is None.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
 # @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
 # @source      [2] https://docs.python.org/3/library/decimal.html
@@ -20,123 +26,149 @@ T = TypeVar("T")
 # @requirement SDKL-JSON-001
 # @requirement SDKL-JSON-002
 # @requirement SDKL-JSON-003
-Decoder = Callable[[Any, str], T]
+try:
+    Decoder = Callable[[Any, str], T]
+except NameError:  # pragma: no cover - Python 2.7
+    Decoder = object
 
 
-class _Unset:
+class _Unset(object):
     """Marks a field that was not sent. Falsy, so `if value:` treats it like None."""
 
     _instance = None
 
-    def __new__(cls) -> "_Unset":
+    def __new__(cls):
+        # type: () -> _Unset
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
+            cls._instance = super(_Unset, cls).__new__(cls)
         return cls._instance
 
-    def __bool__(self) -> bool:
+    def __bool__(self):
+        # type: () -> bool
         return False
 
-    def __repr__(self) -> str:
+    __nonzero__ = __bool__  # Python 2.7
+
+    def __repr__(self):
+        # type: () -> str
         return "UNSET"
 
-    def __copy__(self) -> "_Unset":
+    def __copy__(self):
+        # type: () -> _Unset
         return self
 
-    def __deepcopy__(self, memo: Any) -> "_Unset":
+    def __deepcopy__(self, memo):
+        # type: (Any) -> _Unset
         return self
 
 
-UNSET: Any = _Unset()
+UNSET = _Unset()  # type: Any
 
 
 class DecodeError(ValueError):
-    def __init__(self, path: str, message: str) -> None:
-        super().__init__(path + ": " + message)
+    def __init__(self, path, message):
+        # type: (str, str) -> None
+        super(DecodeError, self).__init__(path + ": " + message)
         self.path = path
 
 
-def _describe(value: Any) -> str:
+def _describe(value):
+    # type: (Any) -> str
     if value is None:
         return "null"
     if isinstance(value, bool):
         return "boolean " + ("true" if value else "false")
-    if isinstance(value, str):
-        return "string " + _json.dumps(value, ensure_ascii=False)
-    if isinstance(value, (int, float)):
-        return "number " + repr(value)
+    if is_text(value):
+        return "string " + text_type(_json.dumps(value, ensure_ascii=False))
+    if isinstance(value, float):
+        return "number " + number_text(value)
+    if isinstance(value, integer_types):
+        return "number " + text_type(value)
     if isinstance(value, list):
         return "array"
     return "object"
 
 
-def _mismatch(path: str, expected: str, value: Any) -> DecodeError:
+def _mismatch(path, expected, value):
+    # type: (str, str, Any) -> DecodeError
     return DecodeError(path, "expected " + expected + ", got " + _describe(value))
 
 
 _DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 
 
-def as_object(value: Any, path: str) -> Dict[str, Any]:
+def as_object(value, path):
+    # type: (Any, str) -> Dict[str, Any]
     if not isinstance(value, dict):
         raise _mismatch(path, "an object", value)
     return value
 
 
-def as_string(value: Any, path: str) -> str:
-    if not isinstance(value, str):
+def as_string(value, path):
+    # type: (Any, str) -> str
+    if not is_text(value):
         raise _mismatch(path, "a string", value)
     return value
 
 
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+def _is_number(value):
+    # type: (Any) -> bool
+    return isinstance(value, integer_types + (float,)) and not isinstance(value, bool)
 
 
-def as_number(value: Any, path: str) -> float:
+def as_number(value, path):
+    # type: (Any, str) -> float
     if not _is_number(value):
         raise _mismatch(path, "a number", value)
     return value
 
 
-def as_integer(value: Any, path: str) -> int:
+def as_integer(value, path):
+    # type: (Any, str) -> int
     if _is_number(value) and float(value).is_integer():
         return int(value)
     raise _mismatch(path, "an integer", value)
 
 
-def as_boolean(value: Any, path: str) -> bool:
+def as_boolean(value, path):
+    # type: (Any, str) -> bool
     if not isinstance(value, bool):
         raise _mismatch(path, "a boolean", value)
     return value
 
 
-def as_decimal(value: Any, path: str) -> Decimal:
+def as_decimal(value, path):
+    # type: (Any, str) -> Decimal
     """Decimals travel as strings to keep every digit; plain JSON numbers are accepted too."""
     if _is_number(value):
-        return Decimal(repr(value))
-    if isinstance(value, str) and _DECIMAL.match(value):
+        return Decimal(number_text(value) if isinstance(value, float) else text_type(value))
+    if is_text(value) and _DECIMAL.match(value):
         return Decimal(value)
     raise _mismatch(path, "a decimal", value)
 
 
-def as_enum(value: Any, path: str, known: Sequence[str]) -> str:
+def as_enum(value, path, known):
+    # type: (Any, str, Sequence[str]) -> str
     """Any string is accepted so a value added by the server later does not break the SDK."""
-    if not isinstance(value, str):
+    if not is_text(value):
         raise _mismatch(path, "one of " + ", ".join(known), value)
     return value
 
 
-def as_list(value: Any, path: str, item: Decoder[T]) -> List[T]:
+def as_list(value, path, item):
+    # type: (Any, str, Decoder[T]) -> List[T]
     if not isinstance(value, list):
         raise _mismatch(path, "an array", value)
-    return [item(entry, path + "[" + str(index) + "]") for index, entry in enumerate(value)]
+    return [item(entry, path + "[" + text_type(index) + "]") for index, entry in enumerate(value)]
 
 
-def as_map(value: Any, path: str, item: Decoder[T]) -> Dict[str, T]:
-    return {key: item(entry, path + "." + key) for key, entry in as_object(value, path).items()}
+def as_map(value, path, item):
+    # type: (Any, str, Decoder[T]) -> Dict[str, T]
+    return ordered_dict((key, item(entry, path + "." + key)) for key, entry in as_object(value, path).items())
 
 
-def field(obj: Mapping[str, Any], name: str, path: str, decode: Decoder[T], optional: bool, nullable: bool) -> Any:
+def field(obj, name, path, decode, optional, nullable):
+    # type: (Mapping[str, Any], str, str, Decoder[T], bool, bool) -> Any
     """Reads one field: absent is allowed only when optional (UNSET), null only when nullable (None)."""
     field_path = path + "." + name
     if name not in obj:
@@ -151,24 +183,26 @@ def field(obj: Mapping[str, Any], name: str, path: str, decode: Decoder[T], opti
 
 # @block       models.encode
 # @summary     Serializes a value as compact UTF-8 JSON: models use to_json(), decimals become strings, UNSET fields are left out.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/json.html#json.dumps
 # @quote       [1] "Serialize obj to a JSON formatted str using this conversion table."
 # @retrieved   2026-12-05
 # @tests       tests/test_models.py
 # @requirement SDKL-JSON-004
-def to_plain(value: Any) -> Any:
+def to_plain(value):
+    # type: (Any) -> Any
     if hasattr(value, "to_json"):
         return to_plain(value.to_json())
     if isinstance(value, Decimal):
-        return str(value)
+        return text_type(value)
     if isinstance(value, dict):
-        return {key: to_plain(item) for key, item in value.items() if item is not UNSET}
+        return ordered_dict((key, to_plain(item)) for key, item in value.items() if item is not UNSET)
     if isinstance(value, (list, tuple)):
         return [to_plain(item) for item in value]
     return value
 
 
-def encode_json(value: Any) -> bytes:
-    return _json.dumps(to_plain(value), separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+def encode_json(value):
+    # type: (Any) -> bytes
+    return text_type(_json.dumps(to_plain(value), separators=(",", ":"), ensure_ascii=False)).encode("utf-8")
 # @end

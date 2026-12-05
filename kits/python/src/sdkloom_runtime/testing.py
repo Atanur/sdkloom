@@ -1,41 +1,53 @@
 # sdkloom Python kit: test helpers shipped inside every generated SDK.
-from __future__ import annotations
+from __future__ import absolute_import, division, unicode_literals
 
-import json as _json
 import re
-from typing import Any, Callable, List, Optional, Sequence, Tuple
-from urllib.parse import urlsplit
 
-from .http import HttpRequest, HttpResponse
-from .models import Decoder, encode_json
-from .transport import SendOptions
+from .compat import json_loads, urlsplit
+from .http import HttpResponse
+from .models import encode_json
+
+try:  # type names for type checkers; Python 2.7 has no typing module
+    from typing import Any, Callable, List, Optional, Sequence, Tuple  # noqa: F401
+
+    from .http import HttpRequest  # noqa: F401
+    from .models import Decoder  # noqa: F401
+    from .transport import SendOptions  # noqa: F401
+except ImportError:  # pragma: no cover
+    pass
 
 # @block       testing.mock_transport
 # @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/json.html#json.dumps
 # @quote       [1] "Serialize obj to a JSON formatted str using this conversion table."
 # @retrieved   2026-12-05
 # @tests       tests/test_testing.py
 # @requirement SDKL-MOCK-001
-RequestPredicate = Callable[[HttpRequest], bool]
+try:
+    RequestPredicate = Callable[[HttpRequest], bool]
+except NameError:  # pragma: no cover - Python 2.7
+    RequestPredicate = object
 _NO_JSON = object()
 
 
-class MockRoute:
-    def __init__(self, transport: "MockTransport", method: str, template: str, predicate: Optional[RequestPredicate] = None) -> None:
+class MockRoute(object):
+    def __init__(self, transport, method, template, predicate=None):
+        # type: (MockTransport, str, str, Optional[RequestPredicate]) -> None
         self.method = method
         self.template = template
         self._transport = transport
         self._predicate = predicate or (lambda request: True)
         self._pattern = re.compile("^" + "[^/]+".join(re.escape(part) for part in re.split(r"\{[^{}]+\}", template)) + "$")
-        self._answers: List[Any] = []
-        self._calls: List[HttpRequest] = []
+        self._answers = []  # type: List[Any]
+        self._calls = []  # type: List[HttpRequest]
 
-    def matches(self, request: HttpRequest) -> bool:
+    def matches(self, request):
+        # type: (HttpRequest) -> bool
         return request.method == self.method and bool(self._pattern.match(urlsplit(request.url).path)) and self._predicate(request)
 
-    def reply(self, status: int = 200, json: Any = _NO_JSON, body: Optional[bytes] = None, headers: Sequence[Tuple[str, str]] = ()) -> "MockRoute":
+    def reply(self, status=200, json=_NO_JSON, body=None, headers=()):
+        # type: (int, Any, Optional[bytes], Sequence[Tuple[str, str]]) -> MockRoute
         """Adds an answer. Answers are used in order; the last one repeats."""
         if body is None:
             body = b"" if json is _NO_JSON else encode_json(json)
@@ -43,19 +55,23 @@ class MockRoute:
         self._answers.append(HttpResponse(status, content_type + tuple(headers), body))
         return self
 
-    def reply_error(self, error: BaseException) -> "MockRoute":
+    def reply_error(self, error):
+        # type: (BaseException) -> MockRoute
         self._answers.append(error)
         return self
 
-    def narrow(self, predicate: RequestPredicate) -> "MockRoute":
+    def narrow(self, predicate):
+        # type: (RequestPredicate) -> MockRoute
         """A new route for the same operation that only answers requests matching predicate."""
         return self._transport.route(self.method, self.template, predicate)
 
     @property
-    def calls(self) -> List[HttpRequest]:
+    def calls(self):
+        # type: () -> List[HttpRequest]
         return list(self._calls)
 
-    def answer(self, request: HttpRequest) -> HttpResponse:
+    def answer(self, request):
+        # type: (HttpRequest) -> HttpResponse
         self._calls.append(request)
         if not self._answers:
             raise AssertionError("mock for " + self.method + " " + self.template + " has no answer")
@@ -65,21 +81,25 @@ class MockRoute:
         return answer
 
 
-class MockTransport:
-    def __init__(self) -> None:
-        self._routes: List[MockRoute] = []
-        self._calls: List[HttpRequest] = []
+class MockTransport(object):
+    def __init__(self):
+        # type: () -> None
+        self._routes = []  # type: List[MockRoute]
+        self._calls = []  # type: List[HttpRequest]
 
-    def route(self, method: str, template: str, predicate: Optional[RequestPredicate] = None) -> MockRoute:
+    def route(self, method, template, predicate=None):
+        # type: (str, str, Optional[RequestPredicate]) -> MockRoute
         route = MockRoute(self, method, template, predicate)
         self._routes.append(route)
         return route
 
     @property
-    def calls(self) -> List[HttpRequest]:
+    def calls(self):
+        # type: () -> List[HttpRequest]
         return list(self._calls)
 
-    def send(self, request: HttpRequest, options: SendOptions) -> HttpResponse:
+    def send(self, request, options):
+        # type: (HttpRequest, SendOptions) -> HttpResponse
         """The Transport function; routes added later take priority."""
         self._calls.append(request)
         for route in reversed(self._routes):
@@ -90,21 +110,23 @@ class MockTransport:
 
 # @block       testing.operation_mock
 # @summary     A typed mock for one operation: returns() turns values into their wire form and checks them against the response type, fails() and raises() simulate errors, calls records requests.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/json.html#json.loads
 # @quote       [1] "deserialize s (a str, bytes or bytearray instance containing a JSON document) to a Python object"
 # @retrieved   2026-12-05
 # @tests       tests/test_testing.py
 # @requirement SDKL-MOCK-002
-class OperationMock:
-    def __init__(self, name: str, route: MockRoute, decode: Optional[Decoder[Any]] = None, encode: Optional[Callable[[Any], Any]] = None) -> None:
+class OperationMock(object):
+    def __init__(self, name, route, decode=None, encode=None):
+        # type: (str, MockRoute, Optional[Decoder[Any]], Optional[Callable[[Any], Any]]) -> None
         """encode turns a value given to returns() into its JSON form, e.g. adding a union tag; None when no help is needed."""
         self.name = name
         self._route = route
         self._decode = decode
         self._encode = encode
 
-    def returns(self, value: Any) -> "OperationMock":
+    def returns(self, value):
+        # type: (Any) -> OperationMock
         """Answers with a success; the value is checked against the operation's response type first."""
         if isinstance(value, (bytes, bytearray)):
             self._route.reply(200, body=bytes(value))
@@ -112,52 +134,61 @@ class OperationMock:
         if value is not None and self._encode is not None:
             value = self._encode(value)
         if self._decode is not None:
-            self._decode(_json.loads(encode_json(value)), "$")
+            self._decode(json_loads(encode_json(value).decode("utf-8")), "$")
         self._route.reply(200, json=value) if value is not None else self._route.reply(200)
         return self
 
-    def fails(self, status: int, body: Any = _NO_JSON) -> "OperationMock":
+    def fails(self, status, body=_NO_JSON):
+        # type: (int, Any) -> OperationMock
         """Answers with an HTTP error status and an optional JSON body."""
         self._route.reply(status, json=body)
         return self
 
-    def raises(self, error: BaseException) -> "OperationMock":
+    def raises(self, error):
+        # type: (BaseException) -> OperationMock
         """Makes the call fail without a response, e.g. a network error or a timeout."""
         self._route.reply_error(error)
         return self
 
     @property
-    def then(self) -> "OperationMock":
+    def then(self):
+        # type: () -> OperationMock
         """Reads naturally between answers: mock.op.fails(503).then.returns(value)."""
         return self
 
-    def when(self, predicate: RequestPredicate) -> "OperationMock":
+    def when(self, predicate):
+        # type: (RequestPredicate) -> OperationMock
         """A mock for the same operation that only answers requests matching predicate."""
         return OperationMock(self.name, self._route.narrow(predicate), self._decode, self._encode)
 
     @property
-    def calls(self) -> List[HttpRequest]:
+    def calls(self):
+        # type: () -> List[HttpRequest]
         return self._route.calls
 # @end
 
 # @block       testing.fake_clock
 # @summary     A clock for tests that moves only when slept or advanced, so retries and expiries run instantly.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/time.html#time.monotonic
 # @quote       [1] "Return the value (in fractional seconds) of a monotonic clock, i.e. a clock that cannot go backwards."
 # @retrieved   2026-12-05
 # @tests       tests/test_testing.py
 # @requirement SDKL-MOCK-002
-class FakeClock:
-    def __init__(self, start: int = 0) -> None:
+class FakeClock(object):
+    def __init__(self, start=0):
+        # type: (int) -> None
         self._now = start
 
-    def now(self) -> int:
+    def now(self):
+        # type: () -> int
         return self._now
 
-    def sleep(self, ms: int) -> None:
+    def sleep(self, ms):
+        # type: (int) -> None
         self._now += ms
 
-    def advance(self, ms: int) -> None:
+    def advance(self, ms):
+        # type: (int) -> None
         self._now += ms
 # @end

@@ -2,14 +2,15 @@
 # @requirement SDKL-PIPE-001
 # @requirement SDKL-PIPE-002
 # @requirement SDKL-JSON-002
+from __future__ import absolute_import, division, unicode_literals
+
 import json
-import os
-import sys
 import threading
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import support  # noqa: E402,F401 - puts the kit on the path
 
+from sdkloom_runtime.compat import replace  # noqa: E402
 from sdkloom_runtime.client import CallOptions, ClientRuntime, OperationSpec, ParamSpec, call_operation, entry  # noqa: E402
 from sdkloom_runtime.context import SdkInfo, SystemClock, State  # noqa: E402
 from sdkloom_runtime.errors import ApiError  # noqa: E402
@@ -148,7 +149,7 @@ class CallTests(unittest.TestCase):
             registry={"b": entry("b", trace, {"label": "b"})},
             user_middleware=(entry("c", trace, {"label": "c"}),),
         )
-        call_operation(client, OperationSpec(**{**GET_ORDER.__dict__, "use": ("b",)}), {"id": "1"})
+        call_operation(client, replace(GET_ORDER, use=("b",)), {"id": "1"})
 
         self.assertEqual(order, ["a>", "b>", "c>", "transport", "<c", "<b", "<a"])
 

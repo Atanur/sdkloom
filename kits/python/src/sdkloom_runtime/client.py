@@ -1,19 +1,29 @@
 # sdkloom Python kit: calling one operation.
-from __future__ import annotations
+from __future__ import absolute_import, division, unicode_literals
 
-from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Tuple
+from .compat import Record, factory
+from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, create_emitter
+from .errors import ApiError
+from .http import HttpRequest, build_url, scalar
+from .models import UNSET, encode_json
+from .pipeline import run_pipeline
+from .transport import SendOptions
 
-from .context import UNKNOWN_SDK, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock, create_emitter
-from .errors import ApiError, ErrorFactory
-from .http import HttpRequest, HttpResponse, build_url, scalar
-from .models import UNSET, Decoder, encode_json
-from .pipeline import Handler, Next, run_pipeline
-from .transport import SendOptions, Transport
+try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
+    from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Tuple  # noqa: F401
+
+    from .context import EventListener, SdkInfo  # noqa: F401
+    from .errors import ErrorFactory  # noqa: F401
+    from .http import HttpResponse  # noqa: F401
+    from .models import Decoder  # noqa: F401
+    from .pipeline import Handler, Next  # noqa: F401
+    from .transport import Transport  # noqa: F401
+except ImportError:  # pragma: no cover
+    pass
 
 # @block       client.call
 # @summary     Sends one operation: builds URL, headers and body, runs the middleware chain, sends it and turns the response into a result or an error.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 # @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
 # @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-15.6
@@ -22,84 +32,86 @@ from .transport import SendOptions, Transport
 # @tests       tests/test_client.py
 # @requirement SDKL-ERR-001
 # @requirement SDKL-PIPE-001
-Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
+try:
+    Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
+except NameError:  # pragma: no cover - Python 2.7
+    Middleware = object
 _JSON = "application/json"
 _BYTES = "application/octet-stream"
 
 
-@dataclass(frozen=True)
-class MiddlewareEntry:
-    name: str
-    run: Callable[[HttpRequest, Next, Context], HttpResponse]
+class MiddlewareEntry(Record):
+    """name and run(request, call_next, ctx) of one middleware with its configuration bound."""
+
+    _fields = ("name", "run")
 
 
-def entry(name: str, middleware: Middleware, config: Any) -> MiddlewareEntry:
+def entry(name, middleware, config):
+    # type: (str, Middleware, Any) -> MiddlewareEntry
     """Binds a middleware to its configuration."""
     return MiddlewareEntry(name, lambda request, call_next, base: middleware(request, call_next, base.with_config(config)))
 
 
-@dataclass(frozen=True)
-class ParamSpec:
-    name: str
-    location: str
+class ParamSpec(Record):
+    _fields = ("name", "location")
 
 
-@dataclass(frozen=True)
-class OperationSpec:
-    name: str
-    method: str
-    path: str
-    params: Tuple[ParamSpec, ...] = ()
-    body: Optional[str] = None
-    result: Optional[str] = None
-    decode: Optional[Decoder[Any]] = None
-    errors: Mapping[int, ErrorFactory] = field(default_factory=dict)
-    use: Tuple[str, ...] = ()
+class OperationSpec(Record):
+    """What generated code knows about one operation: name, method, path, params, body and result kinds, decoder, error factories and middleware."""
+
+    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use")
+    _defaults = {"params": (), "body": None, "result": None, "decode": None, "errors": factory(dict), "use": ()}
 
 
-@dataclass(frozen=True)
-class ClientRuntime:
-    base_url: str
-    transport: Transport
-    clock: Any = field(default_factory=SystemClock)
-    state: Optional[State] = None
-    middleware: Tuple[MiddlewareEntry, ...] = ()
-    registry: Mapping[str, MiddlewareEntry] = field(default_factory=dict)
-    user_middleware: Tuple[MiddlewareEntry, ...] = ()
-    listeners: Tuple[EventListener, ...] = ()
-    timeout_ms: Optional[int] = None
-    sdk: SdkInfo = UNKNOWN_SDK
+class ClientRuntime(Record):
+    """Everything a client shares between calls."""
+
+    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "sdk")
+    _defaults = {
+        "clock": factory(SystemClock),
+        "state": None,
+        "middleware": (),
+        "registry": factory(dict),
+        "user_middleware": (),
+        "listeners": (),
+        "timeout_ms": None,
+        "sdk": UNKNOWN_SDK,
+    }
 
 
-@dataclass(frozen=True)
-class CallOptions:
-    timeout_ms: Optional[int] = None
-    headers: Optional[Mapping[str, str]] = None
-    base_url: Optional[str] = None
+class CallOptions(Record):
+    """Per-call settings: timeout_ms, extra headers and base_url."""
+
+    _fields = ("timeout_ms", "headers", "base_url")
+    _defaults = {"timeout_ms": None, "headers": None, "base_url": None}
 
 
-@dataclass(frozen=True)
-class RawResult:
-    data: Any
-    response: HttpResponse
+class RawResult(Record):
+    """data and the HttpResponse it came from."""
+
+    _fields = ("data", "response")
 
 
-def _present(value: Any) -> bool:
+def _present(value):
+    # type: (Any) -> bool
     return value is not None and value is not UNSET
 
 
-def _encode_body(kind: Optional[str], value: Any) -> Optional[Tuple[bytes, str]]:
+def _encode_body(kind, value):
+    # type: (Optional[str], Any) -> Optional[Tuple[bytes, str]]
     if kind is None or not _present(value):
         return None
     if kind == "json":
         return encode_json(value), _JSON
     if isinstance(value, (bytes, bytearray)):
         return bytes(value), _BYTES
-    return b"".join(value), _BYTES
+    return b"".join(bytes(chunk) for chunk in value), _BYTES
 
 
-def _build_request(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[str, Any], options: CallOptions) -> HttpRequest:
-    def params(location: str) -> Sequence[ParamSpec]:
+def _build_request(runtime, spec, args, options):
+    # type: (ClientRuntime, OperationSpec, Mapping[str, Any], CallOptions) -> HttpRequest
+    def params(location):
+        # type: (str) -> Sequence[ParamSpec]
         return [param for param in spec.params if param.location == location]
 
     path_params = {param.name: args[param.name] for param in params("path") if param.name in args}
@@ -115,7 +127,8 @@ def _build_request(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[st
     return request
 
 
-def _read_result(spec: OperationSpec, response: HttpResponse) -> Any:
+def _read_result(spec, response):
+    # type: (OperationSpec, HttpResponse) -> Any
     if spec.result == "json":
         value = response.json()
         return value if spec.decode is None else spec.decode(value, "$")
@@ -126,7 +139,8 @@ def _read_result(spec: OperationSpec, response: HttpResponse) -> Any:
     return None
 
 
-def _error_for(spec: OperationSpec, response: HttpResponse) -> ApiError:
+def _error_for(spec, response):
+    # type: (OperationSpec, HttpResponse) -> ApiError
     try:
         body = response.json()
     except ValueError:
@@ -135,18 +149,21 @@ def _error_for(spec: OperationSpec, response: HttpResponse) -> ApiError:
     return factory(response.status, body, response) if factory else ApiError(response.status, body, response)
 
 
-def _lookup(registry: Mapping[str, MiddlewareEntry], name: str) -> MiddlewareEntry:
+def _lookup(registry, name):
+    # type: (Mapping[str, MiddlewareEntry], str) -> MiddlewareEntry
     if name not in registry:
         raise KeyError("unknown middleware " + name)
     return registry[name]
 
 
-def call_operation(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[str, Any], options: Optional[CallOptions] = None) -> RawResult:
+def call_operation(runtime, spec, args, options=None):
+    # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions]) -> RawResult
     options = options or CallOptions()
     request = _build_request(runtime, spec, args, options)
     send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms)
 
-    def send(current: HttpRequest) -> HttpResponse:
+    def send(current):
+        # type: (HttpRequest) -> HttpResponse
         return runtime.transport(current, send_options)
 
     base = Context(
@@ -158,7 +175,7 @@ def call_operation(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[st
         send=send,
         sdk=runtime.sdk,
     )
-    entries: Iterable[MiddlewareEntry] = list(runtime.middleware) + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
+    entries = list(runtime.middleware) + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
     handlers = [_bind(item, base) for item in entries]
 
     response = run_pipeline(handlers, request, send)
@@ -167,6 +184,7 @@ def call_operation(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[st
     return RawResult(_read_result(spec, response), response)
 
 
-def _bind(item: MiddlewareEntry, base: Context) -> Handler:
+def _bind(item, base):
+    # type: (MiddlewareEntry, Context) -> Handler
     return lambda request, call_next: item.run(request, call_next, base)
 # @end

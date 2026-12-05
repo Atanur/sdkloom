@@ -1,42 +1,56 @@
 # sdkloom Python kit: the capabilities a middleware receives as ctx.
-from __future__ import annotations
+from __future__ import absolute_import, division, unicode_literals
 
 import threading
 import time
-from dataclasses import dataclass, replace
-from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple
 
-from .http import HttpRequest, HttpResponse
+from .compat import Record, monotonic, replace, text_type
+from .http import HttpRequest
+
+try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
+    from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple  # noqa: F401
+
+    from .http import HttpResponse  # noqa: F401
+except ImportError:  # pragma: no cover
+    pass
 
 # @block       context.create
 # @summary     The capabilities a middleware gets through ctx: a clock, thread-safe per-client state with expiry, and events whose listeners can never break a call.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/time.html#time.monotonic
 # @quote       [1] "Return the value (in fractional seconds) of a monotonic clock, i.e. a clock that cannot go backwards."
 # @source      [2] https://docs.python.org/3/library/time.html#time.sleep
 # @quote       [2] "Suspend execution of the calling thread for the given number of seconds."
 # @source      [3] https://docs.python.org/3/library/threading.html#lock-objects
 # @quote       [3] "A primitive lock is a synchronization primitive that is not owned by a particular thread when locked."
+# @source      [4] https://docs.python.org/2.7/library/time.html
+# @quote       [4] "Return the time in seconds since the epoch as a floating point number."
 # @retrieved   2026-12-05
 # @tests       tests/test_client.py
 # @requirement SDKL-PIPE-002
-class SystemClock:
-    def now(self) -> int:
-        return int(time.monotonic() * 1000)
+class SystemClock(object):
+    """Milliseconds from a monotonic clock (wall time on Python 2.7, which has none)."""
 
-    def sleep(self, ms: int) -> None:
+    def now(self):
+        # type: () -> int
+        return int(monotonic() * 1000)
+
+    def sleep(self, ms):
+        # type: (int) -> None
         time.sleep(ms / 1000)
 
 
-class State:
+class State(object):
     """Per-client storage shared by all calls, e.g. for a cached token. Thread-safe."""
 
-    def __init__(self, clock: Any) -> None:
+    def __init__(self, clock):
+        # type: (Any) -> None
         self._clock = clock
         self._lock = threading.Lock()
-        self._entries: Dict[str, Tuple[Any, Optional[int]]] = {}
+        self._entries = {}  # type: Dict[str, Tuple[Any, Optional[int]]]
 
-    def get(self, key: str) -> Any:
+    def get(self, key):
+        # type: (str) -> Any
         with self._lock:
             entry = self._entries.get(key)
             if entry is None:
@@ -47,24 +61,31 @@ class State:
                 return None
             return value
 
-    def set(self, key: str, value: Any, ttl_ms: Optional[int] = None) -> None:
+    def set(self, key, value, ttl_ms=None):
+        # type: (str, Any, Optional[int]) -> None
         with self._lock:
             self._entries[key] = (value, None if ttl_ms is None else self._clock.now() + ttl_ms)
 
-    def delete(self, key: str) -> None:
+    def delete(self, key):
+        # type: (str) -> None
         with self._lock:
             self._entries.pop(key, None)
 
 
-EventFields = Mapping[str, Any]
-EventListener = Callable[[str, EventFields], None]
+try:
+    EventFields = Mapping[str, Any]
+    EventListener = Callable[[str, EventFields], None]
+except NameError:  # pragma: no cover - Python 2.7
+    EventFields = EventListener = object
 LISTENER_ERROR = "sdkloom.listener_error"
 
 
-def create_emitter(listeners: Sequence[EventListener]) -> Callable[[str, EventFields], None]:
+def create_emitter(listeners):
+    # type: (Sequence[EventListener]) -> Callable[[str, EventFields], None]
     """Delivers events to every listener; a listener that raises is reported, never propagated."""
 
-    def deliver(name: str, fields: EventFields, skip: Optional[EventListener]) -> None:
+    def deliver(name, fields, skip):
+        # type: (str, EventFields, Optional[EventListener]) -> None
         failures = []
         for listener in listeners:
             if listener is skip:
@@ -76,43 +97,38 @@ def create_emitter(listeners: Sequence[EventListener]) -> Callable[[str, EventFi
         if name == LISTENER_ERROR:
             return
         for listener, error in failures:
-            deliver(LISTENER_ERROR, {"event": name, "error": str(error)}, listener)
+            deliver(LISTENER_ERROR, {"event": name, "error": text_type(error)}, listener)
 
     return lambda name, fields: deliver(name, fields, None)
 
 
-@dataclass(frozen=True)
-class OperationInfo:
-    name: str
-    method: str
-    path: str
+class OperationInfo(Record):
+    """name, method and path of the operation being called."""
+
+    _fields = ("name", "method", "path")
 
 
-@dataclass(frozen=True)
-class SdkInfo:
-    """Which generated SDK a middleware runs in, e.g. for a User-Agent such as "acme-python/1.2.0"."""
+class SdkInfo(Record):
+    """Which generated SDK a middleware runs in (name, version, language), e.g. for a User-Agent such as "acme-python/1.2.0"."""
 
-    name: str
-    version: str
-    language: str = "python"
+    _fields = ("name", "version", "language")
+    _defaults = {"language": "python"}
 
 
 UNKNOWN_SDK = SdkInfo("", "", "python")
 
 
-@dataclass(frozen=True)
-class Context:
-    config: Any
-    operation: OperationInfo
-    clock: Any
-    state: State
-    emit: Callable[[str, EventFields], None]
-    send: Callable[[HttpRequest], HttpResponse]
-    sdk: SdkInfo = UNKNOWN_SDK
+class Context(Record):
+    """What a middleware gets as ctx: config, operation, clock, state, emit, send and sdk."""
 
-    def request(self, method: str, url: str) -> HttpRequest:
+    _fields = ("config", "operation", "clock", "state", "emit", "send", "sdk")
+    _defaults = {"sdk": UNKNOWN_SDK}
+
+    def request(self, method, url):
+        # type: (str, str) -> HttpRequest
         return HttpRequest(method, url)
 
-    def with_config(self, config: Any) -> "Context":
+    def with_config(self, config):
+        # type: (Any) -> Context
         return replace(self, config=config)
 # @end

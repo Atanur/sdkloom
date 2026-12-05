@@ -1,13 +1,13 @@
 # @requirement SDKL-HTTP-004
-import os
+from __future__ import absolute_import, division, unicode_literals
+
 import ssl
-import sys
 import threading
 import time
 import unittest
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import support  # noqa: E402,F401 - puts the kit on the path
+from support import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
 
 from sdkloom_runtime.errors import TransportError  # noqa: E402
 from sdkloom_runtime.http import HttpRequest  # noqa: E402
@@ -40,7 +40,9 @@ class TransportTests(unittest.TestCase):
     def setUpClass(cls):
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         cls.base = "http://127.0.0.1:%d" % cls.server.server_address[1]
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        thread = threading.Thread(target=cls.server.serve_forever)
+        thread.daemon = True
+        thread.start()
 
     @classmethod
     def tearDownClass(cls):

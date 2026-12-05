@@ -1,56 +1,97 @@
 # sdkloom Python kit: the transport that sends requests.
-from __future__ import annotations
+from __future__ import absolute_import, division, unicode_literals
 
 import socket
 import ssl
-import urllib.error
-import urllib.request
-from dataclasses import dataclass
-from typing import Callable, Optional
 
+from .compat import PY2, HTTPError, Record, URLError, raise_from, request
 from .errors import TransportError
-from .http import HttpRequest, HttpResponse
+from .http import HttpResponse
+
+try:  # type names for type checkers; Python 2.7 has no typing module
+    from typing import Callable, Optional  # noqa: F401
+
+    from .http import HttpRequest  # noqa: F401
+except ImportError:  # pragma: no cover
+    pass
 
 # @block       transport.urllib
-# @summary     The default transport, built on urllib with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised.
-# @versions    >=3.8
+# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised.
+# @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/urllib.request.html#urllib.request.urlopen
 # @quote       [1] "Open url, which can be either a string containing a valid, properly encoded URL, or a Request object."
 # @source      [2] https://docs.python.org/3/library/urllib.request.html#urllib.request.ProxyHandler
 # @quote       [2] "Cause requests to go through a proxy."
 # @source      [3] https://docs.python.org/3/library/ssl.html#ssl.create_default_context
 # @quote       [3] "Return a new SSLContext object with default settings for the given purpose."
+# @source      [4] https://docs.python.org/2.7/library/urllib2.html
+# @quote       [4] "Return a string indicating the HTTP request method."
 # @retrieved   2026-12-05
 # @tests       tests/test_transport.py
 # @requirement SDKL-HTTP-004
-@dataclass(frozen=True)
-class SendOptions:
-    timeout_ms: Optional[int] = None
+class SendOptions(Record):
+    """timeout_ms: the time a request may take, or None for no limit."""
+
+    _fields = ("timeout_ms",)
+    _defaults = {"timeout_ms": None}
 
 
-Transport = Callable[[HttpRequest, SendOptions], HttpResponse]
+try:
+    Transport = Callable[[HttpRequest, SendOptions], HttpResponse]
+except NameError:  # pragma: no cover - Python 2.7
+    Transport = object
 
 
-def _is_timeout(error: BaseException) -> bool:
-    return isinstance(error, socket.timeout) or (isinstance(error, urllib.error.URLError) and isinstance(error.reason, socket.timeout))
+def _is_timeout(error):
+    # type: (BaseException) -> bool
+    return isinstance(error, socket.timeout) or (isinstance(error, URLError) and isinstance(error.reason, socket.timeout))
 
 
-class UrllibTransport:
+def _headers(message):
+    # type: (object) -> tuple
+    if PY2:  # pragma: no cover - mimetools.Message keeps the raw lines
+        return tuple((line.split(":", 1)[0].strip(), line.split(":", 1)[1].strip()) for line in message.headers if ":" in line)
+    return tuple(message.items())
+
+
+def _status(response):
+    # type: (object) -> int
+    status = getattr(response, "status", None)  # Python 3; urllib2 responses only have getcode()
+    return status if status is not None else response.getcode()
+
+
+class UrllibTransport(object):
     """Sends requests with the standard library. Safe to share between threads."""
 
-    def __init__(self, proxy: Optional[str] = None, ssl_context: Optional[ssl.SSLContext] = None) -> None:
-        handlers = [urllib.request.HTTPSHandler(context=ssl_context or ssl.create_default_context())]
-        handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy} if proxy is not None else {}))
-        self._opener = urllib.request.build_opener(*handlers)
+    def __init__(self, proxy=None, ssl_context=None):
+        # type: (Optional[str], Optional[ssl.SSLContext]) -> None
+        handlers = [request.HTTPSHandler(context=ssl_context or ssl.create_default_context())]
+        handlers.append(request.ProxyHandler({"http": proxy, "https": proxy} if proxy is not None else {}))
+        self._opener = request.build_opener(*handlers)
 
-    def __call__(self, request: HttpRequest, options: SendOptions) -> HttpResponse:
-        raw = urllib.request.Request(request.url, data=request.body, method=request.method, headers=dict(request.headers))
+    def __call__(self, http_request, options):
+        # type: (HttpRequest, SendOptions) -> HttpResponse
+        raw = request.Request(_native(http_request.url), data=http_request.body, headers=dict((_native(name), _native(value)) for name, value in http_request.headers))
+        method = _native(http_request.method)
+        raw.get_method = lambda: method
         timeout = None if options.timeout_ms is None else options.timeout_ms / 1000
         try:
-            with self._opener.open(raw, timeout=timeout) as response:
-                return HttpResponse(response.status, tuple(response.headers.items()), response.read())
-        except urllib.error.HTTPError as error:
-            return HttpResponse(error.code, tuple(error.headers.items()), error.read())
-        except (urllib.error.URLError, OSError) as error:
-            raise TransportError("timeout" if _is_timeout(error) else "network", error) from error
+            response = self._opener.open(raw, timeout=timeout)
+            try:
+                return HttpResponse(_status(response), _headers(response.info()), response.read())
+            finally:
+                response.close()
+        except HTTPError as error:
+            try:
+                return HttpResponse(error.code, _headers(error.info()), error.read())
+            finally:
+                error.close()
+        except (URLError, socket.error, IOError, OSError) as error:
+            raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
+
+
+def _native(text):
+    # type: (str) -> str
+    """The str type urllib wants: bytes on Python 2.7, text on 3."""
+    return text.encode("utf-8") if PY2 else text
 # @end

@@ -1,12 +1,12 @@
 # @requirement SDKL-HTTP-001
 # @requirement SDKL-HTTP-002
 # @requirement SDKL-HTTP-003
-import os
-import sys
+from __future__ import absolute_import, division, unicode_literals
+
 import unittest
 from decimal import Decimal
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import support  # noqa: E402,F401 - puts the kit on the path
 
 from sdkloom_runtime.http import HttpRequest, HttpResponse, build_url  # noqa: E402
 

@@ -1,13 +1,15 @@
+# -*- coding: utf-8 -*-
 # @requirement SDKL-JSON-001
 # @requirement SDKL-JSON-002
 # @requirement SDKL-JSON-003
 # @requirement SDKL-JSON-004
-import os
-import sys
+from __future__ import absolute_import, division, unicode_literals
+
 import unittest
+from collections import OrderedDict
 from decimal import Decimal
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import support  # noqa: E402,F401 - puts the kit on the path
 
 from sdkloom_runtime.models import (  # noqa: E402
     UNSET,
@@ -83,7 +85,8 @@ class DecodeTests(unittest.TestCase):
 
 class EncodeTests(unittest.TestCase):
     def test_drops_unset_fields_and_writes_utf8(self):
-        encoded = encode_json({"a": 1, "b": UNSET, "c": "ş", "d": Decimal("1.50"), "e": None})
+        # An OrderedDict, so the expected text is the same on Python 2.7, whose dicts have no order.
+        encoded = encode_json(OrderedDict([("a", 1), ("b", UNSET), ("c", "ş"), ("d", Decimal("1.50")), ("e", None)]))
 
         self.assertEqual(encoded, '{"a":1,"c":"ş","d":"1.50","e":null}'.encode("utf-8"))
 

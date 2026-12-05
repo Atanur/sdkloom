@@ -1,17 +1,27 @@
 # sdkloom Python kit: JavaScript semantics that transpiled middleware relies on.
-from __future__ import annotations
+from __future__ import absolute_import, division, unicode_literals
 
 import base64
 import math
 import re
 from decimal import Decimal
-from typing import Any, Union
 
-Number = Union[int, float]
+from .compat import integer_types, is_text, number_text, text_type
+
+try:  # type names for type checkers; Python 2.7 has no typing module
+    from typing import Any, Union  # noqa: F401
+
+    Number = Union[int, float]
+except ImportError:  # pragma: no cover
+    pass
+
+# math.inf and math.nan need Python 3.5.
+_INF = float("inf")
+_NAN = float("nan")
 
 # @block       lang.js
 # @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
-# @versions    >=3.8
+# @versions    >=2.7
 # @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 # @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
 # @source      [2] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
@@ -30,7 +40,8 @@ _MIN_PLAIN = 1e-6
 _DECIMAL = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
 
 
-def _number_to_string(value: float) -> str:
+def _number_to_string(value):
+    # type: (float) -> str
     if math.isnan(value):
         return "NaN"
     if math.isinf(value):
@@ -38,33 +49,35 @@ def _number_to_string(value: float) -> str:
     if value == 0:
         return "0"
     if value.is_integer() and abs(value) < _MAX_PLAIN:
-        return str(int(value))
+        return text_type(int(value))
     if abs(value) >= _MAX_PLAIN or abs(value) < _MIN_PLAIN:
-        mantissa, _, exponent = repr(value).partition("e")
+        mantissa, _, exponent = number_text(value).partition("e")
         sign = "-" if exponent.startswith("-") else "+"
         return mantissa + "e" + sign + exponent.lstrip("+-").lstrip("0")
     # repr gives the shortest digits that round-trip, like JavaScript; only the notation differs.
-    return format(Decimal(repr(value)), "f")
+    return text_type(format(Decimal(number_text(value)), "f"))
 
 
-def js_str(value: Any) -> str:
+def js_str(value):
+    # type: (Any) -> str
     """String(value) as JavaScript writes it. Absent values (None) become "null"."""
     if value is None:
         return "null"
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, int):
-        return str(value)
+    if isinstance(value, integer_types):
+        return text_type(value)
     if isinstance(value, float):
         return _number_to_string(value)
-    if isinstance(value, str):
-        return value
+    if is_text(value):
+        return text_type(value)
     if isinstance(value, (list, tuple)):
         return ",".join("" if item is None else js_str(item) for item in value)
     return "[object Object]"
 
 
-def js_number(text: Any) -> Number:
+def js_number(text):
+    # type: (Any) -> Number
     """Number(text) as JavaScript parses it: trimmed, "" is 0, hex is allowed, anything else is NaN."""
     stripped = js_str(text).strip()
     if stripped == "":
@@ -72,59 +85,67 @@ def js_number(text: Any) -> Number:
     if re.match(r"^0[xX][0-9a-fA-F]+$", stripped):
         return int(stripped, 16)
     if stripped in ("Infinity", "+Infinity", "-Infinity"):
-        return -math.inf if stripped.startswith("-") else math.inf
+        return -_INF if stripped.startswith("-") else _INF
     if not _DECIMAL.match(stripped):
-        return math.nan
+        return _NAN
     number = float(stripped)
     return int(number) if number.is_integer() and abs(number) < _MAX_PLAIN and not re.search(r"[.eE]", stripped) else number
 
 
-def js_mod(left: Number, right: Number) -> Number:
+def js_mod(left, right):
+    # type: (Number, Number) -> Number
     """a % b as JavaScript computes it: the result takes the sign of the dividend."""
     if right == 0:
-        return math.nan
-    if isinstance(left, int) and isinstance(right, int):
+        return _NAN
+    if isinstance(left, integer_types) and isinstance(right, integer_types):
         remainder = abs(left) % abs(right)
         return -remainder if left < 0 else remainder
     return math.fmod(left, right)
 
 
-def js_btoa(text: str) -> str:
+def js_btoa(text):
+    # type: (str) -> str
     """btoa(text): Base64 of a string whose characters each fit in one byte, like JavaScript."""
     if any(ord(char) > 0xFF for char in text):
         raise ValueError("InvalidCharacterError: the string contains a character that does not fit in a single byte")
     return base64.b64encode(text.encode("latin-1")).decode("ascii")
 
 
-def js_same(left: Any, right: Any) -> bool:
+def js_same(left, right):
+    # type: (Any, Any) -> bool
     """left === right: booleans never equal numbers, numbers compare by value, None equals None."""
     if isinstance(left, bool) or isinstance(right, bool):
         return isinstance(left, bool) and isinstance(right, bool) and left == right
     return bool(left == right)
 
 
-def js_div(left: Number, right: Number) -> Number:
+def js_div(left, right):
+    # type: (Number, Number) -> Number
     """left / right with IEEE results: division by zero gives Infinity or NaN instead of an error."""
     if right == 0:
         if left == 0 or (isinstance(left, float) and math.isnan(left)):
-            return math.nan
+            return _NAN
         negative = (left < 0) != (math.copysign(1.0, right) < 0)
-        return -math.inf if negative else math.inf
+        return -_INF if negative else _INF
     return left / right
 
 
-def js_pow(base: Number, exponent: Number) -> Number:
+def js_pow(base, exponent):
+    # type: (Number, Number) -> Number
     """base ** exponent as JavaScript computes it: 0 ** -1 is Infinity and roots of negatives are NaN, not errors."""
     try:
         result = base ** exponent
     except ZeroDivisionError:
-        return math.inf
+        return _INF
     except OverflowError:
-        return math.inf
-    return math.nan if isinstance(result, complex) else result
+        return _INF
+    except ValueError:  # Python 2.7: a negative base with a fractional exponent
+        return _NAN
+    return _NAN if isinstance(result, complex) else result
 
 
-def js_get(value: Any, name: str) -> Any:
+def js_get(value, name):
+    # type: (Any, str) -> Any
     """value.name for a JSON value: a missing field is None; reading from null fails like JavaScript."""
     if value is None:
         raise TypeError("Cannot read properties of null (reading '" + name + "')")

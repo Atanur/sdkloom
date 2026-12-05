@@ -1,10 +1,10 @@
 # @requirement SDKL-MOCK-001
 # @requirement SDKL-MOCK-002
-import os
-import sys
+from __future__ import absolute_import, division, unicode_literals
+
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import support  # noqa: E402,F401 - puts the kit on the path
 
 from sdkloom_runtime.http import HttpRequest  # noqa: E402
 from sdkloom_runtime.models import DecodeError, as_object, as_string  # noqa: E402
