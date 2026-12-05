@@ -47,3 +47,14 @@ export function runJava(cp: readonly string[], mainClass: string, args: readonly
   const spawned = spawnSync(JAVA, ["-cp", classpath(cp), mainClass, ...args], { encoding: "utf8", timeout: RUN_TIMEOUT_MS, ...(input === undefined ? {} : { input }) });
   return { ...result(spawned, JAVA), stdout: spawned.error === undefined ? spawned.stdout : "" };
 }
+
+export const JAVADOC = process.env["SDKLOOM_JAVADOC"] ?? "javadoc";
+
+/** HTML documentation for a package tree, as Maven Central requires next to every jar. */
+export function javadoc(sourceRoot: string, javaPackage: string, out: string): JavaResult {
+  const spawned = spawnSync(JAVADOC, ["-quiet", "-Xdoclint:none", "--release", JAVA_RELEASE, "-encoding", "UTF-8", "-d", out, "-sourcepath", sourceRoot, "-subpackages", javaPackage], {
+    encoding: "utf8",
+    timeout: RUN_TIMEOUT_MS,
+  });
+  return result(spawned, JAVADOC);
+}

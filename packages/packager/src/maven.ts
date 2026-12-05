@@ -46,15 +46,21 @@ function jar(entries: ReadonlyMap<string, Uint8Array>, javaPackage: string): Uin
 
 const hex = (algorithm: "md5" | "sha1", content: Uint8Array): string => createHash(algorithm).update(content).digest("hex");
 
-export function mavenBundle(input: MavenInput, metadata: PackageMetadata): Artifact {
-  const base = `${input.groupId.replaceAll(".", "/")}/${input.artifactId}/${input.version}`;
+/** The four files Central needs, by file name; sign these (deterministic, so signing before bundling is safe). */
+export function mavenFiles(input: MavenInput, metadata: PackageMetadata): Map<string, Uint8Array> {
   const name = `${input.artifactId}-${input.version}`;
-  const files = new Map<string, Uint8Array>([
+  return new Map<string, Uint8Array>([
     [`${name}.pom`, text(publishablePom(input.pom, input.artifactId, metadata))],
     [`${name}.jar`, jar(input.classes, input.javaPackage)],
     [`${name}-sources.jar`, jar(new Map([...input.sources].map(([path, source]) => [path, text(source)])), input.javaPackage)],
     [`${name}-javadoc.jar`, jar(input.javadoc, input.javaPackage)],
   ]);
+}
+
+export function mavenBundle(input: MavenInput, metadata: PackageMetadata): Artifact {
+  const base = `${input.groupId.replaceAll(".", "/")}/${input.artifactId}/${input.version}`;
+  const name = `${input.artifactId}-${input.version}`;
+  const files = mavenFiles(input, metadata);
   const entries = new Map<string, Uint8Array>();
   for (const [file, content] of files) {
     entries.set(`${base}/${file}`, content);

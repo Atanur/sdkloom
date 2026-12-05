@@ -57,5 +57,6 @@ export function npmPackage(files: ReadonlyMap<string, string>, metadata: Package
     bytes: tarGz(entries),
     contents: [...entries.keys()].sort(),
     missing: missingFields(metadata, ["license", "repository"]),
+    manifest: published,
   };
 }

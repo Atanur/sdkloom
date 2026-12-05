@@ -1,4 +1,4 @@
-export { defineConfig, type SdkloomConfig, type JavaTarget, type PythonTarget, type Targets, type TypeScriptTarget } from "./config.ts";
+export { defineConfig, type SdkloomConfig, type JavaTarget, type PublishMetadata, type PythonTarget, type Targets, type TypeScriptTarget } from "./config.ts";
 export { extract, ExtractError, type Extraction } from "./extract.ts";
 export {
   middleware,

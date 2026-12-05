@@ -35,6 +35,17 @@ export interface Targets {
   readonly java?: JavaTarget;
 }
 
+/** What registries show about every generated package. Maven Central requires all of these. */
+export interface PublishMetadata {
+  /** SPDX license id, e.g. "Apache-2.0". */
+  readonly license?: string;
+  /** Project page. */
+  readonly homepage?: string;
+  /** Source repository URL. */
+  readonly repository?: string;
+  readonly authors?: readonly string[];
+}
+
 export interface SdkloomConfig {
   readonly name: string;
   /** Version written into every generated package. */
@@ -46,6 +57,7 @@ export interface SdkloomConfig {
   readonly tests?: string;
   /** Directory of JSON scenarios run against every target. Defaults to "scenarios". */
   readonly scenarios?: string;
+  readonly publish?: PublishMetadata;
 }
 
 export function defineConfig(config: SdkloomConfig): SdkloomConfig {

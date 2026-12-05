@@ -4,6 +4,7 @@ import { parseArgs, type ParsedArgs } from "node:util";
 import { buildCommand } from "./commands/build.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
 import { diffCommand } from "./commands/diff.ts";
+import { publishCommand } from "./commands/publish.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
@@ -24,6 +25,7 @@ const USAGE = [
   "  test                                         Build, run scenarios and run your tests",
   "  diff [--against <git ref>]                   API changes since the last release, per language",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
+  "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
@@ -46,7 +48,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, yes: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -72,6 +74,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return diffCommand(io, typeof parsed.values["against"] === "string" ? parsed.values["against"] : undefined);
     case "version":
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
+    case "publish":
+      return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
     default:

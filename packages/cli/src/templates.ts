@@ -77,7 +77,7 @@ const SCENARIO = `${JSON.stringify(
 )}\n`;
 
 export const TEMPLATE_FILES: readonly (readonly [string, string])[] = [
-  [".gitignore", "generated/\n"],
+  [".gitignore", "generated/\ndist/\n"],
   ["sdkloom.config.ts", CONFIG],
   ["sdk/index.ts", DEFINITION],
   ["tests/pets.test.ts", TESTS],

@@ -20,6 +20,8 @@ export interface Artifact {
   readonly contents: readonly string[];
   /** Fields the registry needs that the metadata does not give. */
   readonly missing: readonly string[];
+  /** npm only: the package.json as published. */
+  readonly manifest?: Readonly<Record<string, unknown>>;
 }
 
 export const text = (value: string): Uint8Array => new TextEncoder().encode(value);
