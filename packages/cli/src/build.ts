@@ -54,7 +54,7 @@ export function loadTypeScriptKit(): Kit {
 }
 
 export function loadPythonKit(profile: KitProfile = profilesOf("python").base): PythonKit {
-  return loadKit("python", PYTHON_RUNTIME, ".py", profile);
+  return { ...loadKit("python", PYTHON_RUNTIME, ".py", profile), syntax: profile.strategies["syntax"] === "py27" ? "py27" : "py3" };
 }
 
 export function loadJavaKit(profile: KitProfile = profilesOf("java").base): JavaKit {

@@ -241,7 +241,7 @@ function pythonProgram(): string {
     `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
     "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
-    "from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str",
+    "from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_message, js_mod, js_number, js_pow, js_same, js_str",
     "from sdkloom_runtime.testing import FakeClock",
     "",
     functions,

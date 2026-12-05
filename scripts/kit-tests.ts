@@ -18,8 +18,11 @@ function lines(language: "python" | "java"): { readonly label: string; readonly 
   return [{ label: language, profile: base }, ...[...variants].map(([name, profile]) => ({ label: `${language}-${name}`, profile }))];
 }
 
+const CONTAINER = process.argv.includes("--container") ? { container: { projectRoot: join(import.meta.dirname, "..") } } : {};
+
 function available(language: "python" | "java", label: string, profile: KitProfile): Runtime[] {
-  const runtimes = runtimesFor(language, label, profile);
+  const runtimes = runtimesFor(language, label, profile, CONTAINER);
+  runtimes.filter((runtime) => runtime.image !== undefined).forEach((runtime) => console.log(`${runtime.label} runs in ${runtime.image ?? ""}`));
   runtimes.filter((runtime) => runtime.command === undefined).forEach((runtime) => console.log(`${runtime.label} not run: not installed; ${runtime.hint}`));
   return installed(runtimes);
 }
@@ -29,7 +32,8 @@ function pythonKit(): boolean {
     available("python", label, profile)
       .map((runtime) => {
         console.log(`python kit tests on ${runtime.label}`);
-        const result = spawnSync(runtime.command ?? "", ["-m", "unittest", "discover", "-s", join(KITS, "python", "tests")], {
+        const command = runtime.command ?? [];
+        const result = spawnSync(command[0] ?? "", [...command.slice(1), "-m", "unittest", "discover", "-s", join(KITS, "python", "tests")], {
           stdio: "inherit",
           env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
         });

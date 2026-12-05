@@ -1,6 +1,5 @@
 // TypeScript tests transpiled to Python and Java (spec/subset.md, "Tests") and run next to the author's native tests.
 
-import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ir } from "@sdkloom/ir";
@@ -8,7 +7,7 @@ import { parseTestFile, translateTests, TranspileError, type TranslatedTests } f
 import type { TargetBuild } from "./build.ts";
 import { listFiles, type Io } from "./io.ts";
 import { compileJava, javaSources, runJava } from "./java.ts";
-import { installed, type Runtime } from "./runtimes.ts";
+import { installed, spawnCommand, type Runtime } from "./runtimes.ts";
 import { pythonEnv } from "./scenarios-python.ts";
 
 export interface JavaClasses {
@@ -58,9 +57,9 @@ export function runTranspiledPython(root: string, dir: string, ir: Ir, target: T
   return installed(runtimes)
     .map((runtime) => {
       io.out(`transpiled tests on ${runtime.label}`);
-      const run = spawnSync(runtime.command, ["-m", "unittest", "discover", "-s", out, "-t", out], { cwd: root, encoding: "utf8", env: pythonEnv({ PYTHONPATH: join(root, target.outDir) }) });
+      const run = spawnCommand(runtime.command, ["-m", "unittest", "discover", "-s", out, "-t", out], { cwd: root, env: pythonEnv({ PYTHONPATH: join(root, target.outDir) }) });
       if (run.error !== undefined) {
-        io.out(`could not run the transpiled Python tests with ${runtime.command}: ${run.error.message}`);
+        io.out(`could not run the transpiled Python tests with ${runtime.command.join(" ")}: ${run.error.message}`);
         return false;
       }
       print(`${run.stdout}${run.stderr}`, io);

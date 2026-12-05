@@ -1,14 +1,31 @@
-"""Runs sdkloom scenarios against a generated Python SDK. Standard library only.
+"""Runs sdkloom scenarios against a generated Python SDK. Standard library only; Python 2.7 and 3.
 
 Reads a plan as JSON on stdin and prints one observation per scenario as JSON on stdout:
 what the local server received and what the client call returned or raised.
 """
 
+from __future__ import absolute_import, division, unicode_literals
+
 import importlib
 import json
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from socketserver import ThreadingMixIn
+except ImportError:  # Python 2.7
+    from BaseHTTPServer import BaseHTTPRequestHandler, HTTPServer
+    from SocketServer import ThreadingMixIn
+
+try:
+    text = unicode  # noqa: F821 - Python 2.7, where str is bytes
+except NameError:
+    text = str
+
+
+class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
 
 
 def _serve(respond):
@@ -40,7 +57,9 @@ def _serve(respond):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    thread = threading.Thread(target=server.serve_forever)
+    thread.daemon = True
+    thread.start()
     return server, seen
 
 
@@ -64,7 +83,7 @@ def _observe(sdk, models, plain, case):
             value = getattr(client, case["method"])(*positional, **case["keywords"])
             outcome = {"ok": True, "value": plain(value)}
         except Exception as error:  # noqa: BLE001 - one scenario's failure must not stop the others
-            outcome = {"ok": False, "error": getattr(error, "name", None) or type(error).__name__, "message": str(error)}
+            outcome = {"ok": False, "error": getattr(error, "name", None) or type(error).__name__, "message": text(error)}
     finally:
         server.shutdown()
         server.server_close()
@@ -76,11 +95,11 @@ def _observe(sdk, models, plain, case):
 
 def main():
     plan = json.load(sys.stdin)
-    sys.path.insert(0, plan["sdk"])
-    sdk = importlib.import_module(plan["module"])
-    models = importlib.import_module(plan["module"] + ".models")
-    plain = importlib.import_module(plan["module"] + "._runtime.models").to_plain
-    json.dump([_observe(sdk, models, plain, case) for case in plan["scenarios"]], sys.stdout, default=str)
+    sys.path.insert(0, str(plan["sdk"]))
+    sdk = importlib.import_module(str(plan["module"]))
+    models = importlib.import_module(str(plan["module"] + ".models"))
+    plain = importlib.import_module(str(plan["module"] + "._runtime.models")).to_plain
+    json.dump([_observe(sdk, models, plain, case) for case in plan["scenarios"]], sys.stdout, default=text)
 
 
 if __name__ == "__main__":

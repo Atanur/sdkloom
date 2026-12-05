@@ -20,7 +20,7 @@ _INF = float("inf")
 _NAN = float("nan")
 
 # @block       lang.js
-# @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+# @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
 # @versions    >=2.7
 # @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 # @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -142,6 +142,12 @@ def js_pow(base, exponent):
     except ValueError:  # Python 2.7: a negative base with a fractional exponent
         return _NAN
     return _NAN if isinstance(result, complex) else result
+
+
+def js_message(error):
+    # type: (BaseException) -> str
+    """error.message: the text of a caught error, also when it is not ASCII on Python 2.7."""
+    return text_type(error)
 
 
 def js_get(value, name):

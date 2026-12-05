@@ -84,12 +84,14 @@ def number_text(value):
 class Record(object):
     """An immutable value with named fields, equality, hashing and repr; a dataclass(frozen=True) that also runs on 2.7.
 
-    Subclasses list their fields in _fields and their defaults in _defaults.
+    Subclasses list their fields in _fields and their defaults in _defaults; fields in _hidden are left out of
+    equality, hashing and repr, like dataclasses.field(compare=False, repr=False).
     """
 
     __slots__ = ()
     _fields = ()  # type: tuple
     _defaults = {}  # type: dict
+    _hidden = ()  # type: tuple
 
     def __init__(self, *args, **kwargs):
         if len(args) > len(self._fields):
@@ -118,17 +120,21 @@ class Record(object):
     def _values(self):
         return tuple(getattr(self, name) for name in self._fields)
 
+    def _compared(self):
+        return tuple(getattr(self, name) for name in self._fields if name not in self._hidden)
+
     def __eq__(self, other):
-        return type(other) is type(self) and other._values() == self._values()
+        return type(other) is type(self) and other._compared() == self._compared()
 
     def __ne__(self, other):
         return not self == other
 
     def __hash__(self):
-        return hash((type(self).__name__,) + self._values())
+        return hash((type(self).__name__,) + self._compared())
 
     def __repr__(self):
-        return type(self).__name__ + "(" + ", ".join(name + "=" + repr(getattr(self, name)) for name in self._fields) + ")"
+        shown = [name for name in self._fields if name not in self._hidden]
+        return type(self).__name__ + "(" + ", ".join(name + "=" + repr(getattr(self, name)) for name in shown) + ")"
 
 
 class _Factory(object):

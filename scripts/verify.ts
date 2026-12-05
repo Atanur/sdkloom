@@ -16,7 +16,7 @@ const EXAMPLES = ["examples/petstore", "examples/payments"];
 /** Dogfooding: every example must be reproducible from its lock and pass its own tests. */
 const exampleSteps = (dir: string): Step[] => [
   { name: `${dir}: build --check`, command: "node", args: ["../../packages/cli/src/main.ts", "build", "--check"], cwd: dir },
-  { name: `${dir}: test`, command: "node", args: ["../../packages/cli/src/main.ts", "test"], cwd: dir },
+  { name: `${dir}: test`, command: "node", args: ["../../packages/cli/src/main.ts", "test", "--container"], cwd: dir },
 ];
 
 const STEPS: readonly Step[] = [
@@ -24,9 +24,9 @@ const STEPS: readonly Step[] = [
   { name: "tests + coverage (80%)", command: "npm", args: ["run", "--silent", "test:coverage"] },
   { name: "kit check: kits/typescript", command: "node", args: [...SDKLOOM, "kit", "check", "kits/typescript"] },
   { name: "kit check: kits/python", command: "node", args: [...SDKLOOM, "kit", "check", "kits/python"] },
-  { name: "python kit tests (every tested version)", command: "node", args: ["scripts/kit-tests.ts", "python"] },
+  { name: "python kit tests (every tested version)", command: "node", args: ["scripts/kit-tests.ts", "python", "--container"] },
   { name: "kit check: kits/java", command: "node", args: [...SDKLOOM, "kit", "check", "kits/java"] },
-  { name: "java kit tests (--release 11, every tested JDK)", command: "node", args: ["scripts/kit-tests.ts", "java"] },
+  { name: "java kit tests (--release 11, every tested JDK)", command: "node", args: ["scripts/kit-tests.ts", "java", "--container"] },
   { name: "kit check: examples/kits/sample", command: "node", args: [...SDKLOOM, "kit", "check", "examples/kits/sample"] },
   { name: "spec check", command: "node", args: [...SDKLOOM, "spec", "check"] },
   { name: "conformance check", command: "node", args: [...SDKLOOM, "conformance", "check"] },

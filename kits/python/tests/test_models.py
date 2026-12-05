@@ -24,6 +24,7 @@ from sdkloom_runtime.models import (  # noqa: E402
     as_object,
     as_string,
     encode_json,
+    with_tag,
     field,
 )
 
@@ -84,6 +85,11 @@ class DecodeTests(unittest.TestCase):
 
 
 class EncodeTests(unittest.TestCase):
+    def test_a_union_variant_gets_its_tag_after_its_fields(self):
+        tagged = with_tag(OrderedDict([("brand", "visa"), ("type", "old")]), "type", "card")
+
+        self.assertEqual(list(tagged.items()), [("brand", "visa"), ("type", "card")])
+
     def test_drops_unset_fields_and_writes_utf8(self):
         # An OrderedDict, so the expected text is the same on Python 2.7, whose dicts have no order.
         encoded = encode_json(OrderedDict([("a", 1), ("b", UNSET), ("c", "ş"), ("d", Decimal("1.50")), ("e", None)]))

@@ -14,7 +14,20 @@ class Point(Record):
     _defaults = {"y": 0, "tags": factory(list)}
 
 
+class Tagged(Record):
+    _fields = ("name", "extra")
+    _defaults = {"extra": factory(dict)}
+    _hidden = ("extra",)
+
+
 class RecordTests(unittest.TestCase):
+    def test_hidden_fields_are_kept_but_not_compared_or_shown(self):
+        tagged = Tagged("a", {"x": 1})
+
+        self.assertEqual(tagged.extra, {"x": 1})
+        self.assertEqual(tagged, Tagged("a"))
+        self.assertTrue(repr(tagged).startswith("Tagged(name=") and "extra" not in repr(tagged))
+
     def test_fields_defaults_equality_and_repr(self):
         point = Point(1, tags=["a"])
 

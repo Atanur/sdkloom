@@ -25,7 +25,7 @@ const MIDDLEWARE = [
   "",
 ].join("\n");
 
-function input(middleware: string | null = MIDDLEWARE): PythonInput {
+function input(middleware: string | null = MIDDLEWARE, syntax: "py3" | "py27" = "py3"): PythonInput {
   const { ir, middlewareSources } = extract(definition);
   const manifest = JSON.parse(readFileSync(join(KIT_DIR, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
   const files = readdirSync(join(KIT_DIR, "src", "sdkloom_runtime"))
@@ -34,7 +34,7 @@ function input(middleware: string | null = MIDDLEWARE): PythonInput {
     .map((path) => ({ path, text: readFileSync(join(KIT_DIR, "src", "sdkloom_runtime", path), "utf8") }));
   return {
     ir,
-    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files },
+    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files, syntax },
     packageName: "acme-payments",
     module: "acme_payments",
     version: "1.2.3",
@@ -95,13 +95,27 @@ test("a middleware outside the subset stops the build with the rule and the way 
   assert.doesNotThrow(() => generatePython({ ...input("def retry_once(request, call_next, ctx):\n    return call_next(request)\n"), middlewareSources: broken }));
 });
 
+test("py27 syntax writes plain code that Python 2.7 parses: no annotations, dataclasses or keyword-only parameters", () => {
+  const files = generatePython({ ...input(null, "py27"), kit: { ...input(null, "py27").kit, supports: ">=2.7 <3" } }).files;
+  const generated = [...files].filter(([path]) => path.endsWith(".py") && !path.includes("/_runtime/") && !path.endsWith("__init__.py"));
+
+  for (const [path, text] of generated) {
+    const lines = text.split("\n");
+    assert.equal(lines[1], "# -*- coding: utf-8 -*-", path);
+    assert.ok(text.includes("from __future__ import absolute_import, division, unicode_literals"), path);
+    assert.doesNotMatch(text, /from __future__ import annotations|@dataclass|^\s*def [^\n]*(->|\*,|: [A-Z][A-Za-z\[\], .]*[,)=])/m, path);
+  }
+  assert.match(files.get("acme_payments/models.py") ?? "", /^class Order\(Record\):$/m);
+  assert.match(files.get("pyproject.toml") ?? "", /^requires-python = ">=2\.7, <3"$/m);
+});
+
 const root = mkdtempSync(join(tmpdir(), "sdkloom-py-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
-for (const [label, middleware] of [["native", MIDDLEWARE], ["transpiled", null]] as const) {
+for (const [label, middleware, syntax] of [["native", MIDDLEWARE, "py3"], ["transpiled", null, "py3"], ["py27-syntax", null, "py27"]] as const) {
 test(`the generated SDK runs against its mocks (${label} middleware)`, () => {
   const dir = join(root, label);
-  for (const [path, text] of generatePython(input(middleware)).files) {
+  for (const [path, text] of generatePython(input(middleware, syntax)).files) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }

@@ -1,6 +1,6 @@
 // Runs scenarios against the generated Python SDK: a stdlib harness serves each scenario and makes the call.
 
-import { spawnSync } from "node:child_process";
+import { spawnCommand } from "./runtimes.ts";
 import { join } from "node:path";
 import { snake } from "@sdkloom/gen-python";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
@@ -45,23 +45,23 @@ function planCase(ir: Ir, scenario: Scenario, operation: Operation): Record<stri
   };
 }
 
-function runPython(python: string, script: string, plan: unknown, what: string): string {
-  const result = spawnSync(python, [script], { encoding: "utf8", input: JSON.stringify(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
+function runPython(python: readonly string[], script: string, plan: unknown, what: string): string {
+  const result = spawnCommand(python, [script], { input: JSON.stringify(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
   if (result.error !== undefined || result.status !== 0) {
     const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
-    throw new Error(`could not run the Python ${what} with ${python}: ${reason}`);
+    throw new Error(`could not run the Python ${what} with ${python.join(" ")}: ${reason}`);
   }
   return result.stdout;
 }
 
 /** Decodes and re-encodes every schema sample with the generated Python SDK. */
-export function roundTripPython(python: string, root: string, outDir: string, module: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+export function roundTripPython(python: readonly string[], root: string, outDir: string, module: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
   const cases = samples.map((sample) => ({ id: sample.id, type: sample.type, union: sample.union, snake: snake(sample.type), value: sample.value }));
   const reported = JSON.parse(runPython(python, ROUND_TRIP, { sdk: join(root, outDir), module, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }
 
-export function observePython(python: string, root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+export function observePython(python: readonly string[], root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);

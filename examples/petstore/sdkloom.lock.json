@@ -577,7 +577,7 @@
         },
         {
           "id": "compat.py2",
-          "sha256": "f168fb60f506ee2f569e8254909f7c8c325642a00237f545684b163ec55b9d6a",
+          "sha256": "df14a7d0534d2fd1a047f4fe1e255ba1fb3c3ae70217aadd8744bfe97242c5d4",
           "versions": ">=2.7"
         },
         {
@@ -612,7 +612,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "c440fedec62c5bfa47d9739c2b56b8bbadfd9b37ba0a2e93dd94941af6327520",
+          "sha256": "9267962f7880ddebd7ea2a1ed7b23c8b6c0f0b69fdd0f64a9364be6e9dd9d1c4",
           "versions": ">=2.7"
         },
         {
@@ -622,7 +622,7 @@
         },
         {
           "id": "models.encode",
-          "sha256": "10f388b01bdd400aa53838cb461d155852c6abae3b28c92e35b2504b9b5914df",
+          "sha256": "b9b695f6ddb8e8f18782924e4406f6893c4e8d24a47d958439f2484867abaf91",
           "versions": ">=2.7"
         },
         {
@@ -684,7 +684,7 @@
             "block:compat.py2"
           ],
           "path": "petstore_sdk/_runtime/compat.py",
-          "sha256": "7abb53d600176286dc4611799abe87046de409f9fa09d7ef9acb9f22f8f5acf4"
+          "sha256": "47c71d08394cebc20de123868797c2d4642976f7faf6a081a3e3a2ad8a94f897"
         },
         {
           "from": [
@@ -715,7 +715,7 @@
             "block:lang.js"
           ],
           "path": "petstore_sdk/_runtime/lang.py",
-          "sha256": "c5e0f3f188d16fb9b18ee558a006f89946b3b4ae066eaeddb60e1521dd4bc141"
+          "sha256": "3ed88a8325a51e979a6f070dfe670b1f73372a461f36105ed4c6713e0981a2cc"
         },
         {
           "from": [
@@ -723,7 +723,7 @@
             "block:models.encode"
           ],
           "path": "petstore_sdk/_runtime/models.py",
-          "sha256": "364e1f165c176e849c16a80a43e8a270a055688863fe19f81155abfdb2def161"
+          "sha256": "9ab76a0a25f6142657446e219fdfb01263b1d53cdb46afa00ec79b29c1dfd6d5"
         },
         {
           "from": [
@@ -774,7 +774,7 @@
             "middleware:timing"
           ],
           "path": "petstore_sdk/middleware.py",
-          "sha256": "009e4143d468bee9d01a606d58085d24c3be7f07476ab3c8046f3318104000f8"
+          "sha256": "229a49b2813121501f338c2b485c42a90e5453178db13259441b7697fdec8e13"
         },
         {
           "from": [
@@ -782,7 +782,7 @@
             "ir:types.Pet"
           ],
           "path": "petstore_sdk/models.py",
-          "sha256": "bce027f469246c0e193db2cf2cf5af1aa75bbbd0fdd1f23e5f68eb53926e9e2e"
+          "sha256": "222a03740c17b0e84f79b744efdbd969316c1669ff3223561c35549c1a82c034"
         },
         {
           "from": [
@@ -800,7 +800,7 @@
             "ir:types.Pet"
           ],
           "path": "petstore_sdk/testing.py",
-          "sha256": "e364518161ac2704a8f8a3a9622b639f42dd23ac8486b801a513d49322816da9"
+          "sha256": "598db6577f2a197580b7d5a8074eea8095d43f5b2565b0c7bf527f4e16fcfffd"
         },
         {
           "from": [
@@ -816,12 +816,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "23ccd2f1c15621173e2c466a6b4a441a784ea39f8d5638b3fce7abb4a1aa3d75",
+          "sha256": "47abd962df5689f3c9904d21322ae2d10dd3f46997b0e72e823bea82fd268129",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "b7679d53358e4c62ff16ebb4608e159113314446dd18aa7c024cbb56a87e77ec"
+        "sha256": "590c6a182a246c2e719597e1ac03a6f6e0e4b6658607389035db62e486cba9c1"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

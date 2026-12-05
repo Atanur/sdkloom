@@ -50,9 +50,9 @@ export function javaIn(home: string): string {
 }
 
 /** Runs a class with the given java launcher (default: SDKLOOM_JAVA or java on the PATH). */
-export function runJava(cp: readonly string[], mainClass: string, args: readonly string[], input?: string, java: string = JAVA): JavaResult & { readonly stdout: string } {
-  const spawned = spawnSync(java, ["-cp", classpath(cp), mainClass, ...args], { encoding: "utf8", timeout: RUN_TIMEOUT_MS, ...(input === undefined ? {} : { input }) });
-  return { ...result(spawned, java), stdout: spawned.error === undefined ? spawned.stdout : "" };
+export function runJava(cp: readonly string[], mainClass: string, args: readonly string[], input?: string, java: readonly string[] = [JAVA]): JavaResult & { readonly stdout: string } {
+  const spawned = spawnSync(java[0] ?? JAVA, [...java.slice(1), "-cp", classpath(cp), mainClass, ...args], { encoding: "utf8", timeout: RUN_TIMEOUT_MS, ...(input === undefined ? {} : { input }) });
+  return { ...result(spawned, java.join(" ")), stdout: spawned.error === undefined ? spawned.stdout : "" };
 }
 
 export const JAVADOC = process.env["SDKLOOM_JAVADOC"] ?? "javadoc";

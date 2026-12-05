@@ -12,7 +12,7 @@ import { listFiles, toPosix, type Io } from "../io.ts";
 import { className, compileJava, JAVA_RELEASE, javaSources, runJava } from "../java.ts";
 import { loadProject } from "../project.ts";
 import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario, type Observation, type Scenario } from "../scenarios.ts";
-import { installed, runtimesFor, type InstalledRuntime, type Runtime } from "../runtimes.ts";
+import { installed, runtimesFor, spawnCommand, type InstalledRuntime, type Runtime, type RuntimeOptions } from "../runtimes.ts";
 import { observeJavaScript, roundTripJavaScript, writeJavaScript } from "../scenarios-javascript.ts";
 import { observeJava, roundTripJava } from "../scenarios-java.ts";
 import { observePython, pythonEnv, roundTripPython } from "../scenarios-python.ts";
@@ -67,8 +67,8 @@ interface Column {
   readonly runtime: InstalledRuntime;
 }
 
-function columnsOf(targets: readonly TargetBuild[]): { columns: Column[]; runtimes: Runtime[] } {
-  const runtimes = targets.flatMap((target) => runtimesFor(target.language, target.name, target.profile));
+function columnsOf(targets: readonly TargetBuild[], options: RuntimeOptions): { columns: Column[]; runtimes: Runtime[] } {
+  const runtimes = targets.flatMap((target) => runtimesFor(target.language, target.name, target.profile, options));
   const columns = targets.flatMap((target) => installed(runtimes.filter((runtime) => runtime.target === target.name)).map((runtime) => ({ target, runtime })));
   return { columns, runtimes };
 }
@@ -187,13 +187,12 @@ function runPythonTests(root: string, dir: string, target: TargetBuild, runtimes
   return runtimes
     .map((runtime) => {
       io.out(`Python tests on ${runtime.label}`);
-      const result = spawnSync(runtime.command, ["-m", "unittest", "discover", "-s", testDir, "-t", testDir], {
+      const result = spawnCommand(runtime.command, ["-m", "unittest", "discover", "-s", testDir, "-t", testDir], {
         cwd: root,
-        encoding: "utf8",
         env: pythonEnv({ PYTHONPATH: join(root, target.outDir) }),
       });
       if (result.error !== undefined) {
-        io.out(`could not run the Python tests with ${runtime.command}: ${result.error.message}`);
+        io.out(`could not run the Python tests with ${runtime.command.join(" ")}: ${result.error.message}`);
         return false;
       }
       print(`${result.stdout}${result.stderr}`, io);
@@ -253,10 +252,13 @@ export interface SuiteOptions {
   readonly full: boolean;
   /** Fail when a runtime version under test is not installed. */
   readonly strict?: boolean;
+  /** Run versions that are not installed in their official container image. */
+  readonly container?: boolean;
 }
 
-/** Says which runtime versions are missing; returns whether that is acceptable. */
+/** Says which runtime versions run in containers and which are missing; returns whether that is acceptable. */
 function reportMissing(runtimes: readonly Runtime[], strict: boolean, io: Io): boolean {
+  runtimes.filter((runtime) => runtime.image !== undefined).forEach((runtime) => io.out(`${runtime.label} runs in ${runtime.image ?? ""}`));
   const missing = runtimes.filter((runtime) => runtime.command === undefined);
   missing.forEach((runtime) => io.out(`${runtime.label} not run: not installed; ${runtime.hint}`));
   return !strict || missing.length === 0;
@@ -271,7 +273,7 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
 
-    const { columns, runtimes } = columnsOf(result.targets);
+    const { columns, runtimes } = columnsOf(result.targets, options.container === true ? { container: { projectRoot: io.cwd } } : {});
     const complete = reportMissing(runtimes, options.strict ?? false, io);
     const scenarios = loadScenarios(io.cwd, options.scenariosDir);
     const scenariosPassed = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws);
@@ -284,10 +286,10 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
   }
 }
 
-export async function testCommand(io: Io, strict = false): Promise<number> {
+export async function testCommand(io: Io, strict = false, container = false): Promise<number> {
   try {
     const project = await loadProject(io.cwd);
-    const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict });
+    const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict, container });
     return passed ? 0 : 1;
   } catch (error: unknown) {
     io.err(messageOf(error));

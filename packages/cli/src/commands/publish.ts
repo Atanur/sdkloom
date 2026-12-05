@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pep440 } from "@sdkloom/gen-python";
 import { cycloneDx, mavenBundle, mavenFiles, npmPackage, purl, pythonWheel, type Artifact, type PackageMetadata } from "@sdkloom/packager";
 import { buildInMemory, SDKLOOM_VERSION, writeBuild, type TargetBuild } from "../build.ts";
 import { plural, type Io } from "../io.ts";
@@ -57,7 +58,7 @@ function packageTarget(project: Project, target: TargetBuild, metadata: PackageM
   }
   if (target.language === "python") {
     const name = target.packageName;
-    const supports = target.lockFile.profile.slice(target.lockFile.profile.indexOf("@") + 1);
+    const supports = pep440(target.lockFile.profile.slice(target.lockFile.profile.indexOf("@") + 1));
     const artifact = pythonWheel(files, { name, module: target.module ?? "", version, requiresPython: supports, generator: `sdkloom ${SDKLOOM_VERSION}` }, metadata);
     return { target, artifact, upload: pypiUpload(artifact, name, version), name };
   }

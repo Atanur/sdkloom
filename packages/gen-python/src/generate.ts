@@ -8,6 +8,7 @@ import { clientName, emitClient } from "./emit-client.ts";
 import { emitErrors, emitModels, errorClass, python } from "./emit-models.ts";
 import { emitTesting } from "./emit-testing.ts";
 import { comment, snake, str } from "./names.ts";
+import { preamble, PY3, type PythonStyle } from "./style.ts";
 
 export interface PythonKit {
   readonly name: string;
@@ -15,6 +16,13 @@ export interface PythonKit {
   readonly supports: string;
   /** Files of the kit's runtime package, e.g. { path: "http.py", text }. */
   readonly files: readonly { readonly path: string; readonly text: string }[];
+  /** "py27" writes code that also runs on Python 2.7: no annotations, no dataclasses, no keyword-only parameters. */
+  readonly syntax?: "py3" | "py27";
+}
+
+/** ">=2.7 <3" → ">=2.7, <3", the form requires-python and Requires-Python take (PEP 440). */
+export function pep440(range: string): string {
+  return range.trim().split(/\s+/).join(", ");
 }
 
 export interface PythonInput {
@@ -53,10 +61,11 @@ function blockDoc(block: Block, kit: PythonKit): string[] {
   ];
 }
 
-function vendor(file: { readonly path: string; readonly text: string }, kit: PythonKit, header: string): { text: string; blocks: readonly Block[] } {
+function vendor(file: { readonly path: string; readonly text: string }, kit: PythonKit, header: readonly string[]): { text: string; blocks: readonly Block[] } {
   const parsed = parseBlocks(file.text, { commentPrefix: "#", file: file.path });
   if (parsed.errors.length > 0) throw new Error(`kit file ${file.path} is invalid: ${parsed.errors.map((error) => error.message).join("; ")}`);
-  const writer = python().line(header);
+  const writer = python();
+  header.forEach((line) => writer.line(line));
   let index = 0;
   let inMetadata = false;
   for (const line of file.text.split("\n")) {
@@ -90,16 +99,15 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
 }
 
 /** Transpiled middleware first, then the author's native functions, which replace transpiled ones of the same name. */
-function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: string | undefined, header: string): string {
+function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: string | undefined, header: string, style: PythonStyle): string {
   const native = (name: string): boolean => custom !== undefined && new RegExp(`^def ${pythonName(name)}\\(`, "m").test(custom);
-  const writer = python()
-    .line(header)
+  const writer = preamble(python().line(header), style, false)
     .line("# Middleware transpiled from the TypeScript definition (spec/subset.md).")
     .line(`# Functions in ${CUSTOM_FILE} replace transpiled ones of the same name.`)
     .line("import math  # noqa: F401")
     .line("import random  # noqa: F401")
     .line()
-    .line("from ._runtime.lang import js_btoa, js_div, js_get, js_mod, js_number, js_pow, js_same, js_str  # noqa: F401");
+    .line("from ._runtime.lang import js_btoa, js_div, js_get, js_message, js_mod, js_number, js_pow, js_same, js_str  # noqa: F401");
   for (const middleware of ir.middlewares.filter((candidate) => !native(candidate.name))) {
     writer.line().line();
     transpile(ir, middleware.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));
@@ -131,7 +139,7 @@ function emitPyproject(input: PythonInput): string {
     .line(`version = ${str(input.version)}`)
     .line(`description = ${str(input.ir.doc ?? input.ir.name)}`)
     .line('readme = "README.md"')
-    .line(`requires-python = ${str(input.kit.supports)}`)
+    .line(`requires-python = ${str(pep440(input.kit.supports))}`)
     .line("dependencies = []")
     .toString();
 }
@@ -167,17 +175,18 @@ export function generatePython(input: PythonInput): PythonOutput {
   const operations = ir.operations.map((operation) => `ir:operations.${operation.name}`);
   const types = ir.types.map((named) => `ir:types.${named.name}`);
 
+  const style: PythonStyle = input.kit.syntax === "py27" ? { py27: true } : PY3;
   const blocks: LockBlockInput[] = [];
   for (const file of [...input.kit.files].sort((a, b) => (a.path < b.path ? -1 : 1))) {
-    const vendored = vendor(file, input.kit, header);
+    const vendored = vendor(file, input.kit, style.py27 ? [header, "# -*- coding: utf-8 -*-"] : [header]);
     add(`${input.module}/_runtime/${file.path}`, vendored.text, vendored.blocks.map((block) => `block:${block.id}`));
     vendored.blocks.forEach((block) => blocks.push({ id: block.id, versions: block.versions ?? "*", code: block.code }));
   }
-  add(`${input.module}/models.py`, emitModels(ir, header), types);
-  add(`${input.module}/errors.py`, emitErrors(ir, header), operations);
-  add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
-  add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }), ["ir:servers", ...operations]);
-  add(`${input.module}/testing.py`, emitTesting(ir, header), [...types, ...operations]);
+  add(`${input.module}/models.py`, emitModels(ir, header, style), types);
+  add(`${input.module}/errors.py`, emitErrors(ir, header, style), operations);
+  add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header, style), ir.middlewares.map((entry) => `middleware:${entry.name}`));
+  add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }, style), ["ir:servers", ...operations]);
+  add(`${input.module}/testing.py`, emitTesting(ir, header, style), [...types, ...operations]);
   add(`${input.module}/__init__.py`, emitInit(ir, header), ["ir"]);
   add(`${input.module}/py.typed`, "", ["config"]);
   add("pyproject.toml", emitPyproject(input), ["config"]);

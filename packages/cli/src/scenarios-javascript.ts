@@ -1,11 +1,11 @@
 // Runs scenarios against the generated TypeScript SDK as the JavaScript npm ships, on every Node.js version under test.
 
-import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ir } from "@sdkloom/ir";
 import { toJavaScript } from "@sdkloom/packager";
 import type { TargetBuild } from "./build.ts";
+import { spawnCommand } from "./runtimes.ts";
 import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
 import type { SchemaSample } from "./schema.ts";
 
@@ -24,17 +24,17 @@ export function writeJavaScript(target: TargetBuild, dir: string): string {
   return dir;
 }
 
-function runHarness(node: string, plan: unknown, what: string): string {
+function runHarness(node: readonly string[], plan: unknown, what: string): string {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"));
-  const result = spawnSync(node, [HARNESS], { encoding: "utf8", input: JSON.stringify(plan), env, timeout: RUN_TIMEOUT_MS });
+  const result = spawnCommand(node, [HARNESS], { input: JSON.stringify(plan), env, timeout: RUN_TIMEOUT_MS });
   if (result.error !== undefined || result.status !== 0) {
     const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
-    throw new Error(`could not run the JavaScript ${what} with ${node}: ${reason}`);
+    throw new Error(`could not run the JavaScript ${what} with ${node.join(" ")}: ${reason}`);
   }
   return result.stdout;
 }
 
-export function observeJavaScript(node: string, sdk: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+export function observeJavaScript(node: readonly string[], sdk: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
   const cases = scenarios.map((scenario) => {
     const operation = ir.operations.find((candidate) => candidate.name === scenario.call.op);
     const hasArgs = operation !== undefined && (operation.params.length > 0 || operation.body !== undefined);
@@ -45,7 +45,7 @@ export function observeJavaScript(node: string, sdk: string, ir: Ir, scenarios: 
 }
 
 /** Decodes and re-encodes every schema sample with the JavaScript SDK. */
-export function roundTripJavaScript(node: string, sdk: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
+export function roundTripJavaScript(node: readonly string[], sdk: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
   const cases = samples.map(({ id, type, value }) => ({ id, type, value }));
   const reported = JSON.parse(runHarness(node, { mode: "roundtrip", sdk, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));

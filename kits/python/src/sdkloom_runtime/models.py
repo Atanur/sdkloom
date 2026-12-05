@@ -202,6 +202,14 @@ def to_plain(value):
     return value
 
 
+def with_tag(data, key, tag):
+    # type: (Mapping[str, Any], str, str) -> Dict[str, Any]
+    """The JSON form of a union variant: its fields, then its tag."""
+    tagged = ordered_dict(data)
+    tagged[key] = tag
+    return tagged
+
+
 def encode_json(value):
     # type: (Any) -> bytes
     return text_type(_json.dumps(to_plain(value), separators=(",", ":"), ensure_ascii=False)).encode("utf-8")

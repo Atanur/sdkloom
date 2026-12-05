@@ -6,7 +6,7 @@ export default defineConfig({
   source: "sdk/index.ts",
   targets: {
     typescript: { package: "@example/payments" },
-    python: { package: "example-payments", module: "payments" },
+    python: { package: "example-payments", module: "payments", variants: { py27: {} } },
     java: { package: "com.example.payments", variants: { jdk8: {} } },
   },
 });

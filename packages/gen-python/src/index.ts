@@ -1,2 +1,2 @@
-export { generatePython, type PythonInput, type PythonKit, type PythonOutput } from "./generate.ts";
+export { generatePython, pep440, type PythonInput, type PythonKit, type PythonOutput } from "./generate.ts";
 export { snake } from "./names.ts";

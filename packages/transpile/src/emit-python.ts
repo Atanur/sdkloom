@@ -10,7 +10,7 @@ const KEYWORDS = new Set([
   "while", "with", "yield", "math", "random",
   // builtins and helpers the emitted code calls
   "abs", "bool", "dict", "float", "int", "len", "list", "max", "min", "pow", "print", "round", "str",
-  "js_btoa", "js_div", "js_get", "js_mod", "js_number", "js_pow", "js_same", "js_str",
+  "js_btoa", "js_div", "js_get", "js_message", "js_mod", "js_number", "js_pow", "js_same", "js_str",
 ]);
 
 /** getOrder → get_order; keywords and the module names the output imports get a trailing underscore. */
@@ -222,7 +222,7 @@ class PythonEmitter {
       case "json.get":
         return `js_get(${object()}, ${JSON.stringify(expr.name)})`;
       case "error.message":
-        return `str(${object()})`;
+        return `js_message(${object()})`;
       default:
         return `${object()}.${expr.name}`;
     }
@@ -272,9 +272,10 @@ class PythonEmitter {
       case "Math.max":
         return `${builtin === "Math.min" ? "min" : "max"}(${args.join(", ")})`;
       case "Math.floor":
-        return `math.floor(${args.join(", ")})`;
+        // int(): math.floor returns a float on Python 2.7.
+        return `int(math.floor(${args.join(", ")}))`;
       case "Math.ceil":
-        return `math.ceil(${args.join(", ")})`;
+        return `int(math.ceil(${args.join(", ")}))`;
       case "Math.abs":
         return `abs(${args.join(", ")})`;
       case "Math.random":
