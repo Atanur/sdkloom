@@ -1,10 +1,10 @@
-// Differential test: each middleware runs as TypeScript, and transpiled as Python and Java, against the same script.
-// Requests passed on, extra requests sent, events, the clock and the results must be identical in all three.
+// Differential test: each middleware runs as TypeScript, and transpiled as Python, Java and Go, against the same script.
+// Requests passed on, extra requests sent, events, the clock and the results must be identical in all four.
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field } from "@sdkloom/ir";
@@ -368,11 +368,119 @@ ${SAMPLES.map((sample) => `            case ${JSON.stringify(sample.name)}: retu
 `;
 }
 
+function goProgram(): string {
+  const functions = SAMPLES.map((sample) => transpileMiddleware({ name: sample.name, source: sample.fn.toString(), config: sample.config }, "go")).join("\n");
+  const ints = SAMPLES.flatMap((sample) => sample.config.filter((item) => item.type.kind === "primitive" && item.type.name === "int").map((item) => item.name));
+  return `package main
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"math/rand"
+	"os"
+
+	"driver/sdkruntime"
+)
+
+var _, _ = math.Abs, rand.Float64
+
+${functions}
+
+func view(request sdkruntime.Request) any {
+	headers := []any{}
+	for _, header := range request.Headers {
+		headers = append(headers, []any{header.Name, header.Value})
+	}
+	return map[string]any{"method": request.Method, "url": request.URL, "headers": headers}
+}
+
+func answer(items []any, index int) sdkruntime.Response {
+	if index >= len(items) {
+		index = len(items) - 1
+	}
+	chosen := items[index].(map[string]any)
+	var headers []sdkruntime.Header
+	if list, ok := chosen["headers"].([]any); ok {
+		for _, pair := range list {
+			headers = append(headers, sdkruntime.Header{Name: pair.([]any)[0].(string), Value: pair.([]any)[1].(string)})
+		}
+	}
+	body, _ := chosen["body"].(string)
+	return sdkruntime.Response{Status: int(sdkruntime.ToInt64(chosen["status"])), Headers: headers, Body: []byte(body)}
+}
+
+var middleware = map[string]sdkruntime.Middleware{
+${SAMPLES.map((sample) => `\t${JSON.stringify(sample.name)}: ${sample.name},`).join("\n")}
+}
+
+func main() {
+	var raw any
+	decoder := json.NewDecoder(os.Stdin)
+	decoder.UseNumber()
+	if err := decoder.Decode(&raw); err != nil {
+		panic(err)
+	}
+	plan := raw.(map[string]any)
+	clock := sdkruntime.NewFakeClock(0)
+	state := sdkruntime.NewState(clock)
+	events, sent, sends, results := []any{}, []any{}, []any{}, []any{}
+	nextIndex, sendIndex := 0, 0
+	next := func(request sdkruntime.Request) (sdkruntime.Response, error) {
+		sent = append(sent, view(request))
+		nextIndex++
+		return answer(plan["answers"].([]any), nextIndex-1), nil
+	}
+	send := func(request sdkruntime.Request) (sdkruntime.Response, error) {
+		sends = append(sends, view(request))
+		sendIndex++
+		return answer(plan["sendAnswers"].([]any), sendIndex-1), nil
+	}
+	config := map[string]any{}
+	for key, value := range plan["values"].(map[string]any) {
+		config[key] = value
+	}
+	for _, name := range []string{${ints.map((name) => JSON.stringify(name)).join(", ")}} {
+		if config[name] != nil {
+			config[name] = sdkruntime.ToInt64(config[name])
+		}
+	}
+	emit := func(name string, fields map[string]any) { events = append(events, []any{name, fields}) }
+	ctx := sdkruntime.NewContext(context.Background(), config, sdkruntime.OperationInfo{Name: "getThing", Method: "GET", Path: "/things/{id}"}, clock, state, sdkruntime.SdkInfo{Name: "acme", Version: "1.0.0", Language: "same"}, emit, send)
+	initial := plan["initial"].(map[string]any)
+	var headers []sdkruntime.Header
+	for _, pair := range initial["headers"].([]any) {
+		headers = append(headers, sdkruntime.Header{Name: pair.([]any)[0].(string), Value: pair.([]any)[1].(string)})
+	}
+	runs := int(sdkruntime.ToInt64(plan["runs"]))
+	for run := 0; run < runs; run++ {
+		if run > 0 {
+			clock.Advance(sdkruntime.ToInt64(plan["advance"]))
+		}
+		request := sdkruntime.Request{Method: initial["method"].(string), URL: initial["url"].(string), Headers: headers}
+		response, err := middleware[plan["name"].(string)](request, next, ctx)
+		if err != nil {
+			results = append(results, "error: "+err.Error())
+		} else {
+			results = append(results, int64(response.Status))
+		}
+	}
+	encoded, err := sdkruntime.EncodeJSON(map[string]any{"results": results, "sent": sent, "sends": sends, "events": events, "now": clock.Now()})
+	if err != nil {
+		panic(err)
+	}
+	os.Stdout.Write(encoded)
+}
+`;
+}
+
 function listJava(dir: string): string[] {
   return readdirSync(dir, { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(dir, path));
 }
 
-test("transpiled middleware behaves exactly like the TypeScript source in Python and Java", async () => {
+const GO = (process.env["SDKLOOM_GO"] ?? "go").split(" ");
+
+test("transpiled middleware behaves exactly like the TypeScript source in Python, Java and Go", async () => {
   writeFileSync(join(root, "driver.py"), pythonProgram());
   writeFileSync(join(root, "Driver.java"), javaProgram());
   const classes = join(root, "classes");
@@ -380,6 +488,14 @@ test("transpiled middleware behaves exactly like the TypeScript source in Python
     encoding: "utf8",
   });
   assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}\n${javaProgram()}`);
+  const goDir = join(root, "go");
+  mkdirSync(join(goDir, "sdkruntime"), { recursive: true });
+  readdirSync(join(KIT, "go", "src", "sdkruntime")).forEach((file) => copyFileSync(join(KIT, "go", "src", "sdkruntime", file), join(goDir, "sdkruntime", file)));
+  writeFileSync(join(goDir, "go.mod"), "module driver\n\ngo 1.18\n");
+  writeFileSync(join(goDir, "main.go"), goProgram());
+  const env = { ...process.env, GOTOOLCHAIN: "local", GOFLAGS: "-mod=mod" };
+  const built = spawnSync(GO[0] ?? "go", [...GO.slice(1), "build", "-o", join(goDir, "driver"), "."], { cwd: goDir, encoding: "utf8", env });
+  assert.equal(built.status, 0, `${built.stdout}${built.stderr}\n${goProgram()}`);
 
   for (const sample of SAMPLES) {
     const expected = await runTypeScript(sample);
@@ -389,5 +505,8 @@ test("transpiled middleware behaves exactly like the TypeScript source in Python
     const java = spawnSync("java", ["-cp", classes, "dev.sdkloom.runtime.Driver"], { encoding: "utf8", input: plan(sample) });
     assert.equal(java.status, 0, `${sample.name} (java): ${java.stderr}`);
     assert.deepEqual(JSON.parse(java.stdout), expected, `${sample.name} differs in Java`);
+    const go = spawnSync(join(goDir, "driver"), [], { encoding: "utf8", input: plan(sample) });
+    assert.equal(go.status, 0, `${sample.name} (go): ${go.stderr}`);
+    assert.deepEqual(JSON.parse(go.stdout), expected, `${sample.name} differs in Go`);
   }
 });

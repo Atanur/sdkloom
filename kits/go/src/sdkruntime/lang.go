@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"regexp"
@@ -234,7 +235,7 @@ func JsPow(base, exponent float64) float64 {
 // JsGet is value.name for a JSON value: a missing field is nil; reading from null fails like JavaScript.
 func JsGet(value any, name string) (any, error) {
 	if value == nil {
-		return nil, errors.New("TypeError: Cannot read properties of null (reading '" + name + "')")
+		return nil, errors.New("Cannot read properties of null (reading '" + name + "')")
 	}
 	if object, ok := value.(map[string]any); ok {
 		return object[name], nil
@@ -245,6 +246,172 @@ func JsGet(value any, name string) (any, error) {
 // JsMessage is error.message.
 func JsMessage(err error) string {
 	return err.Error()
+}
+
+// thrown carries an error through a panic, so transpiled middleware can throw and catch like JavaScript.
+type thrown struct {
+	err error
+}
+
+// Must returns value, or throws err: the panic is turned back into an error by Recover or caught by Caught.
+func Must[T any](value T, err error) T {
+	if err != nil {
+		panic(thrown{err: err})
+	}
+	return value
+}
+
+// Throw is `throw new Error(message)`.
+func Throw(message string) any {
+	return thrown{err: errors.New(message)}
+}
+
+// Caught turns what a transpiled try caught back into an error.
+func Caught(recovered any) error {
+	switch v := recovered.(type) {
+	case thrown:
+		return v.err
+	case error:
+		return v
+	default:
+		return errors.New(JsStr(fmt.Sprint(v)))
+	}
+}
+
+// Recover ends a transpiled middleware: whatever it threw becomes its error.
+func Recover(err *error) {
+	if recovered := recover(); recovered != nil {
+		*err = Caught(recovered)
+	}
+}
+
+func typeError(expected string, value any) error {
+	return fmt.Errorf("TypeError: expected %s, got %s", expected, describe(value))
+}
+
+// ToInt64 reads a value that must be an integer (a config field, a JSON number).
+func ToInt64(value any) int64 {
+	switch v := value.(type) {
+	case int64:
+		return v
+	case int:
+		return int64(v)
+	case json.Number:
+		if parsed, err := v.Int64(); err == nil {
+			return parsed
+		}
+	case float64:
+		if v == math.Trunc(v) {
+			return int64(v)
+		}
+	}
+	panic(thrown{err: typeError("an integer", value)})
+}
+
+// ToFloat64 reads a value that must be a number.
+func ToFloat64(value any) float64 {
+	if parsed, ok := numeric(value); ok {
+		return parsed
+	}
+	panic(thrown{err: typeError("a number", value)})
+}
+
+// ToStr reads a value that must be a string.
+func ToStr(value any) string {
+	if text, ok := value.(string); ok {
+		return text
+	}
+	panic(thrown{err: typeError("a string", value)})
+}
+
+// ToBool reads a value that must be a boolean.
+func ToBool(value any) bool {
+	if flag, ok := value.(bool); ok {
+		return flag
+	}
+	panic(thrown{err: typeError("a boolean", value)})
+}
+
+// ToMap reads a value that must be a JSON object.
+func ToMap(value any) map[string]any {
+	if object, ok := value.(map[string]any); ok {
+		return object
+	}
+	panic(thrown{err: typeError("an object", value)})
+}
+
+// ToList reads a value that must be a JSON array.
+func ToList(value any) []any {
+	if list, ok := value.([]any); ok {
+		return list
+	}
+	panic(thrown{err: typeError("an array", value)})
+}
+
+// ToRequest reads a value that must be a request.
+func ToRequest(value any) Request {
+	if request, ok := value.(Request); ok {
+		return request
+	}
+	panic(thrown{err: typeError("a request", value)})
+}
+
+// ToResponse reads a value that must be a response.
+func ToResponse(value any) Response {
+	if response, ok := value.(Response); ok {
+		return response
+	}
+	panic(thrown{err: typeError("a response", value)})
+}
+
+// ToAny returns value unchanged.
+func ToAny(value any) any {
+	return value
+}
+
+// FromPtr is a header value as transpiled middleware sees it: absent is nil.
+func FromPtr(value *string) any {
+	if value == nil {
+		return nil
+	}
+	return *value
+}
+
+// Iterate is `for (const item of list)`.
+func Iterate(value any) []any {
+	if value == nil {
+		panic(thrown{err: errors.New("TypeError: null is not iterable")})
+	}
+	return ToList(value)
+}
+
+// Number is an integer or a float, for Min and Max.
+type Number interface {
+	~int64 | ~float64
+}
+
+// Min is Math.min of two numbers.
+func Min[T Number](a, b T) T {
+	if b < a {
+		return b
+	}
+	return a
+}
+
+// Max is Math.max of two numbers.
+func Max[T Number](a, b T) T {
+	if b > a {
+		return b
+	}
+	return a
+}
+
+// AbsInt is Math.abs of an integer.
+func AbsInt(value int64) int64 {
+	if value < 0 {
+		return -value
+	}
+	return value
 }
 
 // @end

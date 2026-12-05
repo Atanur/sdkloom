@@ -176,6 +176,11 @@ type Context struct {
 	send      func(request Request) (Response, error)
 }
 
+// NewContext builds a ctx outside a call, e.g. to test a middleware on its own.
+func NewContext(goContext context.Context, config map[string]any, operation OperationInfo, clock Clock, state *State, sdk SdkInfo, emit func(name string, fields map[string]any), send func(Request) (Response, error)) Context {
+	return Context{Go: goContext, Config: config, Operation: operation, Clock: clock, State: state, SDK: sdk, emit: emit, send: send}
+}
+
 // Emit reports an event to the client's listeners.
 func (c Context) Emit(name string, fields map[string]any) {
 	if c.emit != nil {
