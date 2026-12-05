@@ -1,0 +1,302 @@
+// <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, Operation, Param, TypeNode } from "@sdkloom/ir";
+import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
+import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
+
+export function clientName(ir: Ir): string {
+  return `${ir.name}Client`;
+}
+
+const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock", "proxy", "sslContext", "build"];
+
+export function configFields(ir: Ir): Field[] {
+  const fields = new Map<string, Field>();
+  for (const middleware of ir.middlewares) {
+    for (const item of middleware.config) {
+      if (BUILDER_OPTIONS.includes(camel(item.name))) throw new Error(`config field ${item.name} of middleware ${middleware.name} collides with a client option`);
+      if (!fields.has(item.name)) fields.set(item.name, item);
+    }
+  }
+  return [...fields.values()];
+}
+
+type Kind = "json" | "bytes" | "stream";
+
+function kind(node: TypeNode | undefined): Kind | undefined {
+  if (node === undefined) return undefined;
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+}
+
+function resultType(operation: Operation): string {
+  return operation.returns === undefined ? "Void" : javaType(operation.returns, `operations.${operation.name}.returns`);
+}
+
+function namedParams(operation: Operation): Param[] {
+  return operation.params.filter((param) => param.in !== "path");
+}
+
+export function paramsClass(operation: Operation): string {
+  return `${pascal(operation.name)}Params`;
+}
+
+function specName(operation: Operation): string {
+  return camel(operation.name).replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/_$/, "").toUpperCase();
+}
+
+interface Signature {
+  readonly params: string;
+  readonly args: string;
+}
+
+/** Path parameters, then the body, then the optional Params object. */
+function signature(operation: Operation, withParams: boolean): Signature {
+  const path = operation.params.filter((param) => param.in === "path");
+  const params = [
+    ...path.map((param) => `${javaType(param.type, `operations.${operation.name}.params.${param.name}`)} ${camel(param.name)}`),
+    ...(operation.body === undefined ? [] : [`${javaType(operation.body, `operations.${operation.name}.body`)} body`]),
+    ...(withParams ? [`${paramsClass(operation)} params`] : []),
+  ];
+  const args = [...path.map((param) => camel(param.name)), ...(operation.body === undefined ? [] : ["body"])];
+  return { params: params.join(", "), args: args.join(", ") };
+}
+
+function hasRequiredNamed(operation: Operation): boolean {
+  return namedParams(operation).some((param) => !param.optional);
+}
+
+function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const result = kind(operation.returns);
+  const chain = [
+    `OperationSpec.builder(${str(operation.name)}, ${str(operation.method)}, ${str(operation.path)})`,
+    ...operation.params.map((param) => `.param(${str(param.name)}, ${str(param.in)})`),
+    ...(operation.body === undefined ? [] : [`.body(${str(kind(operation.body) ?? "json")})`]),
+    ...(result === undefined ? [] : [`.result(${str(result)})`]),
+    ...(result === "json" && operation.returns !== undefined ? [`.decode(${decoder(ir, operation.returns, `operations.${operation.name}.returns`)})`] : []),
+    ...operation.errors.map((error) => `.error(${error.status}, ${exceptionName(error.name)}::new)`),
+    ...operation.use.map((name) => `.use(${str(name)})`),
+    ".build();",
+  ];
+  writer.line(`private static final OperationSpec ${specName(operation)} = ${chain[0] ?? ""}`).indent((body) => chain.slice(1).forEach((part) => body.line(part)));
+}
+
+function operationDoc(operation: Operation): string[] {
+  return [
+    operation.doc ?? operation.name,
+    "",
+    `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
+    ...operation.errors.map((error) => `Throws ${exceptionName(error.name)} for HTTP ${error.status}.`),
+    "Throws ApiException for any other non-2xx response and TransportException when no response arrives.",
+  ];
+}
+
+function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
+  const result = `RawResult<${resultType(operation)}>`;
+  const named = namedParams(operation);
+  const tags = deprecatedTags(operation.deprecated);
+  const annotate = (): void => {
+    if (tags.length > 0) body.line("@Deprecated");
+  };
+  if (named.length > 0 && !hasRequiredNamed(operation)) {
+    const short = signature(operation, false);
+    body.line();
+    javadoc(body, [`${operation.name} with the HTTP response.`], tags);
+    annotate();
+    body.line(`public ${result} ${camel(operation.name)}(${short.params}) {`).indent((fn) =>
+      fn.line(`return ${camel(operation.name)}(${[short.args, `${paramsClass(operation)}.builder().build()`].filter((part) => part !== "").join(", ")});`),
+    ).line("}");
+  }
+  const full = signature(operation, named.length > 0);
+  body.line();
+  javadoc(body, [`${operation.name} with the HTTP response.`], tags);
+  annotate();
+  body.line(`public ${result} ${camel(operation.name)}(${full.params}) {`).indent((fn) => {
+    fn.line("Map<String, Object> args = new HashMap<>();");
+    operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args.put(${str(param.name)}, ${camel(param.name)});`));
+    named.forEach((param) => fn.line(`args.put(${str(param.name)}, params.${camel(param.name)}());`));
+    if (operation.body !== undefined) {
+      const encoded = kind(operation.body) === "json" ? encoder(ir, operation.body, "body") : "body";
+      fn.line(`args.put("body", body == null ? null : ${encoded});`);
+    }
+    fn.line(`return runtime.call(${specName(operation)}, args);`);
+  });
+  body.line("}");
+}
+
+function emitMethods(body: CodeWriter, operation: Operation): void {
+  const type = resultType(operation);
+  const returns = type === "Void" ? "void" : type;
+  const named = namedParams(operation);
+  const tags = deprecatedTags(operation.deprecated);
+  const variants = named.length > 0 && !hasRequiredNamed(operation) ? [false, true] : [named.length > 0];
+  for (const withParams of variants) {
+    const sig = signature(operation, withParams);
+    const call = `raw.${camel(operation.name)}(${[sig.args, withParams ? "params" : ""].filter((part) => part !== "").join(", ")})`;
+    body.line();
+    javadoc(body, operationDoc(operation), tags);
+    if (tags.length > 0) body.line("@Deprecated");
+    body.line(`public ${returns} ${camel(operation.name)}(${sig.params}) {`).indent((fn) => fn.line(returns === "void" ? `${call};` : `return ${call}.data();`)).line("}");
+  }
+}
+
+function configType(item: Field): string {
+  return javaType(item.type, `config.${item.name}`);
+}
+
+function entryFor(ir: Ir, name: string): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  const pairs = middleware.config.flatMap((item) => [str(item.name), `builder.${camel(item.name)}`]);
+  return `MiddlewareEntry.of(${str(name)}, Middlewares::${camel(name)}, config(${pairs.join(", ")}))`;
+}
+
+function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
+  const config = configFields(ir);
+  javadoc(writer, [`Configures a ${client}.`]);
+  writer.line("public static final class Builder {").indent((body) => {
+    config.forEach((item) => body.line(`private ${configType(item)} ${camel(item.name)};`));
+    body.line("private String server = DEFAULT_SERVER;");
+    body.line("private String baseUrl;").line("private Transport transport;").line("private Long timeoutMs = DEFAULT_TIMEOUT_MS;");
+    body.line("private final List<MiddlewareEntry> middleware = new ArrayList<>();").line("private final List<EventListener> listeners = new ArrayList<>();");
+    body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;").line();
+    body.line("private Builder() {").line("}");
+    const setter = (name: string, type: string, doc: string, assign: string): void => {
+      body.line();
+      javadoc(body, [doc]);
+      body.line(`public Builder ${name}(${type} value) {`).indent((fn) => fn.line(assign).line("return this;")).line("}");
+    };
+    config.forEach((item) => setter(camel(item.name), configType(item), `${item.doc ?? item.name}${item.optional ? " Optional." : " Required."}`, `this.${camel(item.name)} = value;`));
+    setter("server", "String", `A named server: ${ir.servers.map((server) => server.name).join(", ")}. Defaults to ${ir.defaultServer}.`, "this.server = value;");
+    setter("baseUrl", "String", "A base URL that replaces the server, e.g. for a proxy or a local mock.", "this.baseUrl = value;");
+    setter("transport", "Transport", "Sends the requests; defaults to java.net.http.", "this.transport = value;");
+    setter("timeoutMs", "Long", "Timeout of each request in milliseconds; null for none. Defaults to 60000.", "this.timeoutMs = value;");
+    setter("middleware", "MiddlewareEntry", "Adds your own middleware; it runs after the SDK's own middleware.", "this.middleware.add(value);");
+    setter("onEvent", "EventListener", "Adds a listener for events such as retries; a listener that throws never breaks a call.", "this.listeners.add(value);");
+    setter("clock", "Clock", "The clock middleware uses to measure and wait; defaults to the system clock.", "this.clock = value;");
+    setter("proxy", "ProxySelector", "Routes requests through a proxy (default transport only).", "this.proxy = value;");
+    setter("sslContext", "SSLContext", "The TLS context, e.g. for a private CA (default transport only).", "this.sslContext = value;");
+    body.line();
+    javadoc(body, [`Creates the client; throws IllegalStateException when required configuration is missing.`]);
+    body.line(`public ${client} build() {`).indent((fn) => {
+      config
+        .filter((item) => !item.optional)
+        .forEach((item) => fn.line(`if (${camel(item.name)} == null) {`).indent((b) => b.line(`throw new IllegalStateException(${str(`${item.name} is required`)});`)).line("}"));
+      fn.line("if (baseUrl == null && !SERVERS.containsKey(server)) {").indent((b) =>
+        b.line(`throw new IllegalStateException("unknown server " + server + "; use one of " + SERVERS.keySet());`),
+      ).line("}");
+      fn.line(`return new ${client}(this);`);
+    });
+    body.line("}");
+  });
+  writer.line("}");
+}
+
+export function emitClient(ir: Ir, header: string, pkg: string): string {
+  const client = clientName(ir);
+  const registry = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  const writer = fileStart(header, pkg, [
+    ...MODEL_IMPORTS,
+    "java.io.InputStream",
+    "java.net.ProxySelector",
+    "java.util.HashMap",
+    "javax.net.ssl.SSLContext",
+    ...["Clock", "EventListener", "JdkTransport", "MiddlewareEntry", "OperationSpec", "RawResult", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+  ]);
+  javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
+  writer.line(`public final class ${client} {`).indent((body) => {
+    javadoc(body, ["Server names and their base URLs."]);
+    body.line("public static final Map<String, String> SERVERS = servers();");
+    javadoc(body, ["The server used when none is chosen."]);
+    body.line(`public static final String DEFAULT_SERVER = ${str(ir.defaultServer)};`);
+    body.line("private static final long DEFAULT_TIMEOUT_MS = 60000L;").line();
+    ir.operations.forEach((operation) => emitSpec(body, ir, operation));
+    body.line().line("private final ClientRuntime runtime;").line("private final Raw raw = new Raw();").line();
+
+    body.line(`private ${client}(Builder builder) {`).indent((fn) => {
+      fn.line("Clock clock = builder.clock == null ? Clock.system() : builder.clock;");
+      fn.line("Transport transport = builder.transport == null ? new JdkTransport(builder.proxy, builder.sslContext) : builder.transport;");
+      fn.line(`List<MiddlewareEntry> sdk = List.of(${ir.use.map((name) => entryFor(ir, name)).join(", ")});`);
+      fn.line("Map<String, MiddlewareEntry> registry = new HashMap<>();");
+      registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name)});`));
+      fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
+      fn.line("this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs);");
+    });
+    body.line("}");
+    body.line();
+    javadoc(body, [`A new builder for ${client}.`]);
+    body.line("public static Builder builder() {").indent((fn) => fn.line("return new Builder();")).line("}");
+    body.line();
+    javadoc(body, ["The same operations, returning RawResult so the HTTP status and headers are available."]);
+    body.line("public Raw raw() {").indent((fn) => fn.line("return raw;")).line("}");
+    ir.operations.forEach((operation) => emitMethods(body, operation));
+
+    body.line();
+    body.line("private static Map<String, String> servers() {").indent((fn) => {
+      fn.line("Map<String, String> servers = new LinkedHashMap<>();");
+      ir.servers.forEach((server) => fn.line(`servers.put(${str(server.name)}, ${str(server.url)});`));
+      fn.line("return Collections.unmodifiableMap(servers);");
+    });
+    body.line("}");
+    body.line().line("private static Map<String, Object> config(Object... pairs) {").indent((fn) => {
+      fn.line("Map<String, Object> config = new LinkedHashMap<>();");
+      fn.line("for (int i = 0; i < pairs.length; i += 2) {").indent((loop) => loop.line("config.put((String) pairs[i], pairs[i + 1]);")).line("}");
+      fn.line("return config;");
+    });
+    body.line("}");
+
+    body.line();
+    javadoc(body, ["Operations that return the decoded result together with the HTTP response."]);
+    body.line("public final class Raw {").indent((rawBody) => {
+      rawBody.line("private Raw() {").line("}");
+      ir.operations.forEach((operation) => emitRawMethods(rawBody, ir, operation));
+    });
+    body.line("}");
+    body.line();
+    emitBuilder(body, ir, client);
+  });
+  return writer.line("}").toString();
+}
+
+/** <Operation>Params: the query and header parameters of one operation. */
+export function emitParams(operation: Operation, header: string, pkg: string): string {
+  const name = paramsClass(operation);
+  const params = namedParams(operation);
+  const writer = fileStart(header, pkg, MODEL_IMPORTS);
+  javadoc(writer, [`Query and header parameters of ${operation.name}.`]);
+  writer.line(`public final class ${name} {`).indent((body) => {
+    params.forEach((param) => body.line(`private final ${javaType(param.type, `operations.${operation.name}.params.${param.name}`)} ${camel(param.name)};`));
+    body.line().line(`private ${name}(Builder builder) {`).indent((fn) => {
+      params
+        .filter((param) => !param.optional)
+        .forEach((param) => fn.line(`if (builder.${camel(param.name)} == null) {`).indent((b) => b.line(`throw new IllegalStateException(${str(`${param.name} is required`)});`)).line("}"));
+      params.forEach((param) => fn.line(`this.${camel(param.name)} = builder.${camel(param.name)};`));
+    });
+    body.line("}");
+    body.line();
+    javadoc(body, [`A new builder for ${name}.`]);
+    body.line("public static Builder builder() {").indent((fn) => fn.line("return new Builder();")).line("}");
+    params.forEach((param) => {
+      body.line();
+      javadoc(body, [`${param.doc ?? param.name} (${param.in} parameter "${param.name}"); null when not set.`]);
+      body.line(`public ${javaType(param.type, param.name)} ${camel(param.name)}() {`).indent((fn) => fn.line(`return ${camel(param.name)};`)).line("}");
+    });
+    body.line();
+    javadoc(body, [`Builds ${name}.`]);
+    body.line("public static final class Builder {").indent((builder) => {
+      params.forEach((param) => builder.line(`private ${javaType(param.type, param.name)} ${camel(param.name)};`));
+      builder.line().line("private Builder() {").line("}");
+      params.forEach((param) => {
+        builder.line();
+        javadoc(builder, [`Sets ${param.name}${param.optional ? "" : " (required)"}.`]);
+        builder.line(`public Builder ${camel(param.name)}(${javaType(param.type, param.name)} value) {`).indent((fn) => fn.line(`this.${camel(param.name)} = value;`).line("return this;")).line("}");
+      });
+      builder.line();
+      javadoc(builder, [`Creates the ${name}.`]);
+      builder.line(`public ${name} build() {`).indent((fn) => fn.line(`return new ${name}(this);`)).line("}");
+    });
+    body.line("}");
+  });
+  return writer.line("}").toString();
+}

@@ -1,0 +1,175 @@
+// Java names, literals, Javadoc and the IR → Java type, decoder and encoder mapping.
+
+import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import type { Ir, PrimitiveName, TypeNode } from "@sdkloom/ir";
+
+const KEYWORDS = new Set([
+  "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum",
+  "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "native", "new",
+  "package", "private", "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw",
+  "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null", "var", "record", "yield",
+]);
+
+export const java = (): CodeWriter => createCodeWriter({ indent: "    " });
+
+/** x-request-id → xRequestId, created-at → createdAt, class → class_ */
+export function camel(name: string): string {
+  const parts = name.split(/[^A-Za-z0-9]+/).filter((part) => part !== "");
+  const joined = parts.map((part, index) => (index === 0 ? part.charAt(0).toLowerCase() + part.slice(1) : part.charAt(0).toUpperCase() + part.slice(1))).join("");
+  const safe = /^[0-9]/.test(joined) ? `_${joined}` : joined;
+  return KEYWORDS.has(safe) ? `${safe}_` : safe;
+}
+
+/** getOrder → GetOrder */
+export function pascal(name: string): string {
+  const value = camel(name).replace(/_$/, "");
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/** A Java string literal. JSON string syntax is valid Java except for U+2028/9, which JSON.stringify leaves raw. */
+export function str(text: string): string {
+  return JSON.stringify(text).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+}
+
+/** Writes a Javadoc comment; `tags` are block tags such as "@deprecated Use x." and are not escaped. */
+export function javadoc(writer: CodeWriter, lines: readonly string[], tags: readonly string[] = []): void {
+  const escape = (line: string): string =>
+    line.replaceAll("&", "&amp;").replaceAll("*/", "*&#47;").replaceAll("@", "{@literal @}").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const text = [
+    ...lines.filter((line, index, all) => line !== "" || (index > 0 && index < all.length - 1)).map(escape),
+    ...tags.map((tag) => tag.replaceAll("*/", "*&#47;")),
+  ];
+  if (text.length === 0) return;
+  if (text.length === 1) {
+    writer.line(`/** ${text[0]} */`);
+    return;
+  }
+  writer.line("/**");
+  text.forEach((line) => writer.line(line === "" ? " *" : ` * ${line}`));
+  writer.line(" */");
+}
+
+const JAVA_TYPE: Readonly<Record<PrimitiveName, string>> = {
+  string: "String",
+  secret: "String",
+  datetime: "String",
+  decimal: "BigDecimal",
+  int: "Long",
+  number: "Double",
+  bool: "Boolean",
+  bytes: "byte[]",
+  stream: "InputStream",
+};
+
+const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: "Decode.STRING",
+  secret: "Decode.STRING",
+  datetime: "Decode.STRING",
+  decimal: "Decode.DECIMAL",
+  int: "Decode.INTEGER",
+  number: "Decode.NUMBER",
+  bool: "Decode.BOOLEAN",
+};
+
+const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
+  string: str("string"),
+  secret: str("secret"),
+  datetime: str("2026-01-01T00:00:00Z"),
+  decimal: 'new BigDecimal("1.00")',
+  int: "1L",
+  number: "1.5",
+  bool: "true",
+};
+
+function only(name: string, path: string): never {
+  throw new Error(`${path}: ${name} values are only supported as an operation body or result`);
+}
+
+function inline(path: string): never {
+  throw new Error(`${path}: inline object and union types are not supported; use model() or union()`);
+}
+
+export function kindOf(ir: Ir, name: string): "object" | "union" | "other" {
+  const found = ir.types.find((named) => named.name === name);
+  if (found === undefined) throw new Error(`unknown type ${name}`);
+  return found.type.kind === "object" || found.type.kind === "union" ? found.type.kind : "other";
+}
+
+export function javaType(node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return JAVA_TYPE[node.name];
+    case "enum":
+      return "String";
+    case "list":
+      return `List<${javaType(node.item, path)}>`;
+    case "map":
+      return `Map<String, ${javaType(node.value, path)}>`;
+    case "ref":
+      return node.name;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}
+
+export function decoder(ir: Ir, node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return DECODER[node.name] ?? only(node.name, path);
+    case "enum":
+      return `Decode.enumOf(${node.values.map(str).join(", ")})`;
+    case "list":
+      return `Decode.listOf(${decoder(ir, node.item, path)})`;
+    case "map":
+      return `Decode.mapOf(${decoder(ir, node.value, path)})`;
+    case "ref":
+      kindOf(ir, node.name);
+      return `${node.name}::fromJson`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}
+
+/** Expression turning a non-null Java value into its JSON tree; decimals become strings, unions add their tag. */
+export function encoder(ir: Ir, node: TypeNode, expr: string, depth = 0): string {
+  const item = `item${depth}`;
+  switch (node.kind) {
+    case "primitive":
+      return node.name === "decimal" ? `${expr}.toPlainString()` : expr;
+    case "list": {
+      const inner = encoder(ir, node.item, item, depth + 1);
+      return inner === item ? expr : `${expr}.stream().map((${item}) -> ${item} == null ? null : ${inner}).collect(Collectors.toList())`;
+    }
+    case "map": {
+      const inner = encoder(ir, node.value, item, depth + 1);
+      if (inner === item) return expr;
+      const map = `map${depth}`;
+      const value = `${item}.getValue()`;
+      return `${expr}.entrySet().stream().collect(LinkedHashMap<String, Object>::new, (${map}, ${item}) -> ${map}.put(${item}.getKey(), ${value} == null ? null : ${encoder(ir, node.value, value, depth + 1)}), Map::putAll)`;
+    }
+    case "ref":
+      return kindOf(ir, node.name) === "union" ? `${node.name}.encode(${expr})` : expr;
+    default:
+      return expr;
+  }
+}
+
+export function example(ir: Ir, node: TypeNode, path: string): string {
+  switch (node.kind) {
+    case "primitive":
+      return EXAMPLE[node.name] ?? only(node.name, path);
+    case "enum":
+      return str(node.values[0] ?? "");
+    case "list":
+      return "List.of()";
+    case "map":
+      return "Map.of()";
+    case "ref":
+      return kindOf(ir, node.name) === "union" ? `${camel(node.name)}()` : `${camel(node.name)}().build()`;
+    case "object":
+    case "union":
+      return inline(path);
+  }
+}

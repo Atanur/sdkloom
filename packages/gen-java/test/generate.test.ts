@@ -1,0 +1,228 @@
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { extract } from "@sdkloom/core";
+import { definition } from "../../gen-typescript/test/fixture.ts";
+import { generateJava, type JavaInput } from "../src/index.ts";
+
+const KIT_DIR = join(import.meta.dirname, "..", "..", "..", "kits", "java");
+const RUNTIME_DIR = join(KIT_DIR, "src", "dev", "sdkloom", "runtime");
+
+const MIDDLEWARE = [
+  "final class Middlewares {",
+  "    private Middlewares() {",
+  "    }",
+  "",
+  "    static HttpResponse bearer(HttpRequest request, Next next, Context ctx) {",
+  '        return next.call(request.withHeader("authorization", "Bearer " + ctx.config().get("apiKey")));',
+  "    }",
+  "",
+  "    static HttpResponse retryOnce(HttpRequest request, Next next, Context ctx) {",
+  "        HttpResponse first = next.call(request);",
+  "        if (first.status() != 503) {",
+  "            return first;",
+  "        }",
+  '        ctx.emit("retry", java.util.Map.of("operation", ctx.operation().name()));',
+  "        return next.call(request);",
+  "    }",
+  "}",
+  "",
+].join("\n");
+
+function input(middleware: string | null = MIDDLEWARE): JavaInput {
+  const { ir } = extract(definition);
+  const manifest = JSON.parse(readFileSync(join(KIT_DIR, "kit.json"), "utf8")) as { name: string; version: string; supports: string };
+  const files = readdirSync(RUNTIME_DIR)
+    .filter((path) => path.endsWith(".java"))
+    .sort()
+    .map((path) => ({ path, text: readFileSync(join(RUNTIME_DIR, path), "utf8") }));
+  return {
+    ir,
+    kit: { name: manifest.name, version: manifest.version, supports: manifest.supports, files },
+    javaPackage: "com.acme.payments",
+    groupId: "com.acme",
+    artifactId: "payments",
+    version: "1.2.3",
+    sdkloomVersion: "0.1.0",
+    source: "sdk/index.ts",
+    ...(middleware === null ? {} : { middleware }),
+  };
+}
+
+const SRC = "src/main/java/com/acme/payments";
+
+test("generates the expected files", () => {
+  const paths = [...generateJava(input()).files.keys()];
+
+  for (const path of [
+    "pom.xml",
+    "README.md",
+    `${SRC}/PaymentsClient.java`,
+    `${SRC}/Order.java`,
+    `${SRC}/PaymentMethod.java`,
+    `${SRC}/UnknownPaymentMethod.java`,
+    `${SRC}/NotFoundException.java`,
+    `${SRC}/GetOrderParams.java`,
+    `${SRC}/Middlewares.java`,
+    `${SRC}/testing/PaymentsMock.java`,
+    `${SRC}/testing/PaymentsExamples.java`,
+    `${SRC}/runtime/HttpRequest.java`,
+  ]) {
+    assert.ok(paths.includes(path), path);
+  }
+});
+
+test("vendored kit files move to the SDK's package and carry their provenance", () => {
+  const http = generateJava(input()).files.get(`${SRC}/runtime/HttpRequest.java`) ?? "";
+
+  assert.match(http, /^package com\.acme\.payments\.runtime;$/m);
+  assert.doesNotMatch(http, /dev\.sdkloom|\/\/ @block|\/\/ @end|\/\/ @source/);
+  assert.match(http, /\/\/ An immutable HTTP request whose header names are matched case-insensitively\./);
+  assert.match(http, /\/\/ Provenance: block http\.request · kit java 0\.1\.0 · sha256:[0-9a-f]{12}/);
+});
+
+test("the package declares no dependencies and targets Java 11", () => {
+  const pom = generateJava(input()).files.get("pom.xml") ?? "";
+
+  assert.match(pom, /<groupId>com\.acme<\/groupId>/);
+  assert.match(pom, /<artifactId>payments<\/artifactId>/);
+  assert.match(pom, /<version>1\.2\.3<\/version>/);
+  assert.match(pom, /<maven\.compiler\.release>11<\/maven\.compiler\.release>/);
+  assert.doesNotMatch(pom, /<dependencies>/);
+});
+
+test("generation is deterministic", () => {
+  assert.deepEqual([...generateJava(input()).files], [...generateJava(input()).files]);
+});
+
+test("a middleware without a Java implementation stops the build", () => {
+  assert.throws(() => generateJava(input(null)), /middleware bearer has no Java implementation: add static HttpResponse bearer\(HttpRequest request, Next next, Context ctx\) to custom\/java\/Middlewares\.java/);
+  assert.throws(() => generateJava(input(MIDDLEWARE.replace("retryOnce(", "other("))), /middleware retryOnce has no Java implementation/);
+});
+
+const root = mkdtempSync(join(tmpdir(), "sdkloom-java-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+const CHECK = `
+import com.acme.payments.*;
+import com.acme.payments.runtime.ApiException;
+import com.acme.payments.runtime.DecodeException;
+import com.acme.payments.testing.PaymentsExamples;
+import com.acme.payments.testing.PaymentsMock;
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.util.*;
+
+public class Check {
+    static void check(boolean condition, Object message) {
+        if (!condition) throw new AssertionError(String.valueOf(message));
+    }
+
+    @SuppressWarnings({"unchecked", "deprecation"})
+    public static void main(String[] args) {
+        PaymentsMock mock = PaymentsMock.create();
+        PaymentsClient client = mock.client();
+        mock.getOrder().returns(PaymentsExamples.order().id("o1").amount(new BigDecimal("10.50")).build());
+        Order order = client.getOrder("o 1", GetOrderParams.builder().expand(List.of("a")).build());
+        check(order.id().equals("o1") && order.amount().equals(new BigDecimal("10.50")), order);
+        check(mock.getOrder().calls().get(0).url().endsWith("/orders/o%201?expand=a"), mock.getOrder().calls().get(0).url());
+        check("Bearer test".equals(mock.getOrder().calls().get(0).header("authorization")), "auth");
+
+        Map<String, Object> raw = new LinkedHashMap<>((Map<String, Object>) PaymentsExamples.order().build().toJson());
+        raw.put("currency", "EUR");
+        raw.put("brandNew", 1);
+        raw.put("method", Map.of("type", "crypto", "wallet", "w"));
+        mock.transport().route("GET", "/orders/{id}").replyJson(200, raw);
+        order = client.getOrder("2");
+        check(order.currency().equals("EUR") && order.extraFields().equals(Map.of("brandNew", new BigDecimal("1"))), order);
+        check(order.method() instanceof UnknownPaymentMethod && ((UnknownPaymentMethod) order.method()).tag().equals("crypto"), order.method());
+        check(order.createdAt().equals("2026-01-01T00:00:00Z"), order.createdAt());
+
+        Order full = PaymentsExamples.order().note(null).method(Card.builder().last4("4242").build()).build();
+        Map<String, Object> json = (Map<String, Object>) full.toJson();
+        check(json.containsKey("note") && json.get("note") == null && !json.containsKey("metadata"), json);
+        check(json.get("method").equals(Map.of("type", "card", "last4", "4242")), json.get("method"));
+        check(json.get("amount").equals("1.00") && json.containsKey("created-at"), json);
+        check(!full.note().isPresent() && full.hasNote() && !full.metadata().isPresent(), full);
+        check(Order.fromJson(json).equals(full), Order.fromJson(json));
+
+        mock = PaymentsMock.create();
+        client = mock.client();
+        mock.getOrder().fails(503).then().returns(PaymentsExamples.order().id("after-retry").build());
+        check(client.getOrder("3").id().equals("after-retry"), "retry");
+        check(mock.events().size() == 1 && mock.events().get(0).name().equals("retry"), mock.events());
+        mock.createOrder().fails(422, Map.of("message", "bad"));
+        try {
+            client.createOrder(NewOrder.builder().amount(new BigDecimal("1.00")).currency("TRY").build());
+            throw new AssertionError("expected InvalidException");
+        } catch (InvalidException error) {
+            check(error.status() == 422 && error instanceof ApiException && error.name().equals("Invalid"), error);
+        }
+
+        mock = PaymentsMock.create(builder -> builder.apiKey("other"));
+        client = mock.client();
+        mock.getOrder().fails(404, Map.of("message", "no"));
+        try {
+            client.getOrder("missing");
+            throw new AssertionError("expected NotFoundException");
+        } catch (NotFoundException error) {
+            check(error.status() == 404 && error.body().equals(Map.of("message", "no")), error.body());
+            check("Bearer other".equals(error.response() == null ? null : mock.getOrder().calls().get(0).header("authorization")), "configured key");
+        }
+        mock.deleteOrder().returns(null);
+        client.deleteOrder("1");
+        mock.uploadReceipt().returns(null);
+        client.uploadReceipt("1", new ByteArrayInputStream(new byte[] {7}), UploadReceiptParams.builder().xRequestId("r1").build());
+        check(Arrays.equals(mock.uploadReceipt().calls().get(0).body(), new byte[] {7}), "upload body");
+        check("r1".equals(mock.uploadReceipt().calls().get(0).header("x-request-id")), "upload header");
+        mock.downloadReceipt().returns(new byte[] {1, 2});
+        check(Arrays.equals(client.downloadReceipt("1"), new byte[] {1, 2}), "download");
+        mock.countOrders().returns(3);
+        check(client.countOrders() == 3L, "count");
+        check(client.raw().countOrders().response().status() == 200, "raw");
+        try {
+            mock.countOrders().returns("x");
+            throw new AssertionError("expected DecodeException");
+        } catch (DecodeException error) {
+            check(error.path().equals("$"), error.path());
+        }
+        try {
+            Order.builder().build();
+            throw new AssertionError("expected a missing field");
+        } catch (IllegalStateException error) {
+            check(error.getMessage().equals("Order.id is required"), error.getMessage());
+        }
+        try {
+            PaymentsClient.builder().build();
+            throw new AssertionError("expected a missing apiKey");
+        } catch (IllegalStateException error) {
+            check(error.getMessage().equals("apiKey is required"), error.getMessage());
+        }
+        check(PaymentsClient.SERVERS.get("sandbox").equals("https://sandbox.example.com/v1"), PaymentsClient.SERVERS);
+        System.out.println("OK");
+    }
+}
+`;
+
+function listJava(dir: string): string[] {
+  return readdirSync(dir, { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(dir, path));
+}
+
+test("the generated SDK compiles for Java 11 without warnings and runs against its mocks", () => {
+  const sdk = join(root, "sdk");
+  for (const [path, text] of generateJava(input()).files) {
+    mkdirSync(dirname(join(sdk, path)), { recursive: true });
+    writeFileSync(join(sdk, path), text);
+  }
+  writeFileSync(join(root, "Check.java"), CHECK);
+  const classes = join(root, "classes");
+
+  const compiled = spawnSync("javac", ["--release", "11", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-d", classes, ...listJava(join(sdk, "src")), join(root, "Check.java")], { encoding: "utf8" });
+  assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}`);
+  const run = spawnSync("java", ["-cp", classes, "Check"], { encoding: "utf8" });
+
+  assert.equal(`${run.stdout}${run.stderr}`.trim(), "OK");
+});

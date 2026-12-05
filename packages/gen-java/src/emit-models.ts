@@ -1,0 +1,304 @@
+// Models: one immutable class with a builder per object, one interface per union, one exception per named error.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { camel, decoder, encoder, java, javadoc, javaType, pascal, str } from "./names.ts";
+
+const RESERVED = new Set(["toJson", "toBuilder", "builder", "extraFields", "fromJson", "equals", "hashCode", "toString", "getClass", "encode"]);
+
+export const MODEL_IMPORTS = [
+  "java.math.BigDecimal",
+  "java.util.ArrayList",
+  "java.util.Collections",
+  "java.util.LinkedHashMap",
+  "java.util.List",
+  "java.util.Map",
+  "java.util.Objects",
+  "java.util.Optional",
+  "java.util.Set",
+  "java.util.stream.Collectors",
+];
+
+/** The start of every generated Java file: header comment, package and sorted imports. */
+export function fileStart(header: string, pkg: string, imports: readonly string[]): CodeWriter {
+  const writer = java().line(header).line(`package ${pkg};`).line();
+  [...new Set(imports)].sort().forEach((name) => writer.line(`import ${name};`));
+  return writer.line();
+}
+
+interface FieldInfo {
+  readonly field: Field;
+  readonly name: string;
+  readonly has: string;
+  readonly type: string;
+  readonly path: string;
+}
+
+function fieldInfo(owner: string, item: Field): FieldInfo {
+  const name = camel(item.name);
+  if (RESERVED.has(name)) throw new Error(`types.${owner}.${item.name}: the Java name ${name} is reserved for model methods`);
+  return { field: item, name, has: `has${pascal(item.name)}`, type: javaType(item.type, `types.${owner}.${item.name}`), path: `types.${owner}.${item.name}` };
+}
+
+function copyIn(info: FieldInfo, source: string): string {
+  if (info.field.type.kind === "list") return `${source} == null ? null : Collections.unmodifiableList(new ArrayList<>(${source}))`;
+  if (info.field.type.kind === "map") return `${source} == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(${source}))`;
+  return source;
+}
+
+export function deprecatedTags(deprecated: string | undefined): string[] {
+  return deprecated === undefined ? [] : [`@deprecated ${deprecated}`];
+}
+
+function emitAccessors(body: CodeWriter, fields: readonly FieldInfo[]): void {
+  for (const info of fields) {
+    const doc = [info.field.doc ?? info.field.name, ...(info.field.optional ? ["", "Empty when the field was absent or null."] : [])];
+    body.line();
+    if (info.field.optional) {
+      const tags = deprecatedTags(info.field.deprecated);
+      javadoc(body, doc, tags);
+      if (tags.length > 0) body.line("@Deprecated");
+      body.line(`public Optional<${info.type}> ${info.name}() {`).indent((fn) => fn.line(`return Optional.ofNullable(${info.name});`)).line("}");
+      body.line();
+      javadoc(body, [`True when ${info.field.name} was set, even to null.`]);
+      body.line(`public boolean ${info.has}() {`).indent((fn) => fn.line(`return ${info.has};`)).line("}");
+    } else {
+      const tags = deprecatedTags(info.field.deprecated);
+      javadoc(body, [...doc, ...(info.field.nullable ? ["", "May be null."] : [])], tags);
+      if (tags.length > 0) body.line("@Deprecated");
+      body.line(`public ${info.type} ${info.name}() {`).indent((fn) => fn.line(`return ${info.name};`)).line("}");
+    }
+  }
+}
+
+function emitBuilder(body: CodeWriter, name: string, fields: readonly FieldInfo[]): void {
+  javadoc(body, [`Builds ${name} values; required fields are checked by build().`]);
+  body.line("public static final class Builder {").indent((builder) => {
+    fields.forEach((info) => {
+      builder.line(`private ${info.type} ${info.name};`);
+      if (info.field.optional) builder.line(`private boolean ${info.has};`);
+    });
+    builder.line("private Map<String, Object> extraFields = new LinkedHashMap<>();").line();
+    builder.line("private Builder() {").line("}");
+    for (const info of fields) {
+      builder.line();
+      const tags = deprecatedTags(info.field.deprecated);
+      javadoc(builder, [`Sets ${info.field.name}.`], tags);
+      if (tags.length > 0) builder.line("@Deprecated");
+      builder.line(`public Builder ${info.name}(${info.type} value) {`).indent((fn) => {
+        fn.line(`this.${info.name} = value;`);
+        if (info.field.optional) fn.line(`this.${info.has} = true;`);
+        fn.line("return this;");
+      });
+      builder.line("}");
+    }
+    builder.line();
+    javadoc(builder, ["Fields this SDK version does not know; they are sent back unchanged."]);
+    builder.line("public Builder extraFields(Map<String, Object> value) {").indent((fn) => fn.line("this.extraFields = new LinkedHashMap<>(value);").line("return this;")).line("}");
+    builder.line();
+    javadoc(builder, [`Creates the ${name}; throws IllegalStateException when a required field is missing.`]);
+    builder.line(`public ${name} build() {`).indent((fn) => fn.line(`return new ${name}(this);`)).line("}");
+  });
+  body.line("}");
+}
+
+function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly string[], header: string, pkg: string): string {
+  const name = named.name;
+  const fields = node.fields.map((item) => fieldInfo(name, item));
+  const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.Decode`, `${pkg}.runtime.Json`, `${pkg}.runtime.JsonValue`]);
+  const tags = deprecatedTags(named.deprecated);
+  javadoc(writer, [named.doc ?? name, "", "Immutable. Fields the server adds later are kept in extraFields() and sent back unchanged."], tags);
+  if (tags.length > 0) writer.line("@Deprecated");
+  writer.line(`public final class ${name} implements ${["JsonValue", ...unions].join(", ")} {`).indent((body) => {
+    body.line(`private static final Set<String> KEYS = Set.of(${node.fields.map((item) => str(item.name)).join(", ")});`).line();
+    fields.forEach((info) => {
+      body.line(`private final ${info.type} ${info.name};`);
+      if (info.field.optional) body.line(`private final boolean ${info.has};`);
+    });
+    body.line("private final Map<String, Object> extraFields;").line();
+
+    body.line(`private ${name}(Builder builder) {`).indent((fn) => {
+      fields
+        .filter((info) => !info.field.optional && !info.field.nullable)
+        .forEach((info) => fn.line(`if (builder.${info.name} == null) {`).indent((branch) => branch.line(`throw new IllegalStateException(${str(`${name}.${info.field.name} is required`)});`)).line("}"));
+      fields.forEach((info) => {
+        fn.line(`this.${info.name} = ${copyIn(info, `builder.${info.name}`)};`);
+        if (info.field.optional) fn.line(`this.${info.has} = builder.${info.has};`);
+      });
+      fn.line("this.extraFields = Collections.unmodifiableMap(new LinkedHashMap<>(builder.extraFields));");
+    });
+    body.line("}");
+
+    body.line();
+    javadoc(body, [`A new builder for ${name}.`]);
+    body.line("public static Builder builder() {").indent((fn) => fn.line("return new Builder();")).line("}");
+    body.line();
+    javadoc(body, ["A builder that starts from this value."]);
+    body.line("public Builder toBuilder() {").indent((fn) => {
+      fn.line("Builder builder = new Builder();");
+      fields.forEach((info) => {
+        fn.line(`builder.${info.name} = ${info.name};`);
+        if (info.field.optional) fn.line(`builder.${info.has} = ${info.has};`);
+      });
+      fn.line("builder.extraFields = new LinkedHashMap<>(extraFields);").line("return builder;");
+    });
+    body.line("}");
+
+    emitAccessors(body, fields);
+    body.line();
+    javadoc(body, ["Fields this SDK version does not know, as received."]);
+    body.line("public Map<String, Object> extraFields() {").indent((fn) => fn.line("return extraFields;")).line("}");
+
+    body.line();
+    javadoc(body, [`Reads a ${name} from parsed JSON.`, "", "throws DecodeException naming the JSON path of the first mismatch"]);
+    body.line(`public static ${name} fromJson(Object value) {`).indent((fn) => fn.line('return fromJson(value, "$");')).line("}");
+    body.line();
+    javadoc(body, [`Reads a ${name} from parsed JSON found at the given JSON path.`]);
+    body.line(`public static ${name} fromJson(Object value, String path) {`).indent((fn) => {
+      fn.line("Map<String, Object> obj = Decode.object(value, path);").line("Builder builder = new Builder();");
+      fields.forEach((info) => {
+        const call = `Decode.<${info.type}>required(obj, ${str(info.field.name)}, path, ${decoder(ir, info.field.type, info.path)}, ${info.field.nullable})`;
+        if (info.field.optional) {
+          fn.line(`if (obj.containsKey(${str(info.field.name)})) {`).indent((branch) => branch.line(`builder.${info.name} = ${call};`).line(`builder.${info.has} = true;`)).line("}");
+        } else {
+          fn.line(`builder.${info.name} = ${call};`);
+        }
+      });
+      fn.line("builder.extraFields = new LinkedHashMap<>(Decode.extra(obj, KEYS));").line("return builder.build();");
+    });
+    body.line("}");
+
+    body.line();
+    javadoc(body, ["The JSON tree of this value: unset optional fields are left out, extra fields are kept."]);
+    body.line("@Override").line("public Object toJson() {").indent((fn) => {
+      fn.line("Map<String, Object> data = new LinkedHashMap<>(extraFields);");
+      fields.forEach((info) => {
+        const value = `${info.name} == null ? null : ${encoder(ir, info.field.type, info.name)}`;
+        if (info.field.optional) fn.line(`if (${info.has}) {`).indent((branch) => branch.line(`data.put(${str(info.field.name)}, ${value});`)).line("}");
+        else fn.line(`data.put(${str(info.field.name)}, ${value});`);
+      });
+      fn.line("return data;");
+    });
+    body.line("}");
+
+    const compared = fields.flatMap((info) => (info.field.optional ? [info.name, info.has] : [info.name]));
+    body.line();
+    javadoc(body, ["Equal when every known field is equal; extra fields are not compared."]);
+    body.line("@Override").line("public boolean equals(Object other) {").indent((fn) => {
+      fn.line("if (this == other) {").indent((b) => b.line("return true;")).line("}");
+      fn.line(`if (!(other instanceof ${name})) {`).indent((b) => b.line("return false;")).line("}");
+      if (compared.length === 0) {
+        fn.line("return true;");
+      } else {
+        fn.line(`${name} that = (${name}) other;`);
+        fn.line(`return ${compared.map((field) => (field.startsWith("has") && fields.some((info) => info.has === field) ? `${field} == that.${field}` : `Objects.equals(${field}, that.${field})`)).join(" && ")};`);
+      }
+    });
+    body.line("}");
+    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${compared.join(", ")});`)).line("}");
+    body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + Json.write(this);`)).line("}");
+    body.line();
+    emitBuilder(body, name, fields);
+  });
+  return writer.line("}").toString();
+}
+
+function emitUnion(named: NamedType, node: UnionType, header: string, pkg: string): string {
+  const name = named.name;
+  const writer = fileStart(header, pkg, ["java.util.LinkedHashMap", "java.util.Map", `${pkg}.runtime.Decode`, `${pkg}.runtime.JsonValue`]);
+  javadoc(writer, [
+    named.doc ?? name,
+    "",
+    `One of: ${node.variants.map((variant) => `${variant.type} ("${variant.tag}")`).join(", ")}, or Unknown${name} for a variant this SDK version does not know yet.`,
+  ]);
+  writer.line(`public interface ${name} extends JsonValue {`).indent((body) => {
+    javadoc(body, [`Reads a ${name}, choosing the variant by the "${node.discriminator}" field.`]);
+    body.line(`static ${name} fromJson(Object value) {`).indent((fn) => fn.line('return fromJson(value, "$");')).line("}");
+    body.line();
+    javadoc(body, [`Reads a ${name} found at the given JSON path.`]);
+    body.line(`static ${name} fromJson(Object value, String path) {`).indent((fn) => {
+      fn.line("Map<String, Object> obj = Decode.object(value, path);");
+      fn.line(`String tag = Decode.string(obj.get(${str(node.discriminator)}), path + ${str(`.${node.discriminator}`)});`);
+      fn.line("Map<String, Object> rest = new LinkedHashMap<>(obj);").line(`rest.remove(${str(node.discriminator)});`);
+      node.variants.forEach((variant) =>
+        fn.line(`if (tag.equals(${str(variant.tag)})) {`).indent((branch) => branch.line(`return ${variant.type}.fromJson(rest, path);`)).line("}"),
+      );
+      fn.line(`return new Unknown${name}(tag, obj);`);
+    });
+    body.line("}");
+    body.line();
+    javadoc(body, [`The JSON tree of a ${name}, including the "${node.discriminator}" field.`]);
+    body.line(`static Object encode(${name} value) {`).indent((fn) => {
+      node.variants.forEach((variant) =>
+        fn.line(`if (value instanceof ${variant.type}) {`).indent((branch) => {
+          branch.line("Map<String, Object> data = new LinkedHashMap<>(Decode.object(value.toJson(), \"$\"));");
+          branch.line(`data.put(${str(node.discriminator)}, ${str(variant.tag)});`).line("return data;");
+        }).line("}"),
+      );
+      fn.line("return value.toJson();");
+    });
+    body.line("}");
+  });
+  return writer.line("}").toString();
+}
+
+function emitUnknown(named: NamedType, header: string, pkg: string): string {
+  const name = `Unknown${named.name}`;
+  const writer = fileStart(header, pkg, ["java.util.Collections", "java.util.LinkedHashMap", "java.util.Map"]);
+  javadoc(writer, [`A ${named.name} variant this SDK version does not know yet; raw() keeps all its data.`]);
+  writer.line(`public final class ${name} implements ${named.name} {`).indent((body) => {
+    body.line("private final String tag;").line("private final Map<String, Object> raw;").line();
+    javadoc(body, ["Wraps an unknown variant."]);
+    body.line(`public ${name}(String tag, Map<String, Object> raw) {`).indent((fn) => fn.line("this.tag = tag;").line("this.raw = Collections.unmodifiableMap(new LinkedHashMap<>(raw));")).line("}");
+    body.line();
+    javadoc(body, ["The discriminator value the server sent."]);
+    body.line("public String tag() {").indent((fn) => fn.line("return tag;")).line("}");
+    body.line();
+    javadoc(body, ["Every field as received, including the discriminator."]);
+    body.line("public Map<String, Object> raw() {").indent((fn) => fn.line("return raw;")).line("}");
+    body.line().line("@Override").line("public Object toJson() {").indent((fn) => fn.line("return raw;")).line("}");
+    body.line().line("@Override").line("public boolean equals(Object other) {").indent((fn) =>
+      fn.line(`return other instanceof ${name} && ((${name}) other).raw.equals(raw);`),
+    ).line("}");
+    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line("return raw.hashCode();")).line("}");
+    body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + raw;`)).line("}");
+  });
+  return writer.line("}").toString();
+}
+
+export function exceptionName(name: string): string {
+  return `${name.replace(/(Error|Exception)$/, "")}Exception`;
+}
+
+export function emitException(name: string, statuses: readonly number[], header: string, pkg: string): string {
+  const className = exceptionName(name);
+  const writer = fileStart(header, pkg, [`${pkg}.runtime.ApiException`, `${pkg}.runtime.HttpResponse`]);
+  javadoc(writer, [`Thrown for HTTP ${statuses.join(", ")} (${name}).`]);
+  writer.line(`public final class ${className} extends ApiException {`).indent((body) => {
+    body.line("private static final long serialVersionUID = 1L;").line();
+    javadoc(body, ["Created by the client from the response."]);
+    body.line(`public ${className}(int status, Object body, HttpResponse response) {`).indent((fn) => fn.line(`super(status, body, response, ${str(name)});`)).line("}");
+  });
+  return writer.line("}").toString();
+}
+
+/** File name (without .java) → text, for every model, union and named error. */
+export function emitModels(ir: Ir, header: string, pkg: string): Map<string, string> {
+  const files = new Map<string, string>();
+  const unionsOf = new Map<string, string[]>();
+  ir.types.forEach((named) => {
+    if (named.type.kind !== "union") return;
+    named.type.variants.forEach((variant) => unionsOf.set(variant.type, [...(unionsOf.get(variant.type) ?? []), named.name]));
+  });
+  for (const named of ir.types) {
+    if (named.type.kind === "object") files.set(named.name, emitObject(ir, named, named.type, unionsOf.get(named.name) ?? [], header, pkg));
+    if (named.type.kind === "union") {
+      files.set(named.name, emitUnion(named, named.type, header, pkg));
+      files.set(`Unknown${named.name}`, emitUnknown(named, header, pkg));
+    }
+  }
+  const statuses = new Map<string, number[]>();
+  ir.operations.forEach((operation) => operation.errors.forEach((error) => statuses.set(error.name, [...(statuses.get(error.name) ?? []), error.status])));
+  statuses.forEach((codes, name) => files.set(exceptionName(name), emitException(name, [...new Set(codes)].sort((a, b) => a - b), header, pkg)));
+  return files;
+}
