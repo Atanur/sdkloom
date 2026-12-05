@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { extract } from "@sdkloom/core";
+import type { Ir } from "@sdkloom/ir";
+import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
 import { definition } from "../../gen-typescript/test/fixture.ts";
 import { generateJava, type JavaInput } from "../src/index.ts";
 
@@ -225,4 +227,95 @@ test("the generated SDK compiles for Java 11 without warnings and runs against i
   const run = spawnSync("java", ["-cp", classes, "Check"], { encoding: "utf8" });
 
   assert.equal(`${run.stdout}${run.stderr}`.trim(), "OK");
+});
+
+const EDGE_CHECK = `
+import com.acme.edge.*;
+import com.acme.edge.testing.EdgeExamples;
+import com.acme.edge.testing.EdgeMock;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+public class EdgeCheck {
+    static void check(boolean condition, Object message) {
+        if (!condition) throw new AssertionError(String.valueOf(message));
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void main(String[] args) {
+        Box box = EdgeExamples.box().data(List.of("a")).other("o").path("p").build();
+        check(box.toString().contains("\\"data\\":[\\"a\\"]"), box);
+        check(box.equals(box.toBuilder().build()) && !box.equals(box.toBuilder().other("x").build()), "equals uses the fields");
+        Map<String, Object> json = (Map<String, Object>) box.toJson();
+        check(json.containsKey("next") && json.get("next") == null && json.get("shape") == null && json.get("path").equals("p"), json);
+
+        EdgeMock mock = EdgeMock.create();
+        Leaf leaf = Leaf.builder().value("v").build();
+        mock.putShape().returns(leaf);
+        Shape shape = mock.client().putShape(leaf);
+        check(shape instanceof Leaf && ((Leaf) shape).value().equals("v"), shape);
+        check(new String(mock.putShape().calls().get(0).body(), StandardCharsets.UTF_8).equals("{\\"value\\":\\"v\\",\\"kind\\":\\"leaf\\"}"), "union body has its tag");
+        check(((Map<String, Object>) shape.toJson()).get("kind").equals("leaf"), "a decoded variant keeps its tag");
+
+        mock.putShapes().returns(List.of(leaf, Other.builder().size(2L).build()));
+        List<Shape> shapes = mock.client().putShapes(List.of(leaf));
+        check(shapes.size() == 2 && shapes.get(1) instanceof Other, shapes);
+        check(new String(mock.putShapes().calls().get(0).body(), StandardCharsets.UTF_8).equals("[{\\"value\\":\\"v\\",\\"kind\\":\\"leaf\\"}]"), "list body items have tags");
+
+        mock.putBox().returns(box);
+        check(mock.client().putBox("1", box, PutBoxParams.builder().xFlag(true).build()).equals(box), "box round trip");
+        check("true".equals(mock.putBox().calls().get(0).header("x-flag")), mock.putBox().calls().get(0).header("x-flag"));
+        System.out.println("OK");
+    }
+}
+`;
+
+function edgeInput(ir = edgeIr()): JavaInput {
+  return { ...input(null), ir, javaPackage: "com.acme.edge", artifactId: "edge" };
+}
+
+test("edge cases compile without warnings and behave: shadowing names, union bodies and results, null unions, backslashes", () => {
+  const sdk = join(root, "edge");
+  for (const [path, text] of generateJava(edgeInput()).files) {
+    mkdirSync(dirname(join(sdk, path)), { recursive: true });
+    writeFileSync(join(sdk, path), text);
+  }
+  writeFileSync(join(root, "EdgeCheck.java"), EDGE_CHECK);
+  const classes = join(root, "edge-classes");
+
+  const compiled = spawnSync("javac", ["--release", "11", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-d", classes, ...listJava(join(sdk, "src")), join(root, "EdgeCheck.java")], { encoding: "utf8" });
+  assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}`);
+  const run = spawnSync("java", ["-cp", classes, "EdgeCheck"], { encoding: "utf8" });
+
+  assert.equal(`${run.stdout}${run.stderr}`.trim(), "OK");
+});
+
+test("names that would not compile in Java stop generation with a clear message", () => {
+  const ir = edgeIr();
+  const rename = (from: string, to: string): Ir => ({ ...ir, operations: ir.operations.map((operation) => (operation.name === from ? { ...operation, name: to } : operation)) });
+  const withType = (name: string): Ir => ({ ...ir, types: [...ir.types, { name, type: { kind: "object", fields: [] } }] });
+  const withField = (name: string, owner = "Leaf"): Ir => ({
+    ...ir,
+    types: ir.types.map((named) => (named.name === owner && named.type.kind === "object" ? { ...named, type: { ...named.type, fields: [...named.type.fields, { name, type: { kind: "primitive", name: "string" }, optional: false, nullable: false }] } } : named)),
+  });
+  const withPathParam = (name: string): Ir => ({
+    ...ir,
+    operations: ir.operations.map((operation) =>
+      operation.name === "putBox" ? { ...operation, path: `/boxes/{${name}}`, params: operation.params.map((param) => (param.in === "path" ? { ...param, name } : param)) } : operation,
+    ),
+  });
+
+  assert.throws(() => generateJava(edgeInput(rename("putShape", "client"))), /operation client collides with EdgeMock\.client\(\); rename the operation/);
+  assert.throws(() => generateJava(edgeInput(rename("putShape", "raw"))), /operation raw collides with EdgeClient\.raw\(\); rename the operation/);
+  assert.throws(() => generateJava(edgeInput(withType("List"))), /type List collides with java\.util\.List; rename the model/);
+  assert.throws(() => generateJava(edgeInput(withType("Builder"))), /type Builder collides with the nested Builder class; rename the model/);
+  assert.throws(() => generateJava(edgeInput(withField("wait"))), /types\.Leaf\.wait: the Java name wait is reserved/);
+  assert.throws(() => generateJava(edgeInput(withField("hasObj", "Box"))), /types\.Box\.hasObj: the Java name hasObj is reserved/);
+  assert.throws(() => generateJava(edgeInput(withPathParam("body"))), /operations\.putBox: path parameter body collides with the body argument/);
+});
+
+test("a nullable self-reference gets null in examples instead of recursing", () => {
+  const examples = generateJava(edgeInput()).files.get("src/main/java/com/acme/edge/testing/EdgeExamples.java") ?? "";
+
+  assert.doesNotMatch(examples, /\.next\(/);
 });

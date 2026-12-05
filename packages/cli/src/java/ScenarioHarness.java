@@ -80,15 +80,15 @@ public final class ScenarioHarness {
         Map<String, Object> outcome = new LinkedHashMap<>();
         try {
             Object client = client(plan, scenario, "http://127.0.0.1:" + server.getAddress().getPort());
-            try {
-                Object value = invoke(client, scenario);
-                outcome.put("ok", true);
-                outcome.put("value", value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : value);
-            } catch (InvocationTargetException error) {
-                outcome.put("ok", false);
-                outcome.put("error", errorName(error.getCause()));
-                outcome.put("message", String.valueOf(error.getCause().getMessage()));
-            }
+            Object value = invoke(client, scenario);
+            outcome.put("ok", true);
+            outcome.put("value", value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : value);
+        } catch (Exception error) {
+            // One scenario's failure, including a setup problem, must not stop the others.
+            Throwable cause = error instanceof InvocationTargetException ? error.getCause() : error;
+            outcome.put("ok", false);
+            outcome.put("error", errorName(cause));
+            outcome.put("message", String.valueOf(cause.getMessage()));
         } finally {
             server.stop(0);
         }

@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { extract } from "@sdkloom/core";
+import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
 import { definition } from "../../gen-typescript/test/fixture.ts";
 import { generatePython, type PythonInput } from "../src/index.ts";
 
@@ -144,6 +145,46 @@ test("the generated SDK runs against its mocks", () => {
   ].join("\n");
   writeFileSync(join(root, "check.py"), script);
   const result = spawnSync("python3", ["-I", join(root, "check.py")], { encoding: "utf8" });
+
+  assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
+});
+
+const EDGE_CHECK = [
+  "import sys, json",
+  `sys.path.insert(0, ${JSON.stringify(join(root, "edge"))})`,
+  "from edge import Box, Leaf, Other, UnknownShape",
+  "from edge.testing import examples, mock_client",
+  "",
+  'box = examples.Box(data=["a"])',
+  'assert box.next is None and box.shape is None and box.to_json()["next"] is None, box',
+  'full = Box(data=["a"], other="o", path="p", value="v", shape=None, next=None, shapes=None)',
+  'assert full.to_json()["shapes"] is None and full.to_json()["shape"] is None, full.to_json()',
+  "client, mock = mock_client()",
+  'leaf = Leaf(value="v")',
+  "mock.put_shape.returns(leaf)",
+  "shape = client.put_shape(leaf)",
+  "assert isinstance(shape, Leaf) and shape.value == 'v', shape",
+  'assert json.loads(mock.put_shape.calls[0].body) == {"value": "v", "kind": "leaf"}, mock.put_shape.calls[0].body',
+  'mock.put_shape.returns({"kind": "other", "size": 2})',
+  "assert isinstance(client.put_shape(leaf), Other)",
+  "mock.put_shapes.returns([leaf, Other(size=2)])",
+  "shapes = client.put_shapes([leaf])",
+  "assert isinstance(shapes[1], Other), shapes",
+  'assert json.loads(mock.put_shapes.calls[0].body) == [{"value": "v", "kind": "leaf"}]',
+  "mock.put_box.returns(full)",
+  'assert client.put_box("1", full, x_flag=True) == full',
+  'assert mock.put_box.calls[0].header("x-flag") == "true", mock.put_box.calls[0].header("x-flag")',
+  "print('OK')",
+].join("\n");
+
+test("edge cases: union bodies and results, null unions, shadowing names, quotes in docs, nullable self-reference", () => {
+  const sdk = join(root, "edge");
+  for (const [path, text] of generatePython({ ...input(""), ir: edgeIr(), packageName: "edge", module: "edge" }).files) {
+    mkdirSync(dirname(join(sdk, path)), { recursive: true });
+    writeFileSync(join(sdk, path), text);
+  }
+  writeFileSync(join(root, "edge_check.py"), EDGE_CHECK);
+  const result = spawnSync("python3", ["-I", join(root, "edge_check.py")], { encoding: "utf8" });
 
   assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
 });

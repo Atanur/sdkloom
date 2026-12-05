@@ -75,6 +75,15 @@ class CallTests(unittest.TestCase):
         self.assertEqual(seen[0].header("x-trace"), "t1")
         self.assertEqual(seen[0].header("accept"), "application/json")
 
+    def test_header_values_are_written_like_the_other_languages(self):
+        seen = []
+        spec = OperationSpec(name="flag", method="GET", path="/flag", params=(ParamSpec("x-flag", "header"), ParamSpec("x-amount", "header"), ParamSpec("x-rate", "header")))
+        call_operation(runtime(lambda request, options: seen.append(request) or answer(204)), spec, {"x-flag": True, "x-amount": 2.0, "x-rate": 0.5})
+
+        self.assertEqual(seen[0].header("x-flag"), "true")
+        self.assertEqual(seen[0].header("x-amount"), "2")
+        self.assertEqual(seen[0].header("x-rate"), "0.5")
+
     def test_sends_a_json_body(self):
         seen = []
         spec = OperationSpec(name="createOrder", method="POST", path="/orders", body="json")

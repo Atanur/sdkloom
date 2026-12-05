@@ -27,10 +27,11 @@ public final class SchemaRoundTrip {
             try {
                 outcome.put("value", roundTrip((String) plan.get("package"), scenario));
                 outcome.put("ok", true);
-            } catch (InvocationTargetException error) {
+            } catch (Exception error) {
+                Throwable cause = error instanceof InvocationTargetException ? error.getCause() : error;
                 outcome.put("ok", false);
-                outcome.put("error", error.getCause().getClass().getSimpleName());
-                outcome.put("message", String.valueOf(error.getCause().getMessage()));
+                outcome.put("error", cause.getClass().getSimpleName());
+                outcome.put("message", String.valueOf(cause.getMessage()));
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("id", scenario.get("id"));

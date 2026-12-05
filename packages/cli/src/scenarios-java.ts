@@ -1,7 +1,7 @@
 // Runs scenarios against the generated Java SDK: a JDK-only harness reaches the SDK through reflection.
 
 import { join } from "node:path";
-import { camel } from "@sdkloom/gen-java";
+import { camel, paramsClass } from "@sdkloom/gen-java";
 import type { Ir, Operation } from "@sdkloom/ir";
 import { compileJava, runJava } from "./java.ts";
 import type { CallOutcome, Observation, Scenario } from "./scenarios.ts";
@@ -15,7 +15,7 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
   const args = scenario.call.args;
   const named = operation.params.filter((param) => param.in !== "path");
   const given = named.filter((param) => param.name in args);
-  const paramsClass = `${pkg}.${camel(operation.name).charAt(0).toUpperCase()}${camel(operation.name).slice(1)}Params`;
+
   const needsParams = given.length > 0 || named.some((param) => !param.optional);
   return {
     id: scenario.id,
@@ -24,7 +24,7 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
     method: camel(operation.name),
     positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
     ...(operation.body === undefined ? {} : { body: args["body"] }),
-    ...(needsParams ? { params: { class: paramsClass, values: Object.fromEntries(given.map((param) => [camel(param.name), args[param.name]])) } } : {}),
+    ...(needsParams ? { params: { class: `${pkg}.${paramsClass(operation)}`, values: Object.fromEntries(given.map((param) => [camel(param.name), args[param.name]])) } } : {}),
     respond: scenario.respond,
   };
 }

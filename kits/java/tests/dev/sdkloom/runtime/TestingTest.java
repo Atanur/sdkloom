@@ -11,6 +11,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 public class TestingTest {
     private final MockTransport transport = new MockTransport();
@@ -65,6 +66,18 @@ public class TestingTest {
         assertEquals("{\"id\":\"1\"}", send("GET", "https://a.test/orders/1").text());
         assertEquals(3, mock.calls().size());
         assertEquals("getOrder", mock.name());
+    }
+
+    @Test
+    public void anEncoderTurnsValuesIntoTheirWireFormBeforeTheyAreCheckedAndSent() {
+        Function<Object, Object> addTag = (value) -> value instanceof Map ? Map.of("kind", "leaf", "value", ((Map<?, ?>) value).get("value")) : value;
+        OperationMock mock = new OperationMock("getShape", transport.route("GET", "/shape"), Decode.mapOf(Decode.STRING), addTag);
+
+        mock.returns(Map.of("value", "v"));
+
+        assertEquals(Json.parse("{\"kind\":\"leaf\",\"value\":\"v\"}"), send("GET", "https://a.test/shape").json());
+        mock.when((request) -> true).returns(Map.of("value", "w"));
+        assertEquals(Json.parse("{\"kind\":\"leaf\",\"value\":\"w\"}"), send("GET", "https://a.test/shape").json());
     }
 
     @Test

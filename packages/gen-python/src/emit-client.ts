@@ -3,7 +3,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
-import { decoder, docstring, pyType, snake, str } from "./names.ts";
+import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -39,8 +39,15 @@ function bodyType(node: TypeNode): string {
   return kind(node) === "stream" ? "Union[bytes, Iterable[bytes]]" : pyType(node);
 }
 
+/** The body as the runtime sends it: unions get their tag, bytes and streams pass through. */
+function bodyValue(ir: Ir, operation: Operation): string {
+  if (operation.body === undefined || kind(operation.body) !== "json") return "body";
+  const encoded = encoder(ir, operation.body, "body");
+  return encoded === "body" ? "body" : `None if body is None else ${encoded}`;
+}
+
 /** Path parameters and the body are positional; everything else is keyword-only. */
-function parameters(operation: Operation): { signature: string; args: string; call: string } {
+function parameters(ir: Ir, operation: Operation): { signature: string; args: string; call: string } {
   const path = operation.params.filter((param) => param.in === "path");
   const named = operation.params.filter((param) => param.in !== "path");
   const positional = [...path.map((param) => `${snake(param.name)}: ${pyType(param.type)}`), ...(operation.body === undefined ? [] : [`body: ${bodyType(operation.body)}`])];
@@ -48,7 +55,7 @@ function parameters(operation: Operation): { signature: string; args: string; ca
     ...named.map((param) => `${snake(param.name)}: ${pyType(param.type)}${param.optional ? " = UNSET" : ""}`),
     "options: Optional[CallOptions] = None",
   ];
-  const all = [...operation.params.map((param) => `${str(param.name)}: ${snake(param.name)}`), ...(operation.body === undefined ? [] : ['"body": body'])];
+  const all = [...operation.params.map((param) => `${str(param.name)}: ${snake(param.name)}`), ...(operation.body === undefined ? [] : [`"body": ${bodyValue(ir, operation)}`])];
   const call = [...path.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...named.map((param) => `${snake(param.name)}=${snake(param.name)}`), "options=options"];
   return { signature: [...positional, "*", ...keywords].join(", "), args: `{${all.join(", ")}}`, call: call.join(", ") };
 }
@@ -100,7 +107,7 @@ function emitClass(writer: CodeWriter, ir: Ir): void {
     docstring(body, ["The same operations, returning RawResult(data, response) so the HTTP status and headers are available."]);
     body.line("def __init__(self, runtime: ClientRuntime) -> None:").indent((fn) => fn.line("self._runtime = runtime"));
     ir.operations.forEach((operation) => {
-      const { signature, args } = parameters(operation);
+      const { signature, args } = parameters(ir, operation);
       body.line().line(`def ${snake(operation.name)}(self, ${signature}) -> RawResult:`).indent((fn) => fn.line(`return call_operation(self._runtime, ${specName(operation)}, ${args}, options)`));
     });
   });
@@ -138,7 +145,7 @@ function emitClass(writer: CodeWriter, ir: Ir): void {
       fn.line("self.raw = _Raw(runtime)");
     });
     ir.operations.forEach((operation) => {
-      const { signature, call } = parameters(operation);
+      const { signature, call } = parameters(ir, operation);
       body.line().line(`def ${snake(operation.name)}(self, ${signature}) -> ${resultType(operation.returns)}:`).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${snake(operation.name)} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
@@ -148,7 +155,13 @@ function emitClass(writer: CodeWriter, ir: Ir): void {
   });
 }
 
+/** Client and mock attributes besides the operations; an operation with one of these names would shadow them. */
+const TAKEN = ["raw", "transport", "clock", "events"];
+
 export function emitClient(ir: Ir, header: string): string {
+  ir.operations.forEach((operation) => {
+    if (TAKEN.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would shadow the ${snake(operation.name)} attribute of the client or its mock; rename the operation`);
+  });
   const body = python();
   body.line("SERVERS = {").indent((servers) => ir.servers.forEach((server) => servers.line(`${str(server.name)}: ${str(server.url)},`)));
   body.line("}").line(`DEFAULT_SERVER = ${str(ir.defaultServer)}`).line("DEFAULT_TIMEOUT_MS = 60000").line();

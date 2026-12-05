@@ -81,6 +81,15 @@ class OperationMockTests(unittest.TestCase):
         self.assertEqual(transport.send(get("/orders/special"), SendOptions()).json(), {"id": "special"})
         self.assertEqual(transport.send(get("/orders/1"), SendOptions()).json(), {"id": "normal"})
 
+    def test_an_encoder_turns_values_into_their_wire_form_before_they_are_checked_and_sent(self):
+        transport = MockTransport()
+        mock = OperationMock("getOrder", transport.route("GET", "/orders/{id}"), decode_order, lambda value: {"id": value["id"].upper()})
+        mock.returns({"id": "a"})
+        mock.when(lambda request: request.url.endswith("/special")).returns({"id": "b"})
+
+        self.assertEqual(transport.send(get("/orders/1"), SendOptions()).json(), {"id": "A"})
+        self.assertEqual(transport.send(get("/orders/special"), SendOptions()).json(), {"id": "B"})
+
     def test_bytes_are_returned_as_the_body(self):
         transport = MockTransport()
         OperationMock("download", transport.route("GET", "/f")).returns(b"\x01\x02")

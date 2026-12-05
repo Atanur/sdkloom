@@ -3,7 +3,7 @@
 import type { Field, Ir } from "@sdkloom/ir";
 import { clientName, configFields } from "./emit-client.ts";
 import { python } from "./emit-models.ts";
-import { decoder, docstring, example, snake, str } from "./names.ts";
+import { decoder, docstring, encoder, example, snake, str } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -34,7 +34,9 @@ export function emitTesting(ir: Ir, header: string): string {
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))
           ? `, ${decoder(ir, operation.returns, `operations.${operation.name}.returns`)}`
           : "";
-        fn.line(`self.${snake(operation.name)} = OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)})${decode})`);
+        const encoded = operation.returns === undefined || decode === "" ? "value" : encoder(ir, operation.returns, "value");
+        const encode = encoded === "value" ? "" : `, lambda value: ${encoded}`;
+        fn.line(`self.${snake(operation.name)} = OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)})${decode}${encode})`);
       });
     });
   });
@@ -62,7 +64,9 @@ export function emitTesting(ir: Ir, header: string): string {
       const type = named.type;
       body.line();
       if (type.kind === "object") {
-        const required = type.fields.filter((item) => !item.optional).map((item) => `${snake(item.name)}=${example(item.type, `types.${named.name}.${item.name}`)}`);
+        const required = type.fields
+          .filter((item) => !item.optional)
+          .map((item) => `${snake(item.name)}=${item.nullable ? "None" : example(item.type, `types.${named.name}.${item.name}`)}`);
         body.line(`def ${named.name}(self, **overrides: Any) -> Any:`).indent((fn) => fn.line(`return replace(${named.name}(${required.join(", ")}), **overrides)`));
       } else if (type.kind === "union") {
         const first = type.variants[0];

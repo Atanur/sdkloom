@@ -48,7 +48,7 @@ function emitExamples(writer: CodeWriter, ir: Ir): void {
         body.line(`${named.name}: (overrides = {}) => ({`).indent((fields) => {
           type.fields
             .filter((field) => !field.optional)
-            .forEach((field) => fields.line(`${propertyKey(field.name)}: ${exampleExpr(field.type, `types.${named.name}.${field.name}`)},`));
+            .forEach((field) => fields.line(`${propertyKey(field.name)}: ${field.nullable ? "null" : exampleExpr(field.type, `types.${named.name}.${field.name}`)},`));
           fields.line("...overrides,");
         });
         body.line("}),");

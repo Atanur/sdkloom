@@ -4,7 +4,31 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
 import { camel, decoder, encoder, java, javadoc, javaType, pascal, str } from "./names.ts";
 
-const RESERVED = new Set(["toJson", "toBuilder", "builder", "extraFields", "fromJson", "equals", "hashCode", "toString", "getClass", "encode"]);
+const RESERVED = new Set([
+  "toJson", "toBuilder", "builder", "extraFields", "fromJson", "equals", "hashCode", "toString", "getClass", "encode",
+  "wait", "notify", "notifyAll", "clone", "finalize",
+]);
+
+/** Simple names every model file imports; a model with one of these names would not compile. */
+const IMPORTED = new Map([
+  ...[
+    "java.math.BigDecimal", "java.util.ArrayList", "java.util.Collections", "java.util.LinkedHashMap", "java.util.List", "java.util.Map", "java.util.Objects",
+    "java.util.Optional", "java.util.Set", "java.util.stream.Collectors", "java.util.HashMap", "java.io.InputStream", "java.net.ProxySelector",
+    "javax.net.ssl.SSLContext", "java.util.function.Consumer", "java.util.concurrent.CopyOnWriteArrayList",
+  ].map((name): [string, string] => [name.slice(name.lastIndexOf(".") + 1), name]),
+  ...["ApiException", "Clock", "ClientRuntime", "Decode", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "Transport"].map(
+    (name): [string, string] => [name, `the runtime class ${name}`],
+  ),
+]);
+
+/** Fails generation for type names that would clash with imports or nested classes. */
+export function checkTypeNames(ir: Ir): void {
+  for (const named of ir.types) {
+    const clash = IMPORTED.get(named.name);
+    if (clash !== undefined) throw new Error(`type ${named.name} collides with ${clash}; rename the model`);
+    if (named.name === "Builder" || named.name === "Raw") throw new Error(`type ${named.name} collides with the nested ${named.name} class; rename the model`);
+  }
+}
 
 export const MODEL_IMPORTS = [
   "java.math.BigDecimal",
@@ -34,10 +58,19 @@ interface FieldInfo {
   readonly path: string;
 }
 
-function fieldInfo(owner: string, item: Field): FieldInfo {
-  const name = camel(item.name);
-  if (RESERVED.has(name)) throw new Error(`types.${owner}.${item.name}: the Java name ${name} is reserved for model methods`);
-  return { field: item, name, has: `has${pascal(item.name)}`, type: javaType(item.type, `types.${owner}.${item.name}`), path: `types.${owner}.${item.name}` };
+function fieldInfos(owner: string, items: readonly Field[]): FieldInfo[] {
+  const infos = items.map((item): FieldInfo => ({
+    field: item,
+    name: camel(item.name),
+    has: `has${pascal(item.name)}`,
+    type: javaType(item.type, `types.${owner}.${item.name}`),
+    path: `types.${owner}.${item.name}`,
+  }));
+  const taken = new Set([...RESERVED, ...infos.filter((info) => info.field.optional).map((info) => info.has)]);
+  for (const info of infos) {
+    if (taken.has(info.name)) throw new Error(`types.${owner}.${info.field.name}: the Java name ${info.name} is reserved for model methods; rename the field`);
+  }
+  return infos;
 }
 
 function copyIn(info: FieldInfo, source: string): string {
@@ -104,7 +137,7 @@ function emitBuilder(body: CodeWriter, name: string, fields: readonly FieldInfo[
 
 function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly string[], header: string, pkg: string): string {
   const name = named.name;
-  const fields = node.fields.map((item) => fieldInfo(name, item));
+  const fields = fieldInfos(name, node.fields);
   const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.Decode`, `${pkg}.runtime.Json`, `${pkg}.runtime.JsonValue`]);
   const tags = deprecatedTags(named.deprecated);
   javadoc(writer, [named.doc ?? name, "", "Immutable. Fields the server adds later are kept in extraFields() and sent back unchanged."], tags);
@@ -137,10 +170,10 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
     body.line("public Builder toBuilder() {").indent((fn) => {
       fn.line("Builder builder = new Builder();");
       fields.forEach((info) => {
-        fn.line(`builder.${info.name} = ${info.name};`);
-        if (info.field.optional) fn.line(`builder.${info.has} = ${info.has};`);
+        fn.line(`builder.${info.name} = this.${info.name};`);
+        if (info.field.optional) fn.line(`builder.${info.has} = this.${info.has};`);
       });
-      fn.line("builder.extraFields = new LinkedHashMap<>(extraFields);").line("return builder;");
+      fn.line("builder.extraFields = new LinkedHashMap<>(this.extraFields);").line("return builder;");
     });
     body.line("}");
 
@@ -171,31 +204,33 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
     body.line();
     javadoc(body, ["The JSON tree of this value: unset optional fields are left out, extra fields are kept."]);
     body.line("@Override").line("public Object toJson() {").indent((fn) => {
-      fn.line("Map<String, Object> data = new LinkedHashMap<>(extraFields);");
+      fn.line("Map<String, Object> json$ = new LinkedHashMap<>(this.extraFields);");
       fields.forEach((info) => {
-        const value = `${info.name} == null ? null : ${encoder(ir, info.field.type, info.name)}`;
-        if (info.field.optional) fn.line(`if (${info.has}) {`).indent((branch) => branch.line(`data.put(${str(info.field.name)}, ${value});`)).line("}");
-        else fn.line(`data.put(${str(info.field.name)}, ${value});`);
+        const field = `this.${info.name}`;
+        const value = `${field} == null ? null : ${encoder(ir, info.field.type, field)}`;
+        if (info.field.optional) fn.line(`if (this.${info.has}) {`).indent((branch) => branch.line(`json$.put(${str(info.field.name)}, ${value});`)).line("}");
+        else fn.line(`json$.put(${str(info.field.name)}, ${value});`);
       });
-      fn.line("return data;");
+      fn.line("return json$;");
     });
     body.line("}");
 
     const compared = fields.flatMap((info) => (info.field.optional ? [info.name, info.has] : [info.name]));
     body.line();
     javadoc(body, ["Equal when every known field is equal; extra fields are not compared."]);
-    body.line("@Override").line("public boolean equals(Object other) {").indent((fn) => {
-      fn.line("if (this == other) {").indent((b) => b.line("return true;")).line("}");
-      fn.line(`if (!(other instanceof ${name})) {`).indent((b) => b.line("return false;")).line("}");
+    body.line("@Override").line("public boolean equals(Object object$) {").indent((fn) => {
+      fn.line("if (this == object$) {").indent((b) => b.line("return true;")).line("}");
+      fn.line(`if (!(object$ instanceof ${name})) {`).indent((b) => b.line("return false;")).line("}");
       if (compared.length === 0) {
         fn.line("return true;");
       } else {
-        fn.line(`${name} that = (${name}) other;`);
-        fn.line(`return ${compared.map((field) => (field.startsWith("has") && fields.some((info) => info.has === field) ? `${field} == that.${field}` : `Objects.equals(${field}, that.${field})`)).join(" && ")};`);
+        const flags = new Set(fields.map((info) => info.has));
+        fn.line(`${name} that$ = (${name}) object$;`);
+        fn.line(`return ${compared.map((field) => (flags.has(field) && !fields.some((info) => info.name === field) ? `this.${field} == that$.${field}` : `Objects.equals(this.${field}, that$.${field})`)).join(" && ")};`);
       }
     });
     body.line("}");
-    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${compared.join(", ")});`)).line("}");
+    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${compared.map((field) => `this.${field}`).join(", ")});`)).line("}");
     body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + Json.write(this);`)).line("}");
     body.line();
     emitBuilder(body, name, fields);
@@ -219,9 +254,8 @@ function emitUnion(named: NamedType, node: UnionType, header: string, pkg: strin
     body.line(`static ${name} fromJson(Object value, String path) {`).indent((fn) => {
       fn.line("Map<String, Object> obj = Decode.object(value, path);");
       fn.line(`String tag = Decode.string(obj.get(${str(node.discriminator)}), path + ${str(`.${node.discriminator}`)});`);
-      fn.line("Map<String, Object> rest = new LinkedHashMap<>(obj);").line(`rest.remove(${str(node.discriminator)});`);
       node.variants.forEach((variant) =>
-        fn.line(`if (tag.equals(${str(variant.tag)})) {`).indent((branch) => branch.line(`return ${variant.type}.fromJson(rest, path);`)).line("}"),
+        fn.line(`if (tag.equals(${str(variant.tag)})) {`).indent((branch) => branch.line(`return ${variant.type}.fromJson(obj, path);`)).line("}"),
       );
       fn.line(`return new Unknown${name}(tag, obj);`);
     });
@@ -284,6 +318,7 @@ export function emitException(name: string, statuses: readonly number[], header:
 
 /** File name (without .java) → text, for every model, union and named error. */
 export function emitModels(ir: Ir, header: string, pkg: string): Map<string, string> {
+  checkTypeNames(ir);
   const files = new Map<string, string>();
   const unionsOf = new Map<string, string[]>();
   ir.types.forEach((named) => {

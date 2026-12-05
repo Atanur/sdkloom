@@ -3,7 +3,7 @@
 import type { Field, Ir } from "@sdkloom/ir";
 import { clientName, configFields } from "./emit-client.ts";
 import { fileStart, MODEL_IMPORTS } from "./emit-models.ts";
-import { camel, decoder, example, javadoc, str } from "./names.ts";
+import { camel, decoder, example, javadoc, str, wire } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -20,9 +20,15 @@ function placeholder(item: Field): string {
   throw new Error(`config field ${item.name}: the mock client cannot invent a value`);
 }
 
+/** Mock methods besides the operations; an operation with one of these names would not compile. */
+const MOCK_METHODS = ["client", "transport", "clock", "events", "create", "equals", "hashCode", "toString", "getClass", "wait", "notify", "notifyAll"];
+
 export function emitMock(ir: Ir, header: string, pkg: string): string {
   const client = clientName(ir);
   const name = `${ir.name}Mock`;
+  for (const operation of ir.operations) {
+    if (MOCK_METHODS.includes(camel(operation.name))) throw new Error(`operation ${camel(operation.name)} collides with ${name}.${camel(operation.name)}(); rename the operation`);
+  }
   const writer = fileStart(header, `${pkg}.testing`, [
     ...MODEL_IMPORTS,
     "java.util.concurrent.CopyOnWriteArrayList",
@@ -37,22 +43,23 @@ export function emitMock(ir: Ir, header: string, pkg: string): string {
   ]);
   writer.line(`public final class ${name} {`).indent((body) => {
     body.line(`private static final String MOCK_BASE_URL = ${str(MOCK_BASE_URL)};`).line();
-    body.line("private final MockTransport transport = new MockTransport();").line("private final FakeClock clock = new FakeClock();");
-    body.line("private final List<RecordedEvent> events = new CopyOnWriteArrayList<>();");
-    ir.operations.forEach((operation) => body.line(`private final OperationMock ${camel(operation.name)};`));
-    body.line(`private final ${client} client;`).line();
+    body.line("private final MockTransport transport$ = new MockTransport();").line("private final FakeClock clock$ = new FakeClock();");
+    body.line("private final List<RecordedEvent> events$ = new CopyOnWriteArrayList<>();");
+    ir.operations.forEach((operation) => body.line(`private final OperationMock ${camel(operation.name)}$;`));
+    body.line(`private final ${client} client$;`).line();
     body.line(`private ${name}(Consumer<${client}.Builder> configure) {`).indent((fn) => {
       ir.operations.forEach((operation) => {
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))
           ? decoder(ir, operation.returns, `operations.${operation.name}.returns`)
           : "null";
-        fn.line(`${camel(operation.name)} = new OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)}), ${decode});`);
+        const encode = operation.returns === undefined ? undefined : wire(ir, operation.returns, "value");
+        fn.line(`${camel(operation.name)}$ = new OperationMock(${str(operation.name)}, transport$.route(${str(operation.method)}, ${str(operation.path)}), ${decode}${encode === undefined ? "" : `, (value) -> ${encode}`});`);
       });
       const settings = configFields(ir).filter((item) => !item.optional).map((item) => `.${camel(item.name)}(${placeholder(item)})`);
       fn.line(`${client}.Builder builder = ${client}.builder()${settings.join("")}`).indent((chain) =>
-        chain.line(".baseUrl(MOCK_BASE_URL)").line(".transport(transport)").line(".clock(clock)").line(".onEvent((event, fields) -> events.add(new RecordedEvent(event, fields)));"),
+        chain.line(".baseUrl(MOCK_BASE_URL)").line(".transport(transport$)").line(".clock(clock$)").line(".onEvent((event, fields) -> events$.add(new RecordedEvent(event, fields)));"),
       );
-      fn.line("configure.accept(builder);").line("client = builder.build();");
+      fn.line("configure.accept(builder);").line("client$ = builder.build();");
     });
     body.line("}");
     body.line();
@@ -63,21 +70,21 @@ export function emitMock(ir: Ir, header: string, pkg: string): string {
     body.line(`public static ${name} create(Consumer<${client}.Builder> configure) {`).indent((fn) => fn.line(`return new ${name}(configure);`)).line("}");
     body.line();
     javadoc(body, ["The client under test."]);
-    body.line(`public ${client} client() {`).indent((fn) => fn.line("return client;")).line("}");
+    body.line(`public ${client} client() {`).indent((fn) => fn.line("return client$;")).line("}");
     ir.operations.forEach((operation) => {
       body.line();
       javadoc(body, [`The mock answering ${operation.name} (${operation.method} ${operation.path}).`]);
-      body.line(`public OperationMock ${camel(operation.name)}() {`).indent((fn) => fn.line(`return ${camel(operation.name)};`)).line("}");
+      body.line(`public OperationMock ${camel(operation.name)}() {`).indent((fn) => fn.line(`return ${camel(operation.name)}$;`)).line("}");
     });
     body.line();
     javadoc(body, ["The transport, for raw routes and every recorded request."]);
-    body.line("public MockTransport transport() {").indent((fn) => fn.line("return transport;")).line("}");
+    body.line("public MockTransport transport() {").indent((fn) => fn.line("return transport$;")).line("}");
     body.line();
     javadoc(body, ["The fake clock; it moves only when middleware sleeps or you advance it."]);
-    body.line("public FakeClock clock() {").indent((fn) => fn.line("return clock;")).line("}");
+    body.line("public FakeClock clock() {").indent((fn) => fn.line("return clock$;")).line("}");
     body.line();
     javadoc(body, ["Events emitted so far, in order."]);
-    body.line("public List<RecordedEvent> events() {").indent((fn) => fn.line("return Collections.unmodifiableList(new ArrayList<>(events));")).line("}");
+    body.line("public List<RecordedEvent> events() {").indent((fn) => fn.line("return Collections.unmodifiableList(new ArrayList<>(events$));")).line("}");
   });
   return writer.line("}").toString();
 }
@@ -91,9 +98,9 @@ export function emitExamples(ir: Ir, header: string, pkg: string): string {
     for (const named of ir.types) {
       const type = named.type;
       if (type.kind === "object") {
-        const required = type.fields.filter((item) => !item.optional).map((item) => `.${camel(item.name)}(${example(ir, item.type, `types.${named.name}.${item.name}`)})`);
+        const required = type.fields.filter((item) => !item.optional && !item.nullable).map((item) => `.${camel(item.name)}(${example(ir, item.type, `types.${named.name}.${item.name}`)})`);
         body.line();
-        javadoc(body, [`A ${named.name} builder with every required field set.`]);
+        javadoc(body, [`A ${named.name} builder with every required, non-nullable field set.`]);
         body.line(`public static ${named.name}.Builder ${camel(named.name)}() {`).indent((fn) => fn.line(`return ${named.name}.builder()${required.join("")};`)).line("}");
       } else if (type.kind === "union") {
         const first = type.variants[0];

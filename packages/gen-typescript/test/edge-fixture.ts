@@ -1,0 +1,44 @@
+// Names and shapes that broke generators in review: field names that shadow generated locals, union bodies and
+// results, nullable unions, backslashes in docs and a nullable self-reference. Every generator must handle it.
+
+import { extract, model, post, put, sdk, t, union } from "@sdkloom/core";
+import type { Ir } from "@sdkloom/ir";
+
+const Leaf = model("Leaf", { value: t.string() });
+const Other = model("Other", { size: t.int() });
+const Shape = union("Shape", "kind", { leaf: Leaf, other: Other });
+const Box = model(
+  "Box",
+  {
+    data: t.list(t.string({ doc: 'A "quoted" value' })),
+    other: t.string(),
+    path: t.string({ doc: "A Windows path such as C:\\users\\x" }),
+    value: t.string(),
+    obj: t.optional(t.string()),
+    shape: t.nullable(Shape),
+    shapes: t.optional(t.nullable(t.list(Shape))),
+  },
+  { doc: 'Ends with a quote: "' },
+);
+
+export const edgeDefinition = sdk("Edge", {
+  servers: { production: "https://edge.example.com" },
+  operations: {
+    putShape: post("/shapes", { body: Shape, returns: Shape }),
+    putShapes: post("/shapes/many", { body: t.list(Shape), returns: t.list(Shape) }),
+    putBox: put("/boxes/{id}", { path: { id: t.string() }, headers: { "x-flag": t.optional(t.bool()) }, body: Box, returns: Box }),
+  },
+});
+
+/** The edge IR plus a nullable self-reference (Box.next), which the TypeScript definition API cannot express directly. */
+export function edgeIr(): Ir {
+  const { ir } = extract(edgeDefinition);
+  return {
+    ...ir,
+    types: ir.types.map((named) =>
+      named.name === "Box" && named.type.kind === "object"
+        ? { ...named, type: { ...named.type, fields: [...named.type.fields, { name: "next", type: { kind: "ref", name: "Box" }, optional: false, nullable: true }] } }
+        : named,
+    ),
+  };
+}

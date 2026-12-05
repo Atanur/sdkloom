@@ -8,7 +8,12 @@ const HELPERS = ["UNSET", "as_boolean", "as_decimal", "as_enum", "as_integer", "
 
 export const python = (): CodeWriter => createCodeWriter({ indent: "    " });
 
+const RESERVED = new Set(["extra_fields", "to_json", "from_json"]);
+
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType): void {
+  node.fields.forEach((item) => {
+    if (RESERVED.has(snake(item.name))) throw new Error(`types.${named.name}.${item.name}: the Python name ${snake(item.name)} is reserved for model methods; rename the field`);
+  });
   const ordered = [...node.fields.filter((item) => !item.optional), ...node.fields.filter((item) => item.optional)];
   const keys = `_${snake(named.name).toUpperCase()}_KEYS`;
   writer.line("@dataclass(frozen=True)").line(`class ${named.name}:`).indent((body) => {
@@ -33,7 +38,9 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     body.line("def to_json(self) -> Dict[str, Any]:").indent((fn) => {
       fn.line("data: Dict[str, Any] = dict(self.extra_fields)");
       node.fields.forEach((item) => {
-        const value = encoder(ir, item.type, `self.${snake(item.name)}`);
+        const field = `self.${snake(item.name)}`;
+        const encoded = encoder(ir, item.type, field);
+        const value = encoded === field ? field : `None if ${field} is None else ${encoded}`;
         if (item.optional) fn.line(`if self.${snake(item.name)} is not UNSET:`).indent((branch) => branch.line(`data[${str(item.name)}] = ${value}`));
         else fn.line(`data[${str(item.name)}] = ${value}`);
       });
@@ -63,6 +70,8 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
   });
   writer.line().line();
   writer.line(`def encode_${fn}(value: Any) -> Dict[str, Any]:`).indent((body) => {
+    docstring(body, [`The JSON form of a ${named.name}, including its "${node.discriminator}" tag; raw JSON passes through.`]);
+    body.line("if isinstance(value, dict):").indent((branch) => branch.line("return value"));
     node.variants.forEach((variant) =>
       body.line(`if isinstance(value, ${variant.type}):`).indent((branch) => branch.line(`return {**value.to_json(), ${str(node.discriminator)}: ${str(variant.tag)}}`)),
     );

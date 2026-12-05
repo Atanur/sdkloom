@@ -30,7 +30,7 @@ export function comment(writer: CodeWriter, lines: readonly string[]): void {
 }
 
 export function docstring(writer: CodeWriter, lines: readonly string[]): void {
-  const text = lines.filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => line.replaceAll("\\", "\\\\").replaceAll('"""', '\\"\\"\\"'));
+  const text = lines.filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => line.replaceAll("\\", "\\\\").replaceAll('"', '\\"'));
   if (text.length === 0) return;
   if (text.length === 1) {
     writer.line(`"""${text[0]}"""`);
@@ -128,11 +128,11 @@ export function encoder(ir: Ir, node: TypeNode, expr: string): string {
   switch (node.kind) {
     case "list": {
       const item = encoder(ir, node.item, "item");
-      return item === "item" ? expr : `[${item} for item in ${expr}]`;
+      return item === "item" ? expr : `[None if item is None else ${item} for item in ${expr}]`;
     }
     case "map": {
       const item = encoder(ir, node.value, "item");
-      return item === "item" ? expr : `{key: ${item} for key, item in ${expr}.items()}`;
+      return item === "item" ? expr : `{key: None if item is None else ${item} for key, item in ${expr}.items()}`;
     }
     case "ref":
       return namedKind(ir, node.name) === "union" ? `encode_${snake(node.name)}(${expr})` : expr;

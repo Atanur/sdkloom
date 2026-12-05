@@ -4,6 +4,7 @@ from __future__ import annotations
 import json as _json
 import re
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from typing import Any, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import quote, quote_plus
 
@@ -91,7 +92,7 @@ class HttpResponse:
 # @retrieved   2026-12-05
 # @tests       tests/test_http.py
 # @requirement SDKL-HTTP-002
-QueryScalar = Union[str, int, float, bool]
+QueryScalar = Union[str, int, float, bool, Decimal]
 QueryValue = Union[QueryScalar, Sequence[QueryScalar], None]
 
 _PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
@@ -99,9 +100,17 @@ _PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 _PATH_SAFE = "!'()*"
 
 
-def _scalar(value: QueryScalar) -> str:
+_MAX_EXACT_FLOAT = 1e15
+
+
+def scalar(value: QueryScalar) -> str:
+    """Writes a parameter value exactly like the TypeScript and Java kits: true/false, 2 (not 2.0), 1000 (not 1E+3)."""
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer() and abs(value) < _MAX_EXACT_FLOAT:
+        return str(int(value))
+    if isinstance(value, Decimal):
+        return format(value, "f")
     return str(value)
 
 
@@ -115,7 +124,7 @@ def build_url(base: str, template: str, path_params: Mapping[str, QueryScalar], 
         name = match.group(1)
         if name not in path_params:
             raise ValueError("missing path parameter " + name)
-        return quote(_scalar(path_params[name]), safe=_PATH_SAFE)
+        return quote(scalar(path_params[name]), safe=_PATH_SAFE)
 
     path = _PLACEHOLDER.sub(substitute, template)
     pairs = []
@@ -123,7 +132,7 @@ def build_url(base: str, template: str, path_params: Mapping[str, QueryScalar], 
         if value is None:
             continue
         items = value if isinstance(value, (list, tuple)) else [value]
-        pairs.extend(_form(name) + "=" + _form(_scalar(item)) for item in items)
+        pairs.extend(_form(name) + "=" + _form(scalar(item)) for item in items)
     query_string = "&".join(pairs)
     return base.rstrip("/") + path + ("?" + query_string if query_string else "")
 # @end

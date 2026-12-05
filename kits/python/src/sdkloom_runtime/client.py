@@ -6,7 +6,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, Tuple
 
 from .context import Context, EventListener, OperationInfo, State, SystemClock, create_emitter
 from .errors import ApiError, ErrorFactory
-from .http import HttpRequest, HttpResponse, build_url
+from .http import HttpRequest, HttpResponse, build_url, scalar
 from .models import UNSET, Decoder, encode_json
 from .pipeline import Handler, Next, run_pipeline
 from .transport import SendOptions, Transport
@@ -103,7 +103,7 @@ def _build_request(runtime: ClientRuntime, spec: OperationSpec, args: Mapping[st
 
     path_params = {param.name: args[param.name] for param in params("path") if param.name in args}
     query = [(param.name, args.get(param.name) if _present(args.get(param.name)) else None) for param in params("query")]
-    header_params = [(param.name, str(args[param.name])) for param in params("header") if _present(args.get(param.name))]
+    header_params = [(param.name, scalar(args[param.name])) for param in params("header") if _present(args.get(param.name))]
     body = _encode_body(spec.body, args.get("body"))
     accept = "*/*" if spec.result in ("bytes", "stream") else _JSON
     headers = [("accept", accept)] + ([("content-type", body[1])] if body else []) + header_params + list((options.headers or {}).items())

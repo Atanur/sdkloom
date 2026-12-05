@@ -55,15 +55,15 @@ def _observe(sdk, models, plain, case):
     server, seen = _serve(case["respond"])
     try:
         base_url = "http://127.0.0.1:%d" % server.server_address[1]
-        client = getattr(sdk, case["client"])(base_url=base_url, timeout_ms=case["timeout_ms"], **case["config"])
-        positional = list(case["positional"])
-        body = case.get("body")
-        if body is not None:
-            positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
         try:
+            client = getattr(sdk, case["client"])(base_url=base_url, timeout_ms=case["timeout_ms"], **case["config"])
+            positional = list(case["positional"])
+            body = case.get("body")
+            if body is not None:
+                positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
             value = getattr(client, case["method"])(*positional, **case["keywords"])
             outcome = {"ok": True, "value": plain(value)}
-        except Exception as error:  # noqa: BLE001 - every failure is reported, not raised
+        except Exception as error:  # noqa: BLE001 - one scenario's failure must not stop the others
             outcome = {"ok": False, "error": getattr(error, "name", None) or type(error).__name__, "message": str(error)}
     finally:
         server.shutdown()

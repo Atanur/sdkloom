@@ -50,6 +50,21 @@ interface Signature {
   readonly args: string;
 }
 
+/** Client methods besides the operations; an operation with one of these names would not compile. */
+const CLIENT_METHODS = ["raw", "builder", "equals", "hashCode", "toString", "getClass", "wait", "notify", "notifyAll"];
+
+/** Fails generation for operation and parameter names that would not compile. */
+export function checkOperationNames(ir: Ir): void {
+  for (const operation of ir.operations) {
+    const name = camel(operation.name);
+    if (CLIENT_METHODS.includes(name)) throw new Error(`operation ${name} collides with ${clientName(ir)}.${name}(); rename the operation`);
+    for (const param of operation.params.filter((candidate) => candidate.in === "path")) {
+      const java = camel(param.name);
+      if (java === "body" || java === "params") throw new Error(`operations.${operation.name}: path parameter ${param.name} collides with the ${java} argument; rename it`);
+    }
+  }
+}
+
 /** Path parameters, then the body, then the optional Params object. */
 function signature(operation: Operation, withParams: boolean): Signature {
   const path = operation.params.filter((param) => param.in === "path");
@@ -113,14 +128,14 @@ function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
   javadoc(body, [`${operation.name} with the HTTP response.`], tags);
   annotate();
   body.line(`public ${result} ${camel(operation.name)}(${full.params}) {`).indent((fn) => {
-    fn.line("Map<String, Object> args = new HashMap<>();");
-    operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args.put(${str(param.name)}, ${camel(param.name)});`));
-    named.forEach((param) => fn.line(`args.put(${str(param.name)}, params.${camel(param.name)}());`));
+    fn.line("Map<String, Object> args$ = new HashMap<>();");
+    operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args$.put(${str(param.name)}, ${camel(param.name)});`));
+    named.forEach((param) => fn.line(`args$.put(${str(param.name)}, params.${camel(param.name)}());`));
     if (operation.body !== undefined) {
       const encoded = kind(operation.body) === "json" ? encoder(ir, operation.body, "body") : "body";
-      fn.line(`args.put("body", body == null ? null : ${encoded});`);
+      fn.line(`args$.put("body", body == null ? null : ${encoded});`);
     }
-    fn.line(`return runtime.call(${specName(operation)}, args);`);
+    fn.line(`return ${clientName(ir)}.this.runtime.call(${specName(operation)}, args$);`);
   });
   body.line("}");
 }
@@ -149,7 +164,7 @@ function entryFor(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
   const pairs = middleware.config.flatMap((item) => [str(item.name), `builder.${camel(item.name)}`]);
-  return `MiddlewareEntry.of(${str(name)}, Middlewares::${camel(name)}, config(${pairs.join(", ")}))`;
+  return `MiddlewareEntry.of(${str(name)}, Middlewares::${camel(name)}, config$(${pairs.join(", ")}))`;
 }
 
 function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
@@ -194,6 +209,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
 }
 
 export function emitClient(ir: Ir, header: string, pkg: string): string {
+  checkOperationNames(ir);
   const client = clientName(ir);
   const registry = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   const writer = fileStart(header, pkg, [
@@ -207,7 +223,7 @@ export function emitClient(ir: Ir, header: string, pkg: string): string {
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {
     javadoc(body, ["Server names and their base URLs."]);
-    body.line("public static final Map<String, String> SERVERS = servers();");
+    body.line("public static final Map<String, String> SERVERS = servers$();");
     javadoc(body, ["The server used when none is chosen."]);
     body.line(`public static final String DEFAULT_SERVER = ${str(ir.defaultServer)};`);
     body.line("private static final long DEFAULT_TIMEOUT_MS = 60000L;").line();
@@ -233,13 +249,13 @@ export function emitClient(ir: Ir, header: string, pkg: string): string {
     ir.operations.forEach((operation) => emitMethods(body, operation));
 
     body.line();
-    body.line("private static Map<String, String> servers() {").indent((fn) => {
+    body.line("private static Map<String, String> servers$() {").indent((fn) => {
       fn.line("Map<String, String> servers = new LinkedHashMap<>();");
       ir.servers.forEach((server) => fn.line(`servers.put(${str(server.name)}, ${str(server.url)});`));
       fn.line("return Collections.unmodifiableMap(servers);");
     });
     body.line("}");
-    body.line().line("private static Map<String, Object> config(Object... pairs) {").indent((fn) => {
+    body.line().line("private static Map<String, Object> config$(Object... pairs) {").indent((fn) => {
       fn.line("Map<String, Object> config = new LinkedHashMap<>();");
       fn.line("for (int i = 0; i < pairs.length; i += 2) {").indent((loop) => loop.line("config.put((String) pairs[i], pairs[i + 1]);")).line("}");
       fn.line("return config;");

@@ -4,6 +4,7 @@
 import os
 import sys
 import unittest
+from decimal import Decimal
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
@@ -39,6 +40,11 @@ class UrlTests(unittest.TestCase):
         url = build_url("https://a.test", "/p/{v}", {"v": "!'()*~-_."}, [("q", "a b*~!")])
 
         self.assertEqual(url, "https://a.test/p/!'()*~-_.?q=a+b*%7E%21")
+
+    def test_numbers_look_the_same_in_every_language(self):
+        url = build_url("https://a.test", "/n/{id}", {"id": 7}, [("x", 1.5), ("y", 2.0), ("d", Decimal("1E+3"))])
+
+        self.assertEqual(url, "https://a.test/n/7?x=1.5&y=2&d=1000")
 
     def test_missing_path_parameter(self):
         with self.assertRaisesRegex(ValueError, "missing path parameter id"):

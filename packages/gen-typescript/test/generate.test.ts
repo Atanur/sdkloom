@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { canonicalJson, createLock } from "@sdkloom/codegen";
 import { extract, get, middleware, model, sdk, t } from "@sdkloom/core";
 import { generateTypeScript } from "../src/index.ts";
+import { edgeIr } from "./edge-fixture.ts";
 import { input, loadKit } from "./fixture.ts";
 
 function file(path: string): string {
@@ -129,4 +130,11 @@ test("rejects middleware config that collides with a client option", () => {
   const { ir, middlewareSources } = extract(def);
 
   assert.throws(() => generateTypeScript({ ...input(), ir, middlewareSources }), /config field server of middleware region collides with a client option/);
+});
+
+test("a nullable self-reference gets null in examples instead of recursing", () => {
+  const testing = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/testing.ts") ?? "";
+
+  assert.match(testing, /^\s+next: null,$/m);
+  assert.doesNotMatch(testing, /next: examples\.Box\(\)/);
 });

@@ -2,10 +2,11 @@
 package dev.sdkloom.runtime;
 
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 // @block       testing.operation_mock
-// @summary     A typed mock for one operation: returns() checks values against the response type, fails() and raises() simulate errors, calls() records requests.
+// @summary     A typed mock for one operation: returns() turns values into their wire form and checks them against the response type, fails() and raises() simulate errors, calls() records requests.
 // @versions    >=11
 // @source      [1] https://www.rfc-editor.org/rfc/rfc3986#section-3.3
 // @quote       [1] "The path component contains data, usually organized in hierarchical form, that, along with data in the non-hierarchical query component (Section 3.4), serves to identify a resource within the scope of the URI's scheme and naming authority (if any)."
@@ -16,11 +17,18 @@ public final class OperationMock {
     private final String name;
     private final MockRoute route;
     private final Decoder<?> decode;
+    private final Function<Object, Object> encode;
 
-    public OperationMock(String name, MockRoute route, Decoder<?> decode) {
+    /** encode turns a value given to returns() into its JSON tree, e.g. adding a union tag; null when no help is needed. */
+    public OperationMock(String name, MockRoute route, Decoder<?> decode, Function<Object, Object> encode) {
         this.name = name;
         this.route = route;
         this.decode = decode;
+        this.encode = encode;
+    }
+
+    public OperationMock(String name, MockRoute route, Decoder<?> decode) {
+        this(name, route, decode, null);
     }
 
     public String name() {
@@ -33,10 +41,11 @@ public final class OperationMock {
             route.replyBytes(200, (byte[]) value);
             return this;
         }
-        if (value != null && decode != null) {
-            decode.decode(Json.parse(Json.write(value)), "$");
+        Object wire = value == null || encode == null ? value : encode.apply(value);
+        if (wire != null && decode != null) {
+            decode.decode(Json.parse(Json.write(wire)), "$");
         }
-        route.replyJson(200, value);
+        route.replyJson(200, wire);
         return this;
     }
 
@@ -65,7 +74,7 @@ public final class OperationMock {
 
     /** A mock for the same operation that only answers requests matching the predicate. */
     public OperationMock when(Predicate<HttpRequest> predicate) {
-        return new OperationMock(name, route.narrow(predicate), decode);
+        return new OperationMock(name, route.narrow(predicate), decode, encode);
     }
 
     public List<HttpRequest> calls() {

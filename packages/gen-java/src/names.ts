@@ -34,10 +34,10 @@ export function str(text: string): string {
 /** Writes a Javadoc comment; `tags` are block tags such as "@deprecated Use x." and are not escaped. */
 export function javadoc(writer: CodeWriter, lines: readonly string[], tags: readonly string[] = []): void {
   const escape = (line: string): string =>
-    line.replaceAll("&", "&amp;").replaceAll("*/", "*&#47;").replaceAll("@", "{@literal @}").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    line.replaceAll("&", "&amp;").replaceAll("\\", "&#92;").replaceAll("*/", "*&#47;").replaceAll("@", "{@literal @}").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const text = [
     ...lines.filter((line, index, all) => line !== "" || (index > 0 && index < all.length - 1)).map(escape),
-    ...tags.map((tag) => tag.replaceAll("*/", "*&#47;")),
+    ...tags.map((tag) => tag.replaceAll("\\", "&#92;").replaceAll("*/", "*&#47;")),
   ];
   if (text.length === 0) return;
   if (text.length === 1) {
@@ -154,6 +154,27 @@ export function encoder(ir: Ir, node: TypeNode, expr: string, depth = 0): string
     default:
       return expr;
   }
+}
+
+/**
+ * A Java expression that turns a value given to a mock (a model, a list or map of them, or raw JSON) into its JSON tree,
+ * adding union tags; returns undefined when the JSON writer needs no help.
+ */
+export function wire(ir: Ir, node: TypeNode, expr: string, depth = 0): string | undefined {
+  const item = `item${depth}`;
+  if (node.kind === "ref" && kindOf(ir, node.name) === "union") return `(${expr} instanceof ${node.name} ? ${node.name}.encode((${node.name}) ${expr}) : ${expr})`;
+  if (node.kind === "list") {
+    const inner = wire(ir, node.item, item, depth + 1);
+    return inner === undefined ? undefined : `(${expr} instanceof List ? ((List<?>) ${expr}).stream().map((${item}) -> ${inner}).collect(Collectors.toList()) : ${expr})`;
+  }
+  if (node.kind === "map") {
+    const inner = wire(ir, node.value, `${item}.getValue()`, depth + 1);
+    const map = `map${depth}`;
+    return inner === undefined
+      ? undefined
+      : `(${expr} instanceof Map ? ((Map<?, ?>) ${expr}).entrySet().stream().collect(LinkedHashMap<Object, Object>::new, (${map}, ${item}) -> ${map}.put(${item}.getKey(), ${inner}), Map::putAll) : ${expr})`;
+  }
+  return undefined;
 }
 
 export function example(ir: Ir, node: TypeNode, path: string): string {
