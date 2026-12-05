@@ -82,7 +82,8 @@ test("extractRequirementTags finds tags and their lines", () => {
 test("checkRequirementLinks reports unknown references and untested requirements", () => {
   const { requirements } = parseRequirements(DOC, "http.md");
   const issues = checkRequirementLinks(requirements, [
-    { id: "SDKL-HTTP-001", file: "test_http.py", line: 1, kind: "test" },
+    { id: "SDKL-HTTP-001", file: "test_http.py", line: 1, kind: "test", kit: "python" },
+    { id: "SDKL-HTTP-001", file: "HttpTest.java", line: 1, kind: "test", kit: "java" },
     { id: "SDKL-NOPE-9", file: "http.py", line: 4, kind: "implementation" },
     { id: "SDKL-HTTP-002", file: "http.py", line: 8, kind: "implementation" },
   ]);
@@ -96,9 +97,25 @@ test("checkRequirementLinks reports unknown references and untested requirements
 test("checkRequirementLinks accepts requirements that all have tests", () => {
   const { requirements } = parseRequirements(DOC, "http.md");
   const issues = checkRequirementLinks(requirements, [
-    { id: "SDKL-HTTP-001", file: "a", line: 1, kind: "test" },
+    { id: "SDKL-HTTP-001", file: "a", line: 1, kind: "test", kit: "python" },
+    { id: "SDKL-HTTP-001", file: "c", line: 1, kind: "test", kit: "java" },
     { id: "SDKL-HTTP-002", file: "b", line: 1, kind: "test" },
   ]);
 
   assert.deepEqual(issues, []);
+});
+
+test("a stable requirement must be tested by at least two kits", () => {
+  const { requirements } = parseRequirements(DOC, "http.md");
+  const issues = checkRequirementLinks(requirements, [
+    { id: "SDKL-HTTP-001", file: "kits/python/tests/a.py", line: 1, kind: "test", kit: "python" },
+    { id: "SDKL-HTTP-001", file: "kits/python/tests/b.py", line: 1, kind: "test", kit: "python" },
+    { id: "SDKL-HTTP-001", file: "conformance/cases/x.json", line: 1, kind: "test" },
+    { id: "SDKL-HTTP-002", file: "kits/python/tests/a.py", line: 2, kind: "test", kit: "python" },
+  ]);
+
+  assert.deepEqual(
+    issues.map((issue) => `${issue.file}:${issue.line} ${issue.code} ${issue.message}`),
+    ["http.md:3 REQ003 SDKL-HTTP-001 is stable but only tested by 1 kit (python); stable needs tests in at least 2 kits"],
+  );
 });

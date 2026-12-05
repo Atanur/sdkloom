@@ -26,10 +26,12 @@ export interface Reference {
   readonly file: string;
   readonly line: number;
   readonly kind: "implementation" | "test";
+  /** The kit a test belongs to, e.g. "python"; used to count languages for stable requirements. */
+  readonly kit?: string;
 }
 
 export interface RequirementIssue {
-  readonly code: "REQ001" | "REQ002";
+  readonly code: "REQ001" | "REQ002" | "REQ003";
   readonly file: string;
   readonly line: number;
   readonly message: string;
@@ -105,7 +107,13 @@ function byLocation(a: RequirementIssue, b: RequirementIssue): number {
   return a.code < b.code ? -1 : a.code > b.code ? 1 : 0;
 }
 
-/** REQ001: a reference to an unknown requirement. REQ002: a requirement no test refers to. */
+/** A stable requirement must hold in more than one language, so it needs tests in at least this many kits. */
+export const STABLE_MIN_KITS = 2;
+
+/**
+ * REQ001: a reference to an unknown requirement. REQ002: a requirement no test refers to.
+ * REQ003: a stable requirement tested by fewer than STABLE_MIN_KITS kits.
+ */
 export function checkRequirementLinks(requirements: readonly Requirement[], references: readonly Reference[]): RequirementIssue[] {
   const known = new Set(requirements.map((requirement) => requirement.id));
   const tested = new Set(references.filter((reference) => reference.kind === "test").map((reference) => reference.id));
@@ -117,5 +125,15 @@ export function checkRequirementLinks(requirements: readonly Requirement[], refe
     .filter((requirement) => !tested.has(requirement.id))
     .map((requirement): RequirementIssue => ({ code: "REQ002", file: requirement.file, line: requirement.line, message: `${requirement.id} has no test` }));
 
-  return [...unknown, ...untested].sort(byLocation);
+  const kitsOf = (id: string): string[] =>
+    [...new Set(references.filter((reference) => reference.kind === "test" && reference.id === id && reference.kit !== undefined).map((reference) => reference.kit ?? ""))].sort();
+  const narrow = requirements
+    .filter((requirement) => requirement.status === "stable" && tested.has(requirement.id) && kitsOf(requirement.id).length < STABLE_MIN_KITS)
+    .map((requirement): RequirementIssue => {
+      const kits = kitsOf(requirement.id);
+      const by = `${kits.length} kit${kits.length === 1 ? "" : "s"}${kits.length === 0 ? "" : ` (${kits.join(", ")})`}`;
+      return { code: "REQ003", file: requirement.file, line: requirement.line, message: `${requirement.id} is stable but only tested by ${by}; stable needs tests in at least ${STABLE_MIN_KITS} kits` };
+    });
+
+  return [...unknown, ...untested, ...narrow].sort(byLocation);
 }

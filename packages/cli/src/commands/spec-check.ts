@@ -15,7 +15,8 @@ function kitReferences(root: string): Reference[] {
     if (area !== "src" && area !== "tests") return [];
     const file = `${KITS_DIR}/${path}`;
     const kind = area === "src" ? "implementation" : "test";
-    return extractRequirementTags(readFileSync(join(root, file), "utf8"), file).map((tag) => ({ ...tag, kind }));
+    const kit = path.split("/")[0] ?? "";
+    return extractRequirementTags(readFileSync(join(root, file), "utf8"), file).map((tag) => ({ ...tag, kind, kit }));
   });
 }
 
