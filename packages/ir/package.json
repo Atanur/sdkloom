@@ -1,0 +1,11 @@
+{
+  "name": "@sdkloom/ir",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "The sdkloom intermediate representation (IR) and its validator.",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

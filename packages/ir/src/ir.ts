@@ -1,0 +1,120 @@
+// The sdkloom intermediate representation, version 0.
+// It is the single source of truth between the TypeScript definition and every generator.
+//
+// Semantics generators must honour:
+// - Forward compatibility: an enum value or object field the IR does not know is preserved, never an error.
+// - `optional` (the field may be absent) and `nullable` (the field may be null) are independent.
+// - `stream` appears only as an operation body or result.
+
+export type PrimitiveName = "string" | "int" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "secret";
+
+export interface PrimitiveType {
+  readonly kind: "primitive";
+  readonly name: PrimitiveName;
+}
+
+export interface EnumType {
+  readonly kind: "enum";
+  readonly values: readonly string[];
+}
+
+export interface ListType {
+  readonly kind: "list";
+  readonly item: TypeNode;
+}
+
+export interface MapType {
+  readonly kind: "map";
+  readonly value: TypeNode;
+}
+
+export interface Field {
+  readonly name: string;
+  readonly type: TypeNode;
+  readonly optional: boolean;
+  readonly nullable: boolean;
+  readonly doc?: string;
+  readonly deprecated?: string;
+}
+
+export interface ObjectType {
+  readonly kind: "object";
+  readonly fields: readonly Field[];
+}
+
+export interface UnionVariant {
+  /** Value of the discriminator field that selects this variant. */
+  readonly tag: string;
+  /** Name of an object type. */
+  readonly type: string;
+}
+
+export interface UnionType {
+  readonly kind: "union";
+  readonly discriminator: string;
+  readonly variants: readonly UnionVariant[];
+}
+
+export interface RefType {
+  readonly kind: "ref";
+  readonly name: string;
+}
+
+export type TypeNode = PrimitiveType | EnumType | ListType | MapType | ObjectType | UnionType | RefType;
+
+export interface NamedType {
+  readonly name: string;
+  readonly type: TypeNode;
+  readonly doc?: string;
+  readonly deprecated?: string;
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type ParamLocation = "path" | "query" | "header";
+export type Stability = "stable" | "beta" | "experimental";
+
+export interface Param {
+  readonly name: string;
+  readonly in: ParamLocation;
+  readonly type: TypeNode;
+  readonly optional: boolean;
+  readonly doc?: string;
+}
+
+export interface ErrorResponse {
+  readonly status: number;
+  readonly name: string;
+  readonly type?: TypeNode;
+}
+
+export interface Operation {
+  readonly name: string;
+  readonly method: HttpMethod;
+  readonly path: string;
+  readonly params: readonly Param[];
+  readonly body?: TypeNode;
+  readonly returns?: TypeNode;
+  readonly errors: readonly ErrorResponse[];
+  readonly stability: Stability;
+  /** Middleware names applied to this operation, in order. */
+  readonly use: readonly string[];
+  readonly doc?: string;
+  readonly deprecated?: string;
+}
+
+export interface Server {
+  readonly name: string;
+  readonly url: string;
+}
+
+export interface Ir {
+  readonly irVersion: 0;
+  readonly name: string;
+  readonly doc?: string;
+  readonly servers: readonly Server[];
+  readonly defaultServer: string;
+  /** Middleware names applied to every operation, in order. */
+  readonly use: readonly string[];
+  readonly types: readonly NamedType[];
+  readonly operations: readonly Operation[];
+}

@@ -39,6 +39,8 @@ declare module "node:crypto" {
   export function createHash(algorithm: "sha256"): Hash;
 }
 
+declare function structuredClone<T>(value: T): T;
+
 declare const process: {
   exitCode: number | undefined;
 };

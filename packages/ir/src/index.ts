@@ -1,0 +1,23 @@
+export type {
+  EnumType,
+  ErrorResponse,
+  Field,
+  HttpMethod,
+  Ir,
+  ListType,
+  MapType,
+  NamedType,
+  ObjectType,
+  Operation,
+  Param,
+  ParamLocation,
+  PrimitiveName,
+  PrimitiveType,
+  RefType,
+  Server,
+  Stability,
+  TypeNode,
+  UnionType,
+  UnionVariant,
+} from "./ir.ts";
+export { validateIr } from "./validate-ir.ts";

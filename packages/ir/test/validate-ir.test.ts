@@ -1,0 +1,310 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { validateIr } from "../src/validate-ir.ts";
+import { validIr, type Loose } from "./fixtures.ts";
+
+const STRING = { kind: "primitive", name: "string" };
+
+function issuesAfter(change: (ir: Loose) => void): string[] {
+  const ir = validIr();
+  change(ir);
+  return validateIr(ir);
+}
+
+test("a valid IR has no issues", () => {
+  assert.deepEqual(validateIr(validIr()), []);
+});
+
+test("rejects values that are not an IR object", () => {
+  assert.deepEqual(validateIr(null), ["$: must be an object"]);
+  assert.deepEqual(validateIr([]), ["$: must be an object"]);
+});
+
+test("requires irVersion 0 and an identifier name", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.irVersion = 1;
+      ir.name = "my sdk";
+    }),
+    ["irVersion: must be 0", "name: must be an identifier"],
+  );
+});
+
+test("requires at least one server", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.servers = [];
+    }),
+    ["defaultServer: unknown server production", "servers: must list at least one server"],
+  );
+});
+
+test("requires valid server URLs and unique server names", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.servers = [
+        { name: "production", url: "ftp://x" },
+        { name: "production", url: "https://x" },
+      ];
+    }),
+    ["servers[0].url: must be an http or https URL", "servers[1].name: duplicate server production"],
+  );
+});
+
+test("reports an unknown default server", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.defaultServer = "staging";
+    }),
+    ["defaultServer: unknown server staging"],
+  );
+});
+
+test("reports duplicate type names and field names", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types.push(validIr().types[1]);
+      ir.types[1].type.fields.push(field("last4"));
+    }),
+    ["types[1].type.fields[1].name: duplicate field last4", "types[4].name: duplicate type Card"],
+  );
+});
+
+function field(name: string): Loose {
+  return { name, type: STRING, optional: false, nullable: false };
+}
+
+test("reports a reference to an unknown type", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].returns = { kind: "ref", name: "Missing" };
+    }),
+    ["operations[0].returns: unknown type Missing"],
+  );
+});
+
+test("reports an unknown type kind or primitive", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[1].type.fields[0].type = { kind: "primitive", name: "char" };
+      ir.types[2].type.fields[0].type = { kind: "tuple" };
+    }),
+    ["types[1].type.fields[0].type: unknown primitive char", "types[2].type.fields[0].type: unknown kind tuple"],
+  );
+});
+
+test("requires enums to list at least one value", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[0].type.fields[2].type = { kind: "enum", values: [] };
+    }),
+    ["types[0].type.fields[2].type.values: must list at least one value"],
+  );
+});
+
+test("requires enum values to be unique", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[0].type.fields[2].type = { kind: "enum", values: ["TRY", "TRY"] };
+    }),
+    ["types[0].type.fields[2].type.values[1]: duplicate value TRY"],
+  );
+});
+
+test("requires union variants to name object types with unique tags", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[3].type.variants = [
+        { tag: "card", type: "Card" },
+        { tag: "card", type: "PaymentMethod" },
+      ];
+    }),
+    ["types[3].type.variants[1].tag: duplicate tag card", "types[3].type.variants[1].type: PaymentMethod is not an object type"],
+  );
+});
+
+test("requires a union discriminator", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[3].type.discriminator = "";
+    }),
+    ["types[3].type.discriminator: must be a non-empty string"],
+  );
+});
+
+test("allows stream only as an operation body or result", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[1].type.fields[0].type = { kind: "primitive", name: "stream" };
+      ir.operations[0].params[0].type = { kind: "primitive", name: "stream" };
+    }),
+    [
+      "operations[0].params[0].type: stream is only allowed as an operation body or result",
+      "types[1].type.fields[0].type: stream is only allowed as an operation body or result",
+    ],
+  );
+});
+
+test("requires optional and nullable to be booleans on fields", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.types[1].type.fields[0].optional = "no";
+      delete ir.types[2].type.fields[0].nullable;
+    }),
+    ["types[1].type.fields[0].optional: must be a boolean", "types[2].type.fields[0].nullable: must be a boolean"],
+  );
+});
+
+test("reports duplicate operations, bad methods and bad stability", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[1].name = "getOrder";
+      ir.operations[1].method = "FETCH";
+      ir.operations[1].stability = "alpha";
+    }),
+    [
+      "operations[1].method: must be one of GET, POST, PUT, PATCH, DELETE",
+      "operations[1].name: duplicate operation getOrder",
+      "operations[1].stability: must be one of stable, beta, experimental",
+    ],
+  );
+});
+
+test("matches path placeholders with path parameters", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].path = "/orders/{orderId}";
+    }),
+    ["operations[0].params[0]: path parameter id does not appear in the path", "operations[0].path: {orderId} has no path parameter"],
+  );
+});
+
+test("requires paths to start with a slash", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].path = "orders/{id}";
+    }),
+    ["operations[0].path: must start with /"],
+  );
+});
+
+test("rejects optional path parameters and duplicate parameters", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].params[0].optional = true;
+      ir.operations[0].params.push({ name: "id", in: "path", type: STRING, optional: false });
+    }),
+    ["operations[0].params[0].optional: path parameters cannot be optional", "operations[0].params[1].name: duplicate path parameter id"],
+  );
+});
+
+test("rejects an unknown parameter location", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[1].params[1].in = "cookie";
+    }),
+    ["operations[1].params[1].in: must be one of path, query, header"],
+  );
+});
+
+test("validates error responses", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].errors = [
+        { status: 404, name: "NotFound" },
+        { status: 404, name: "Gone" },
+        { status: 200, name: "Ok" },
+      ];
+    }),
+    ["operations[0].errors[1].status: duplicate status 404", "operations[0].errors[2].status: must be an integer from 400 to 599"],
+  );
+});
+
+test("requires middleware names to be non-empty strings", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.use = ["bearer", ""];
+      ir.operations[0].use = [42];
+    }),
+    ["operations[0].use[0]: must be a non-empty string", "use[1]: must be a non-empty string"],
+  );
+});
+
+test("reports malformed shapes instead of throwing", () => {
+  const issues = validateIr({
+    irVersion: 0,
+    name: "X",
+    servers: ["s"],
+    defaultServer: 1,
+    use: "bearer",
+    types: [
+      "t",
+      { name: "bad name", type: {} },
+      { name: "E", type: { kind: "enum", values: [1] } },
+      { name: "U", type: { kind: "union", discriminator: "t", variants: [1, { tag: "", type: "Nope" }] } },
+      { name: "V", type: { kind: "union", discriminator: "t", variants: [] } },
+      { name: "O", type: { kind: "object", fields: [1, { name: "", type: STRING, optional: false, nullable: false }] } },
+      { name: "L", type: { kind: "list", item: { kind: "map", value: 5 } } },
+    ],
+    operations: [
+      "o",
+      {
+        name: "op",
+        method: "GET",
+        path: 1,
+        params: "p",
+        errors: [1, { status: 500, name: "bad name", type: { kind: "ref", name: "Nope" } }],
+        stability: "stable",
+        use: [],
+      },
+      {
+        name: "x",
+        method: "GET",
+        path: "/",
+        params: [1, { name: "", in: "query", type: STRING, optional: false }],
+        errors: [],
+        stability: "stable",
+        use: [],
+        body: 3,
+      },
+    ],
+  });
+
+  for (const expected of [
+    "servers[0]: must be an object",
+    "defaultServer: unknown server 1",
+    "use: must be a list",
+    "types[0]: must be an object",
+    "types[1].name: must be an identifier",
+    "types[1].type: unknown kind undefined",
+    "types[2].type.values[0]: must be a non-empty string",
+    "types[3].type.variants[0]: must be an object",
+    "types[3].type.variants[1].tag: must be a non-empty string",
+    "types[3].type.variants[1].type: unknown type Nope",
+    "types[4].type.variants: must list at least one variant",
+    "types[5].type.fields[0]: must be an object",
+    "types[5].type.fields[1].name: must be a non-empty string",
+    "types[6].type.item.value: must be a type",
+    "operations[0]: must be an object",
+    "operations[1].path: must start with /",
+    "operations[1].params: must be a list",
+    "operations[1].errors[0]: must be an object",
+    "operations[1].errors[1].name: must be an identifier",
+    "operations[1].errors[1].type: unknown type Nope",
+    "operations[2].params[0]: must be an object",
+    "operations[2].params[1].name: must be a non-empty string",
+    "operations[2].body: must be a type",
+  ]) {
+    assert.ok(issues.includes(expected), `missing issue: ${expected}`);
+  }
+});
+
+test("requires optional texts to be strings", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.doc = 1;
+      ir.operations[1].deprecated = true;
+    }),
+    ["doc: must be a string", "operations[1].deprecated: must be a string"],
+  );
+});
