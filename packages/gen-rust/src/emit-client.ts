@@ -1,7 +1,7 @@
 // src/client.rs: Options, Client, one method per operation, RawClient, params structs, specs and error names.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
 import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
@@ -169,6 +169,27 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
 }
 
 /** <name>_all: a Pager over every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+/** <name>_and_wait: starts the work, then polls until it is done (kit block lro.wait). */
+function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait): void {
+  const name = snake(operation.name);
+  const type = resultType(operation);
+  const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
+  if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
+  const { declaration, call } = signature(operation);
+  const pollArgs = [`&current.${snake(wait.from)}`, ...(poll.params.some((param) => param.in !== "path") ? [`&${paramsType(poll)}::default()`] : [])];
+  doc(writer, [
+    `${name}, then ${snake(wait.poll)} every ${wait.intervalMs} ms until ${snake(wait.field)} is ${wait.done.join(" or ")}; the finished result.`,
+    "",
+    `Fails with Error::WaitTimeout when the work is not done within ${wait.timeoutMs} ms.`,
+  ]);
+  writer.line(`pub fn ${name}_and_wait(${declaration}) -> Result<${type}, Error> {`).indent((fn) => {
+    fn.line(`let first = self.${name}(${call})?;`);
+    fn.line(`let done = [${wait.done.map(str).join(", ")}];`);
+    fn.line(`wait_until(first, |current| self.${snake(wait.poll)}(${pollArgs.join(", ")}), |current| done.contains(&current.${snake(wait.field)}.as_str()), self.runtime.clock.as_ref(), ${wait.intervalMs}, ${wait.timeoutMs})`);
+  });
+  writer.line("}").line();
+}
+
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
   const returns = operation.returns;
   const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
@@ -299,6 +320,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     ir.operations.forEach((operation) => {
       emitMethod(body, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+      if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
     });
   });
   writer.line("}").line();
@@ -320,6 +342,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::runtime::models::*;");
   writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
   writer.line("use crate::runtime::pagination::next_link;");
+  writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
 
   doc(writer, ["The API's servers by name."]);

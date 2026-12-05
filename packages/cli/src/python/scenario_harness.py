@@ -107,7 +107,8 @@ def _observe(sdk, models, plain, case):
                 items = getattr(client, case["method"] + "_all")(*positional, **case["keywords"])
                 outcome = {"ok": True, "value": [plain(item) for item in items]}
             else:
-                value = getattr(client, case["method"])(*positional, **case["keywords"])
+                method = case["method"] + ("_and_wait" if case.get("wait") else "")
+                value = getattr(client, method)(*positional, **case["keywords"])
                 outcome = {"ok": True, "value": plain(value)}
         except Exception as error:  # noqa: BLE001 - one scenario's failure must not stop the others
             outcome = {"ok": False, "error": getattr(error, "name", None) or type(error).__name__, "message": text(error)}

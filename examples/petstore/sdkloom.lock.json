@@ -4,7 +4,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "4ff2de9e79524826ef466c0dd002d8bcf47fb2061b58b7a4d9811c6d725fc48f",
+          "sha256": "cbea3f1db0e6d194cc49178972863d13b10dc6f4a3b3e3cd53c413e4165cc5dd",
           "versions": ">=8"
         },
         {
@@ -120,6 +120,11 @@
         {
           "id": "lang.js",
           "sha256": "c3acf32405b796f424562a1cc2b4837f0d8bea566c93eceb18786b6286acf713",
+          "versions": ">=8"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "c73368dbd129b4cdd26e8af664a57a5bb408c9aa7fd14dbb5da7c07f22e6ddae",
           "versions": ">=8"
         },
         {
@@ -292,7 +297,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/petstore/PetstoreClient.java",
-          "sha256": "b005bf7eafcfae332185cedb7a488452da18c41479384e2d9e6b1a56796c3509"
+          "sha256": "f45116e320a8a4802dd3cccdc406aab1e2327b6898dab6a910732dd50ae5dd7f"
         },
         {
           "from": [
@@ -329,7 +334,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/petstore/runtime/ClientRuntime.java",
-          "sha256": "6245f2dc17d7fbb0bc90c2462fda4bfaeeec2728fcfa944b71b5c5c5dc8023f6"
+          "sha256": "05ba30a795cc74ccd7e12895955a70b1120316bf94f25eae7099784f03bfde9d"
         },
         {
           "from": [
@@ -606,6 +611,13 @@
         },
         {
           "from": [
+            "block:lro.wait"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Waits.java",
+          "sha256": "88e09b808184e5235a69120e69043189eeae15d33f9f17656294ac65f6e7c18c"
+        },
+        {
+          "from": [
             "block:webhooks.error"
           ],
           "path": "src/main/java/com/example/petstore/runtime/WebhookSignatureException.java",
@@ -642,12 +654,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "1740bcfdb25781a784d275454c53eeeaccaae408f8b7408356ff60b3953b160f",
+          "sha256": "95c096915e8b64b9921b0625de43efbacbf116c6fd9d7b16971f8e956b9a5d80",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "aff88f255c315daa0dc7bb4f0464382bdc80660a919c0597f4786d8f885dc054"
+        "sha256": "ac77877fb2be3e0155d297a8d1b256383589235c770678c53b8ab790d2b97a65"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -697,6 +709,11 @@
         {
           "id": "lang.js",
           "sha256": "4c008be0be332e721cffae61da8da533bccb9c77ca08a861cdc5b10ebbfd141d",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "6501447990cf9a1a36278f3e6d7d78cbd733b157d30bb96437958f3a042e4438",
           "versions": ">=2.7"
         },
         {
@@ -774,7 +791,7 @@
             "ir"
           ],
           "path": "petstore_sdk/__init__.py",
-          "sha256": "7b860c7d650603df585fa11b0c7b553b639cd80119cf98b3ae66fc786d082343"
+          "sha256": "56ae46053514b7e4d9386c5bf4f2d2bc38144421d4ed0f5171e9668c02f32669"
         },
         {
           "from": [],
@@ -875,6 +892,13 @@
         },
         {
           "from": [
+            "block:lro.wait"
+          ],
+          "path": "petstore_sdk/_runtime/wait.py",
+          "sha256": "6953491c1ecc9ff71959985722eee9e78244d080741212ba612cc7fc8dbadf98"
+        },
+        {
+          "from": [
             "block:webhooks.verify"
           ],
           "path": "petstore_sdk/_runtime/webhooks.py",
@@ -888,7 +912,7 @@
             "ir:servers"
           ],
           "path": "petstore_sdk/client.py",
-          "sha256": "548d5af5ab17a8ce19b5830dcc329b713bd429b8659b5ed45a94e14cb80bb643"
+          "sha256": "ab07ab835a348f8df27251067b636c2972513b1e2e26d1078676809090e708d4"
         },
         {
           "from": [
@@ -948,12 +972,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "eb36cd4a6f26f2a9d0460ad6c5a774385850602ba05e8afe6e712448fc86bfb1",
+          "sha256": "f770956f08f31eb3c08def63d7a9d2b8b91d671b1b8b70e8f60346b87d8aa64e",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "f367b33364e42a76a62329df88755383a10c449cafed530e99ed920e48a14394"
+        "sha256": "d57aaa2486d1d5f0270c9c33c70e1a0d91dd60580ee8d97b1456d24a7f826787"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -998,6 +1022,11 @@
         {
           "id": "http.url",
           "sha256": "b398bdc28651e32d60ebd947d8beca4206f952d391af041f55668c0ea8bce118",
+          "versions": ">=18"
+        },
+        {
+          "id": "lro.wait",
+          "sha256": "d413b2ceda78f01d46f49b612135a1be3a67d7378e5278fd7da45f50a94b8cf5",
           "versions": ">=18"
         },
         {
@@ -1106,7 +1135,7 @@
             "ir"
           ],
           "path": "src/index.ts",
-          "sha256": "24476b11d98b3d2ac9f9dd4c0f173956787c1dd6437e028b4950c6eb0e3fdf53"
+          "sha256": "04f37093c8f439490bf0ab33a0c148ab447cf16fda200330bf6e7e62bc512041"
         },
         {
           "from": [
@@ -1212,6 +1241,13 @@
         },
         {
           "from": [
+            "block:lro.wait"
+          ],
+          "path": "src/runtime/wait.ts",
+          "sha256": "d26262631160453e34af93f9b06cd02993728515170d34d63823bc954c45e8b4"
+        },
+        {
+          "from": [
             "block:crypto.hmac_sha256",
             "block:webhooks.verify"
           ],
@@ -1236,12 +1272,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "6181465ec35f8624d8d6ec14ea690ca35760d66abd34a22d9213232b10668979",
+          "sha256": "3693e14823635748796636428c1497ec40b597e8759768c8809060feaef761c8",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "7b9f7a06c3d6e70b602b466d2705e81fc526d324efe1c886f3c0685f60872a5b"
+        "sha256": "284788195767b3696027cdd334fe0397a013e7e9a0535c96f625b16fa02dc0e1"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

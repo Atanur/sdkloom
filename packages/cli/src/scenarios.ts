@@ -37,8 +37,8 @@ export interface Scenario {
   readonly config?: Readonly<Record<string, unknown>>;
   /** A webhook case instead of a call: call and respond are then absent. */
   readonly webhook?: WebhookCase;
-  /** all: iterate every page of a paginated operation; the result is the list of items. */
-  readonly call: { readonly op: string; readonly args: Readonly<Record<string, unknown>>; readonly all?: boolean };
+  /** all: iterate every page of a paginated operation (the result is the list of items); wait: call <op>AndWait. */
+  readonly call: { readonly op: string; readonly args: Readonly<Record<string, unknown>>; readonly all?: boolean; readonly wait?: boolean };
   /** The first request. */
   readonly expectRequest?: ExpectedRequest;
   /** Every request, in order. */
@@ -56,7 +56,7 @@ export function answersOf(scenario: Scenario): readonly Answer[] {
 /** A scenario as the plan of a generated harness (Go, Rust, C#): the call, the answers, or the webhook to verify. */
 export function harnessCase(scenario: Scenario): Record<string, unknown> {
   if (scenario.webhook !== undefined) return { id: scenario.id, webhook: scenario.webhook };
-  return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, config: scenario.config ?? {}, answers: answersOf(scenario) };
+  return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, config: scenario.config ?? {}, answers: answersOf(scenario) };
 }
 
 /** A scenario file: either a valid scenario or the reasons it is invalid. */

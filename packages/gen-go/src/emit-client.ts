@@ -1,7 +1,7 @@
 // client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorType } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
@@ -195,6 +195,29 @@ function readCursor(field: Field, read: string): string[] {
 }
 
 /** <Name>All: a Pager over every item of every page, fetched as Next is called (kit block pagination.iterate). */
+/** <Name>AndWait: starts the work, then polls until it is done (kit block lro.wait). */
+function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait): void {
+  const name = exported(operation.name);
+  const type = resultType(operation);
+  const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
+  if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
+  const { declaration, call } = signature(operation);
+  const pollArgs = ["ctx", `current.${exported(wait.from)}`, ...(named(poll).length > 0 ? [`${paramsType(poll)}{}`] : []), "opts..."];
+  doc(writer, [
+    `${name}AndWait calls ${name}, then ${exported(wait.poll)} every ${wait.intervalMs} ms until ${exported(wait.field)} is ${wait.done.join(" or ")}, and returns the finished result.`,
+    `It returns *${RUNTIME}.WaitTimeoutError when the work is not done within ${wait.timeoutMs} ms, and stops when ctx is done.`,
+  ]);
+  writer.line(`func (c *Client) ${name}AndWait(${declaration}) (${type}, error) {`).indent((fn) => {
+    fn.line(`first, err := c.${name}(${call})`);
+    fn.line("if err != nil {").indent((branch) => branch.line("return first, err")).line("}");
+    fn.line(`done := map[string]bool{${wait.done.map((value) => `${str(value)}: true`).join(", ")}}`);
+    fn.line(`return ${RUNTIME}.WaitUntil(ctx, first, func(current ${type}) (${type}, error) {`).indent((inner) => inner.line(`return c.${exported(wait.poll)}(${pollArgs.join(", ")})`));
+    fn.line(`}, func(current ${type}) bool {`).indent((inner) => inner.line(`return done[string(current.${exported(wait.field)})]`));
+    fn.line(`}, c.runtime.Clock, ${wait.intervalMs}, ${wait.timeoutMs})`);
+  });
+  writer.line("}").line();
+}
+
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
   const returns = operation.returns;
   const page = returns?.kind === "ref" ? ir.types.find((named) => named.name === returns.name) : undefined;
@@ -354,6 +377,7 @@ export function emitClientFile(ir: Ir, header: string, pkg: string, module: stri
   ir.operations.forEach((operation) => {
     emitMethod(body, operation);
     if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+    if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
   });
   ir.operations.forEach((operation) => emitRaw(body, ir, operation));
   const text = body.toString();

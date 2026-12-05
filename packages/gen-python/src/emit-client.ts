@@ -1,7 +1,7 @@
 // <module>/client.py: the client class, its raw variant and one OperationSpec per operation.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
@@ -155,6 +155,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
       });
       fn.line(")");
       fn.line("self.raw = _Raw(runtime)");
+      fn.line("self._clock = clock");
     });
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
@@ -166,11 +167,28 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
         else fn.line(`for event in self.raw.${snake(operation.name)}(${call}).data:`).indent((loop) => loop.line("yield event"));
       });
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate, style);
+      if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait, style);
     });
   });
 }
 
 /** <name>_all: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+/** <name>_and_wait: starts the work, then polls until it is done (kit block lro.wait). */
+function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, style: PythonStyle): void {
+  const { params, call } = parameters(ir, operation);
+  const name = snake(operation.name);
+  writer.line().line(def(style, `${name}_and_wait`, params, resultType(operation.returns))).indent((fn) => {
+    docstring(fn, [
+      `${name}, then ${snake(wait.poll)} every ${wait.intervalMs} ms until ${snake(wait.field)} is ${wait.done.join(" or ")}; the finished result.`,
+      "",
+      `Raises WaitTimeoutError when the work is not done within ${wait.timeoutMs} ms.`,
+    ]);
+    fn.line(`first = self.${name}(${call})`);
+    fn.line(`done = (${wait.done.map((value) => `${str(value)}, `).join("")})`);
+    fn.line(`return wait_until(first, lambda current: self.${snake(wait.poll)}(current.${snake(wait.from)}, options=options), lambda current: current.${snake(wait.field)} in done, self._clock, ${wait.intervalMs}, ${wait.timeoutMs})`);
+  });
+}
+
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination, style: PythonStyle): void {
   const { item, field } = pagedItems(ir, operation);
   const { params } = parameters(ir, operation);
@@ -239,6 +257,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.compat import replace  # noqa: F401");
   writer.line("from ._runtime.pagination import next_link, paginate  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
+  writer.line("from ._runtime.wait import WaitTimeoutError, wait_until  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
   writer.line("from .models import *  # noqa: F401,F403").line().line();

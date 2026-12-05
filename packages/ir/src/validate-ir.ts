@@ -247,6 +247,42 @@ function checkPagination(operation: Record<string, unknown>, path: string, types
   if (chained !== undefined && chained["optional"] !== true) report(`${at}.param`, "must be optional: the first page is fetched without it");
 }
 
+/** wait: poll names an operation that returns the same model and takes one path parameter, the id read from the result. */
+function checkWait(operation: Record<string, unknown>, path: string, operations: readonly unknown[], types: unknown, report: Report): void {
+  const at = `${path}.wait`;
+  const wait = operation["wait"];
+  if (!isRecord(wait)) {
+    report(at, "must be an object");
+    return;
+  }
+  const poll = operations.find((candidate) => isRecord(candidate) && candidate["name"] === wait["poll"]);
+  if (!isRecord(poll)) {
+    report(`${at}.poll`, "must name an operation");
+    return;
+  }
+  const returns = operation["returns"];
+  if (!isRecord(returns) || returns["kind"] !== "ref" || JSON.stringify(returns) !== JSON.stringify(poll["returns"])) {
+    report(`${at}.poll`, "must return the same model as the operation it waits for");
+    return;
+  }
+  const fields = objectFields(types, returns["name"]) ?? [];
+  const field = (name: unknown): Record<string, unknown> | undefined => fields.find((entry) => entry["name"] === name && entry["optional"] !== true && entry["nullable"] !== true);
+  const text = (entry: Record<string, unknown> | undefined): boolean => isPrimitive(entry, "string") || (isRecord(entry?.["type"]) && entry["type"]["kind"] === "enum");
+  if (!text(field(wait["from"]))) report(`${at}.from`, "must name a required string field of the result");
+  if (!text(field(wait["field"]))) report(`${at}.field`, "must name a required string or enum field of the result");
+  const params = Array.isArray(poll["params"]) ? poll["params"].filter(isRecord) : [];
+  const required = params.filter((param) => param["optional"] !== true);
+  if (required.length !== 1 || required[0]?.["name"] !== wait["param"] || required[0]?.["in"] !== "path") {
+    report(`${at}.param`, `must be the only required parameter of ${String(wait["poll"])}, a path parameter`);
+  }
+  const done = wait["done"];
+  if (!Array.isArray(done) || done.length === 0 || !done.every(isNonEmptyString)) report(`${at}.done`, "must list the field values that mean the work is finished");
+  for (const name of ["intervalMs", "timeoutMs"]) {
+    const ms = wait[name];
+    if (typeof ms !== "number" || !Number.isInteger(ms) || ms <= 0) report(`${at}.${name}`, "must be a positive integer");
+  }
+}
+
 function checkOperations(value: unknown, context: OperationContext, types: unknown): void {
   const track = createDuplicateTracker("operation", context.report);
   const names = new Set(listAt(value, "operations", () => {}).map((operation) => (isRecord(operation) ? operation["name"] : undefined)));
@@ -260,6 +296,11 @@ function checkOperations(value: unknown, context: OperationContext, types: unkno
     if (typeof name === "string" && IDENTIFIER.test(name)) track(name, `${path}.name`);
     else context.report(`${path}.name`, "must be an identifier");
     checkOperation(operation, path, context);
+    if ("wait" in operation) {
+      checkWait(operation, path, Array.isArray(value) ? value : [], types, context.report);
+      // SDKs add <name>AndWait.
+      if (names.has(`${String(name)}AndWait`)) context.report(`${path}.wait`, `${String(name)}AndWait would clash with the operation of that name`);
+    }
     if ("paginate" in operation) {
       checkPagination(operation, path, types, context.report);
       // SDKs add <name>All, the iterator over every item.

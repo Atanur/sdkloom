@@ -31,7 +31,7 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
     positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
     ...(operation.body === undefined ? {} : { body: args["body"] }),
     ...(needsParams ? { params: { class: `${pkg}.${paramsClass(operation)}`, values: Object.fromEntries(given.map((param) => [camel(param.name), args[param.name]])) } } : {}),
-    method: scenario.call.all === true ? `${camel(operation.name)}All` : camel(operation.name),
+    method: scenario.call.all === true ? `${camel(operation.name)}All` : scenario.call.wait === true ? `${camel(operation.name)}AndWait` : camel(operation.name),
     all: scenario.call.all ?? false,
     events: operation.events !== undefined,
     answers: answersOf(scenario),

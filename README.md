@@ -93,6 +93,10 @@ list) on the operation; every SDK then also has `<operation>All`, an iterator ov
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 
+Long-running work is declared with `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done:
+["succeeded", "failed"] })` on the operation that starts it; every SDK then also has `<operation>AndWait`, which starts
+the work and polls on the client's clock (instant with the fake clock in tests) until it is done or `timeoutMs` passes.
+
 A path placeholder `{+key}` takes a value with slashes (`"2026/12/receipt.pdf"`), each segment encoded on its own.
 
 An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each

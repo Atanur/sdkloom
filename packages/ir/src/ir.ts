@@ -116,8 +116,25 @@ export interface Operation {
    * an iterator over the events. A string type keeps the data as text, any other type reads it as JSON.
    */
   readonly events?: TypeNode;
+  /** A long-running operation: SDKs also offer <name>AndWait, which polls another operation until the work is done. */
+  readonly wait?: Wait;
   readonly doc?: string;
   readonly deprecated?: string;
+}
+
+/**
+ * How to wait for a long-running operation: call `poll` with path parameter `param` set to field `from` of the result,
+ * every `intervalMs`, until field `field` of the result is one of `done`; give up after `timeoutMs`. The operation and
+ * `poll` return the same model.
+ */
+export interface Wait {
+  readonly poll: string;
+  readonly param: string;
+  readonly from: string;
+  readonly field: string;
+  readonly done: readonly string[];
+  readonly intervalMs: number;
+  readonly timeoutMs: number;
 }
 
 export interface Server {

@@ -139,6 +139,11 @@ public final class ClientRuntime {
         return factory == null ? new ApiException(response.status(), body, response) : factory.create(response.status(), body, response);
     }
 
+    /** The clock the client sleeps on, e.g. between polls of a long-running operation. */
+    public Clock clock() {
+        return clock;
+    }
+
     /** Calls an operation; args holds parameters by their definition names and the body under "body". */
     public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args) {
         return call(spec, args, null);

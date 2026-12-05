@@ -1,6 +1,6 @@
 // HTTP operations: get(), post(), put(), patch(), del().
 
-import type { HttpMethod, Pagination, Stability } from "@sdkloom/ir";
+import type { HttpMethod, Pagination, Stability, Wait } from "@sdkloom/ir";
 import type { MiddlewareDef } from "./middleware.ts";
 import type { Fields, Type } from "./types.ts";
 
@@ -24,6 +24,8 @@ export interface OperationSpec {
   readonly paginate?: Pagination;
   /** The response is a stream of server-sent events whose data has this type; SDKs return an iterator over them. */
   readonly events?: Type<unknown>;
+  /** A long-running operation: SDKs also get <name>AndWait, polling another operation until the work is done (see poll()). */
+  readonly wait?: Wait;
   readonly stability?: Stability;
   readonly doc?: string;
   readonly deprecated?: string;
@@ -49,6 +51,14 @@ export const page = {
   /** The response's Link header names the next page (rel="next"); `items` is the page's list field, or leave it out when the operation returns the list. */
   link: (spec: { readonly items?: string } = {}): Pagination => ({ kind: "link", ...spec }),
 };
+
+/**
+ * Waits for a long-running operation: calls operation `poll` with path parameter `param` set to field `from` of the
+ * result, every `intervalMs` (default 1000), until field `field` is one of `done`; fails after `timeoutMs` (default 600000).
+ */
+export function poll(spec: { readonly poll: string; readonly param: string; readonly from: string; readonly field: string; readonly done: readonly string[]; readonly intervalMs?: number; readonly timeoutMs?: number }): Wait {
+  return { ...spec, intervalMs: spec.intervalMs ?? 1000, timeoutMs: spec.timeoutMs ?? 600_000 };
+}
 
 export const get = operation("GET");
 export const post = operation("POST");

@@ -49,6 +49,14 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       body.line("}");
     }
     const invoke = `await client.${methodName(operation)}(${call.join(", ")})`;
+    if (operation.wait !== undefined) {
+      // wait: <Name>AndWaitAsync polls until the work is done.
+      body.line("if (wait)").line("{").indent((branch) => {
+        branch.line(`var finished = await client.${pascal(operation.name)}AndWaitAsync(${call.join(", ")});`);
+        branch.line(`return ${encoder(ir, operation.returns as TypeNode, "finished")};`);
+      });
+      body.line("}");
+    }
     const result = kindOf(operation.returns);
     if (operation.events !== undefined) {
       // Server-sent events: every event the stream delivers, with its data as JSON.
@@ -189,7 +197,7 @@ export function emitHarness(ir: Ir, namespace: string): string {
       });
       body.line("}").line();
 
-      body.line("private static async Task<Json> Invoke(Client client, string op, Json args, bool all)").line("{").indent((fn) => {
+      body.line("private static async Task<Json> Invoke(Client client, string op, Json args, bool all, bool wait)").line("{").indent((fn) => {
         fn.line("switch (op)").line("{").indent((arms) => {
           ir.operations.forEach((operation) => emitCall(arms, ir, operation));
           arms.line("default:").indent((arm) => arm.line('throw new SdkException("UnknownOperation: " + op);'));
@@ -245,7 +253,7 @@ export function emitHarness(ir: Ir, namespace: string): string {
         fn.line("try").line("{").indent((inner) => {
           inner.line('var options = Configure(plan.Get("config") ?? Json.Object());');
           inner.line("options.BaseUrl = url;").line("options.TimeoutMs = 5000;");
-          inner.line('var value = await Invoke(new Client(options), plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object(), plan.Get("all")?.AsBool() == true);');
+          inner.line('var value = await Invoke(new Client(options), plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object(), plan.Get("all")?.AsBool() == true, plan.Get("wait")?.AsBool() == true);');
           inner.line('outcome = Json.Object(("ok", true), ("value", value));');
         });
         fn.line("}").line("catch (Exception error)").line("{").indent((inner) => inner.line("outcome = Failure(error);")).line("}");

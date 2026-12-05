@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
@@ -175,6 +175,24 @@ function emitMethods(body: CodeWriter, operation: Operation): void {
   }
 }
 
+/** <name>AndWait: starts the work, then polls until it is done (kit block lro.wait). */
+function emitWait(body: CodeWriter, operation: Operation, wait: Wait): void {
+  const type = resultType(operation);
+  const named = namedParams(operation);
+  const variants = named.length > 0 && !hasRequiredNamed(operation) ? [false, true] : [named.length > 0];
+  for (const withParams of variants) {
+    const sig = signature(operation, withParams);
+    const args = [sig.args, withParams ? "params" : ""].filter((part) => part !== "").join(", ");
+    body.line();
+    javadoc(body, [`${operation.name}, then ${wait.poll} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`], [`@throws Waits.WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms`]);
+    body.line(`public ${type} ${camel(operation.name)}AndWait(${sig.params}) {`).indent((fn) => {
+      fn.line(`${type} first = ${camel(operation.name)}(${args});`);
+      fn.line(`return Waits.until(first, (${type} current) -> ${camel(wait.poll)}(current.${camel(wait.from)}()), (${type} current) -> java.util.Arrays.asList(${wait.done.map(str).join(", ")}).contains(current.${camel(wait.field)}()), runtime.clock(), ${wait.intervalMs}L, ${wait.timeoutMs}L);`);
+    });
+    body.line("}");
+  }
+}
+
 /** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
   const { item: itemNode, field: itemsField } = pagedItems(ir, operation);
@@ -300,7 +318,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public final class ${client} {`).indent((body) => {
@@ -331,6 +349,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     ir.operations.forEach((operation) => {
       emitMethods(body, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+      if (operation.wait !== undefined) emitWait(body, operation, operation.wait);
     });
 
     body.line();

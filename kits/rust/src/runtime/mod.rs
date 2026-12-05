@@ -12,6 +12,7 @@ pub mod pagination;
 pub mod sse;
 pub mod testing;
 pub mod transport;
+pub mod wait;
 pub mod webhooks;
 
 pub use client::{call, entry, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};

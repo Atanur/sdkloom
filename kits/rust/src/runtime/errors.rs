@@ -5,7 +5,7 @@ use super::json::Json;
 use std::fmt;
 
 // @block       errors.api_error
-// @summary     One error type for every failure: an HTTP error response (with status, decoded body, request id and whether a retry may succeed), a failed request, an unexpected response body, an argument the SDK cannot send, a webhook whose signature does not match, or an error a middleware threw.
+// @summary     One error type for every failure: an HTTP error response (with status, decoded body, request id and whether a retry may succeed), a failed request, an unexpected response body, an argument the SDK cannot send, a webhook whose signature does not match, a wait that timed out, or an error a middleware threw.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -76,6 +76,8 @@ pub enum Error {
     Argument(String),
     /// A webhook that was not signed with the secret, or is too old or too new.
     WebhookSignature(String),
+    /// A long-running operation that did not finish within its wait's timeout.
+    WaitTimeout(String),
 }
 
 impl Error {
@@ -92,7 +94,7 @@ impl Error {
         Error::Thrown(message.into())
     }
 
-    /// The declared error's name for an HTTP error, else the kind of error: "TransportError", "DecodeError", "ArgumentError", "WebhookSignatureError" or "Error".
+    /// The declared error's name for an HTTP error, else the kind of error: "TransportError", "DecodeError", "ArgumentError", "WebhookSignatureError", "WaitTimeoutError" or "Error".
     pub fn name(&self) -> &str {
         match self {
             Error::Api(error) => &error.name,
@@ -101,6 +103,7 @@ impl Error {
             Error::Thrown(_) => "Error",
             Error::Argument(_) => "ArgumentError",
             Error::WebhookSignature(_) => "WebhookSignatureError",
+            Error::WaitTimeout(_) => "WaitTimeoutError",
         }
     }
 
@@ -125,7 +128,7 @@ impl fmt::Display for Error {
             Error::Transport(error) if error.cause.is_empty() => write!(f, "TransportError: request failed: {}", error.reason),
             Error::Transport(error) => write!(f, "TransportError: request failed: {} ({})", error.reason, error.cause),
             Error::Decode(error) => write!(f, "{}: {}", error.path, error.message),
-            Error::Thrown(message) | Error::Argument(message) | Error::WebhookSignature(message) => f.write_str(message),
+            Error::Thrown(message) | Error::Argument(message) | Error::WebhookSignature(message) | Error::WaitTimeout(message) => f.write_str(message),
         }
     }
 }

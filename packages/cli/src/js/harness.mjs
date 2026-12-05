@@ -61,7 +61,7 @@ async function scenario(item) {
     const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
     let outcome;
     // all: the operation's iterator over every page, e.g. listPaymentsAll.
-    const method = item.all ? `${item.op}All` : item.op;
+    const method = item.all ? `${item.op}All` : item.wait ? `${item.op}AndWait` : item.op;
     if (typeof client[method] !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownOperation", message: method } };
     try {
       if (item.events) {

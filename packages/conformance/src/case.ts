@@ -24,6 +24,7 @@ function checkCall(value: unknown, report: Report): void {
   if (typeof value["op"] !== "string" || !IDENTIFIER.test(value["op"])) report("call.op", "must be an identifier");
   if (!isRecord(value["args"])) report("call.args", "must be an object");
   if ("all" in value && typeof value["all"] !== "boolean") report("call.all", "must be a boolean");
+  if ("wait" in value && typeof value["wait"] !== "boolean") report("call.wait", "must be a boolean");
 }
 
 function checkExpectedRequest(value: unknown, report: Report, at = "expectRequest"): void {

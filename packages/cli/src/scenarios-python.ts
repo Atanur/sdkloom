@@ -43,6 +43,7 @@ function planCase(ir: Ir, scenario: Scenario, operation: Operation): Record<stri
     ...(operation.body === undefined ? {} : { body: { value: args["body"], decode: bodyDecoder(ir, operation.body) } }),
     answers: answersOf(scenario),
     all: scenario.call.all ?? false,
+    wait: scenario.call.wait ?? false,
     events: operation.events !== undefined,
   };
 }

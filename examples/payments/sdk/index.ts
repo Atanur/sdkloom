@@ -1,6 +1,6 @@
 // A realistic payments SDK, written by us to check that sdkloom works the way an SDK author needs.
 
-import { del, get, hmacSignature, middleware, model, page, post, sdk, t, union, webhook } from "@sdkloom/core";
+import { del, get, hmacSignature, middleware, model, page, poll, post, sdk, t, union, webhook } from "@sdkloom/core";
 
 const CURRENCIES = ["TRY", "USD", "EUR"] as const;
 
@@ -34,6 +34,12 @@ const PaymentEvent = model("PaymentEvent", {
   id: t.string(),
   type: t.string({ doc: "What happened, e.g. payment.succeeded." }),
   payment: Payment,
+});
+
+const Export = model("Export", {
+  id: t.string(),
+  status: t.enum(["pending", "running", "succeeded", "failed"]),
+  url: t.optional(t.nullable(t.string({ doc: "Where to download the file once the export succeeded." }))),
 });
 
 const PaymentPage = model("PaymentPage", {
@@ -122,6 +128,13 @@ export default sdk("Payments", {
       paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
       doc: "Lists account events, oldest first.",
     }),
+    startExport: post("/exports", {
+      body: model("ExportRequest", { from: t.datetime(), to: t.datetime() }),
+      returns: Export,
+      wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done: ["succeeded", "failed"], intervalMs: 20, timeoutMs: 5000 }),
+      doc: "Starts exporting payments to a file; startExportAndWait waits until it is ready.",
+    }),
+    getExport: get("/exports/{id}", { path: { id: t.string() }, returns: Export, doc: "An export and its status." }),
     searchPayments: get("/payments/search", {
       query: { q: t.string({ doc: "Words to look for in descriptions." }) },
       returns: t.list(Payment),

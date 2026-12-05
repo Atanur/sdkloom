@@ -1,7 +1,7 @@
 // src/client.ts, src/errors.ts and src/middleware.ts.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Middleware, type Operation, type Pagination } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyKind, bodyType, decoderExpr, operationResultType, resultType, textEvents, tsType } from "./types.ts";
@@ -227,12 +227,15 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
   writer.line(`export class ${clientName(ir)} {`).indent((body) => {
     docComment(body, ["The same operations, resolving to { data, response } so the HTTP status and headers are available."]);
     body.line(`readonly raw: ${ir.name}Raw;`).line();
+    const waits = ir.operations.some((operation) => operation.wait !== undefined);
+    if (waits) body.line("readonly #clock: Clock;").line();
     body.line(`constructor(options: ${ir.name}Options) {`).indent((ctor) => {
       if (ir.operations.length === 0) {
         ctor.line("this.raw = {};");
         return;
       }
       ctor.line("const clock = options.clock ?? systemClock;");
+      if (waits) ctor.line("this.#clock = clock;");
       ctor.line("const runtime: ClientRuntime = {").indent((runtime) => {
         runtime.line("baseUrl: options.baseUrl ?? SERVERS[options.server ?? DEFAULT_SERVER],");
         runtime.line("transport: options.transport ?? fetchTransport(),");
@@ -279,6 +282,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       });
       body.line("}");
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+      if (operation.wait !== undefined) emitWait(body, operation, operation.wait);
     });
   });
   writer.line("}");
@@ -328,6 +332,30 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   writer.line("}");
 }
 
+/** <name>AndWait: starts the work, then polls until it is done (kit block lro.wait). */
+function emitWait(writer: CodeWriter, operation: Operation, wait: Wait): void {
+  const read = (object: string, name: string): string => `${object}[${quote(name)}]`;
+  writer.line();
+  docComment(writer, [
+    `${operation.name}, then ${wait.poll} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`,
+    `@throws {WaitTimeoutError} when the work is not done within ${wait.timeoutMs} ms`,
+  ]);
+  writer.line(`async ${operation.name}AndWait(${signature(operation)}): Promise<${returnType(operation)}> {`).indent((method) => {
+    method.line(`const first = await this.${operation.name}(${hasArgs(operation) ? "args, options" : "options"});`);
+    method.line(`const done: readonly string[] = [${wait.done.map(quote).join(", ")}];`);
+    method.line("return waitUntil(").indent((call) => {
+      call.line("first,");
+      call.line(`(current) => this.${wait.poll}({ ${propertyKey(wait.param)}: ${read("current", wait.from)} }, options),`);
+      call.line(`(current) => done.includes(${read("current", wait.field)}),`);
+      call.line("this.#clock,");
+      call.line(`${wait.intervalMs},`);
+      call.line(`${wait.timeoutMs},`);
+    });
+    method.line(");");
+  });
+  writer.line("}");
+}
+
 const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
   ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "MiddlewareEntry", "OperationSpec", "RawResult"]],
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
@@ -335,6 +363,7 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/models.ts", MODEL_HELPERS, []],
   ["./runtime/pagination.ts", ["nextLink", "paginate"], []],
   ["./runtime/sse.ts", [], ["ServerSentEvent"]],
+  ["./runtime/wait.ts", ["waitUntil"], []],
 ];
 
 /** Identity of the generated SDK, shown to middleware as ctx.sdk. */

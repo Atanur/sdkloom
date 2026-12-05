@@ -1,0 +1,70 @@
+{
+  "id": "0015-wait-for-an-export",
+  "name": "startExportAndWait starts the export, polls getExport with its id until the status is done, and returns the finished export",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-WAIT-001"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "startExport",
+    "args": {
+      "body": {
+        "from": "2026-12-01T00:00:00Z",
+        "to": "2026-12-05T00:00:00Z"
+      }
+    },
+    "wait": true
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/exports",
+      "json": {
+        "from": "2026-12-01T00:00:00Z",
+        "to": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/exports/exp_1"
+    },
+    {
+      "method": "GET",
+      "path": "/exports/exp_1"
+    }
+  ],
+  "respond": [
+    {
+      "status": 202,
+      "json": {
+        "id": "exp_1",
+        "status": "pending"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "exp_1",
+        "status": "running"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "exp_1",
+        "status": "succeeded",
+        "url": "https://files.example.com/exp_1.csv"
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "exp_1",
+      "status": "succeeded",
+      "url": "https://files.example.com/exp_1.csv"
+    }
+  }
+}

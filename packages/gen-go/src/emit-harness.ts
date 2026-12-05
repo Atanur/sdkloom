@@ -47,6 +47,15 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string)
       body.line("}");
     }
     const result = kindOf(operation.returns);
+    if (operation.wait !== undefined) {
+      // wait: <Name>AndWait polls until the work is done.
+      body.line("if wait {").indent((branch) => {
+        branch.line(`result, err := client.${exported(operation.name)}AndWait(${args})`);
+        branch.line("if err != nil {").indent((inner) => inner.line("return nil, err")).line("}");
+        branch.line(`return ${encode(ir, operation.returns as TypeNode, "result", prefix)}, nil`);
+      });
+      body.line("}");
+    }
     if (operation.events !== undefined) {
       // Server-sent events: every event the stream delivers, with its data as JSON.
       body.line(`events := ${call}`);
@@ -139,7 +148,7 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
   });
   writer.line("}").line();
 
-  writer.line(`func call(ctx context.Context, client *${prefix}Client, op string, args map[string]any, all bool) (value any, err error) {`).indent((fn) => {
+  writer.line(`func call(ctx context.Context, client *${prefix}Client, op string, args map[string]any, all bool, wait bool) (value any, err error) {`).indent((fn) => {
     fn.line("defer func() {").indent((inner) => inner.line("if recovered := recover(); recovered != nil {").indent((branch) => branch.line('err = harnessError{fmt.Sprint(recovered)}')).line("}")).line("}()");
     fn.line("switch op {");
     ir.operations.forEach((operation) => emitCall(fn, ir, operation, pkg));
@@ -158,6 +167,8 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
     fn.line("if errors.As(err, &transport) {").indent((branch) => branch.line('return "TransportError"')).line("}");
     fn.line(`var decode *${RUNTIME}.DecodeError`);
     fn.line("if errors.As(err, &decode) {").indent((branch) => branch.line('return "DecodeError"')).line("}");
+    fn.line(`var waitTimeout *${RUNTIME}.WaitTimeoutError`);
+    fn.line("if errors.As(err, &waitTimeout) {").indent((branch) => branch.line('return "WaitTimeoutError"')).line("}");
     fn.line(`var signature *${RUNTIME}.WebhookSignatureError`);
     fn.line("if errors.As(err, &signature) {").indent((branch) => branch.line('return "WebhookSignatureError"')).line("}");
     fn.line(`var argument *${RUNTIME}.ArgumentError`);
@@ -211,7 +222,8 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
     fn.line("if err != nil {").indent((branch) => branch.line("result = outcome(nil, err)")).line("} else {").indent((branch) => {
       branch.line('args, _ := plan["args"].(map[string]any)');
       branch.line('all, _ := plan["all"].(bool)');
-      branch.line('result = outcome(call(context.Background(), client, plan["op"].(string), args, all))');
+      branch.line('wait, _ := plan["wait"].(bool)');
+      branch.line('result = outcome(call(context.Background(), client, plan["op"].(string), args, all, wait))');
     });
     fn.line("}");
     fn.line('observation := map[string]any{"id": plan["id"], "outcome": result}');

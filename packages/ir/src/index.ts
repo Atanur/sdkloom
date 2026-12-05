@@ -17,6 +17,7 @@ export type {
   PrimitiveType,
   RefType,
   Server,
+  Wait,
   Stability,
   TypeNode,
   UnionType,

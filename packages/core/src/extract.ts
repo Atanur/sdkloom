@@ -160,6 +160,7 @@ export function extract(definition: SdkDef): Extraction {
       use: useMiddleware(spec.use),
       ...(spec.paginate === undefined ? {} : { paginate: spec.paginate }),
       ...(spec.events === undefined ? {} : { events: toNode(spec.events.def, `${base}.events`) }),
+      ...(spec.wait === undefined ? {} : { wait: spec.wait }),
       ...(spec.doc === undefined ? {} : { doc: spec.doc }),
       ...(spec.deprecated === undefined ? {} : { deprecated: spec.deprecated }),
     };

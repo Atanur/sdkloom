@@ -2,7 +2,7 @@
 // exception class per declared error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode } from "@sdkloom/ir";
+import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
 import { propertyName } from "./emit-models.ts";
 import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
@@ -182,6 +182,26 @@ function emitMethod(writer: CodeWriter, ir: Ir, operation: Operation): void {
   writer.line(`public async Task<${type}> ${methodName(operation)}(${all.join(", ")}) => (await ${raw}.ConfigureAwait(false)).Data;`).line();
 }
 
+/** <Name>AndWaitAsync: starts the work, then polls until it is done (kit block lro.wait). */
+function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait): void {
+  const type = resultType(ir, operation) ?? "";
+  const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
+  if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
+  const { parameters, call } = signature(ir, operation);
+  const returned = operation.returns?.kind === "ref" ? operation.returns.name : "";
+  const read = (field: string): string => `current.${propertyName(returned, field)}`;
+  doc(writer, [
+    `${methodName(operation)}, then ${methodName(poll)} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`,
+    `Throws WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms.`,
+  ]);
+  writer.line(`public async Task<${type}> ${pascal(operation.name)}AndWaitAsync(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")})`).line("{").indent((fn) => {
+    fn.line(`var first = await ${methodName(operation)}(${[...call, "cancellationToken"].join(", ")}).ConfigureAwait(false);`);
+    fn.line(`var done = new[] { ${wait.done.map(str).join(", ")} };`);
+    fn.line(`return await Waits.Until(first, (current, token) => ${methodName(poll)}(${read(wait.from)}, cancellationToken: token), current => Array.IndexOf(done, ${read(wait.field)}) >= 0, Raw.Clock, ${wait.intervalMs}, ${wait.timeoutMs}, cancellationToken).ConfigureAwait(false);`);
+  });
+  writer.line("}").line();
+}
+
 /** <Name>AllAsync: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
   const returns = operation.returns;
@@ -308,6 +328,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     ir.operations.forEach((operation) => {
       emitMethod(body, ir, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
+      if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
     });
     body.line("private static KeyValuePair<string, Json> P(string name, Json value) => new KeyValuePair<string, Json>(name, value);");
   });
@@ -318,6 +339,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();");
     body.line("private readonly ClientRuntime _runtime;").line();
     body.line("internal RawClient(ClientRuntime runtime)").line("{").indent((fn) => fn.line("_runtime = runtime;")).line("}").line();
+    body.line("internal IClock Clock => _runtime.Clock;").line();
     ir.operations.forEach((operation) => emitSpec(body, operation));
     ir.operations.forEach((operation) => emitRaw(body, ir, operation));
     body.line("private static KeyValuePair<string, Json> P(string name, Json value) => new KeyValuePair<string, Json>(name, value);");

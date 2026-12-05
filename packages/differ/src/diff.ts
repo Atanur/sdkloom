@@ -322,6 +322,7 @@ class Differ {
     this.body(path, before.body, after.body);
     this.returns(path, before.returns, after.returns);
     this.events(path, before.events, after.events);
+    this.wait(path, before, after);
     this.pagination(path, before, after);
     const oldErrors = new Map(before.errors.map((error) => [error.status, error]));
     const newErrors = new Map(after.errors.map((error) => [error.status, error]));
@@ -410,6 +411,15 @@ class Differ {
     else if (before !== undefined && after === undefined) this.add("BODY-REMOVED", `${path}.body`, "the operation no longer takes a body", all("major"));
     else if (before !== undefined && after !== undefined && !same(before, after)) {
       this.add("BODY-CHANGED", `${path}.body`, `the body is now ${describe(after)} instead of ${describe(before)}`, all("major"));
+    }
+  }
+
+  /** <name>AndWait comes and goes with wait; another poll operation, field or timing changes only how it waits. */
+  private wait(path: string, before: Operation, after: Operation): void {
+    if (before.wait === undefined && after.wait !== undefined) this.add("WAIT-ADDED", `${path}.wait`, `${before.name}AndWait waits until the work is done`, all("minor"));
+    else if (before.wait !== undefined && after.wait === undefined) this.add("WAIT-REMOVED", `${path}.wait`, `${before.name}AndWait was removed`, all("major"));
+    else if (before.wait !== undefined && after.wait !== undefined && !same(before.wait, after.wait)) {
+      this.add("WAIT-CHANGED", `${path}.wait`, `${before.name}AndWait now polls ${after.wait.poll} until ${after.wait.field} is ${after.wait.done.join(" or ")}`, all("minor"));
     }
   }
 

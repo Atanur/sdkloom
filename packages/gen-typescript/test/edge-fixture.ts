@@ -1,7 +1,7 @@
 // Names and shapes that broke generators in review: field names that shadow generated locals, union bodies and
 // results, nullable unions, backslashes in docs and a nullable self-reference. Every generator must handle it.
 
-import { extract, get, model, page, post, put, sdk, t, union } from "@sdkloom/core";
+import { extract, get, model, page, poll, post, put, sdk, t, union } from "@sdkloom/core";
 import type { Ir } from "@sdkloom/ir";
 
 const Leaf = model("Leaf", { value: t.string() });
@@ -47,6 +47,9 @@ export const edgeDefinition = sdk("Edge", {
     // Link-header pagination: a page field with a path parameter, and a bare list without parameters.
     browseShapes: get("/boxes/{id}/browse", { path: { id: t.string() }, returns: BoxPage, paginate: page.link({ items: "shapes" }) }),
     everyShape: get("/shapes/every", { returns: t.list(Shape), paginate: page.link() }),
+    // A long-running operation whose poll operation also takes optional named parameters.
+    startBox: post("/boxes", { body: Box, returns: Box, wait: poll({ poll: "getBox", param: "id", from: "value", field: "other", done: ["ready"], intervalMs: 10, timeoutMs: 100 }) }),
+    getBox: get("/boxes/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.bool()) }, returns: Box }),
     // A {+name} path parameter spans segments.
     getByKey: get("/stored/{+key}", { path: { key: t.string() }, returns: Shape }),
     // Event streams: typed data (a union) and text data, with a path parameter.

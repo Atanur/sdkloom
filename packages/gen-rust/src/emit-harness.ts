@@ -43,6 +43,11 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string)
       body.line("}");
     }
     const invoke = `client.${snake(operation.name)}(${call.join(", ")})?`;
+    if (operation.wait !== undefined) {
+      // wait: <name>_and_wait polls until the work is done.
+      body.line("if wait {").indent((branch) => branch.line(`return Ok(client.${snake(operation.name)}_and_wait(${call.join(", ")})?.to_json());`));
+      body.line("}");
+    }
     const result = kindOf(operation.returns);
     if (operation.events !== undefined) {
       // Server-sent events: every event the stream delivers, with its data as JSON.
@@ -150,7 +155,7 @@ export function emitHarness(ir: Ir, lib: string): string {
   });
   writer.line("}").line();
 
-  writer.line(`fn call(client: &${lib}::Client, op: &str, args: Json, all: bool) -> Result<Json, Error> {`).indent((fn) => {
+  writer.line(`fn call(client: &${lib}::Client, op: &str, args: Json, all: bool, wait: bool) -> Result<Json, Error> {`).indent((fn) => {
     fn.line("match op {").indent((arms) => {
       ir.operations.forEach((operation) => emitCall(arms, ir, operation, lib));
       arms.line('_ => Err(Error::thrown(format!("UnknownOperation: {}", op))),');
@@ -197,11 +202,12 @@ export function emitHarness(ir: Ir, lib: string): string {
     fn.line('let answers = match plan.get("answers") { Some(Json::Array(items)) if !items.is_empty() => items.clone(), _ => vec![Json::Null] };');
     fn.line("let (base, received, stop) = serve(answers);");
     fn.line('let all = plan.get("all").and_then(Json::as_bool).unwrap_or(false);');
+    fn.line('let wait = plan.get("wait").and_then(Json::as_bool).unwrap_or(false);');
     fn.line('let result = options(plan.get("config").unwrap_or(&Json::Object(vec![]))).and_then(|mut settings| {').indent((inner) => {
       inner.line("settings.base_url = Some(base);");
       inner.line("settings.timeout_ms = Some(5000);");
       inner.line(`let client = ${lib}::Client::new(settings)?;`);
-      inner.line('call(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])), all)');
+      inner.line('call(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])), all, wait)');
     });
     fn.line("});");
     fn.line("stop.store(true, Ordering::Relaxed);");

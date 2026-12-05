@@ -38,3 +38,6 @@ An operation that streams server-sent events returns an iterator over them that 
 
 ### SDKL-HELP-001 (MUST) — status: stable
 Middleware helpers behave the same in every language: randomUUID() returns a version 4 UUID in lower case from the platform's cryptographic random source where it has one; hmacSha256Hex and hmacSha256Base64 return HMAC-SHA256 of the UTF-8 text with the UTF-8 key, in lower-case hex or standard Base64; a request's text() is its body decoded as UTF-8, "" without a body.
+
+### SDKL-WAIT-001 (MUST) — status: stable
+A long-running operation also has a method that starts the work and then calls the poll operation with the id from the result, sleeping on the client's clock between polls, until the status field holds one of the done values; it returns that result. A result that is already done is returned without polling. When the next poll would come after the timeout it fails with a WaitTimeoutError; errors from the calls end the wait.

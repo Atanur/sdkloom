@@ -121,7 +121,7 @@ function emitInit(ir: Ir, header: string): string {
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
   const models = ir.types.flatMap((named) => (named.type.kind === "union" ? [`Unknown${named.name}`, named.name] : [named.name]));
   const hooks = (ir.webhooks ?? []).map(webhookFunction);
-  const names = [clientName(ir), "SERVERS", ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
+  const names = [clientName(ir), "SERVERS", ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
   const writer = python().line(header);
   writer.line(`from .client import ${clientName(ir)}, SERVERS`);
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
@@ -131,6 +131,7 @@ function emitInit(ir: Ir, header: string): string {
   writer.line("from ._runtime.client import CallOptions, MiddlewareEntry, RawResult, entry");
   writer.line("from ._runtime.http import HttpRequest, HttpResponse");
   writer.line("from ._runtime.sse import ServerSentEvent");
+  writer.line("from ._runtime.wait import WaitTimeoutError");
   if (hooks.length > 0) writer.line(`from .webhooks import ${[...hooks, "WebhookSignatureError"].join(", ")}`);
   writer.line();
   writer.line(`__all__ = [${names.map(str).join(", ")}]`);

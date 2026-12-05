@@ -186,6 +186,58 @@
       "use": []
     },
     {
+      "body": {
+        "kind": "ref",
+        "name": "ExportRequest"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "startExport",
+      "params": [],
+      "path": "/exports",
+      "returns": {
+        "kind": "ref",
+        "name": "Export"
+      },
+      "stability": "stable",
+      "use": [],
+      "wait": {
+        "done": [
+          "succeeded",
+          "failed"
+        ],
+        "field": "status",
+        "from": "id",
+        "intervalMs": 20,
+        "param": "id",
+        "poll": "getExport",
+        "timeoutMs": 5000
+      }
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "getExport",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/exports/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Export"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
       "errors": [],
       "method": "GET",
       "name": "searchPayments",
@@ -453,6 +505,72 @@
                 "name": "AccountEvent"
               },
               "kind": "list"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Export",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "status",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "pending",
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "url",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "ExportRequest",
+      "type": {
+        "fields": [
+          {
+            "name": "from",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "datetime"
+            }
+          },
+          {
+            "name": "to",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "datetime"
             }
           }
         ],

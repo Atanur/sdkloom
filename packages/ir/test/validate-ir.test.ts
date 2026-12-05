@@ -450,3 +450,23 @@ test("a {+name} placeholder names a string path parameter", () => {
   assert.deepEqual(route({ kind: "primitive", name: "string" }), []);
   assert.deepEqual(route({ kind: "primitive", name: "int" }), ["operations[2].params[0]: {+key} spans path segments, so key must be a string"]);
 });
+
+test("a long-running operation polls an operation that returns the same model, by an id field, until a status is done", () => {
+  const wait = { poll: "getExport", param: "id", from: "id", field: "status", done: ["done", "failed"], intervalMs: 1000, timeoutMs: 60000 };
+  const lro = (change: Loose = {}, pollParams: Loose[] = [{ name: "id", in: "path", type: STRING, optional: false }]): string[] =>
+    issuesAfter((ir) => {
+      ir["types"].push({ name: "Export", type: { kind: "object", fields: [{ name: "id", type: STRING, optional: false, nullable: false }, { name: "status", type: { kind: "enum", values: ["running", "done", "failed"] }, optional: false, nullable: false }] } });
+      ir["operations"].push({ name: "startExport", method: "POST", path: "/exports", params: [], returns: { kind: "ref", name: "Export" }, errors: [], stability: "stable", use: [], wait: { ...wait, ...change } });
+      ir["operations"].push({ name: "getExport", method: "GET", path: "/exports/{id}", params: pollParams, returns: { kind: "ref", name: "Export" }, errors: [], stability: "stable", use: [] });
+    });
+
+  assert.deepEqual(lro(), []);
+  assert.deepEqual(lro({ poll: "nope" }), ["operations[2].wait.poll: must name an operation"]);
+  assert.deepEqual(lro({ from: "missing", field: "missing", done: [], intervalMs: 0 }), [
+    "operations[2].wait.done: must list the field values that mean the work is finished",
+    "operations[2].wait.field: must name a required string or enum field of the result",
+    "operations[2].wait.from: must name a required string field of the result",
+    "operations[2].wait.intervalMs: must be a positive integer",
+  ]);
+  assert.deepEqual(lro({}, [{ name: "id", in: "query", type: STRING, optional: false }]), ["operations[2].wait.param: must be the only required parameter of getExport, a path parameter", "operations[3].path: {id} has no path parameter"]);
+});

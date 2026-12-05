@@ -217,3 +217,23 @@ test("event streams: adding, removing or changing the events of an operation is 
   assert.deepEqual(rule(pets, plain), ["EVENTS-REMOVED", "major"]);
   assert.deepEqual(rule(pets, ir({ ...BASE, operations: { ...operations, watchPets: get("/pets/events", { events: t.string() }) } })), ["EVENTS-CHANGED", "major"]);
 });
+
+test("long-running operations: adding the wait is minor, removing it major, another timing minor", async () => {
+  const { poll } = await import("@sdkloom/core");
+  const withWait = (wait?: ReturnType<typeof poll>): SdkOptions => ({
+    ...BASE,
+    operations: { ...operations, startPet: post("/pets/start", { returns: Pet, ...(wait === undefined ? {} : { wait }) }), getPetById: get("/pets/by/{id}", { path: { id: t.string() }, returns: Pet }) },
+  });
+  const rule = (before: Ir, after: Ir): [string, string] => {
+    const found = diffApi(before, after).filter((change) => change.rule.startsWith("WAIT"));
+    assert.equal(found.length, 1, JSON.stringify(found));
+    return [found[0]?.rule ?? "", found[0]?.bump.csharp ?? ""];
+  };
+  const spec = { poll: "getPetById", param: "id", from: "id", field: "status", done: ["sold"] };
+  const plain = ir(withWait());
+  const waiting = ir(withWait(poll(spec)));
+
+  assert.deepEqual(rule(plain, waiting), ["WAIT-ADDED", "minor"]);
+  assert.deepEqual(rule(waiting, plain), ["WAIT-REMOVED", "major"]);
+  assert.deepEqual(rule(waiting, ir(withWait(poll({ ...spec, intervalMs: 5000 })))), ["WAIT-CHANGED", "minor"]);
+});
