@@ -2,7 +2,7 @@
 
 > Write your SDK once in TypeScript. Build, test, version and publish idiomatic SDKs for many languages.
 
-**Status:** pre-release. TypeScript (Node 18+), Python (3.8+) and Java (11+) SDKs are generated and tested; publishing is not built yet.
+**Status:** pre-release. TypeScript (Node 18+), Python (3.8+) and Java (11+) SDKs are generated, tested, versioned and packaged for npm, PyPI and Maven Central.
 
 ## What it is
 
@@ -36,7 +36,22 @@ sdkloom build --check  # fails if anything was edited by hand or is out of date
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, userAgent, apiVersionHeader)
+sdkloom record getPet --args '{"id":"p1"}' --config '{"apiKey":"…"}'   # one real call saved as a scenario, secrets masked
 ```
+
+Releasing:
+
+```sh
+sdkloom diff [--behavior]  # API changes since the last tag, per language, and the version they need
+sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
+sdkloom verify             # build --check, tests, version check, packaging — everything before a release
+sdkloom publish --dry-run  # dist/: npm tarball, Python wheel, Maven Central bundle, each with a CycloneDX SBOM
+sdkloom publish --yes      # upload (needs NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY)
+```
+
+A change can break one language and not another: reordering path parameters breaks Python and Java (positional) but
+not TypeScript (named); making a response field required breaks Java (its accessor stops returning `Optional`).
+`sdkloom diff` reports each change per language.
 
 ```text
                                  typescript  python  java
