@@ -1,4 +1,5 @@
 export { parseBlocks, type Block, type ParseError, type ParseOptions, type ParseResult, type Quote, type Source } from "./block-parser.ts";
+export { checkVersionPolicy, type VersionLine, type VersionPolicy } from "./version-policy.ts";
 export { checkKit, type CheckOptions, type Issue, type IssueCode, type KitManifest } from "./kit-check.ts";
 export {
   compareVersions,

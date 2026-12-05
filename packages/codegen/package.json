@@ -1,0 +1,14 @@
+{
+  "name": "@sdkloom/codegen",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Deterministic code-writing primitives: code writer, file trees, lock files, capability tables.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/kit": "0.0.0"
+  }
+}

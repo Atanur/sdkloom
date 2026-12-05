@@ -1,0 +1,54 @@
+// A small, deterministic code writer: LF line endings, no trailing whitespace,
+// at most one blank line in a row, and exactly one trailing newline.
+
+export interface CodeWriter {
+  /** Writes one line at the current indentation. Call without text for a blank line. */
+  line(text?: string): CodeWriter;
+  /** Writes the lines produced by `body` one indentation level deeper. */
+  indent(body: (writer: CodeWriter) => void): CodeWriter;
+  toString(): string;
+}
+
+export interface CodeWriterOptions {
+  /** One indentation unit. Defaults to two spaces. */
+  readonly indent?: string;
+}
+
+const DEFAULT_INDENT = "  ";
+const LINE_BREAK = /[\r\n]/;
+
+function render(lines: readonly string[]): string {
+  const kept = lines.filter((line, index) => line !== "" || (index > 0 && lines[index - 1] !== ""));
+  const start = kept.findIndex((line) => line !== "");
+  if (start === -1) return "";
+  const end = kept.findLastIndex((line) => line !== "");
+  return `${kept.slice(start, end + 1).join("\n")}\n`;
+}
+
+export function createCodeWriter(options: CodeWriterOptions = {}): CodeWriter {
+  const unit = options.indent ?? DEFAULT_INDENT;
+  const lines: string[] = [];
+
+  const writerAt = (depth: number): CodeWriter => {
+    const writer: CodeWriter = {
+      line(text = "") {
+        if (LINE_BREAK.test(text)) {
+          throw new Error(`code writer lines must not contain line breaks: ${JSON.stringify(text)}`);
+        }
+        const trimmed = text.trimEnd();
+        lines.push(trimmed === "" ? "" : `${unit.repeat(depth)}${trimmed}`);
+        return writer;
+      },
+      indent(body) {
+        body(writerAt(depth + 1));
+        return writer;
+      },
+      toString() {
+        return render(lines);
+      },
+    };
+    return writer;
+  };
+
+  return writerAt(0);
+}

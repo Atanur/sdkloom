@@ -31,6 +31,14 @@ declare module "node:child_process" {
   ): SpawnSyncResult;
 }
 
+declare module "node:crypto" {
+  interface Hash {
+    update(data: string, encoding: "utf8"): Hash;
+    digest(encoding: "hex"): string;
+  }
+  export function createHash(algorithm: "sha256"): Hash;
+}
+
 declare const process: {
   exitCode: number | undefined;
 };
