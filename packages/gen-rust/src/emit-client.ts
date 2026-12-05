@@ -1,0 +1,271 @@
+// src/client.rs: Options, Client, one method per operation, RawClient, params structs, specs and error names.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { rustName } from "@sdkloom/transpile";
+import { constant, decoder, doc, fieldType, pascal, rust, rustType, snake, str } from "./names.ts";
+
+/** Options every client has besides middleware configuration. */
+export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "middleware", "on_event", "clock", "proxy"];
+
+export function configFields(ir: Ir): Field[] {
+  const fields = new Map<string, Field>();
+  for (const middleware of ir.middlewares) {
+    for (const item of middleware.config) {
+      if (CLIENT_OPTIONS.includes(snake(item.name))) throw new Error(`config field ${item.name} of middleware ${middleware.name} collides with a client option`);
+      if (!fields.has(item.name)) fields.set(item.name, item);
+    }
+  }
+  return [...fields.values()];
+}
+
+type Kind = "json" | "bytes" | "stream" | undefined;
+
+export function kindOf(node: TypeNode | undefined): Kind {
+  if (node === undefined) return undefined;
+  return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream") ? node.name : "json";
+}
+
+/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, else the decoded type. */
+export function resultType(operation: Operation): string {
+  const kind = kindOf(operation.returns);
+  if (kind === undefined) return "()";
+  if (kind !== "json") return "Vec<u8>";
+  return rustType(operation.returns as TypeNode);
+}
+
+export function paramsType(operation: Operation): string {
+  return `${pascal(operation.name)}Params`;
+}
+
+function named(operation: Operation): Operation["params"] {
+  return operation.params.filter((param) => param.in !== "path");
+}
+
+/** Path parameters by value (&str for strings), the body by reference, then a params struct when there are others. */
+function argument(node: TypeNode): string {
+  const type = rustType(node);
+  return type === "String" ? "&str" : type;
+}
+
+export function signature(operation: Operation): { declaration: string; call: string } {
+  const path = operation.params.filter((param) => param.in === "path");
+  const parts = [
+    ...path.map((param) => `${snake(param.name)}: ${argument(param.type)}`),
+    ...(operation.body === undefined ? [] : [`body: ${kindOf(operation.body) === "json" ? `&${rustType(operation.body)}` : "&[u8]"}`]),
+    ...(named(operation).length === 0 ? [] : [`params: &${paramsType(operation)}`]),
+  ];
+  const call = [...path.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];
+  return { declaration: ["&self", ...parts].join(", "), call: call.join(", ") };
+}
+
+function specName(operation: Operation): string {
+  return `SPEC_${constant(operation.name)}`;
+}
+
+function errorFactory(name: string): string {
+  return `error_${snake(name)}`;
+}
+
+function emitParams(writer: CodeWriter, operation: Operation): void {
+  if (named(operation).length === 0) return;
+  doc(writer, [`The query and header parameters of ${snake(operation.name)}; start from Default.`]);
+  writer.line("#[derive(Clone, Debug, Default, PartialEq)]");
+  writer.line(`pub struct ${paramsType(operation)} {`).indent((body) => {
+    named(operation).forEach((param) => {
+      doc(body, param.doc === undefined ? [] : [param.doc]);
+      body.line(`pub ${snake(param.name)}: ${fieldType({ type: param.type, optional: param.optional, nullable: false })},`);
+    });
+  });
+  writer.line("}").line();
+}
+
+const KIND: Readonly<Record<"json" | "bytes" | "stream", string>> = { json: "Kind::Json", bytes: "Kind::Bytes", stream: "Kind::Stream" };
+
+function emitSpec(writer: CodeWriter, operation: Operation): void {
+  const body = kindOf(operation.body);
+  const result = kindOf(operation.returns);
+  writer.line(`static ${specName(operation)}: OperationSpec = OperationSpec {`).indent((spec) => {
+    spec.line(`name: ${str(operation.name)},`);
+    spec.line(`method: ${str(operation.method)},`);
+    spec.line(`path: ${str(operation.path)},`);
+    spec.line(`body: ${body === undefined ? "None" : `Some(${KIND[body]})`},`);
+    spec.line(`result: ${result === undefined ? "None" : `Some(${KIND[result]})`},`);
+    spec.line(`errors: &[${operation.errors.map((error) => `(${error.status}, ${errorFactory(error.name)})`).join(", ")}],`);
+    spec.line(`uses: &[${operation.use.map(str).join(", ")}],`);
+  });
+  writer.line("};").line();
+}
+
+function operationDoc(operation: Operation): string[] {
+  return [
+    operation.doc ?? snake(operation.name),
+    "",
+    `HTTP: ${operation.method} ${operation.path}`,
+    ...(operation.stability === "stable" ? [] : [`Stability: ${operation.stability}`]),
+    ...operation.errors.map((error) => `Fails with errors::${constant(error.name)} for HTTP ${error.status}.`),
+    "Fails with an ApiError for any other non-2xx response.",
+  ];
+}
+
+function args(operation: Operation): string[] {
+  const path = operation.params.filter((param) => param.in === "path");
+  const query = operation.params.filter((param) => param.in === "query");
+  const headers = operation.params.filter((param) => param.in === "header");
+  const value = (param: Operation["params"][number]): string => `params.${snake(param.name)}.to_json()`;
+  const kind = kindOf(operation.body);
+  const body = kind === undefined ? "None" : kind === "json" ? "Some(body.to_json().to_json_string().into_bytes())" : "Some(body.to_vec())";
+  return [
+    "Args {",
+    `    path: vec![${path.map((param) => `(${str(param.name)}, ${snake(param.name)}.to_json())`).join(", ")}],`,
+    `    query: vec![${query.map((param) => `(${str(param.name)}, ${value(param)})`).join(", ")}],`,
+    `    headers: vec![${headers.map((param) => `(${str(param.name)}, ${value(param)})`).join(", ")}],`,
+    `    body: ${body},`,
+    "}",
+  ];
+}
+
+function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
+  const type = resultType(operation);
+  const { declaration } = signature(operation);
+  doc(writer, [`${snake(operation.name)} with the response, so the HTTP status and headers are available; options change this call.`]);
+  writer.line(`pub fn ${snake(operation.name)}(${declaration.replace("&self", "&self, options: &CallOptions")}) -> Result<RawResult<${type}>, Error> {`).indent((fn) => {
+    const lines = args(operation);
+    fn.line(`let args = ${lines[0]}`);
+    lines.slice(1, -1).forEach((line) => fn.line(line));
+    fn.line("};");
+    fn.line(`let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
+    const kind = kindOf(operation.returns);
+    if (kind === undefined) fn.line("Ok(RawResult { data: (), response })");
+    else if (kind !== "json") fn.line("Ok(RawResult { data: response.body.clone(), response })");
+    else {
+      fn.line("let value = response.json()?;");
+      fn.line(`let data = (${decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)})(&value, "$")?;`);
+      fn.line("Ok(RawResult { data, response })");
+    }
+  });
+  writer.line("}").line();
+}
+
+function emitMethod(writer: CodeWriter, operation: Operation): void {
+  const { declaration, call } = signature(operation);
+  doc(writer, operationDoc(operation));
+  if (operation.deprecated !== undefined) writer.line(`#[deprecated(note = ${str(operation.deprecated)})]`);
+  writer.line(`pub fn ${snake(operation.name)}(${declaration}) -> Result<${resultType(operation)}, Error> {`).indent((fn) => {
+    fn.line(`self.raw().${snake(operation.name)}(${["&CallOptions::default()", ...(call === "" ? [] : [call])].join(", ")}).map(|result| result.data)`);
+  });
+  writer.line("}").line();
+}
+
+function configEntry(ir: Ir, name: string): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  const config = middleware.config.map((item) => `(${str(item.name)}.to_string(), options.${snake(item.name)}.to_json())`);
+  return `entry(${str(name)}, middleware::${rustName(name)}, vec![${config.join(", ")}])`;
+}
+
+function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }): void {
+  doc(writer, ["How a Client is configured; start from Options::default() and set what you need."]);
+  writer.line("#[derive(Clone, Default)]").line("pub struct Options {").indent((body) => {
+    configFields(ir).forEach((item) => {
+      doc(body, item.doc === undefined ? [] : [item.doc]);
+      body.line(`pub ${snake(item.name)}: ${fieldType({ type: item.type, optional: item.optional, nullable: false })},`);
+    });
+    doc(body, ["A key of SERVERS; DEFAULT_SERVER when None."]);
+    body.line("pub server: Option<String>,");
+    doc(body, ["Replaces the server's URL, e.g. for a proxy or a test server."]);
+    body.line("pub base_url: Option<String>,");
+    doc(body, ["Sends requests; HTTP/1.1 over std::net when None (http only: give a TLS transport for https)."]);
+    body.line("pub transport: Option<Arc<dyn Transport>>,");
+    doc(body, ["Limits each call; DEFAULT_TIMEOUT_MS when None."]);
+    body.line("pub timeout_ms: Option<i64>,");
+    doc(body, ["Runs after the SDK's own middleware, in order."]);
+    body.line("pub middleware: Vec<MiddlewareEntry>,");
+    doc(body, ["Receives every event middleware emits."]);
+    body.line("pub on_event: Option<EventListener>,");
+    doc(body, ["Measures time and waits; the system clock when None."]);
+    body.line("pub clock: Option<Arc<dyn Clock>>,");
+    doc(body, ["\"http://host:port\" of an HTTP proxy (default transport only)."]);
+    body.line("pub proxy: Option<String>,");
+  });
+  writer.line("}").line();
+
+  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it (it is cheap to clone)."]);
+  writer.line("#[derive(Clone)]").line("pub struct Client {").indent((body) => body.line("runtime: Runtime,")).line("}").line();
+  doc(writer, ["The same operations, returning the response too and taking per-call options."]);
+  writer.line("pub struct RawClient<'a> {").indent((body) => body.line("runtime: &'a Runtime,")).line("}").line();
+
+  writer.line("#[allow(deprecated)]").line("impl Client {").indent((body) => {
+    doc(body, ["Builds a client; fails for an unknown server."]);
+    body.line("pub fn new(options: Options) -> Result<Client, Error> {").indent((fn) => {
+      fn.line("let server = options.server.clone().unwrap_or_else(|| DEFAULT_SERVER.to_string());");
+      fn.line("let base_url = match &options.base_url {").indent((arms) => {
+        arms.line("Some(url) => url.clone(),");
+        arms.line(`None => SERVERS.iter().find(|(name, _)| *name == server).map(|(_, url)| url.to_string()).ok_or_else(|| Error::thrown(format!("unknown server {}", server)))?,`);
+      });
+      fn.line("};");
+      fn.line("let transport: Arc<dyn Transport> = match &options.transport {").indent((arms) => {
+        arms.line("Some(transport) => transport.clone(),");
+        arms.line("None => Arc::new(StdTransport { proxy: options.proxy.clone() }),");
+      });
+      fn.line("};");
+      fn.line("let clock: Arc<dyn Clock> = options.clock.clone().unwrap_or_else(|| Arc::new(SystemClock::new()));");
+      fn.line("let runtime = Runtime {").indent((fields) => {
+        fields.line("base_url,");
+        fields.line("transport,");
+        fields.line("clock: clock.clone(),");
+        fields.line("state: Arc::new(State::new(clock)),");
+        fields.line(`middleware: vec![${ir.use.map((name) => configEntry(ir, name)).join(", ")}],`);
+        fields.line(`registry: HashMap::from([${opLevel.map((name) => `(${str(name)}.to_string(), ${configEntry(ir, name)})`).join(", ")}]),`);
+        fields.line("user_middleware: options.middleware.clone(),");
+        fields.line("listeners: options.on_event.clone().into_iter().collect(),");
+        fields.line("timeout_ms: Some(options.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),");
+        fields.line(`sdk: SdkInfo { name: ${str(sdk.name)}.to_string(), version: ${str(sdk.version)}.to_string(), language: "rust".to_string() },`);
+      });
+      fn.line("};");
+      fn.line("Ok(Client { runtime })");
+    });
+    body.line("}").line();
+    doc(body, ["The operations that also return the response."]);
+    body.line("pub fn raw(&self) -> RawClient<'_> {").indent((fn) => fn.line("RawClient { runtime: &self.runtime }")).line("}").line();
+    ir.operations.forEach((operation) => emitMethod(body, operation));
+  });
+  writer.line("}").line();
+
+  writer.line("#[allow(deprecated)]").line("impl<'a> RawClient<'a> {").indent((body) => ir.operations.forEach((operation) => emitRaw(body, ir, operation)));
+  writer.line("}").line();
+}
+
+/** Method names a Client already has. */
+const TAKEN = ["new", "raw"];
+
+export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }): string {
+  ir.operations.forEach((operation) => {
+    if (TAKEN.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${snake(operation.name)} method; rename the operation`);
+  });
+  const writer = rust().line(header).line("#![allow(unused_imports)]").line();
+  writer.line("use crate::middleware;");
+  writer.line("use crate::models::*;");
+  writer.line("use crate::runtime::models::*;");
+  writer.line("use crate::runtime::{call, entry, Args, CallOptions, Clock, Decimal, Error, EventListener, Json, Kind, MiddlewareEntry, OperationSpec, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
+
+  doc(writer, ["The API's servers by name."]);
+  writer.line(`pub const SERVERS: &[(&str, &str)] = &[${ir.servers.map((server) => `(${str(server.name)}, ${str(server.url)})`).join(", ")}];`).line();
+  doc(writer, ["Used when Options::server is None."]);
+  writer.line(`pub const DEFAULT_SERVER: &str = ${str(ir.defaultServer)};`).line();
+  doc(writer, ["Limits a call when Options::timeout_ms is None."]);
+  writer.line("pub const DEFAULT_TIMEOUT_MS: i64 = 60000;").line();
+
+  const declared = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => error.name)))].sort();
+  doc(writer, ["Names of the declared errors, for Error::is, e.g. `error.is(errors::NOT_FOUND)`."]);
+  writer.line("pub mod errors {").indent((body) => declared.forEach((name) => body.line(`pub const ${constant(name)}: &str = ${str(name)};`))).line("}").line();
+  declared.forEach((name) =>
+    writer.line(`fn ${errorFactory(name)}(status: u16, body: Json, response: Response) -> Error {`).indent((fn) => fn.line(`Error::api_error(${str(name)}, status, body, response)`)).line("}").line(),
+  );
+  ir.operations.forEach((operation) => emitParams(writer, operation));
+  ir.operations.forEach((operation) => emitSpec(writer, operation));
+  emitClient(writer, ir, sdk);
+  return writer.toString();
+}

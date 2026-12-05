@@ -1,0 +1,194 @@
+// Generates the Rust SDK as an in-memory file tree: one crate with the vendored kit as its runtime module.
+
+import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdkloom/codegen";
+import type { Ir } from "@sdkloom/ir";
+import { parseBlocks, type Block } from "@sdkloom/kit";
+import { rustName, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
+import { emitClientFile } from "./emit-client.ts";
+import { emitMock } from "./emit-mock.ts";
+import { emitModels } from "./emit-models.ts";
+import { rust, str } from "./names.ts";
+
+export interface RustKit {
+  readonly name: string;
+  readonly version: string;
+  readonly supports: string;
+  /** Files of the kit's runtime module, e.g. { path: "http.rs", text }. */
+  readonly files: readonly { readonly path: string; readonly text: string }[];
+}
+
+export interface RustInput {
+  readonly ir: Ir;
+  readonly kit: RustKit;
+  /** Crate name on crates.io, e.g. "acme-payments". */
+  readonly crateName: string;
+  readonly version: string;
+  readonly sdkloomVersion: string;
+  readonly source: string;
+  readonly middlewareSources: ReadonlyMap<string, string>;
+  /** Text of custom/rust/middleware.rs: native functions that replace transpiled ones of the same name. */
+  readonly middleware?: string;
+  /** SPDX license id for Cargo.toml. */
+  readonly license?: string;
+}
+
+export interface RustOutput {
+  readonly files: FileTree;
+  readonly trace: ReadonlyMap<string, readonly string[]>;
+  readonly blocks: readonly LockBlockInput[];
+}
+
+const TAG_LINE = /^\s*\/\/\s*@([a-z][a-z-]*)\b/;
+const CRATE_NAME = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;
+export const CUSTOM_FILE = "custom/rust/middleware.rs";
+
+/** "acme-payments" → "acme_payments": the name Rust code uses for the crate. */
+export function libraryName(crateName: string): string {
+  return crateName.replaceAll("-", "_");
+}
+
+function blockDoc(block: Block, kit: RustKit): string[] {
+  return [
+    block.summary ?? "",
+    "",
+    `Supported versions: Rust ${block.versions ?? kit.supports}`,
+    "Sources:",
+    ...block.sources.flatMap((source) => [`  [${source.index}] ${source.url}`, ...block.quotes.filter((quote) => quote.index === source.index).map((quote) => `      "${quote.text}"`)]),
+    `  Retrieved: ${block.retrieved ?? "unknown"}`,
+    `Provenance: block ${block.id} · kit ${kit.name} ${kit.version} · sha256:${sha256(block.code).slice(0, 12)}`,
+  ];
+}
+
+function vendor(file: { readonly path: string; readonly text: string }, kit: RustKit, header: string): { text: string; blocks: readonly Block[] } {
+  const parsed = parseBlocks(file.text, { commentPrefix: "//", file: file.path });
+  if (parsed.errors.length > 0) throw new Error(`kit file ${file.path} is invalid: ${parsed.errors.map((error) => error.message).join("; ")}`);
+  const writer = rust().line(header);
+  let index = 0;
+  let inMetadata = false;
+  for (const line of file.text.split("\n")) {
+    const tag = TAG_LINE.exec(line)?.[1];
+    if (tag === "block") {
+      const block = parsed.blocks[index];
+      index += 1;
+      inMetadata = true;
+      if (block !== undefined) blockDoc(block, kit).forEach((text) => writer.line(text === "" ? "//" : `// ${text}`));
+      continue;
+    }
+    if (tag === "end" || (inMetadata && tag !== undefined)) continue;
+    inMetadata = false;
+    writer.line(line);
+  }
+  return { text: writer.toString(), blocks: parsed.blocks };
+}
+
+/** Middleware the author wrote natively in custom/rust/middleware.rs. */
+export function nativeMiddleware(ir: Ir, custom: string | undefined): Set<string> {
+  return new Set(ir.middlewares.map((entry) => entry.name).filter((name) => custom !== undefined && new RegExp(`^\\s*(pub(\\(crate\\))?\\s+)?fn ${rustName(name)}\\s*\\(`, "m").test(custom)));
+}
+
+function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): string {
+  const middleware = ir.middlewares.find((candidate) => candidate.name === name);
+  const source = sources.get(name);
+  if (middleware === undefined || source === undefined) throw new Error(`middleware ${name} has no source to transpile`);
+  try {
+    return transpileMiddleware({ name, source, config: middleware.config }, "rust");
+  } catch (error: unknown) {
+    if (!(error instanceof TranspileError)) throw error;
+    throw new Error(
+      `${error.message}\nTo keep this middleware as written, write pub fn ${rustName(name)}(req: Request, next: Next, ctx: &Context) -> Result<Response, Error> in ${CUSTOM_FILE}; it replaces the transpiled one.`,
+    );
+  }
+}
+
+function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, custom: string | undefined, header: string): string {
+  const native = nativeMiddleware(ir, custom);
+  const writer = rust().line(header).line("//! Middleware transpiled from the TypeScript definition (spec/subset.md).").line(`//! Functions in ${CUSTOM_FILE} replace transpiled ones of the same name.`);
+  writer.line("#![allow(unused_imports, non_snake_case)]").line().line("use crate::runtime::lang::*;").line("use crate::runtime::{Context, Error, Json, Next, Request, Response};");
+  ir.middlewares
+    .filter((entry) => !native.has(entry.name))
+    .forEach((entry) => {
+      writer.line();
+      transpile(ir, entry.name, sources).trimEnd().split("\n").forEach((line) => writer.line(line));
+    });
+  if (custom === undefined) return writer.toString();
+  return `${writer.line().line(`// Copied from ${CUSTOM_FILE}.`).toString()}${custom}`;
+}
+
+function emitLib(input: RustInput, header: string): string {
+  return rust()
+    .line(header)
+    .line(`//! ${input.ir.doc ?? input.ir.name}`)
+    .line("//!")
+    .line("//! Standard library only. Start with `Client::new(Options::default())`; test with `mock::mock_client`.")
+    .line()
+    .line("pub mod client;")
+    .line("mod middleware;")
+    .line("pub mod mock;")
+    .line("pub mod models;")
+    .line("pub mod runtime;")
+    .line()
+    .line("pub use client::*;")
+    .line("pub use models::*;")
+    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, Json, MiddlewareEntry, RawResult, Request, Response, ToJson, Transport};")
+    .toString();
+}
+
+function emitCargo(input: RustInput): string {
+  return rust()
+    .line("[package]")
+    .line(`name = ${str(input.crateName)}`)
+    .line(`version = ${str(input.version)}`)
+    .line('edition = "2021"')
+    .line(`rust-version = ${str(input.kit.supports.replace(/^>=/, ""))}`)
+    .line(`description = ${str(input.ir.doc ?? input.ir.name)}`)
+    .line(`license = ${str(input.license ?? "UNLICENSED")}`)
+    .line('readme = "README.md"')
+    .line()
+    .line("[dependencies]")
+    .toString();
+}
+
+function emitReadme(input: RustInput): string {
+  return rust()
+    .line(`# ${input.crateName}`)
+    .line()
+    .line(input.ir.doc ?? "")
+    .line()
+    .line(`> Generated by sdkloom ${input.sdkloomVersion} from \`${input.source}\`. Do not edit by hand: run \`sdkloom build\`.`)
+    .line()
+    .line("```rust")
+    .line(`let client = ${libraryName(input.crateName)}::Client::new(${libraryName(input.crateName)}::Options::default())?;`)
+    .line("```")
+    .line()
+    .line(`Standard library only. Rust ${input.kit.supports}. The default transport speaks plain HTTP; for https, give \`Options::transport\` an implementation of \`Transport\` on a TLS-capable HTTP library. Test helpers: \`${libraryName(input.crateName)}::mock::mock_client\` and \`mock::examples\`.`)
+    .toString();
+}
+
+export function generateRust(input: RustInput): RustOutput {
+  const { ir } = input;
+  if (!CRATE_NAME.test(input.crateName)) throw new Error(`invalid crate name ${input.crateName}: use letters, digits, - and _`);
+  const header = `// Generated by sdkloom ${input.sdkloomVersion} from ${input.source}. Do not edit: run \`sdkloom build\` to regenerate.`;
+  const files: [string, string][] = [];
+  const trace = new Map<string, readonly string[]>();
+  const add = (path: string, text: string, from: readonly string[]): void => {
+    files.push([path, text]);
+    trace.set(path, from);
+  };
+  const operations = ir.operations.map((operation) => `ir:operations.${operation.name}`);
+  const types = ir.types.map((named) => `ir:types.${named.name}`);
+
+  const blocks: LockBlockInput[] = [];
+  for (const file of [...input.kit.files].sort((a, b) => (a.path < b.path ? -1 : 1))) {
+    const vendored = vendor(file, input.kit, header);
+    add(`src/runtime/${file.path}`, vendored.text, vendored.blocks.map((block) => `block:${block.id}`));
+    vendored.blocks.forEach((block) => blocks.push({ id: block.id, versions: block.versions ?? "*", code: block.code }));
+  }
+  add("src/models.rs", emitModels(ir, header), types);
+  add("src/middleware.rs", emitMiddleware(ir, input.middlewareSources, input.middleware, header), ir.middlewares.map((entry) => `middleware:${entry.name}`));
+  add("src/client.rs", emitClientFile(ir, header, { name: input.crateName, version: input.version }), ["ir:servers", ...operations]);
+  add("src/mock.rs", emitMock(ir, header), [...types, ...operations]);
+  add("src/lib.rs", emitLib(input, header), ["ir"]);
+  add("Cargo.toml", emitCargo(input), ["config"]);
+  add("README.md", emitReadme(input), ["config", "ir"]);
+  return { files: createFileTree(files), trace, blocks };
+}

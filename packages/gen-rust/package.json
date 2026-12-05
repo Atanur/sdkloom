@@ -1,0 +1,17 @@
+{
+  "name": "@sdkloom/gen-rust",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Generates a dependency-free Rust 1.70+ crate from the sdkloom IR and the Rust kit.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/codegen": "0.0.0",
+    "@sdkloom/ir": "0.0.0",
+    "@sdkloom/kit": "0.0.0",
+    "@sdkloom/transpile": "0.0.0"
+  }
+}

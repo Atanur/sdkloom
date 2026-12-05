@@ -1,0 +1,117 @@
+// src/models.rs: structs with extra fields, decoders and ToJson; unions as enums with an Unknown variant.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { doc, modelFieldDecoder, modelFieldType, pascal, rust, snake, str, typeName } from "./names.ts";
+
+const RESERVED = new Set(["extra_fields"]);
+
+function deprecation(item: { readonly deprecated?: string }): string[] {
+  return item.deprecated === undefined ? [] : [`#[deprecated(note = ${str(item.deprecated)})]`];
+}
+
+function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType): void {
+  const name = typeName(named.name);
+  node.fields.forEach((item) => {
+    if (RESERVED.has(snake(item.name))) throw new Error(`types.${named.name}.${item.name}: the Rust name ${snake(item.name)} is reserved; rename the field`);
+  });
+  doc(writer, [named.doc ?? name, "", "Fields the server adds later are kept in extra_fields and sent back unchanged."]);
+  deprecation(named).forEach((line) => writer.line(line));
+  writer.line("#[derive(Clone, Debug, PartialEq)]");
+  writer.line(`pub struct ${name} {`).indent((body) => {
+    node.fields.forEach((item) => {
+      doc(body, item.doc === undefined ? [] : [item.doc]);
+      deprecation(item).forEach((line) => body.line(line));
+      body.line(`pub ${snake(item.name)}: ${modelFieldType(ir, named.name, item)},`);
+    });
+    doc(body, ["Fields this SDK version does not know."]);
+    body.line("pub extra_fields: Vec<(String, Json)>,");
+  });
+  writer.line("}").line();
+
+  writer.line("#[allow(deprecated)]").line(`impl ${name} {`).indent((body) => {
+    doc(body, [`Reads a ${name} from JSON; path names it in errors, e.g. "$".`]);
+    body.line(`pub fn from_json(value: &Json, path: &str) -> Result<${name}, DecodeError> {`).indent((fn) => {
+      fn.line("as_object(value, path)?;");
+      fn.line(`Ok(${name} {`).indent((fields) => {
+        node.fields.forEach((item) => {
+          const read = item.optional ? "optional" : "required";
+          fields.line(`${snake(item.name)}: ${read}(value, ${str(item.name)}, path, ${modelFieldDecoder(ir, named.name, item, `types.${named.name}.${item.name}`)})?,`);
+        });
+        fields.line(`extra_fields: extra(value, &[${node.fields.map((item) => str(item.name)).join(", ")}]),`);
+      });
+      fn.line("})");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+
+  writer.line("#[allow(deprecated)]").line(`impl ToJson for ${name} {`).indent((body) => {
+    body.line("fn to_json(&self) -> Json {").indent((fn) => {
+      fn.line("let mut data = Json::Object(self.extra_fields.clone());");
+      node.fields.forEach((item) => {
+        const field = `self.${snake(item.name)}`;
+        if (item.optional) fn.line(`if let Some(value) = &${field} {`).indent((branch) => branch.line(`data.set(${str(item.name)}, value.to_json());`)).line("}");
+        else fn.line(`data.set(${str(item.name)}, ${field}.to_json());`);
+      });
+      fn.line("data");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+}
+
+function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void {
+  const name = typeName(named.name);
+  doc(writer, [named.doc ?? name, "", `Selected by its ${str(node.discriminator)} field; Unknown keeps a variant this SDK version does not know.`, "Non-exhaustive: later versions may add variants, so a match needs a wildcard arm."]);
+  deprecation(named).forEach((line) => writer.line(line));
+  writer.line("#[derive(Clone, Debug, PartialEq)]").line("#[non_exhaustive]");
+  writer.line(`pub enum ${name} {`).indent((body) => {
+    node.variants.forEach((variant) => body.line(`${pascal(variant.type)}(${typeName(variant.type)}),`));
+    body.line("Unknown { tag: String, raw: Json },");
+  });
+  writer.line("}").line();
+
+  writer.line(`impl ${name} {`).indent((body) => {
+    doc(body, [`Reads a ${name} by its tag.`]);
+    body.line(`pub fn from_json(value: &Json, path: &str) -> Result<${name}, DecodeError> {`).indent((fn) => {
+      fn.line("as_object(value, path)?;");
+      fn.line(`let tag = as_string(value.get(${str(node.discriminator)}).unwrap_or(&Json::Null), &format!("{}.${node.discriminator}", path))?;`);
+      fn.line("match tag.as_str() {").indent((arms) => {
+        node.variants.forEach((variant) => arms.line(`${str(variant.tag)} => Ok(${name}::${pascal(variant.type)}(${typeName(variant.type)}::from_json(value, path)?)),`));
+        arms.line(`_ => Ok(${name}::Unknown { tag, raw: value.clone() }),`);
+      });
+      fn.line("}");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+
+  writer.line(`impl ToJson for ${name} {`).indent((body) => {
+    doc(body, [`The JSON form, with the ${str(node.discriminator)} tag.`]);
+    body.line("fn to_json(&self) -> Json {").indent((fn) => {
+      fn.line("match self {").indent((arms) => {
+        node.variants.forEach((variant) => {
+          arms.line(`${name}::${pascal(variant.type)}(value) => {`).indent((arm) => {
+            arm.line("let mut data = value.to_json();");
+            arm.line(`data.set(${str(node.discriminator)}, Json::str(${str(variant.tag)}));`);
+            arm.line("data");
+          });
+          arms.line("}");
+        });
+        arms.line(`${name}::Unknown { raw, .. } => raw.clone(),`);
+      });
+      fn.line("}");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+}
+
+export function emitModels(ir: Ir, header: string): string {
+  const writer = rust().line(header).line("#![allow(unused_imports)]").line();
+  writer.line("use crate::runtime::models::*;").line("use crate::runtime::{DecodeError, Json};").line("use std::collections::BTreeMap;").line();
+  ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(writer, ir, named, named.type as ObjectType));
+  ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(writer, named, named.type as UnionType));
+  return writer.toString();
+}

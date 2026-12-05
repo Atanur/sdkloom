@@ -1,0 +1,197 @@
+// The program `sdkloom test` runs against a generated Rust SDK: it reads a plan on stdin and prints observations.
+// Scenarios: a local std::net server answers as the scenario says and the program calls the operation with the
+// scenario's arguments. Round-trips: every schema sample is decoded and encoded again.
+
+import type { CodeWriter } from "@sdkloom/codegen";
+import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { configFields, kindOf, paramsType } from "./emit-client.ts";
+import { decoder, fieldDecoder, rust, snake, str, typeName } from "./names.ts";
+
+function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string): void {
+  writer.line(`${str(operation.name)} => {`).indent((body) => {
+    const call: string[] = [];
+    operation.params
+      .filter((param) => param.in === "path")
+      .forEach((param) => {
+        body.line(`let ${snake(param.name)} = arg(&args, ${str(param.name)}, ${decoder(ir, param.type, "args")})?;`);
+        call.push(param.type.kind === "primitive" && ["string", "secret", "datetime"].includes(param.type.name) || param.type.kind === "enum" ? `&${snake(param.name)}` : snake(param.name));
+      });
+    const kind = kindOf(operation.body);
+    if (kind === "json") {
+      body.line(`let body = arg(&args, "body", ${decoder(ir, operation.body as TypeNode, "args")})?;`);
+      call.push("&body");
+    } else if (kind !== undefined) {
+      body.line(`let body = arg(&args, "body", as_string)?.into_bytes();`);
+      call.push("&body");
+    }
+    const named = operation.params.filter((param) => param.in !== "path");
+    if (named.length > 0) {
+      body.line(`let mut params = ${lib}::${paramsType(operation)}::default();`);
+      named.forEach((param) => {
+        const read = `arg(&args, ${str(param.name)}, ${decoder(ir, param.type, "args")})?`;
+        body.line(`if args.get(${str(param.name)}).is_some() {`).indent((branch) => branch.line(`params.${snake(param.name)} = ${param.optional ? `Some(${read})` : read};`)).line("}");
+      });
+      call.push("&params");
+    }
+    const invoke = `client.${snake(operation.name)}(${call.join(", ")})?`;
+    const result = kindOf(operation.returns);
+    if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
+    else if (result !== "json") body.line(`Ok(Json::String(String::from_utf8_lossy(&${invoke}).into_owned()))`);
+    else body.line(`Ok(${invoke}.to_json())`);
+  });
+  writer.line("}");
+}
+
+const SERVER = `
+fn serve(respond: Json) -> (String, Arc<Mutex<Option<Json>>>, Arc<AtomicBool>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let received = Arc::new(Mutex::new(None));
+    let stop = Arc::new(AtomicBool::new(false));
+    let (seen, done) = (received.clone(), stop.clone());
+    std::thread::spawn(move || {
+        while !done.load(Ordering::Relaxed) {
+            let stream = match listener.accept() {
+                Ok((stream, _)) => stream,
+                Err(_) => {
+                    std::thread::sleep(std::time::Duration::from_millis(2));
+                    continue;
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            if reader.read_line(&mut line).is_err() {
+                continue;
+            }
+            let parts: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+            let mut headers = Vec::new();
+            let mut length = 0usize;
+            loop {
+                let mut header = String::new();
+                if reader.read_line(&mut header).unwrap_or(0) == 0 || header.trim().is_empty() {
+                    break;
+                }
+                if let Some((name, value)) = header.split_once(':') {
+                    let name = name.trim().to_ascii_lowercase();
+                    if name == "content-length" {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                    headers.push((name, Json::str(value.trim())));
+                }
+            }
+            let mut body = vec![0; length];
+            let _ = reader.read_exact(&mut body);
+            *seen.lock().unwrap() = Some(Json::object(vec![
+                ("method", Json::str(parts.first().map(String::as_str).unwrap_or(""))),
+                ("url", Json::str(parts.get(1).map(String::as_str).unwrap_or(""))),
+                ("headers", Json::Object(headers)),
+                ("body", Json::String(String::from_utf8_lossy(&body).into_owned())),
+            ]));
+            let status = respond.get("status").and_then(Json::as_i64).unwrap_or(200);
+            let payload = respond.get("json").map(Json::to_json_string).unwrap_or_default();
+            let mut head = format!("HTTP/1.1 {} X\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n", status, payload.len());
+            if respond.get("json").is_some() {
+                head.push_str("content-type: application/json\\r\\n");
+            }
+            if let Some(Json::Object(extra)) = respond.get("headers") {
+                for (name, value) in extra {
+                    head.push_str(&format!("{}: {}\\r\\n", name, value.as_str().unwrap_or("")));
+                }
+            }
+            head.push_str("\\r\\n");
+            let mut stream = stream;
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(payload.as_bytes());
+        }
+    });
+    (format!("http://{}", address), received, stop)
+}
+`;
+
+export function emitHarness(ir: Ir, lib: string): string {
+  const writer = rust().line("// Generated by sdkloom for `sdkloom test`; not part of the SDK.").line("#![allow(unused_imports, unused_variables, unused_mut, deprecated)]").line();
+  writer.line(`use ${lib}::*;`).line(`use ${lib}::runtime::models::*;`).line(`use ${lib}::runtime::{DecodeError, Error, Json, ToJson};`);
+  writer.line("use std::io::{BufRead, BufReader, Read, Write};").line("use std::net::TcpListener;").line("use std::sync::atomic::{AtomicBool, Ordering};").line("use std::sync::{Arc, Mutex};");
+  SERVER.trim().split("\n").forEach((line) => writer.line(line));
+  writer.line();
+
+  writer.line("fn arg<T>(args: &Json, name: &str, decode: impl Fn(&Json, &str) -> Result<T, DecodeError>) -> Result<T, Error> {").indent((fn) => {
+    fn.line('decode(args.get(name).unwrap_or(&Json::Null), &format!("$.args.{}", name)).map_err(|error| Error::thrown(format!("HarnessError: {}: {}", error.path, error.message)))');
+  });
+  writer.line("}").line();
+
+  writer.line(`fn options(config: &Json) -> Result<${lib}::Options, Error> {`).indent((fn) => {
+    fn.line(`let mut options = ${lib}::Options::default();`);
+    configFields(ir).forEach((item) => {
+      const read = `arg(config, ${str(item.name)}, ${fieldDecoder(ir, { type: item.type, nullable: false }, "config")})?`;
+      fn.line(`if config.get(${str(item.name)}).is_some() {`).indent((branch) => branch.line(`options.${snake(item.name)} = ${item.optional ? `Some(${read})` : read};`)).line("}");
+    });
+    fn.line("Ok(options)");
+  });
+  writer.line("}").line();
+
+  writer.line(`fn call(client: &${lib}::Client, op: &str, args: Json) -> Result<Json, Error> {`).indent((fn) => {
+    fn.line("match op {").indent((arms) => {
+      ir.operations.forEach((operation) => emitCall(arms, ir, operation, lib));
+      arms.line('_ => Err(Error::thrown(format!("UnknownOperation: {}", op))),');
+    });
+    fn.line("}");
+  });
+  writer.line("}").line();
+
+  writer.line("fn round_trip(name: &str, value: &Json) -> Result<Json, Error> {").indent((fn) => {
+    fn.line("match name {").indent((arms) => {
+      ir.types.forEach((named) => {
+        if (named.type.kind === "object" || named.type.kind === "union") arms.line(`${str(named.name)} => Ok(${lib}::${typeName(named.name)}::from_json(value, "$")?.to_json()),`);
+      });
+      arms.line('_ => Err(Error::thrown(format!("MissingDecoder: {}", name))),');
+    });
+    fn.line("}");
+  });
+  writer.line("}").line();
+
+  writer.line("fn outcome(result: Result<Json, Error>) -> Json {").indent((fn) => {
+    fn.line("match result {").indent((arms) => {
+      arms.line('Ok(value) => Json::object(vec![("ok", Json::Bool(true)), ("value", value)]),');
+      arms.line('Err(error) => Json::object(vec![("ok", Json::Bool(false)), ("error", Json::str(if error.to_string().starts_with("HarnessError") { "HarnessError" } else { error.name() })), ("message", Json::String(error.to_string()))]),');
+    });
+    fn.line("}");
+  });
+  writer.line("}").line();
+
+  writer.line("fn scenario(plan: &Json) -> Json {").indent((fn) => {
+    fn.line('let (base, received, stop) = serve(plan.get("respond").cloned().unwrap_or(Json::Null));');
+    fn.line('let result = options(plan.get("config").unwrap_or(&Json::Object(vec![]))).and_then(|mut settings| {').indent((inner) => {
+      inner.line("settings.base_url = Some(base);");
+      inner.line("settings.timeout_ms = Some(5000);");
+      inner.line(`let client = ${lib}::Client::new(settings)?;`);
+      inner.line('call(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])))');
+    });
+    fn.line("});");
+    fn.line("stop.store(true, Ordering::Relaxed);");
+    fn.line('let mut observation = Json::object(vec![("id", plan.get("id").cloned().unwrap_or(Json::Null)), ("outcome", outcome(result))]);');
+    fn.line("if let Some(seen) = received.lock().unwrap().clone() {").indent((branch) => branch.line('observation.set("received", seen);')).line("}");
+    fn.line("observation");
+  });
+  writer.line("}").line();
+
+  writer.line("fn main() {").indent((fn) => {
+    fn.line("let mut input = String::new();");
+    fn.line("std::io::stdin().read_to_string(&mut input).unwrap();");
+    fn.line('let plan = Json::parse(&input).expect("the plan is JSON");');
+    fn.line('let roundtrip = plan.get("mode").and_then(Json::as_str) == Some("roundtrip");');
+    fn.line('let cases = match plan.get("cases") { Some(Json::Array(items)) => items.clone(), _ => vec![] };');
+    fn.line("let results: Vec<Json> = cases.iter().map(|item| {").indent((inner) => {
+      inner.line("if roundtrip {").indent((branch) => {
+        branch.line('Json::object(vec![("id", item.get("id").cloned().unwrap_or(Json::Null)), ("outcome", outcome(round_trip(item.get("type").and_then(Json::as_str).unwrap_or(""), item.get("value").unwrap_or(&Json::Null))))])');
+      });
+      inner.line("} else {").indent((branch) => branch.line("scenario(item)")).line("}");
+    });
+    fn.line("}).collect();");
+    fn.line('print!("{}", Json::Array(results).to_json_string());');
+  });
+  writer.line("}");
+  return writer.toString();
+}
