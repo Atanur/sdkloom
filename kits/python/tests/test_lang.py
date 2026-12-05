@@ -1,0 +1,52 @@
+# @requirement SDKL-XPILE-001
+import math
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+
+from sdkloom_runtime.lang import js_get, js_mod, js_number, js_str  # noqa: E402
+
+
+class StringTests(unittest.TestCase):
+    def test_converts_values_like_javascript_string(self):
+        cases = [(None, "null"), (True, "true"), (False, "false"), (2, "2"), (2.0, "2"), (-0.0, "0"), (0.5, "0.5"), (1e21, "1e+21"), (1e-7, "1e-7"), (1e-5, "0.00001"), (-2.5e-6, "-0.0000025"),
+                 (123456789012.5, "123456789012.5"), (0.1 + 0.2, "0.30000000000000004"), (float("nan"), "NaN"), (float("inf"), "Infinity"),
+                 (float("-inf"), "-Infinity"), ("ş", "ş"), ([1, "a", None], "1,a,"), ({"a": 1}, "[object Object]")]
+        for value, expected in cases:
+            self.assertEqual(js_str(value), expected, value)
+
+
+class NumberTests(unittest.TestCase):
+    def test_parses_text_like_javascript_number(self):
+        self.assertEqual(js_number(" 12 "), 12)
+        self.assertEqual(js_number(""), 0)
+        self.assertEqual(js_number("1e3"), 1000)
+        self.assertEqual(js_number("0x10"), 16)
+        self.assertEqual(js_number("-1.5"), -1.5)
+        self.assertEqual(js_number("Infinity"), math.inf)
+        self.assertTrue(math.isnan(js_number("12px")))
+        self.assertTrue(math.isnan(js_number("inf")))
+
+
+class RemainderTests(unittest.TestCase):
+    def test_the_sign_follows_the_dividend(self):
+        self.assertEqual(js_mod(-7, 3), -1)
+        self.assertEqual(js_mod(7, -3), 1)
+        self.assertEqual(js_mod(7.5, 2), 1.5)
+        self.assertIsInstance(js_mod(7, 3), int)
+        self.assertTrue(math.isnan(js_mod(1, 0)))
+
+
+class FieldTests(unittest.TestCase):
+    def test_reads_object_fields_and_fails_on_null_like_javascript(self):
+        self.assertEqual(js_get({"token": "t"}, "token"), "t")
+        self.assertIsNone(js_get({"token": "t"}, "other"))
+        self.assertIsNone(js_get([1], "token"))
+        with self.assertRaisesRegex(TypeError, "Cannot read properties of null \\(reading 'token'\\)"):
+            js_get(None, "token")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,378 @@
+// Differential test: each middleware runs as TypeScript, and transpiled as Python and Java, against the same script.
+// Requests passed on, extra requests sent, events, the clock and the results must be identical in all three.
+
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Field } from "@sdkloom/ir";
+import { HttpRequest, HttpResponse } from "../../../kits/typescript/src/http.ts";
+import { createState } from "../../../kits/typescript/src/context.ts";
+import { pythonName, transpileMiddleware } from "../src/index.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- middleware here is written exactly as an SDK author would */
+type Fn = (req: any, next: any, ctx: any) => Promise<any>;
+
+interface Answer {
+  readonly status: number;
+  readonly headers?: readonly [string, string][];
+  readonly body?: string;
+}
+
+interface Sample {
+  readonly name: string;
+  readonly fn: Fn;
+  readonly config: readonly Field[];
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly runs: number;
+  readonly advanceBetweenRuns: number;
+  readonly answers: readonly Answer[];
+  readonly sendAnswers: readonly Answer[];
+}
+
+const KIT = join(import.meta.dirname, "..", "..", "..", "kits");
+const field = (name: string, kind: "secret" | "int" | "bool", optional = false): Field => ({ name, type: { kind: "primitive", name: kind }, optional, nullable: false });
+
+const SAMPLES: readonly Sample[] = [
+  {
+    name: "bearer",
+    fn: async (req, next, ctx) => next(req.withHeader("authorization", `Bearer ${ctx.config.apiKey}`)),
+    config: [field("apiKey", "secret")],
+    values: { apiKey: "sk_ş" },
+    runs: 1,
+    advanceBetweenRuns: 0,
+    answers: [{ status: 200 }],
+    sendAnswers: [],
+  },
+  {
+    name: "retry",
+    fn: async (req, next, ctx) => {
+      const maxRetries = ctx.config.maxRetries ?? 2;
+      let response = await next(req);
+      for (let attempt = 1; attempt <= maxRetries && (response.status === 429 || response.status >= 500); attempt += 1) {
+        await ctx.clock.sleep(100 * 2 ** (attempt - 1));
+        ctx.emit("retry", { operation: ctx.operation.name, attempt, status: response.status });
+        response = await next(req);
+      }
+      return response;
+    },
+    config: [field("maxRetries", "int", true)],
+    values: {},
+    runs: 1,
+    advanceBetweenRuns: 0,
+    answers: [{ status: 503 }, { status: 429 }, { status: 200 }],
+    sendAnswers: [],
+  },
+  {
+    name: "timing",
+    fn: async (req, next, ctx) => {
+      const start = ctx.clock.now();
+      await ctx.clock.sleep(25);
+      const response = await next(req);
+      ctx.emit("http.request", { operation: ctx.operation.name, status: response.status, ms: ctx.clock.now() - start, seconds: (ctx.clock.now() - start) / 1000 });
+      return response;
+    },
+    config: [],
+    values: {},
+    runs: 2,
+    advanceBetweenRuns: 5,
+    answers: [{ status: 204 }],
+    sendAnswers: [],
+  },
+  {
+    name: "tokenCache",
+    fn: async (req, next, ctx) => {
+      const cached = ctx.state.get("token");
+      if (cached !== undefined) {
+        ctx.emit("token", { cached: true });
+        return await next(req.withHeader("authorization", `Bearer ${cached}`));
+      }
+      const answer = await ctx.send(ctx.request("POST", "https://auth.example.com/token"));
+      const body = await answer.json();
+      ctx.state.set("token", body.token, { ttlMs: Math.max(0, Math.floor(Number(String(body.expiresIn)) * 1000) - 5000) });
+      ctx.emit("token", { cached: false, status: answer.status, header: answer.header("x-kind") });
+      return await next(req.withHeader("authorization", `Bearer ${body.token}`));
+    },
+    config: [],
+    values: {},
+    runs: 3,
+    advanceBetweenRuns: 30000,
+    answers: [{ status: 200 }],
+    sendAnswers: [
+      { status: 200, headers: [["X-Kind", "fresh"]], body: '{"token":"t1","expiresIn":"40"}' },
+      { status: 200, body: '{"token":"t2","expiresIn":60}' },
+    ],
+  },
+  {
+    name: "semantics",
+    fn: async (req, next, ctx) => {
+      const first = await next(req);
+      const body = await first.json();
+      let total = 0.0;
+      let names = "";
+      for (const item of body.items) {
+        total = total + Number(String(item.size));
+        names = names + item.name + ",";
+      }
+      let i = 0;
+      while (i < 3) {
+        i += 1;
+        if (i === 2) {
+          break;
+        }
+      }
+      const ratio = total / 4;
+      const parts = `${ratio}|${7 % -3}|${-7 % 3}|${Number("0x10")}|${2 ** -1}|${1e21}|${0.1 + 0.2}|${String(null)}|${Math.ceil(ratio)}|${i}|${Math.min(3, 1.5)}`;
+      let message = "none";
+      try {
+        if (total > 1) {
+          throw new Error("big " + total);
+        }
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      const kind = total > 5 ? "large" : total === 0 ? "empty" : "small";
+      const text = await first.text();
+      ctx.emit("summary", {
+        names,
+        parts,
+        message,
+        kind,
+        length: text === "" ? "empty" : "text",
+        missing: body.missing,
+        flag: ctx.config.verbose ?? false,
+        nested: { list: [1, "a", null], ok: !(total < 0) && (names !== "x" || false) },
+      });
+      return await next(req.withHeader("x-parts", parts).withoutHeader("x-remove").withUrl(req.url + "?n=" + total));
+    },
+    config: [field("verbose", "bool", true)],
+    values: {},
+    runs: 1,
+    advanceBetweenRuns: 0,
+    answers: [{ status: 200, body: '{"items":[{"name":"a","size":"1.5"},{"name":"b","size":2}]}' }, { status: 201 }],
+    sendAnswers: [],
+  },
+];
+
+interface Observed {
+  readonly results: readonly unknown[];
+  readonly sent: readonly unknown[];
+  readonly sends: readonly unknown[];
+  readonly events: readonly unknown[];
+  readonly now: number;
+}
+
+const INITIAL = { method: "GET", url: "https://api.example.com/v1/things/1", headers: [["accept", "application/json"], ["x-remove", "1"]] as [string, string][] };
+
+function view(request: HttpRequest): unknown {
+  return { method: request.method, url: request.url, headers: request.headers.map(([name, value]) => [name, value]) };
+}
+
+function answer(list: readonly Answer[], index: number): HttpResponse {
+  const chosen = list[Math.min(index, list.length - 1)] ?? { status: 500 };
+  return new HttpResponse(chosen.status, chosen.headers ?? [], new TextEncoder().encode(chosen.body ?? ""));
+}
+
+async function runTypeScript(sample: Sample): Promise<Observed> {
+  let now = 0;
+  const clock = { now: () => now, sleep: async (ms: number) => void (now += ms) };
+  const state = createState(clock);
+  const events: unknown[] = [];
+  const sent: unknown[] = [];
+  const sends: unknown[] = [];
+  const results: unknown[] = [];
+  let nextIndex = 0;
+  let sendIndex = 0;
+  const ctx = {
+    config: sample.values,
+    operation: { name: "getThing", method: "GET", path: "/things/{id}" },
+    clock,
+    state,
+    emit: (name: string, fields: unknown) => events.push([name, fields]),
+    request: (method: string, url: string) => new HttpRequest(method, url),
+    send: async (request: HttpRequest) => {
+      sends.push(view(request));
+      return answer(sample.sendAnswers, sendIndex++);
+    },
+  };
+  const next = async (request: HttpRequest) => {
+    sent.push(view(request));
+    return answer(sample.answers, nextIndex++);
+  };
+  for (let run = 0; run < sample.runs; run += 1) {
+    if (run > 0) now += sample.advanceBetweenRuns;
+    try {
+      results.push((await sample.fn(new HttpRequest(INITIAL.method, INITIAL.url, INITIAL.headers), next, ctx)).status);
+    } catch (error: unknown) {
+      results.push(`error: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  // The subset treats undefined and null as one value (SL-T006); Python and Java only have null.
+  return JSON.parse(JSON.stringify({ results, sent, sends, events, now }, (_key, value: unknown) => (value === undefined ? null : value))) as Observed;
+}
+
+const root = mkdtempSync(join(tmpdir(), "sdkloom-transpile-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+const plan = (sample: Sample): string =>
+  JSON.stringify({ name: sample.name, values: sample.values, runs: sample.runs, advance: sample.advanceBetweenRuns, answers: sample.answers, sendAnswers: sample.sendAnswers, initial: INITIAL });
+
+function pythonProgram(): string {
+  const functions = SAMPLES.map((sample) => transpileMiddleware({ name: sample.name, source: sample.fn.toString(), config: sample.config }, "python", { configKey: pythonName })).join("\n\n");
+  return [
+    "import json, math, random, sys",
+    `sys.path.insert(0, ${JSON.stringify(join(KIT, "python", "src"))})`,
+    "from sdkloom_runtime.context import Context, OperationInfo, State",
+    "from sdkloom_runtime.http import HttpRequest, HttpResponse",
+    "from sdkloom_runtime.lang import js_get, js_mod, js_number, js_str",
+    "from sdkloom_runtime.testing import FakeClock",
+    "",
+    functions,
+    "",
+    "def view(request):",
+    "    return {'method': request.method, 'url': request.url, 'headers': [list(item) for item in request.headers]}",
+    "",
+    "def answer(items, index):",
+    "    chosen = items[min(index, len(items) - 1)]",
+    "    return HttpResponse(chosen['status'], tuple(tuple(item) for item in chosen.get('headers', [])), chosen.get('body', '').encode('utf-8'))",
+    "",
+    "plan = json.load(sys.stdin)",
+    "clock = FakeClock()",
+    "state = State(clock)",
+    "events, sent, sends, results = [], [], [], []",
+    "counters = {'next': 0, 'send': 0}",
+    "def call_next(request):",
+    "    sent.append(view(request))",
+    "    counters['next'] += 1",
+    "    return answer(plan['answers'], counters['next'] - 1)",
+    "def send(request):",
+    "    sends.append(view(request))",
+    "    counters['send'] += 1",
+    "    return answer(plan['sendAnswers'], counters['send'] - 1)",
+    "config = {}",
+    "for key, value in plan['values'].items():",
+    "    config[__import__('re').sub(r'([a-z0-9])([A-Z])', r'\\1_\\2', key).lower()] = value",
+    "middleware = globals()[__import__('re').sub(r'([a-z0-9])([A-Z])', r'\\1_\\2', plan['name']).lower()]",
+    "for field in ['max_retries', 'verbose', 'api_key']:",
+    "    config.setdefault(field, None)",
+    "ctx = Context(config, OperationInfo('getThing', 'GET', '/things/{id}'), clock, state, lambda name, fields: events.append([name, fields]), send)",
+    "for run in range(plan['runs']):",
+    "    if run > 0:",
+    "        clock.advance(plan['advance'])",
+    "    initial = plan['initial']",
+    "    request = HttpRequest(initial['method'], initial['url'], tuple(tuple(item) for item in initial['headers']))",
+    "    try:",
+    "        results.append(middleware(request, call_next, ctx).status)",
+    "    except Exception as error:",
+    "        results.append('error: ' + str(error))",
+    "print(json.dumps({'results': results, 'sent': sent, 'sends': sends, 'events': events, 'now': clock.now()}))",
+  ].join("\n");
+}
+
+function javaProgram(): string {
+  const methods = SAMPLES.map((sample) => transpileMiddleware({ name: sample.name, source: sample.fn.toString(), config: sample.config }, "java"))
+    .join("\n")
+    .split("\n")
+    .map((line) => (line === "" ? "" : `    ${line}`))
+    .join("\n");
+  const ints = SAMPLES.flatMap((sample) => sample.config.filter((item) => item.type.kind === "primitive" && item.type.name === "int").map((item) => item.name));
+  return `package dev.sdkloom.runtime;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public final class Driver {
+${methods}
+
+    private static Object view(HttpRequest request) {
+        List<Object> headers = new ArrayList<>();
+        request.headers().forEach((header) -> headers.add(Js.list(header.getKey(), header.getValue())));
+        return Js.map("method", request.method(), "url", request.url(), "headers", headers);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static HttpResponse answer(Object items, int index) {
+        List<Object> list = (List<Object>) items;
+        Map<String, Object> chosen = (Map<String, Object>) list.get(Math.min(index, list.size() - 1));
+        List<Map.Entry<String, String>> headers = new ArrayList<>();
+        if (chosen.get("headers") != null) {
+            for (Object pair : (List<Object>) chosen.get("headers")) {
+                headers.add(Map.entry((String) ((List<Object>) pair).get(0), (String) ((List<Object>) pair).get(1)));
+            }
+        }
+        String body = chosen.get("body") == null ? "" : (String) chosen.get("body");
+        return new HttpResponse(((BigDecimal) chosen.get("status")).intValue(), headers, body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static HttpResponse dispatch(String name, HttpRequest req, Next next, Context ctx) {
+        switch (name) {
+${SAMPLES.map((sample) => `            case ${JSON.stringify(sample.name)}: return ${sample.name}(req, next, ctx);`).join("\n")}
+            default: throw new IllegalArgumentException(name);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void main(String[] args) throws Exception {
+        Map<String, Object> plan = (Map<String, Object>) Json.parse(new String(System.in.readAllBytes(), StandardCharsets.UTF_8));
+        FakeClock clock = new FakeClock();
+        State state = new State(clock);
+        List<Object> events = new ArrayList<>();
+        List<Object> sent = new ArrayList<>();
+        List<Object> sends = new ArrayList<>();
+        List<Object> results = new ArrayList<>();
+        int[] counters = {0, 0};
+        Next next = (request) -> { sent.add(view(request)); return answer(plan.get("answers"), counters[0]++); };
+        Next send = (request) -> { sends.add(view(request)); return answer(plan.get("sendAnswers"), counters[1]++); };
+        Map<String, Object> config = new java.util.LinkedHashMap<>((Map<String, Object>) plan.get("values"));
+        for (String name : List.of(${ints.map((name) => JSON.stringify(name)).join(", ")})) {
+            if (config.get(name) != null) config.put(name, ((BigDecimal) config.get(name)).longValueExact());
+        }
+        Context ctx = new Context(config, new OperationInfo("getThing", "GET", "/things/{id}"), clock, state, new Emitter(List.of((name, fields) -> events.add(Js.list(name, fields)))), send);
+        Map<String, Object> initial = (Map<String, Object>) plan.get("initial");
+        List<Map.Entry<String, String>> headers = new ArrayList<>();
+        for (Object pair : (List<Object>) initial.get("headers")) {
+            headers.add(Map.entry((String) ((List<Object>) pair).get(0), (String) ((List<Object>) pair).get(1)));
+        }
+        int runs = ((BigDecimal) plan.get("runs")).intValue();
+        for (int run = 0; run < runs; run++) {
+            if (run > 0) clock.advance(((BigDecimal) plan.get("advance")).longValue());
+            try {
+                results.add(dispatch((String) plan.get("name"), new HttpRequest((String) initial.get("method"), (String) initial.get("url"), headers, null), next, ctx).status());
+            } catch (RuntimeException error) {
+                results.add("error: " + error.getMessage());
+            }
+        }
+        System.out.println(Json.write(Js.map("results", results, "sent", sent, "sends", sends, "events", events, "now", clock.now())));
+    }
+}
+`;
+}
+
+function listJava(dir: string): string[] {
+  return readdirSync(dir, { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(dir, path));
+}
+
+test("transpiled middleware behaves exactly like the TypeScript source in Python and Java", async () => {
+  writeFileSync(join(root, "driver.py"), pythonProgram());
+  writeFileSync(join(root, "Driver.java"), javaProgram());
+  const classes = join(root, "classes");
+  const compiled = spawnSync("javac", ["--release", "11", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-d", classes, ...listJava(join(KIT, "java", "src")), join(root, "Driver.java")], {
+    encoding: "utf8",
+  });
+  assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}\n${javaProgram()}`);
+
+  for (const sample of SAMPLES) {
+    const expected = await runTypeScript(sample);
+    const python = spawnSync("python3", ["-I", join(root, "driver.py")], { encoding: "utf8", input: plan(sample) });
+    assert.equal(python.status, 0, `${sample.name} (python): ${python.stderr}`);
+    assert.deepEqual(JSON.parse(python.stdout), expected, `${sample.name} differs in Python`);
+    const java = spawnSync("java", ["-cp", classes, "dev.sdkloom.runtime.Driver"], { encoding: "utf8", input: plan(sample) });
+    assert.equal(java.status, 0, `${sample.name} (java): ${java.stderr}`);
+    assert.deepEqual(JSON.parse(java.stdout), expected, `${sample.name} differs in Java`);
+  }
+});

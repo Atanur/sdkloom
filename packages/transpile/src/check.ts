@@ -1,0 +1,518 @@
+// Type-checks a middleware against the subset rules and records what every expression is, for the emitters.
+
+import type { Field, TypeNode } from "@sdkloom/ir";
+import type { Expr, MiddlewareFunction, Stmt } from "./ast.ts";
+import { TranspileError } from "./errors.ts";
+
+export type Base = "int" | "float" | "string" | "boolean" | "request" | "response" | "json" | "map" | "list" | "null" | "void" | "error" | "next" | "ctx";
+
+export interface Type {
+  readonly base: Base;
+  /** May be null/undefined at run time. */
+  readonly nullable: boolean;
+}
+
+/** What a call or member read means; emitters translate these instead of re-deriving them. */
+export type Builtin =
+  | "next"
+  | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl"
+  | "res.status" | "res.header" | "res.text" | "res.json"
+  | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path"
+  | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
+  | "json.get" | "error.message"
+  | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number";
+
+export interface Checked {
+  readonly fn: MiddlewareFunction;
+  readonly types: ReadonlyMap<Expr, Type>;
+  /** Builtin behind a call (keyed by the call) or a member read (keyed by the member expression). */
+  readonly builtins: ReadonlyMap<Expr, Builtin>;
+  /** Config field behind each ctx.config.<field> read. */
+  readonly configFields: ReadonlyMap<Expr, Field>;
+  /** Type of every declared variable, keyed by its declaration (let/for-of/catch). */
+  readonly declarations: ReadonlyMap<Stmt, Type>;
+}
+
+const t = (base: Base, nullable = false): Type => ({ base, nullable });
+
+/** Argument positions that take a string; a JSON value passed there is converted like String(value) in every target. */
+export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>> = {
+  "req.header": [0], "req.withHeader": [0, 1], "req.withoutHeader": [0], "req.withUrl": [0], "res.header": [0], "ctx.request": [0, 1],
+  "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0],
+};
+const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
+const DESCRIBE: Readonly<Record<Base, string>> = {
+  int: "a number", float: "a number", string: "a string", boolean: "a boolean", request: "a request", response: "a response", json: "a JSON value",
+  map: "an object", list: "an array", null: "undefined", void: "nothing", error: "an error", next: "next", ctx: "ctx",
+};
+
+const isNumber = (type: Type): boolean => type.base === "int" || type.base === "float";
+
+function configType(node: TypeNode, optional: boolean, nullable: boolean): Type {
+  const absent = optional || nullable;
+  if (node.kind === "enum") return t("string", absent);
+  if (node.kind !== "primitive") return t("json", absent);
+  switch (node.name) {
+    case "int":
+      return t("int", absent);
+    case "number":
+      return t("float", absent);
+    case "bool":
+      return t("boolean", absent);
+    default:
+      return t("string", absent);
+  }
+}
+
+interface Variable {
+  readonly type: Type;
+  readonly constant: boolean;
+}
+
+class Checker {
+  readonly types = new Map<Expr, Type>();
+  readonly builtins = new Map<Expr, Builtin>();
+  readonly configFields = new Map<Expr, Field>();
+  readonly declarations = new Map<Stmt, Type>();
+  private scopes: Map<string, Variable>[] = [];
+  private readonly fn: MiddlewareFunction;
+  private readonly config: readonly Field[];
+
+  constructor(fn: MiddlewareFunction, config: readonly Field[]) {
+    this.fn = fn;
+    this.config = config;
+  }
+
+  fail(line: number, message: string, rule?: string): never {
+    throw new TranspileError(this.fn.name, line, message, rule);
+  }
+
+  run(): Checked {
+    const [req, next, ctx] = this.fn.params;
+    this.scopes = [new Map([[req, { type: t("request"), constant: true }], [next, { type: t("next"), constant: true }], [ctx, { type: t("ctx"), constant: true }]])];
+    this.block(this.fn.body);
+    if (!this.terminates(this.fn.body)) this.fail(1, "every path must end with return or throw", "SL-T003");
+    return { fn: this.fn, types: this.types, builtins: this.builtins, configFields: this.configFields, declarations: this.declarations };
+  }
+
+  // ---- scopes
+
+  private lookup(name: string): Variable | undefined {
+    for (let index = this.scopes.length - 1; index >= 0; index -= 1) {
+      const found = this.scopes[index]?.get(name);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
+  private define(line: number, name: string, type: Type, constant: boolean): void {
+    if (this.lookup(name) !== undefined) this.fail(line, `${name} is already declared`, "SL-T004");
+    this.scopes[this.scopes.length - 1]?.set(name, { type, constant });
+  }
+
+  private scoped(statements: readonly Stmt[], define?: () => void): void {
+    this.scopes.push(new Map());
+    define?.();
+    this.block(statements);
+    this.scopes.pop();
+  }
+
+  // ---- statements
+
+  private terminates(statements: readonly Stmt[]): boolean {
+    const last = statements[statements.length - 1];
+    if (last === undefined) return false;
+    if (last.kind === "return" || last.kind === "throw") return true;
+    if (last.kind === "if") return last.otherwise !== undefined && this.terminates(last.then) && this.terminates(last.otherwise);
+    if (last.kind === "try") return this.terminates(last.body) && this.terminates(last.handler);
+    return false;
+  }
+
+  private block(statements: readonly Stmt[]): void {
+    statements.forEach((statement) => this.statement(statement));
+  }
+
+  private condition(expr: Expr): void {
+    const type = this.expr(expr);
+    if (type.base !== "boolean" || type.nullable) this.fail(expr.line, `conditions must be booleans; this is ${DESCRIBE[type.base]}`, "SL-T005");
+  }
+
+  private statement(statement: Stmt): void {
+    switch (statement.kind) {
+      case "let": {
+        const type = this.expr(statement.init);
+        if (type.base === "null") this.fail(statement.line, "null and undefined are not initializers on their own", "SL-T004");
+        if (type.base === "void") this.fail(statement.line, "this call returns nothing", "SL-T004");
+        this.declarations.set(statement, type);
+        this.define(statement.line, statement.name, type, statement.constant);
+        return;
+      }
+      case "assign":
+        return this.assign(statement);
+      case "if":
+        this.condition(statement.test);
+        this.scoped(statement.then);
+        if (statement.otherwise !== undefined) this.scoped(statement.otherwise);
+        return;
+      case "for":
+        this.scopes.push(new Map());
+        if (statement.init !== undefined) this.statement(statement.init);
+        this.condition(statement.test);
+        this.scoped(statement.body);
+        if (statement.update !== undefined) this.statement(statement.update);
+        this.scopes.pop();
+        return;
+      case "forOf": {
+        const iterable = this.expr(statement.iterable);
+        if (iterable.base !== "list" && iterable.base !== "json") this.fail(statement.line, `for … of needs an array; this is ${DESCRIBE[iterable.base]}`, "SL-T002");
+        this.declarations.set(statement, t("json", true));
+        this.scoped(statement.body, () => this.define(statement.line, statement.name, t("json", true), true));
+        return;
+      }
+      case "while":
+        this.condition(statement.test);
+        this.scoped(statement.body);
+        return;
+      case "break":
+        return;
+      case "return": {
+        // `return next(req)` hands back the promise, which is the same as awaiting it.
+        const value = statement.value;
+        const handedBack = value.kind === "call" && ["next", "ctx.send"].includes(this.peekBuiltin(value));
+        const type = handedBack ? this.callType(value) : this.expr(statement.value);
+        if (type.base !== "response") this.fail(statement.line, `a middleware returns a response; this is ${DESCRIBE[type.base]}`, "SL-T003");
+        return;
+      }
+      case "throw": {
+        const type = this.expr(statement.message);
+        if (type.base !== "string") this.fail(statement.line, "the error message must be a string", "SL-T002");
+        return;
+      }
+      case "try":
+        this.scoped(statement.body);
+        this.declarations.set(statement, t("error"));
+        this.scoped(statement.handler, () => this.define(statement.line, statement.param, t("error"), true));
+        return;
+      case "expression": {
+        const value = statement.value;
+        const call = value.kind === "await" ? value.value : value;
+        if (call.kind !== "call") this.fail(statement.line, "this expression has no effect", "SL-T002");
+        this.expr(value);
+        return;
+      }
+    }
+  }
+
+  private assign(statement: Extract<Stmt, { kind: "assign" }>): void {
+    const variable = this.lookup(statement.name);
+    if (variable === undefined) this.fail(statement.line, `${statement.name} is not declared`, "SL-T010");
+    if (variable.constant) this.fail(statement.line, `${statement.name} is a constant`, "SL-T004");
+    const value = this.expr(statement.value);
+    const target = variable.type;
+    if (statement.op !== "=") {
+      const numeric = isNumber(target) && isNumber(value) && !target.nullable && !value.nullable && (target.base === "float" || value.base === "int");
+      const text = statement.op === "+=" && target.base === "string";
+      if (!numeric && !text) this.fail(statement.line, `${statement.op} needs ${DESCRIBE[target.base]} on both sides`, "SL-T004");
+      return;
+    }
+    const same = value.base === target.base || (target.base === "float" && value.base === "int") || target.base === "json" || (value.base === "null" && target.nullable);
+    if (!same || (value.nullable && !target.nullable)) {
+      this.fail(statement.line, `${statement.name} is ${DESCRIBE[target.base]}; it cannot hold ${value.nullable && same ? "a value that may be undefined" : DESCRIBE[value.base]}`, "SL-T004");
+    }
+  }
+
+  // ---- expressions
+
+  expr(expr: Expr): Type {
+    const type = this.infer(expr);
+    this.types.set(expr, type);
+    return type;
+  }
+
+  private numeric(expr: Expr, what: string): Type {
+    const type = this.expr(expr);
+    if (!isNumber(type)) this.fail(expr.line, `${what} needs numbers; this is ${DESCRIBE[type.base]}`, "SL-T007");
+    if (type.nullable) this.fail(expr.line, `${describeExpr(expr)} may be undefined; use ?? first`, "SL-T007");
+    return type;
+  }
+
+  private infer(expr: Expr): Type {
+    switch (expr.kind) {
+      case "number":
+        return t(expr.integer ? "int" : "float");
+      case "string":
+        return t("string");
+      case "template":
+        expr.parts.forEach((part) => {
+          if (typeof part !== "string") this.expr(part);
+        });
+        return t("string");
+      case "boolean":
+        return t("boolean");
+      case "null":
+        return t("null", true);
+      case "name": {
+        const variable = this.lookup(expr.name);
+        if (variable === undefined) this.fail(expr.line, `${expr.name} is not available`, "SL-T010");
+        return variable.type;
+      }
+      case "member":
+        return this.member(expr);
+      case "call":
+        return this.call(expr, false);
+      case "await": {
+        if (expr.value.kind !== "call") this.fail(expr.line, "await is only used on next(…), ctx.send(…), ctx.clock.sleep(…), text() and json()", "SL-T012");
+        return this.call(expr.value, true);
+      }
+      case "unary":
+        if (expr.op === "!") {
+          this.condition(expr.value);
+          return t("boolean");
+        }
+        return t(this.numeric(expr.value, "unary -").base);
+      case "binary":
+        return this.binary(expr);
+      case "logical":
+        return this.logical(expr);
+      case "conditional": {
+        this.condition(expr.test);
+        return join(this.expr(expr.then), this.expr(expr.otherwise));
+      }
+      case "object":
+        expr.entries.forEach((entry) => this.expr(entry.value));
+        return t("map");
+      case "array":
+        expr.items.forEach((item) => this.expr(item));
+        return t("list");
+    }
+  }
+
+  private binary(expr: Extract<Expr, { kind: "binary" }>): Type {
+    const { op } = expr;
+    if (op === "===" || op === "!==") {
+      const left = this.expr(expr.left);
+      const right = this.expr(expr.right);
+      const comparable = (a: Type, b: Type): boolean =>
+        a.base === b.base || (isNumber(a) && isNumber(b)) || a.base === "null" || b.base === "null" || a.base === "json" || b.base === "json";
+      if (!comparable(left, right)) this.fail(expr.line, `compares ${DESCRIBE[left.base].replace(/^an? /, "a ")} with ${DESCRIBE[right.base]}; the result is always the same`, "SL-T006");
+      return t("boolean");
+    }
+    if (op === "+") {
+      const left = this.expr(expr.left);
+      const right = this.expr(expr.right);
+      if (left.base === "string" || right.base === "string") return t("string");
+      this.numeric(expr.left, "+");
+      this.numeric(expr.right, "+");
+      return t(left.base === "int" && right.base === "int" ? "int" : "float");
+    }
+    const left = this.numeric(expr.left, op);
+    const right = this.numeric(expr.right, op);
+    if (op === "<" || op === "<=" || op === ">" || op === ">=") return t("boolean");
+    if (op === "/" || op === "**") return t("float");
+    return t(left.base === "int" && right.base === "int" ? "int" : "float");
+  }
+
+  private logical(expr: Extract<Expr, { kind: "logical" }>): Type {
+    if (expr.op === "??") {
+      if (expr.left.kind !== "name" && expr.left.kind !== "member") this.fail(expr.line, "the left side of ?? must be a variable or a property read", "SL-T008");
+      const left = this.expr(expr.left);
+      const right = this.expr(expr.right);
+      return join({ ...left, nullable: false }, right);
+    }
+    this.condition(expr.left);
+    this.condition(expr.right);
+    return t("boolean");
+  }
+
+  private member(expr: Extract<Expr, { kind: "member" }>): Type {
+    const path = memberPath(expr);
+    const [ctxName] = [this.fn.params[2]];
+    if (path?.[0] === ctxName && this.lookup(ctxName)?.type.base === "ctx") {
+      const rest = path.slice(1).join(".");
+      if (path[1] === "config" && path.length === 3) {
+        const field = this.config.find((candidate) => candidate.name === path[2]);
+        if (field === undefined) {
+          const known = this.config.map((candidate) => candidate.name).join(", ") || "(none)";
+          this.fail(expr.line, `ctx.config has no field ${path[2] ?? ""}; this middleware's config is: ${known}`, "SL-T011");
+        }
+        this.builtins.set(expr, "ctx.config");
+        this.configFields.set(expr, field);
+        return configType(field.type, field.optional, field.nullable);
+      }
+      const reads: Readonly<Record<string, Builtin>> = { "operation.name": "ctx.operation.name", "operation.method": "ctx.operation.method", "operation.path": "ctx.operation.path" };
+      const builtin = reads[rest];
+      if (builtin !== undefined) {
+        this.builtins.set(expr, builtin);
+        return t("string");
+      }
+      this.fail(expr.line, `ctx has no member ${rest}`, "SL-T011");
+    }
+    if (path?.[0] === "Math") this.fail(expr.line, `Math.${path[1] ?? ""} must be called`, "SL-T010");
+    const object = this.expr(expr.object);
+    switch (object.base) {
+      case "request":
+        if (expr.name === "method" || expr.name === "url") {
+          this.builtins.set(expr, expr.name === "method" ? "req.method" : "req.url");
+          return t("string");
+        }
+        return this.fail(expr.line, `a request has no member ${expr.name}`, "SL-T011");
+      case "response":
+        if (expr.name === "status") {
+          this.builtins.set(expr, "res.status");
+          return t("int");
+        }
+        return this.fail(expr.line, `a response has no member ${expr.name}`, "SL-T011");
+      case "json":
+      case "map":
+        this.builtins.set(expr, "json.get");
+        return t("json", true);
+      case "error":
+        if (expr.name === "message") {
+          this.builtins.set(expr, "error.message");
+          return t("string");
+        }
+        return this.fail(expr.line, `an error has no member ${expr.name}; use error.message`, "SL-T011");
+      default:
+        return this.fail(expr.line, `${DESCRIBE[object.base]} has no member ${expr.name}`, "SL-T011");
+    }
+  }
+
+  private peekBuiltin(expr: Extract<Expr, { kind: "call" }>): Builtin {
+    return this.resolveCall(expr).id;
+  }
+
+  /** Checks a call returned without await as if it were awaited. */
+  private callType(expr: Extract<Expr, { kind: "call" }>): Type {
+    const type = this.call(expr, true);
+    this.types.set(expr, type);
+    return type;
+  }
+
+  private call(expr: Extract<Expr, { kind: "call" }>, awaited: boolean): Type {
+    const builtin = this.resolveCall(expr);
+    this.builtins.set(expr, builtin.id);
+    const label = builtin.label;
+    if (ASYNC.has(builtin.id) && !awaited) this.fail(expr.line, `${label}(…) must be awaited`, "SL-T012");
+    if (!ASYNC.has(builtin.id) && awaited) this.fail(expr.line, "await is only used on next(…), ctx.send(…), ctx.clock.sleep(…), text() and json()", "SL-T012");
+    if (builtin.arity !== undefined && !builtin.arity.includes(expr.args.length)) this.fail(expr.line, `${label} takes ${builtin.arity.join(" or ")} argument(s)`, "SL-T011");
+    const args = expr.args.map((arg) => this.expr(arg));
+    builtin.args?.forEach((expected, index) => {
+      const actual = args[index];
+      const arg = expr.args[index];
+      if (actual === undefined || arg === undefined || expected === "any") return;
+      if (expected === "number") {
+        this.numeric(arg, label);
+        return;
+      }
+      if (actual.base !== expected && actual.base !== "json") this.fail(arg.line, `${label} needs ${DESCRIBE[expected]} here; this is ${DESCRIBE[actual.base]}`, "SL-T011");
+    });
+    if (builtin.id === "ctx.state.set" && expr.args[2] !== undefined) {
+      const options = expr.args[2];
+      if (options.kind !== "object" || options.entries.length !== 1 || options.entries[0]?.key !== "ttlMs") this.fail(options.line, "the third argument of ctx.state.set is { ttlMs }", "SL-T013");
+      this.numeric(options.entries[0].value, "ttlMs");
+    }
+    if (builtin.id === "Math.min" || builtin.id === "Math.max") {
+      if (expr.args.length < 2) this.fail(expr.line, `${label} takes at least two numbers`, "SL-T011");
+      const types = expr.args.map((arg) => this.numeric(arg, label));
+      return t(types.every((type) => type.base === "int") ? "int" : "float");
+    }
+    if (builtin.id === "Math.abs") return t(this.numeric(expr.args[0] ?? expr, label).base);
+    return builtin.returns;
+  }
+
+  private resolveCall(expr: Extract<Expr, { kind: "call" }>): { id: Builtin; label: string; returns: Type; arity?: readonly number[]; args?: readonly (Base | "number" | "any")[] } {
+    const callee = expr.callee;
+    const [, next, ctx] = this.fn.params;
+    if (callee.kind === "name") {
+      if (callee.name === next) return { id: "next", label: "next", returns: t("response"), arity: [1], args: ["request"] };
+      if (callee.name === "String") return { id: "String", label: "String", returns: t("string"), arity: [1], args: ["any"] };
+      if (callee.name === "Number") return { id: "Number", label: "Number", returns: t("float"), arity: [1], args: ["string"] };
+      if (this.lookup(callee.name) === undefined) this.fail(expr.line, `${callee.name} is not available`, "SL-T010");
+      return this.fail(expr.line, `${callee.name} cannot be called`, "SL-T011");
+    }
+    if (callee.kind !== "member") return this.fail(expr.line, "this cannot be called", "SL-T011");
+    const path = memberPath(callee);
+    if (path?.[0] === "Math") {
+      const math: Readonly<Record<string, { id: Builtin; returns: Type; arity?: readonly number[]; args?: readonly ("number" | "any")[] }>> = {
+        min: { id: "Math.min", returns: t("float") },
+        max: { id: "Math.max", returns: t("float") },
+        floor: { id: "Math.floor", returns: t("int"), arity: [1], args: ["number"] },
+        ceil: { id: "Math.ceil", returns: t("int"), arity: [1], args: ["number"] },
+        abs: { id: "Math.abs", returns: t("float"), arity: [1], args: ["number"] },
+        random: { id: "Math.random", returns: t("float"), arity: [0] },
+      };
+      const found = math[path[1] ?? ""];
+      if (found === undefined || path.length !== 2) this.fail(expr.line, `Math.${path.slice(1).join(".")} is not available; use Math.min, max, floor, ceil, abs or random`, "SL-T010");
+      return { ...found, label: `Math.${path[1] ?? ""}` };
+    }
+    if (path?.[0] === ctx && this.lookup(ctx)?.type.base === "ctx") {
+      const rest = path.slice(1).join(".");
+      const label = `ctx.${rest}`;
+      const ctxCalls: Readonly<Record<string, { id: Builtin; returns: Type; arity: readonly number[]; args: readonly (Base | "number" | "any")[] }>> = {
+        "clock.now": { id: "ctx.clock.now", returns: t("int"), arity: [0], args: [] },
+        "clock.sleep": { id: "ctx.clock.sleep", returns: t("void"), arity: [1], args: ["number"] },
+        "state.get": { id: "ctx.state.get", returns: t("json", true), arity: [1], args: ["string"] },
+        "state.set": { id: "ctx.state.set", returns: t("void"), arity: [2, 3], args: ["string", "any"] },
+        "state.delete": { id: "ctx.state.delete", returns: t("void"), arity: [1], args: ["string"] },
+        emit: { id: "ctx.emit", returns: t("void"), arity: [2], args: ["string", "map"] },
+        request: { id: "ctx.request", returns: t("request"), arity: [2], args: ["string", "string"] },
+        send: { id: "ctx.send", returns: t("response"), arity: [1], args: ["request"] },
+      };
+      const found = ctxCalls[rest];
+      if (found === undefined) this.fail(expr.line, `ctx has no method ${rest}`, "SL-T011");
+      return { ...found, label };
+    }
+    if (path?.[0] === "Date" || path?.[0] === "JSON" || path?.[0] === "console" || path?.[0] === "Object" || path?.[0] === "Promise") {
+      this.fail(expr.line, `${path[0]} is not available`, "SL-T010");
+    }
+    const object = this.expr(callee.object);
+    const name = callee.name;
+    if (object.base === "request") {
+      const calls: Readonly<Record<string, { id: Builtin; returns: Type; arity: readonly number[]; args: readonly Base[] }>> = {
+        header: { id: "req.header", returns: t("string", true), arity: [1], args: ["string"] },
+        withHeader: { id: "req.withHeader", returns: t("request"), arity: [2], args: ["string", "string"] },
+        withoutHeader: { id: "req.withoutHeader", returns: t("request"), arity: [1], args: ["string"] },
+        withUrl: { id: "req.withUrl", returns: t("request"), arity: [1], args: ["string"] },
+      };
+      const found = calls[name];
+      if (found === undefined) this.fail(expr.line, `a request has no member ${name}`, "SL-T011");
+      return { ...found, label: `request.${name}` };
+    }
+    if (object.base === "response") {
+      const calls: Readonly<Record<string, { id: Builtin; returns: Type; arity: readonly number[]; args: readonly Base[] }>> = {
+        header: { id: "res.header", returns: t("string", true), arity: [1], args: ["string"] },
+        text: { id: "res.text", returns: t("string"), arity: [0], args: [] },
+        json: { id: "res.json", returns: t("json", true), arity: [0], args: [] },
+      };
+      const found = calls[name];
+      if (found === undefined) this.fail(expr.line, `a response has no member ${name}`, "SL-T011");
+      return { ...found, label: `response.${name}` };
+    }
+    return this.fail(expr.line, `${DESCRIBE[object.base]} has no method ${name}`, "SL-T011");
+  }
+}
+
+function join(a: Type, b: Type): Type {
+  if (a.base === "null") return { ...b, nullable: true };
+  if (b.base === "null") return { ...a, nullable: true };
+  const nullable = a.nullable || b.nullable;
+  if (a.base === b.base) return { base: a.base, nullable };
+  if (isNumber(a) && isNumber(b)) return { base: "float", nullable };
+  return { base: "json", nullable };
+}
+
+/** ctx.clock.now → ["ctx", "clock", "now"]; undefined when the chain does not start with a name. */
+export function memberPath(expr: Expr): string[] | undefined {
+  if (expr.kind === "name") return [expr.name];
+  if (expr.kind !== "member") return undefined;
+  const object = memberPath(expr.object);
+  return object === undefined ? undefined : [...object, expr.name];
+}
+
+function describeExpr(expr: Expr): string {
+  return memberPath(expr)?.join(".") ?? "this value";
+}
+
+export function checkMiddleware(fn: MiddlewareFunction, config: readonly Field[]): Checked {
+  return new Checker(fn, config).run();
+}

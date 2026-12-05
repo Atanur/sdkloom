@@ -1,0 +1,254 @@
+// Checked subset AST → a Python function. Every subexpression is parenthesized, so precedence never differs.
+
+import type { Expr, Stmt } from "./ast.ts";
+import { STRING_PARAMS, type Builtin, type Checked, type Type } from "./check.ts";
+
+const KEYWORDS = new Set([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
+  "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try",
+  "while", "with", "yield", "math", "random",
+]);
+
+/** getOrder → get_order; keywords and the module names the output imports get a trailing underscore. */
+export function pythonName(name: string): string {
+  const snake = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  return KEYWORDS.has(snake) ? `${snake}_` : snake;
+}
+
+/** Names the emitted code needs from the runtime's lang module and the standard library. */
+export const PYTHON_HELPERS = ["js_get", "js_mod", "js_number", "js_str"] as const;
+
+class PythonEmitter {
+  private readonly lines: string[] = [];
+  private readonly checked: Checked;
+  private readonly configKey: (name: string) => string;
+
+  constructor(checked: Checked, configKey: (name: string) => string) {
+    this.checked = checked;
+    this.configKey = configKey;
+  }
+
+  private type(expr: Expr): Type {
+    const type = this.checked.types.get(expr);
+    if (type === undefined) throw new Error(`internal: no type for ${expr.kind} at line ${expr.line}`);
+    return type;
+  }
+
+  private line(depth: number, text: string): void {
+    this.lines.push(`${"    ".repeat(depth)}${text}`);
+  }
+
+  run(): string {
+    const [req, next, ctx] = this.checked.fn.params.map(pythonName);
+    this.line(0, `def ${pythonName(this.checked.fn.name)}(${req}, ${next}, ${ctx}):`);
+    this.block(this.checked.fn.body, 1);
+    return `${this.lines.join("\n")}\n`;
+  }
+
+  private block(statements: readonly Stmt[], depth: number): void {
+    if (statements.length === 0) this.line(depth, "pass");
+    statements.forEach((statement) => this.statement(statement, depth));
+  }
+
+  private statement(statement: Stmt, depth: number): void {
+    switch (statement.kind) {
+      case "let":
+        return this.line(depth, `${pythonName(statement.name)} = ${this.expr(statement.init)}`);
+      case "assign":
+        return this.line(depth, `${pythonName(statement.name)} ${statement.op} ${this.expr(statement.value)}`);
+      case "if": {
+        this.line(depth, `if ${this.expr(statement.test)}:`);
+        this.block(statement.then, depth + 1);
+        let otherwise = statement.otherwise;
+        while (otherwise !== undefined && otherwise.length === 1 && otherwise[0]?.kind === "if") {
+          const nested: Extract<Stmt, { kind: "if" }> = otherwise[0];
+          this.line(depth, `elif ${this.expr(nested.test)}:`);
+          this.block(nested.then, depth + 1);
+          otherwise = nested.otherwise;
+        }
+        if (otherwise !== undefined) {
+          this.line(depth, "else:");
+          this.block(otherwise, depth + 1);
+        }
+        return;
+      }
+      case "for":
+        if (statement.init !== undefined) this.statement(statement.init, depth);
+        this.line(depth, `while ${this.expr(statement.test)}:`);
+        this.block(statement.body, depth + 1);
+        if (statement.update !== undefined) this.statement(statement.update, depth + 1);
+        return;
+      case "forOf":
+        this.line(depth, `for ${pythonName(statement.name)} in ${this.expr(statement.iterable)}:`);
+        return this.block(statement.body, depth + 1);
+      case "while":
+        this.line(depth, `while ${this.expr(statement.test)}:`);
+        return this.block(statement.body, depth + 1);
+      case "break":
+        return this.line(depth, "break");
+      case "return":
+        return this.line(depth, `return ${this.expr(statement.value)}`);
+      case "throw":
+        return this.line(depth, `raise RuntimeError(${this.expr(statement.message)})`);
+      case "try":
+        this.line(depth, "try:");
+        this.block(statement.body, depth + 1);
+        this.line(depth, `except Exception as ${pythonName(statement.param)}:`);
+        return this.block(statement.handler, depth + 1);
+      case "expression":
+        return this.line(depth, this.expr(statement.value));
+    }
+  }
+
+  /** A value converted like String(value) unless it already is a string. */
+  private text(expr: Expr): string {
+    const type = this.type(expr);
+    return type.base === "string" && !type.nullable ? this.expr(expr) : `js_str(${this.expr(expr)})`;
+  }
+
+  private args(expr: Extract<Expr, { kind: "call" }>, builtin: Builtin): string[] {
+    const strings = STRING_PARAMS[builtin] ?? [];
+    return expr.args.map((arg, index) => (strings.includes(index) && this.type(arg).base === "json" ? this.text(arg) : this.expr(arg)));
+  }
+
+  expr(expr: Expr): string {
+    switch (expr.kind) {
+      case "number":
+        return expr.integer ? String(expr.value) : /[.eE]/.test(String(expr.value)) ? String(expr.value) : `${expr.value}.0`;
+      case "string":
+        return JSON.stringify(expr.value);
+      case "template": {
+        const parts = expr.parts.map((part) => (typeof part === "string" ? JSON.stringify(part) : this.text(part)));
+        return parts.length === 0 ? '""' : `(${parts.join(" + ")})`;
+      }
+      case "boolean":
+        return expr.value ? "True" : "False";
+      case "null":
+        return "None";
+      case "name":
+        return pythonName(expr.name);
+      case "member":
+        return this.member(expr);
+      case "call":
+        return this.call(expr);
+      case "await":
+        return this.expr(expr.value);
+      case "unary":
+        return expr.op === "!" ? `(not ${this.expr(expr.value)})` : `(-${this.expr(expr.value)})`;
+      case "binary":
+        return this.binary(expr);
+      case "logical": {
+        const left = this.expr(expr.left);
+        const right = this.expr(expr.right);
+        if (expr.op === "??") return `(${right} if ${left} is None else ${left})`;
+        return `(${left} ${expr.op === "&&" ? "and" : "or"} ${right})`;
+      }
+      case "conditional":
+        return `(${this.expr(expr.then)} if ${this.expr(expr.test)} else ${this.expr(expr.otherwise)})`;
+      case "object":
+        return `{${expr.entries.map((entry) => `${JSON.stringify(entry.key)}: ${this.expr(entry.value)}`).join(", ")}}`;
+      case "array":
+        return `[${expr.items.map((item) => this.expr(item)).join(", ")}]`;
+    }
+  }
+
+  private binary(expr: Extract<Expr, { kind: "binary" }>): string {
+    const left = this.expr(expr.left);
+    const right = this.expr(expr.right);
+    if (expr.op === "===" || expr.op === "!==") {
+      const negate = expr.op === "!==";
+      if (expr.right.kind === "null") return `(${left} is ${negate ? "not " : ""}None)`;
+      if (expr.left.kind === "null") return `(${right} is ${negate ? "not " : ""}None)`;
+      return `(${left} ${negate ? "!=" : "=="} ${right})`;
+    }
+    if (expr.op === "+" && (this.type(expr.left).base === "string" || this.type(expr.right).base === "string")) return `(${this.text(expr.left)} + ${this.text(expr.right)})`;
+    if (expr.op === "%") return `js_mod(${left}, ${right})`;
+    return `(${left} ${expr.op} ${right})`;
+  }
+
+  private member(expr: Extract<Expr, { kind: "member" }>): string {
+    const builtin = this.checked.builtins.get(expr);
+    const object = (): string => this.expr(expr.object);
+    switch (builtin) {
+      case "ctx.config": {
+        const field = this.checked.configFields.get(expr);
+        return `${pythonName(this.checked.fn.params[2])}.config[${JSON.stringify(this.configKey(field?.name ?? expr.name))}]`;
+      }
+      case "ctx.operation.name":
+      case "ctx.operation.method":
+      case "ctx.operation.path":
+        return `${pythonName(this.checked.fn.params[2])}.operation.${expr.name}`;
+      case "json.get":
+        return `js_get(${object()}, ${JSON.stringify(expr.name)})`;
+      case "error.message":
+        return `str(${object()})`;
+      default:
+        return `${object()}.${expr.name}`;
+    }
+  }
+
+  private call(expr: Extract<Expr, { kind: "call" }>): string {
+    const builtin = this.checked.builtins.get(expr);
+    if (builtin === undefined) throw new Error(`internal: unresolved call at line ${expr.line}`);
+    const args = this.args(expr, builtin);
+    const ctx = pythonName(this.checked.fn.params[2]);
+    const callee = expr.callee;
+    const target = (): string => (callee.kind === "member" ? this.expr(callee.object) : "");
+    switch (builtin) {
+      case "next":
+        return `${pythonName(this.checked.fn.params[1])}(${args.join(", ")})`;
+      case "req.header":
+      case "res.header":
+      case "res.text":
+      case "res.json":
+        return `${target()}.${expr.callee.kind === "member" ? expr.callee.name : ""}(${args.join(", ")})`;
+      case "req.withHeader":
+        return `${target()}.with_header(${args.join(", ")})`;
+      case "req.withoutHeader":
+        return `${target()}.without_header(${args.join(", ")})`;
+      case "req.withUrl":
+        return `${target()}.with_url(${args.join(", ")})`;
+      case "ctx.clock.now":
+        return `${ctx}.clock.now()`;
+      case "ctx.clock.sleep":
+        return `${ctx}.clock.sleep(${args.join(", ")})`;
+      case "ctx.state.get":
+        return `${ctx}.state.get(${args.join(", ")})`;
+      case "ctx.state.set": {
+        const options = expr.args[2];
+        const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
+        return `${ctx}.state.set(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ttl_ms=${this.expr(ttl)}`})`;
+      }
+      case "ctx.state.delete":
+        return `${ctx}.state.delete(${args.join(", ")})`;
+      case "ctx.emit":
+        return `${ctx}.emit(${args.join(", ")})`;
+      case "ctx.request":
+        return `${ctx}.request(${args.join(", ")})`;
+      case "ctx.send":
+        return `${ctx}.send(${args.join(", ")})`;
+      case "Math.min":
+      case "Math.max":
+        return `${builtin === "Math.min" ? "min" : "max"}(${args.join(", ")})`;
+      case "Math.floor":
+        return `math.floor(${args.join(", ")})`;
+      case "Math.ceil":
+        return `math.ceil(${args.join(", ")})`;
+      case "Math.abs":
+        return `abs(${args.join(", ")})`;
+      case "Math.random":
+        return "random.random()";
+      case "String":
+        return `js_str(${args.join(", ")})`;
+      case "Number":
+        return `js_number(${args.join(", ")})`;
+      default:
+        throw new Error(`internal: ${builtin} is not a call`);
+    }
+  }
+}
+
+/** The Python source of one middleware: `def name(req, next, ctx): …`. configKey maps a config field to its key in ctx.config. */
+export function emitPython(checked: Checked, configKey: (name: string) => string): string {
+  return new PythonEmitter(checked, configKey).run();
+}

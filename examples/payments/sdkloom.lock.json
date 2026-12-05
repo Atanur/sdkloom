@@ -108,6 +108,11 @@
           "versions": ">=11"
         },
         {
+          "id": "lang.js",
+          "sha256": "7b92c410e0b3a5ff60eeb4c473790d8841c0bde051b7ee56cfd8ae0c4a4db170",
+          "versions": ">=11"
+        },
+        {
           "id": "pipeline.entry",
           "sha256": "0f6a8c686f051aac7b1fabb8e2fe57b951e9e59ce28ca60fec1f76125a581227",
           "versions": ">=11"
@@ -590,6 +595,13 @@
         },
         {
           "from": [
+            "block:lang.js"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Js.java",
+          "sha256": "6dca3884dd8e7f8469689e693117c203dfbd144b2675d9a24af19db9ff29f75a"
+        },
+        {
+          "from": [
             "block:json.codec"
           ],
           "path": "src/main/java/com/example/payments/runtime/Json.java",
@@ -761,12 +773,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "edd72cb7faa50b180797c11aee7180832a81d6b385beb54309e3fbcbc255f697",
+          "sha256": "e5f30ad54320100d738dae5659e6103efce8792f9fe30bea5f6cbbe21920eab6",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "e3ee5a0333c375341543fcdddc62c13e985c4bedac895e6182771f68571a616c"
+        "sha256": "c87eb86774b095cbbca3529ef5a02d585fe240a360966d2308aebc286b884268"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -806,6 +818,11 @@
         {
           "id": "http.url",
           "sha256": "2cc538f9293aaf32694e7f7ed1729b5ce36922168de989ca3dfc38dbeb665942",
+          "versions": ">=3.8"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "40e0fa976a51eab0cec46638a69bb3290194b932b8e9a645e136905c15e81c58",
           "versions": ">=3.8"
         },
         {
@@ -895,6 +912,13 @@
           ],
           "path": "payments/_runtime/http.py",
           "sha256": "c230d951b8ebe5f5beaf92447f7f899b4a960484197c1400b31168292e76a1bc"
+        },
+        {
+          "from": [
+            "block:lang.js"
+          ],
+          "path": "payments/_runtime/lang.py",
+          "sha256": "aa50eebd615427e3510d849cec30e8418d369ef771f7dcbaa4013f272c2d9a2b"
         },
         {
           "from": [
@@ -1017,12 +1041,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "f107f4748d2aae740d12a3a223d8c2a79d6b9c4f85225e5753851e74997d476d",
+          "sha256": "ee170f7650f1ad1236c2a648f467f5a6db76800e6d3c757753c2afb70b7ac79f",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "f731540e2392473cb7ba31d7cb548ef2c1236508cbd8eb288fcb32223d0fae75"
+        "sha256": "3620e1e505e579f8e1a14cec05d240a343293888020fd5acf9ca7d73e3d9a523"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

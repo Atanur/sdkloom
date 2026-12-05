@@ -1,0 +1,146 @@
+// sdkloom Java kit: JavaScript semantics that transpiled middleware relies on.
+package dev.sdkloom.runtime;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+// @block       lang.js
+// @summary     String(value), Number(text), strict equality, JSON field reads and literal maps and arrays with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @versions    >=11
+// @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
+// @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
+// @source      [2] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
+// @quote       [2] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
+// @source      [3] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-stringtonumber
+// @quote       [3] "The abstract operation StringToNumber specifies how to convert a String value to a Number value, using the following grammar."
+// @retrieved   2026-12-05
+// @tests       tests/dev/sdkloom/runtime/JsTest.java
+// @requirement SDKL-XPILE-001
+public final class Js {
+    private static final double MAX_PLAIN = 1e21;
+    private static final double MIN_PLAIN = 1e-6;
+    private static final Pattern DECIMAL = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+    private static final Pattern HEX = Pattern.compile("0[xX][0-9a-fA-F]+");
+
+    private Js() {
+    }
+
+    static String number(double value) {
+        if (Double.isNaN(value)) {
+            return "NaN";
+        }
+        if (Double.isInfinite(value)) {
+            return value > 0 ? "Infinity" : "-Infinity";
+        }
+        if (value == 0) {
+            return "0";
+        }
+        if (value == Math.rint(value) && Math.abs(value) < MAX_PLAIN) {
+            return new BigDecimal(value).toPlainString();
+        }
+        BigDecimal digits = new BigDecimal(Double.toString(value)).stripTrailingZeros();
+        if (Math.abs(value) >= MAX_PLAIN || Math.abs(value) < MIN_PLAIN) {
+            String unscaled = digits.unscaledValue().abs().toString();
+            int exponent = unscaled.length() - 1 - digits.scale();
+            String mantissa = unscaled.length() == 1 ? unscaled : unscaled.charAt(0) + "." + unscaled.substring(1);
+            return (value < 0 ? "-" : "") + mantissa + "e" + (exponent < 0 ? "-" : "+") + Math.abs(exponent);
+        }
+        return digits.toPlainString();
+    }
+
+    /** String(value) as JavaScript writes it. Absent values (null) become "null". */
+    public static String str(Object value) {
+        if (value == null) {
+            return "null";
+        }
+        if (value instanceof String) {
+            return (String) value;
+        }
+        if (value instanceof Double || value instanceof Float || value instanceof BigDecimal) {
+            return number(((Number) value).doubleValue());
+        }
+        if (value instanceof Number || value instanceof Boolean) {
+            return value.toString();
+        }
+        if (value instanceof List) {
+            List<String> parts = new ArrayList<>();
+            for (Object item : (List<?>) value) {
+                parts.add(item == null ? "" : str(item));
+            }
+            return String.join(",", parts);
+        }
+        return "[object Object]";
+    }
+
+    /** Number(text) as JavaScript parses it: trimmed, "" is 0, hex is allowed, anything else is NaN. */
+    public static double number(Object text) {
+        String trimmed = str(text).strip();
+        if (trimmed.isEmpty()) {
+            return 0;
+        }
+        if (HEX.matcher(trimmed).matches()) {
+            return Long.parseLong(trimmed.substring(2), 16);
+        }
+        if (trimmed.equals("Infinity") || trimmed.equals("+Infinity")) {
+            return Double.POSITIVE_INFINITY;
+        }
+        if (trimmed.equals("-Infinity")) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        return DECIMAL.matcher(trimmed).matches() ? Double.parseDouble(trimmed) : Double.NaN;
+    }
+
+    /** a === b in the subset: numbers compare by value, null equals null, nothing is coerced. */
+    public static boolean same(Object left, Object right) {
+        if (left instanceof Number && right instanceof Number) {
+            return ((Number) left).doubleValue() == ((Number) right).doubleValue();
+        }
+        return Objects.equals(left, right);
+    }
+
+    /** value.name for a JSON value: a missing field is null; reading from null fails like JavaScript. */
+    public static Object get(Object value, String name) {
+        if (value == null) {
+            throw new IllegalStateException("Cannot read properties of null (reading '" + name + "')");
+        }
+        return value instanceof Map ? ((Map<?, ?>) value).get(name) : null;
+    }
+
+    /** An object literal: keys and values in pairs, order kept, null values allowed. */
+    public static Map<String, Object> map(Object... pairs) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            result.put((String) pairs[i], pairs[i + 1]);
+        }
+        return result;
+    }
+
+    /** An array literal; null items allowed. */
+    public static List<Object> list(Object... items) {
+        return new ArrayList<>(Arrays.asList(items));
+    }
+
+    /** The items of a JSON array for `for … of`. */
+    public static List<?> iterate(Object value) {
+        if (!(value instanceof List)) {
+            throw new IllegalStateException(str(value) + " is not iterable");
+        }
+        return (List<?>) value;
+    }
+
+    /** A JSON object used as event fields. */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> asMap(Object value) {
+        if (!(value instanceof Map)) {
+            throw new IllegalStateException(str(value) + " is not an object");
+        }
+        return (Map<String, Object>) value;
+    }
+}
+// @end

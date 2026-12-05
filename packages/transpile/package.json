@@ -1,0 +1,14 @@
+{
+  "name": "@sdkloom/transpile",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Transpiles middleware written in the restricted TypeScript subset (spec/subset.md) to Python and Java.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@sdkloom/ir": "0.0.0"
+  }
+}
