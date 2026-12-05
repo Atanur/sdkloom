@@ -18,5 +18,5 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["types/**/*.d.ts", "kits/typescript/**/*.ts", "packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "scripts/**/*.ts"]
+  "include": ["types/**/*.d.ts", "kits/typescript/**/*.ts", "packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "packages/cli/recipes/**/*.ts", "scripts/**/*.ts"]
 }

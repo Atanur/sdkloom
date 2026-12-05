@@ -10,6 +10,7 @@ export {
   type MiddlewareOptions,
   type Next,
   type OperationInfo,
+  type SdkInfo,
   type SdkRequest,
   type SdkResponse,
   type State,
@@ -29,3 +30,4 @@ export {
   type ModelType,
   type Type,
 } from "./types.ts";
+export { testMiddleware, type Answer, type MiddlewareRun, type RecordedEvent, type TestMiddlewareOptions } from "./testing.ts";

@@ -5,6 +5,7 @@ import { buildCommand } from "./commands/build.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck } from "./commands/kit-check.ts";
+import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
 import type { Io } from "./io.ts";
@@ -18,6 +19,8 @@ const USAGE = [
   "  init                                         Create a small SDK project here",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test                                         Build, run scenarios and run your tests",
+  "  recipe list                                  Show ready-made middleware",
+  "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
   "  spec check                                   Check requirements against @requirement tags",
   "  conformance check                            Validate the conformance suite",
@@ -70,6 +73,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return specCheck(io);
     case "conformance check":
       return conformanceCheck(io);
+    case "recipe list":
+      return recipeList(io);
+    case "recipe add":
+      return recipeAdd(target, io);
     default:
       return usageError(`unknown command: ${[command, subcommand].filter((part) => part !== undefined).join(" ")}`, io);
   }

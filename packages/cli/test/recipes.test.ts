@@ -1,0 +1,114 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { extract, get, sdk, testMiddleware, type MiddlewareDef } from "@sdkloom/core";
+import { transpileMiddleware } from "@sdkloom/transpile";
+import { apiKeyHeader } from "../recipes/apiKeyHeader.ts";
+import { apiVersionHeader } from "../recipes/apiVersionHeader.ts";
+import { basic } from "../recipes/basic.ts";
+import { bearer } from "../recipes/bearer.ts";
+import { retry } from "../recipes/retry.ts";
+import { timing } from "../recipes/timing.ts";
+import { userAgent } from "../recipes/userAgent.ts";
+
+const RECIPES = join(import.meta.dirname, "..", "recipes");
+
+test("every recipe is inside the subset and transpiles to Python and Java", async () => {
+  const files = readdirSync(RECIPES).filter((file) => file.endsWith(".ts"));
+  assert.ok(files.length >= 7, files.join(", "));
+  for (const file of files) {
+    const module = (await import(pathToFileURL(join(RECIPES, file)).href)) as Record<string, MiddlewareDef>;
+    const recipe = module[file.replace(/\.ts$/, "")];
+    assert.equal(recipe?.kind, "middleware", `${file} exports ${file.replace(/\.ts$/, "")}`);
+    if (recipe === undefined) continue;
+    const { ir, middlewareSources } = extract(sdk("Recipe", { servers: { production: "https://api.test" }, use: [recipe], operations: { ping: get("/ping") } }));
+    const source = middlewareSources.get(recipe.name) ?? "";
+    const config = ir.middlewares[0]?.config ?? [];
+    for (const target of ["python", "java"] as const) {
+      assert.doesNotThrow(() => transpileMiddleware({ name: recipe.name, source, config }, target), `${file} → ${target}`);
+    }
+  }
+});
+
+test("auth recipes set their headers", async () => {
+  const header = async (recipe: MiddlewareDef, config: Record<string, unknown>, name: string): Promise<string | undefined> =>
+    (await testMiddleware(recipe, { config, answers: [{ status: 200 }] })).requests[0]?.header(name);
+
+  assert.equal(await header(bearer, { token: "t1" }, "authorization"), "Bearer t1");
+  assert.equal(await header(basic, { username: "Aladdin", password: "open sesame" }, "authorization"), "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==");
+  assert.equal(await header(apiKeyHeader, { apiKey: "k" }, "x-api-key"), "k");
+  assert.equal(await header(apiKeyHeader, { apiKey: "k", apiKeyHeader: "x-key" }, "x-key"), "k");
+  assert.equal(await header(apiVersionHeader, { apiVersion: "2026-12-05" }, "api-version"), "2026-12-05");
+  assert.equal(await header(apiVersionHeader, { apiVersion: "1", apiVersionHeader: "stripe-version" }, "stripe-version"), "1");
+});
+
+test("userAgent names the SDK, its version and language", async () => {
+  const run = await testMiddleware(userAgent, { sdk: { name: "acme-payments", version: "1.2.0", language: "python" }, answers: [{ status: 200 }] });
+
+  assert.equal(run.requests[0]?.header("user-agent"), "acme-payments/1.2.0 (python)");
+});
+
+test("timing reports the duration of each call", async () => {
+  const run = await testMiddleware(timing, { request: { method: "POST" }, answers: [{ status: 201 }] });
+
+  assert.deepEqual(run.events, [{ name: "http.request", fields: { operation: "testOperation", method: "POST", status: 201, ms: 0 } }]);
+});
+
+test("retry backs off exponentially, honours Retry-After and stops at maxRetries", async () => {
+  const run = await testMiddleware(retry, {
+    config: { retryJitter: false, maxRetries: 3 },
+    answers: [{ status: 503 }, { status: 429, headers: [["Retry-After", "2"]] }, { status: 500 }, { status: 500 }],
+  });
+
+  assert.equal(run.response?.status, 500);
+  assert.equal(run.requests.length, 4);
+  assert.deepEqual(run.events.map((event) => event.fields["waitMs"]), [100, 2000, 400]);
+  assert.equal(run.clock, 2500);
+});
+
+test("retry repeats POST and PATCH only with an idempotency key, and jitter stays inside the backoff", async () => {
+  const post = await testMiddleware(retry, { request: { method: "POST" }, answers: [{ status: 503 }, { status: 200 }] });
+  const keyed = await testMiddleware(retry, { request: { method: "POST", headers: [["Idempotency-Key", "k1"]] }, answers: [{ status: 503 }, { status: 200 }] });
+  const jittered = await testMiddleware(retry, { config: { retryBaseMs: 1000 }, answers: [{ status: 503 }, { status: 200 }] });
+
+  assert.deepEqual([post.response?.status, post.requests.length], [503, 1]);
+  assert.deepEqual([keyed.response?.status, keyed.requests.length], [200, 2]);
+  const waited = Number(jittered.events[0]?.fields["waitMs"]);
+  assert.ok(waited >= 0 && waited <= 1000, String(waited));
+});
+
+test("recipe list shows every recipe; recipe add copies one into sdk/recipes and never overwrites", async () => {
+  const { mkdtempSync, existsSync, readFileSync, rmSync, mkdirSync } = await import("node:fs");
+  const { run } = await import("../src/run.ts");
+  mkdirSync(join(import.meta.dirname, "..", "..", "..", ".tmp"), { recursive: true });
+  const root = mkdtempSync(join(import.meta.dirname, "..", "..", "..", ".tmp", "recipes-"));
+  const sdkloom = async (...argv: string[]): Promise<{ code: number; out: string[]; err: string[] }> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await run(argv, { cwd: root, out: (line) => out.push(line), err: (line) => err.push(line) });
+    return { code, out, err };
+  };
+  try {
+    const list = await sdkloom("recipe", "list");
+    assert.equal(list.code, 0);
+    assert.ok(list.out.some((line) => /^ {2}retry +Retries 429 and 5xx responses with exponential backoff\.$/.test(line)), list.out.join("\n"));
+
+    const added = await sdkloom("recipe", "add", "retry");
+    assert.equal(added.code, 0, added.err.join("\n"));
+    assert.equal(readFileSync(join(root, "sdk", "recipes", "retry.ts"), "utf8"), readFileSync(join(RECIPES, "retry.ts"), "utf8"));
+    assert.ok(added.out.includes('  import { retry } from "./recipes/retry.ts";'), added.out.join("\n"));
+
+    const again = await sdkloom("recipe", "add", "retry");
+    assert.equal(again.code, 1);
+    assert.match(again.err.join("\n"), /sdk\/recipes\/retry\.ts already exists; not overwriting it/);
+
+    const unknown = await sdkloom("recipe", "add", "nope");
+    assert.equal(unknown.code, 1);
+    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, retry, timing, userAgent/);
+    assert.equal(existsSync(join(root, "sdk", "recipes", "nope.ts")), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
