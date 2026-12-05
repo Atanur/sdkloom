@@ -403,6 +403,7 @@ class Parser {
       this.index += 1;
       return this.template(token);
     }
+    if (token.kind === "regex") this.fail("regular expressions are not supported", "SL-T002");
     if (token.kind === "name") {
       if (UNSUPPORTED_OPERATORS[token.text] !== undefined) this.fail(UNSUPPORTED_OPERATORS[token.text] ?? "", "SL-T002");
       if (token.text === "function" || token.text === "async") this.fail("nested functions are not supported", "SL-T002");

@@ -118,6 +118,7 @@ test("test runs every scenario in both languages and the author's Python tests",
   assert.ok(result.out.some((line) => /^ +typescript +python$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.some((line) => /^0001-get-pet +✓ +✓$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.some((line) => /^NewPet +✓ +✓$/.test(line)) && result.out.some((line) => /^Pet +✓ +✓$/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.includes("tests/pets.test.ts → python: 2 of 2 tests transpiled"), result.out.join("\n"));
   assert.ok(result.out.includes("1 case · 2 passed · 0 failed · 0 n/a · 0 not run"), result.out.join("\n"));
   assert.ok(result.out.some((line) => /^Ran 2 tests/.test(line)), result.out.join("\n"));
 });

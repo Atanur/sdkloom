@@ -15,6 +15,7 @@ import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario, 
 import { observeJava, roundTripJava } from "../scenarios-java.ts";
 import { observePython, PYTHON, pythonEnv, roundTripPython } from "../scenarios-python.ts";
 import { observeTypeScript, roundTripTypeScript } from "../scenarios-typescript.ts";
+import { runTranspiledJava, runTranspiledPython } from "../transpiled-tests.ts";
 import { schemaSamples, type SchemaSample } from "../schema.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 
@@ -180,10 +181,20 @@ function runJavaTests(root: string, dir: string, target: TargetBuild, java: Java
   return run.ok;
 }
 
-function runAuthorTests(root: string, dir: string, target: TargetBuild, java: JavaWorkspace | undefined, io: Io): boolean {
+function runAuthorTests(root: string, dir: string, target: TargetBuild, ir: Ir, java: JavaWorkspace | undefined, io: Io): boolean {
   if (target.language === "typescript") return runTypeScriptTests(root, dir, io);
-  if (target.language === "python") return runPythonTests(root, dir, target, io);
-  return java !== undefined && runJavaTests(root, dir, target, java, io);
+  if (target.language === "python") {
+    const native = runPythonTests(root, dir, target, io);
+    const workspace = mkdtempSync(join(tmpdir(), "sdkloom-py-"));
+    try {
+      return runTranspiledPython(root, dir, ir, target, workspace, io) && native;
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }
+  if (java === undefined) return false;
+  const native = runJavaTests(root, dir, target, java, io);
+  return runTranspiledJava(root, dir, ir, target, java, java.path("transpiled"), io) && native;
 }
 
 /** Every author test file, in any language, for the API coverage report. */
@@ -207,7 +218,7 @@ export async function testCommand(io: Io): Promise<number> {
     const scenariosPassed = await runScenarios(io.cwd, scenarios, result.targets, result.ir, io, java);
     const schemaPassed = await runSchemaRoundTrip(io.cwd, result.targets, result.ir, io, java);
     const testsDir = project.config.tests ?? "tests";
-    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, testsDir, target, java, io));
+    const testsPassed = result.targets.map((target) => runAuthorTests(io.cwd, testsDir, target, result.ir, java, io));
     renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, testsDir))).forEach((line) => io.out(line));
     return scenariosPassed && schemaPassed && testsPassed.every(Boolean) ? 0 : 1;
   } catch (error: unknown) {

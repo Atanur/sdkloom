@@ -77,6 +77,8 @@ test("unsupported syntax fails with the rule number and line", () => {
   assert.match(error("async (req, next, ctx) => {\n  const { url } = req;\n  return await next(req);\n}").message, /SL-T002 destructuring is not supported/);
   assert.match(error("async (req, next, ctx) => {\n  let x;\n  return await next(req);\n}").message, /SL-T004 a variable needs an initializer/);
   assert.match(error('async (req, next, ctx) => {\n  const s = "never closed;\n}').message, /line 2: unterminated string/);
+  assert.match(error('async (req, next, ctx) => {\n  const r = /a"\\/b[/]/g;\n  return next(req);\n}').message, /line 2: SL-T002 regular expressions are not supported/);
+  assert.deepEqual(parseMiddleware("m", "async (req, next, ctx) => { const half = 4 / 2 / 1; return next(req); }").body.map((statement) => statement.kind), ["let", "return"]);
 });
 
 function render(node: unknown): string {

@@ -4,8 +4,10 @@ export class TranspileError extends Error {
   readonly rule: string | undefined;
   readonly line: number;
 
-  constructor(middleware: string, line: number, message: string, rule?: string) {
-    super(`middleware ${middleware}, line ${line}: ${rule === undefined ? "" : `${rule} `}${message} (see spec/subset.md)`);
+  /** subject is a middleware name or a test file path (ending in .ts). */
+  constructor(subject: string, line: number, message: string, rule?: string) {
+    const where = subject.endsWith(".ts") ? subject : `middleware ${subject}`;
+    super(`${where}, line ${line}: ${rule === undefined ? "" : `${rule} `}${message} (see spec/subset.md)`);
     this.name = "TranspileError";
     this.rule = rule;
     this.line = line;

@@ -59,3 +59,32 @@ back `next(…)` or `ctx.send(…)` without `await`.
 
 **SL-T013** Object literals have plain keys (`name`, `"x-key"`) and are used as event fields, state values or the
 `{ ttlMs }` option. Array literals hold values of any type.
+
+## Tests (v0)
+
+TypeScript tests in `tests/*.test.ts` are transpiled to Python (`unittest`) and Java (the kit's `@Test` runner) when
+`sdkloom test` runs. Each `test(…)` is translated on its own: a test that uses something outside these rules is
+skipped for Python and Java with the rule and line, and still runs in TypeScript. Type annotations are ignored.
+
+**SL-S001** A test file imports only `test` from `node:test`, `assert` from `node:assert/strict` and names from the
+generated SDK (`…/index.ts`, `…/testing.ts`). At the top level it has `test("name", async () => { … })` calls and
+`const name = <literal>;` constants.
+
+**SL-S002** A test body has `const { client, mock } = mockClient(config?)` (or just `{ mock }`), `const x = <expression>`
+and expression statements. No `if`, loops, `let` or helper functions. Lambdas only as `() => …` in `assert.throws`,
+`(item) => …` in `list.map`, and the check of `assert.rejects` (`(error) => a && b` or a block of assertions ending in
+`return true`).
+
+**SL-S003** Expressions: `await client.op({ …args })`, `await client.raw.op(…)` with `.data` and `.response.status`;
+`mock.op.returns(value)`, `.fails(status, body?)`, `.then`, `.calls`, `.calls[i]` with `.header(name)`, `.url` and
+`.method`, `.calls.length`; `mock.clock.now()`; `mock.events`, `.events.length`, `.events[i].name` and `.fields`;
+`examples.Model(overrides?)`; fields of results (`payment.id`), `.length` and `[i]` of lists; literals, object and array
+literals, constants and `{ ...value, field: … }`; `a ?? b`; `list.map((item) => …)` and `list.at(-1)`;
+`new TextEncoder().encode(text)`, `new TextDecoder().decode(bytes)`, `new Uint8Array([…])`, `JSON.parse(text)` and a
+recorded request's `body`. `?.` reads like `.`.
+
+**SL-S004** Assertions: `assert.equal`, `assert.strictEqual`, `assert.deepEqual`, `assert.deepStrictEqual` and
+`assert.notEqual` compare JSON values, so `"10.50"` equals a decimal 10.50 and `300` equals a 64-bit 300;
+`assert.ok(a === b)`, `assert.ok(a !== b)` and `assert.ok(error instanceof ErrorClass)`; `assert.match(text, /regex/)`;
+`await assert.rejects(client.op(…), ErrorClass or check)` and `assert.throws(() => …, ErrorClass)`. Bytes compare as
+bytes.

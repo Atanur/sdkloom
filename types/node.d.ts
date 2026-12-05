@@ -110,6 +110,11 @@ declare module "node:util" {
   }): ParsedArgs;
 }
 
+declare module "node:module" {
+  /** Replaces TypeScript type syntax with whitespace, keeping every position. */
+  export function stripTypeScriptTypes(code: string, options?: { readonly mode?: "strip" }): string;
+}
+
 declare module "node:http" {
   export interface IncomingMessage {
     readonly method?: string;
@@ -184,6 +189,7 @@ declare const process: {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly execPath: string;
+  emitWarning: (...args: unknown[]) => void;
   cwd(): string;
 };
 

@@ -2,7 +2,7 @@
 
 import { TranspileError } from "./errors.ts";
 
-export type TokenKind = "name" | "number" | "string" | "template" | "punct" | "end";
+export type TokenKind = "name" | "number" | "string" | "template" | "regex" | "punct" | "end";
 
 export interface Token {
   readonly kind: TokenKind;
@@ -34,6 +34,16 @@ function readEscape(source: string, index: number, fail: (message: string) => ne
   const known = ESCAPES[char];
   if (known === undefined) fail(`unknown escape \\${char}`);
   return { text: known, next: index + 1 };
+}
+
+const KEYWORDS_BEFORE_EXPRESSION = new Set(["return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "await", "yield"]);
+
+/** A "/" starts a regular expression where an expression may begin, and is division after a value. */
+function regexAllowed(previous: Token | undefined): boolean {
+  if (previous === undefined) return true;
+  if (previous.kind === "name") return KEYWORDS_BEFORE_EXPRESSION.has(previous.text);
+  if (previous.kind === "punct") return ![")", "]", "}"].includes(previous.text);
+  return false;
 }
 
 export function tokenize(middleware: string, source: string): Token[] {
@@ -89,6 +99,21 @@ export function tokenize(middleware: string, source: string): Token[] {
       }
       index += 1;
       push("string", JSON.stringify(value), value, start);
+    } else if (char === "/" && regexAllowed(tokens[tokens.length - 1])) {
+      const start = index;
+      let inClass = false;
+      index += 1;
+      while (index < source.length && (source[index] !== "/" || inClass)) {
+        const current = source[index];
+        if (current === "\n") fail("unterminated regular expression");
+        if (current === "\\") index += 1;
+        else if (current === "[") inClass = true;
+        else if (current === "]") inClass = false;
+        index += 1;
+      }
+      index += 1;
+      while (/[a-z]/.test(source[index] ?? "")) index += 1;
+      push("regex", source.slice(start, index), source.slice(start, index), line);
     } else if (char === "`") {
       const start = line;
       let depth = 0;

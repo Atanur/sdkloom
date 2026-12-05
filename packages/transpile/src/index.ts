@@ -5,3 +5,6 @@ export { checkMiddleware, type Base, type Builtin, type Checked, type Type } fro
 export { emitJava, javaName, javaType } from "./emit-java.ts";
 export { emitPython, PYTHON_HELPERS, pythonName } from "./emit-python.ts";
 export { transpileMiddleware, type MiddlewareSource, type Target, type TranspileOptions } from "./transpile.ts";
+export type { TestCase, TestFile } from "./tests/ast.ts";
+export { parseTestFile } from "./tests/parse.ts";
+export { translateTests, type TestTarget, type TranslatedTests } from "./tests/translate.ts";
