@@ -6,6 +6,7 @@ import { conformanceCheck } from "./commands/conformance-check.ts";
 import { initCommand } from "./commands/init.ts";
 import { kitCheck } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
+import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
 import type { Io } from "./io.ts";
@@ -19,6 +20,7 @@ const USAGE = [
   "  init                                         Create a small SDK project here",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test                                         Build, run scenarios and run your tests",
+  "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
@@ -40,7 +42,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" } },
       allowPositionals: true,
       strict: true,
     });
@@ -62,6 +64,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return buildCommand(io, parsed.values["check"] === true);
     case "test":
       return testCommand(io);
+    case "serve":
+      return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
     default:
       break;
   }

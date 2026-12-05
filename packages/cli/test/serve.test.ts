@@ -1,0 +1,78 @@
+// sdkloom serve: a local fake API from the definition that the TypeScript, Python and Java SDKs can all talk to.
+
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { run } from "../src/run.ts";
+import { startServer } from "../src/commands/serve.ts";
+import { loadProject } from "../src/project.ts";
+
+const REPO = join(import.meta.dirname, "..", "..", "..");
+mkdirSync(join(REPO, ".tmp"), { recursive: true });
+const root = mkdtempSync(join(REPO, ".tmp", "serve-"));
+after(() => rmSync(root, { recursive: true, force: true }));
+
+const quiet = { cwd: root, out: (): void => undefined, err: (): void => undefined };
+
+function exec(command: string, args: readonly string[], input = ""): Promise<{ code: number | null; output: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT")), PYTHONDONTWRITEBYTECODE: "1" } });
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += new TextDecoder().decode(chunk)));
+    child.stderr.on("data", (chunk) => (output += new TextDecoder().decode(chunk)));
+    child.on("close", (code) => resolve({ code, output }));
+    child.stdin.end(input);
+  });
+}
+
+test("the fake server answers every operation with example data, declared errors on request, and 404 otherwise", async () => {
+  assert.equal(await run(["init"], quiet), 0);
+  const server = await startServer(await loadProject(root), 0);
+  try {
+    const pet = await fetch(`${server.url}/pets/p1`);
+    assert.equal(pet.status, 200);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(new Uint8Array(await pet.arrayBuffer()))), { id: "string", name: "string", tag: "string" });
+    const list = await fetch(`${server.url}/pets?limit=2`);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(new Uint8Array(await list.arrayBuffer()))), [{ id: "string", name: "string", tag: "string" }]);
+    const missing = await fetch(`${server.url}/pets/p1`, { headers: [["x-sdkloom-status", "404"]] });
+    assert.equal(missing.status, 404);
+    const unknown = await fetch(`${server.url}/nothing`);
+    assert.equal(unknown.status, 404);
+    assert.match(new TextDecoder().decode(new Uint8Array(await unknown.arrayBuffer())), /no operation for GET \/nothing/);
+  } finally {
+    await server.close();
+  }
+});
+
+test("the TypeScript, Python and Java SDKs all connect to it", async () => {
+  const restore = (await import("node:fs")).readFileSync(join(root, "sdkloom.config.ts"), "utf8");
+  writeFileSync(join(root, "sdkloom.config.ts"), restore.replace('typescript: { package: "petstore-sdk" } }', 'typescript: { package: "petstore-sdk" }, python: { package: "petstore-sdk" }, java: { package: "com.example.petstore" } }'));
+  assert.equal(await run(["build"], quiet), 0);
+  const server = await startServer(await loadProject(root), 0);
+  try {
+    const sdk = (await import(pathToFileURL(join(root, "generated", "typescript", "src", "index.ts")).href)) as Record<string, new (options: object) => { getPet(args: object): Promise<{ name: string }> }>;
+    const Client = sdk["PetstoreClient"];
+    assert.ok(Client !== undefined);
+    assert.equal((await new Client({ apiKey: "k", baseUrl: server.url }).getPet({ id: "p1" })).name, "string");
+
+    const python = await exec("python3", [
+      "-c",
+      `import sys; sys.path.insert(0, ${JSON.stringify(join(root, "generated", "python"))}); from petstore_sdk import PetstoreClient; print(PetstoreClient(api_key="k", base_url=${JSON.stringify(server.url)}).get_pet("p1").name)`,
+    ]);
+    assert.equal(python.output.trim(), "string", python.output);
+
+    const classes = join(root, "classes");
+    const main = join(root, "Main.java");
+    writeFileSync(main, `public class Main { public static void main(String[] a) { System.out.println(com.example.petstore.PetstoreClient.builder().apiKey("k").baseUrl("${server.url}").build().getPet("p1").name()); } }`);
+    const sources = readdirSync(join(root, "generated", "java", "src", "main", "java"), { recursive: true }).filter((path) => path.endsWith(".java")).map((path) => join(root, "generated", "java", "src", "main", "java", path));
+    const compiled = await exec("javac", ["--release", "11", "-d", classes, ...sources, main]);
+    assert.equal(compiled.code, 0, compiled.output);
+    const java = await exec("java", ["-cp", classes, "Main"]);
+    assert.equal(java.output.trim(), "string", java.output);
+  } finally {
+    await server.close();
+  }
+});

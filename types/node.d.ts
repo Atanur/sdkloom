@@ -33,6 +33,18 @@ declare module "node:child_process" {
     readonly stdout: string;
     readonly stderr: string;
   }
+  export interface Readable {
+    on(event: "data", listener: (chunk: Uint8Array) => void): void;
+  }
+  export interface ChildProcess {
+    readonly stdout: Readable;
+    readonly stderr: Readable;
+    readonly stdin: { end(data?: string): void };
+    on(event: "close", listener: (code: number | null) => void): this;
+    on(event: "error", listener: (error: Error) => void): this;
+    kill(): boolean;
+  }
+  export function spawn(command: string, args: readonly string[], options?: { readonly cwd?: string; readonly env?: Readonly<Record<string, string | undefined>> }): ChildProcess;
   export function spawnSync(
     command: string,
     args: readonly string[],
