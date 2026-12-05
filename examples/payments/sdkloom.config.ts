@@ -9,5 +9,6 @@ export default defineConfig({
     python: { package: "example-payments", module: "payments", variants: { py27: {} } },
     java: { package: "com.example.payments", variants: { jdk8: {} } },
     go: { module: "example.com/payments" },
+    rust: { crate: "example-payments" },
   },
 });

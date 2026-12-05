@@ -19,6 +19,7 @@
     "@sdkloom/gen-go": "0.0.0",
     "@sdkloom/gen-java": "0.0.0",
     "@sdkloom/gen-python": "0.0.0",
+    "@sdkloom/gen-rust": "0.0.0",
     "@sdkloom/gen-typescript": "0.0.0",
     "@sdkloom/ir": "0.0.0",
     "@sdkloom/kit": "0.0.0",

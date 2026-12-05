@@ -2387,6 +2387,248 @@
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"
     },
+    "rust": {
+      "blocks": [
+        {
+          "id": "client.call",
+          "sha256": "ec3d4b5ab29badf5c26d2c3328e6dceb24dadc46f35f80e993c369af33640c16",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "context.create",
+          "sha256": "3dc83765cff8b5cba4bc42b7e50a7f323bea89aabfc909f379a69e78f37df633",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "errors.api_error",
+          "sha256": "c9da57b157c38649b0d303a53655bffecc62c194a44c2f5b7e30a695ff84a5ca",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.request",
+          "sha256": "b0dc51b30b33cfc57477c6dfa4d243ef536bf0d4e46507815b1f551536aa9c65",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.response",
+          "sha256": "ef47cd8685c12dc9c80c27545e3162a7cb899bb62d0f37199acfcfd50e75a3d6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.url",
+          "sha256": "62c17b71a5054ff3bbba9355dce579ef1beee06a4c384ece837d68637916261f",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "json.value",
+          "sha256": "c64fc8b594f16e7caca1450d858b09ad8a4d117aa984d2eb6e8d518f405abcd3",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "lang.js",
+          "sha256": "e736e4812b9102e051f601506cd2a5ce9343d759a6edc7d5fc89952ab4586921",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "models.decode",
+          "sha256": "ded9124ba3af1020a3d4c81624787ff8c764673d34b98bfc9e9566ce73e6ef41",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "models.encode",
+          "sha256": "26d01fe28e6fe1c520529b22f4630e54eb892f41a1e3c00e4de9ecbca6efffe6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "testing.fake_clock",
+          "sha256": "ac64d8c2089e033beeeb1bd9a7839d3bfe0726f71069707c71c9efc5f3bd6bac",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "testing.mock_transport",
+          "sha256": "90c4ba49eff10947d5d17469f379e99d233c00da08f1eac291e1b1eaa0c64cc2",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "testing.operation_mock",
+          "sha256": "651a783f729803225dfeae54376b084e2a524d28317133cf0573bb201d2785de",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "transport.std",
+          "sha256": "42b39274c59554b9c31895309a2d0448f85290ba5da226694ce9d64080a5653b",
+          "versions": ">=1.70"
+        }
+      ],
+      "files": [
+        {
+          "from": [
+            "config"
+          ],
+          "path": "Cargo.toml",
+          "sha256": "4ff3ff2a9d6ef13a3ee3eb60d0820785366685028a1c299ae437737d041a880b"
+        },
+        {
+          "from": [
+            "config",
+            "ir"
+          ],
+          "path": "README.md",
+          "sha256": "4c3a92928361265ff08614d86e572966f79e0ead5c5dde2f213800961833653e"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:servers"
+          ],
+          "path": "src/client.rs",
+          "sha256": "552f5250ebfd619348452fa135496d5a392fa17212a9969f4c92a4efbad10cd6"
+        },
+        {
+          "from": [
+            "ir"
+          ],
+          "path": "src/lib.rs",
+          "sha256": "42eef8b508db8f2ab9224e2301961278ba7ecc94623536018bd7140ddeeab74e"
+        },
+        {
+          "from": [
+            "middleware:bearer",
+            "middleware:retry",
+            "middleware:timing"
+          ],
+          "path": "src/middleware.rs",
+          "sha256": "cde7a28c87f056277e9e2b9c5215067ac89e21988fbfaecbe2a197f5facfe546"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getPayment",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.uploadEvidence",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/mock.rs",
+          "sha256": "8a4c8a5246db603911a88b444cc9158a371bf7651ea640b20232245e3648943a"
+        },
+        {
+          "from": [
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem"
+          ],
+          "path": "src/models.rs",
+          "sha256": "263feaf027fb03cd8dc98709d39ea43330328da351fb6dd8930e4a3df7b3707c"
+        },
+        {
+          "from": [
+            "block:client.call"
+          ],
+          "path": "src/runtime/client.rs",
+          "sha256": "c28fbeddb1980fd5245d14f71f7b48faf553502f8e3b94da07fa616773991022"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "src/runtime/context.rs",
+          "sha256": "64d079ef42f1a823cc945cfcc94070ddd11b7f0fd303acb8cc2309e7de4e8e3b"
+        },
+        {
+          "from": [
+            "block:errors.api_error"
+          ],
+          "path": "src/runtime/errors.rs",
+          "sha256": "3d6b3e103aa06b6c99a632750d146a4c6c65a02103f3d6735b8f9e1f7d2c83e4"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "src/runtime/http.rs",
+          "sha256": "b56f7ce30e1a74ac7f1ce1e62ddb3994139d38977913a137edcc83c7ceb388c5"
+        },
+        {
+          "from": [
+            "block:json.value"
+          ],
+          "path": "src/runtime/json.rs",
+          "sha256": "b3de442accfab3224ba3b9ec7faf9d81a125747522492b3c2b1625a6e890c074"
+        },
+        {
+          "from": [
+            "block:lang.js"
+          ],
+          "path": "src/runtime/lang.rs",
+          "sha256": "f3ab2b5c28189de1ed75e6447af985dec5ea281e9339190ec03da2792c00c6e3"
+        },
+        {
+          "from": [],
+          "path": "src/runtime/mod.rs",
+          "sha256": "58dce829429314db08d4dd36adb22f7420f5ebfda79acb9b05ffb3b24ce9d312"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "src/runtime/models.rs",
+          "sha256": "8d7b54b66539a8b1838107745f6b43a4c5b92bcf2f02a32280a720b38334c322"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "src/runtime/testing.rs",
+          "sha256": "d84eed4a0bafa6357adb356a685de165937d3b381e7b3927646c98604ca9a07e"
+        },
+        {
+          "from": [
+            "block:transport.std"
+          ],
+          "path": "src/runtime/transport.rs",
+          "sha256": "bae508de6932d0b16bf53cb3a29834b20947e90bd941109bea4ccf86be1613ca"
+        }
+      ],
+      "ir": {
+        "sha256": "1672b95761f612eb21efcb601ab96038dc146397805ccffae067d35bed4e5c4a"
+      },
+      "kits": [
+        {
+          "name": "rust",
+          "sha256": "b90cf08a93a9b82051450076b40cf81afb9e8b0c58270462728355dda3c2341d",
+          "version": "0.1.0"
+        }
+      ],
+      "output": {
+        "sha256": "d5d26673f2299f95af8e80fad4900d967461e1af724d6d043e16610808f7b7bc"
+      },
+      "profile": "rust@>=1.70",
+      "sdkloom": "0.1.0"
+    },
     "typescript": {
       "blocks": [
         {

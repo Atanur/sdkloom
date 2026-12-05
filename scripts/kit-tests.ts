@@ -1,4 +1,4 @@
-// Runs the Python and Java kits' own tests on every version each kit line tests (kits/<lang>/versions.json): the default
+// Runs the Python, Java, Go and Rust kits' own tests on every version each kit line tests (kits/<lang>/versions.json): the default
 // line and every variant, each with its own files and, for Java, its own release. Versions not installed are reported.
 
 import { spawnSync } from "node:child_process";
@@ -9,11 +9,12 @@ import { profilesOf } from "../packages/cli/src/build.ts";
 import { listFiles } from "../packages/cli/src/io.ts";
 import { className, compileJava, javaSources, runJava } from "../packages/cli/src/java.ts";
 import { included, type KitProfile } from "../packages/cli/src/profiles.ts";
+import { cargoEnv } from "../packages/cli/src/languages/rust.ts";
 import { installed, runtimesFor, type Runtime } from "../packages/cli/src/runtimes.ts";
 
 const KITS = join(import.meta.dirname, "..", "kits");
 
-type KitLanguage = "python" | "java" | "go";
+type KitLanguage = "python" | "java" | "go" | "rust";
 
 function lines(language: KitLanguage): { readonly label: string; readonly profile: KitProfile }[] {
   const { base, variants } = profilesOf(language);
@@ -100,6 +101,35 @@ function goKit(): boolean {
   }
 }
 
+/** The Rust kit is the runtime module of a throwaway crate; its tests are that crate's integration tests. */
+function rustKit(): boolean {
+  const crate = mkdtempSync(join(tmpdir(), "sdkloom-rust-kit-"));
+  try {
+    mkdirSync(join(crate, "src", "runtime"), { recursive: true });
+    mkdirSync(join(crate, "tests"), { recursive: true });
+    readdirSync(join(KITS, "rust", "src", "runtime")).forEach((file) => copyFileSync(join(KITS, "rust", "src", "runtime", file), join(crate, "src", "runtime", file)));
+    readdirSync(join(KITS, "rust", "tests")).forEach((file) => copyFileSync(join(KITS, "rust", "tests", file), join(crate, "tests", file)));
+    writeFileSync(join(crate, "src", "lib.rs"), "pub mod runtime;\n");
+    writeFileSync(join(crate, "Cargo.toml"), '[package]\nname = "sdkruntime"\nversion = "0.0.0"\nedition = "2021"\nrust-version = "1.70"\n\n[workspace]\n');
+    return lines("rust").every(({ label, profile }) =>
+      available("rust", label, profile)
+        .map((runtime) => {
+          console.log(`rust kit tests on ${runtime.label}`);
+          const command = runtime.command ?? [];
+          const manifest = ["--manifest-path", join(crate, "Cargo.toml"), "--target-dir", join(crate, "target", runtime.label)];
+          const env = { ...cargoEnv(command), RUSTFLAGS: "-D warnings" };
+          const result = spawnSync(command[0] ?? "", [...command.slice(1), "test", "--offline", "--quiet", ...manifest], { stdio: "inherit", env });
+          return result.status === 0;
+        })
+        .every(Boolean),
+    );
+  } finally {
+    rmSync(crate, { recursive: true, force: true });
+  }
+}
+
 const which = process.argv[2];
-const passed = which === "python" ? pythonKit() : which === "java" ? javaKit() : which === "go" ? goKit() : pythonKit() && javaKit() && goKit();
+const KIT_TESTS: Readonly<Record<KitLanguage, () => boolean>> = { python: pythonKit, java: javaKit, go: goKit, rust: rustKit };
+const chosen = Object.entries(KIT_TESTS).filter(([language]) => which === undefined || which.startsWith("--") || which === language);
+const passed = chosen.map(([, run]) => run()).every(Boolean);
 process.exitCode = passed ? 0 : 1;

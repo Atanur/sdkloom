@@ -47,6 +47,13 @@ export interface JavaVariant {
   readonly outDir?: string;
 }
 
+export interface RustTarget {
+  /** Crate name on crates.io, e.g. "acme-payments"; Rust code uses it with - as _ (acme_payments). */
+  readonly crate: string;
+  /** Output directory relative to the config file. Defaults to "generated/rust". */
+  readonly outDir?: string;
+}
+
 export interface GoTarget {
   /** Module path, e.g. "github.com/acme/payments". The version is the git tag v<version> of the repository it lives in. */
   readonly module: string;
@@ -63,6 +70,7 @@ export interface Targets {
   /** Middleware needs native implementations in custom/java/Middlewares.java until it is transpiled. */
   readonly java?: JavaTarget;
   readonly go?: GoTarget;
+  readonly rust?: RustTarget;
 }
 
 /** What registries show about every generated package. Maven Central requires all of these. */

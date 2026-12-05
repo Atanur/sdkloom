@@ -1,11 +1,12 @@
-// Uploads to npm, PyPI and Maven Central with fetch, using each registry's documented HTTP API. Registry URLs can be
-// overridden (SDKLOOM_NPM_REGISTRY, SDKLOOM_PYPI_URL, SDKLOOM_MAVEN_CENTRAL_URL) for private registries and tests.
+// Uploads to npm, PyPI, Maven Central and crates.io with fetch, using each registry's documented HTTP API. Registry URLs can be
+// overridden (SDKLOOM_NPM_REGISTRY, SDKLOOM_PYPI_URL, SDKLOOM_MAVEN_CENTRAL_URL,
+// SDKLOOM_CRATES_URL) for private registries and tests.
 
 import { createHash } from "node:crypto";
 import type { Artifact } from "@sdkloom/packager";
 
 export interface Upload {
-  readonly language: "typescript" | "python" | "java" | "go";
+  readonly language: "typescript" | "python" | "java" | "go" | "rust";
   readonly registry: string;
   readonly tokenVariable: string;
   readonly send: (token: string) => Promise<string>;
@@ -17,6 +18,7 @@ const DEFAULTS = {
   npm: "https://registry.npmjs.org",
   pypi: "https://upload.pypi.org/legacy/",
   central: "https://central.sonatype.com",
+  crates: "https://crates.io",
 };
 
 function base64(bytes: Uint8Array): string {
@@ -127,6 +129,66 @@ export function centralUpload(artifact: Artifact, coordinates: string): Upload {
       });
       const deployment = await check(response, `Maven Central upload of ${coordinates}`);
       return `deployment ${deployment.trim()} (publish it at ${url}/publishing/deployments)`;
+    },
+  };
+}
+
+/** What crates.io reads from the publish request instead of the .crate's Cargo.toml. */
+export interface CrateMetadata {
+  readonly name: string;
+  readonly vers: string;
+  readonly description?: string;
+  readonly license?: string;
+  readonly homepage?: string;
+  readonly repository?: string;
+  readonly authors?: readonly string[];
+  readonly readme?: string;
+  readonly rust_version?: string;
+}
+
+function u32le(value: number): Uint8Array {
+  return new Uint8Array([value & 0xff, (value >>> 8) & 0xff, (value >>> 16) & 0xff, (value >>> 24) & 0xff]);
+}
+
+/** The body of PUT /api/v1/crates/new: JSON length, JSON, .crate length, .crate (all lengths u32 little-endian). */
+export function cratePublishBody(metadata: CrateMetadata, crate: Uint8Array): Uint8Array {
+  const json = new TextEncoder().encode(
+    JSON.stringify({
+      deps: [],
+      features: {},
+      authors: [],
+      keywords: [],
+      categories: [],
+      badges: {},
+      links: null,
+      readme_file: "README.md",
+      ...metadata,
+    }),
+  );
+  const parts = [u32le(json.length), json, u32le(crate.length), crate];
+  const body = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+  let offset = 0;
+  parts.forEach((part) => {
+    body.set(part, offset);
+    offset += part.length;
+  });
+  return body;
+}
+
+export function cratesUpload(artifact: Artifact, metadata: CrateMetadata): Upload {
+  const url = (process.env["SDKLOOM_CRATES_URL"] ?? DEFAULTS.crates).replace(/\/$/, "");
+  return {
+    language: "rust",
+    registry: url,
+    tokenVariable: "CARGO_REGISTRY_TOKEN",
+    send: async (token) => {
+      const response = await fetch(`${url}/api/v1/crates/new`, {
+        method: "PUT",
+        headers: [["authorization", token], ["content-type", "application/octet-stream"]],
+        body: cratePublishBody(metadata, artifact.bytes),
+      });
+      await check(response, `crates.io publish of ${metadata.name} ${metadata.vers}`);
+      return `https://crates.io/crates/${metadata.name}/${metadata.vers}`;
     },
   };
 }
