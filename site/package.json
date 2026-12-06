@@ -9,7 +9,7 @@
   "scripts": {
     "measure": "node ../scripts/build-site.ts",
     "dev": "astro dev",
-    "build": "node ../scripts/build-site.ts && astro build",
+    "build": "node ../scripts/build-site.ts && astro build && node scripts/check-localized.ts",
     "preview": "astro preview",
     "deploy": "npm run build && wrangler deploy",
     "astro": "astro"

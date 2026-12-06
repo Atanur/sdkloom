@@ -4,12 +4,13 @@
 // enough to fit; the first rows show and the rest open with a CSS-only toggle, so every row is still in the HTML.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { measured } from "@/lib/site";
-import { DEFAULT_LOCALE, type Locale, getMessages } from "@/i18n";
+import { DEFAULT_LOCALE, type Locale, fmt, getMessages } from "@/i18n";
 
 interface Props { readonly locale?: Locale }
 const { locale = DEFAULT_LOCALE } = Astro.props;
 const t = getMessages(locale).home.proof;
-const dataLang = locale === DEFAULT_LOCALE ? undefined : "en";
+/** Scenario names are file names (0002-payment-not-found.json), so they stay English on a translated page. */
+const nameLang = locale === DEFAULT_LOCALE ? undefined : "en";
 
 const LANGUAGE: Record<string, string> = { typescript: "TS", python: "Python", java: "Java", go: "Go", rust: "Rust", csharp: "C#" };
 const VISIBLE_ROWS = 8;
@@ -37,6 +38,11 @@ const hidden = Math.max(0, matrix.rows.length - VISIBLE_ROWS);
 const classes = (...names: (string | false)[]): string => names.filter((name) => name !== false).join(" ");
 /** Per column, how many scenarios passed: the phone layout shows these instead of 18 columns of cells. */
 const passedIn = columns.map((_, index) => matrix.rows.filter((row) => row.cells[index] === "✓").length);
+/** The counts of a result line as template values. */
+const counts = (value: typeof matrix.counts): Record<string, number> => ({ ...value });
+const covered = matrix.coverageCounts;
+/** "API coverage: 15/16 operations, 5/5 declared errors" in the page's language; undefined when the numbers could not be read (the English line shows then). */
+const coverageLine = locale === DEFAULT_LOCALE || covered === null ? undefined : fmt(t.coverageLine, { operations: covered.operations.join("/"), errors: covered.errors.join("/") });
 const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-", " ");
 ---
 <div class="overflow-hidden rounded-xl border bg-card">
@@ -55,8 +61,8 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
       </div>
     ))}
     <details class="group px-4 py-3 text-sm">
-      <summary class="cursor-pointer list-none font-medium text-muted-foreground group-open:mb-2 hover:text-foreground">{matrix.rows.length} scenarios, each passing on all {columns.length} columns <span class="group-open:hidden">↓</span><span class="hidden group-open:inline">↑</span></summary>
-      <ol class="list-decimal space-y-1 pl-5 text-muted-foreground">{matrix.rows.map((row) => <li title={row.name}>{label(row.name)}</li>)}</ol>
+      <summary class="cursor-pointer list-none font-medium text-muted-foreground group-open:mb-2 hover:text-foreground">{fmt(t.scenariosAll, { n: matrix.rows.length, columns: columns.length })} <span class="group-open:hidden">↓</span><span class="hidden group-open:inline">↑</span></summary>
+      <ol class="list-decimal space-y-1 pl-5 text-muted-foreground">{matrix.rows.map((row) => <li title={row.name} lang={nameLang}>{label(row.name)}</li>)}</ol>
     </details>
   </div>
   <input type="checkbox" id="matrix-all" class="peer sr-only" />
@@ -83,7 +89,7 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
                     <svg aria-hidden="true" viewBox="0 0 24 24" class="size-3 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="M3 8l9 5 9-5M12 13v8" /></svg>
                   )}
                   <span id={`matrix-tip-${index}`} role="tooltip" class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-[11px] font-medium whitespace-nowrap text-background opacity-0 shadow-md transition-opacity group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100">
-                    {entry.note === "async" ? "async client" : "separate package"}
+                    {entry.note === "async" ? t.asyncClient : t.separatePackage}
                   </span>
                 </span>
               )}
@@ -94,10 +100,10 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
       <TableBody>
         {matrix.rows.map((row, rowIndex) => (
           <TableRow className={rowIndex >= VISIBLE_ROWS ? "extra" : undefined}>
-            <TableCell className="sticky left-0 z-10 max-w-[9rem] truncate bg-card py-1.5 shadow-[1px_0_0_var(--border)] sm:max-w-[15rem]" title={row.name}>{label(row.name)}</TableCell>
+            <TableCell className="sticky left-0 z-10 max-w-[9rem] truncate bg-card py-1.5 shadow-[1px_0_0_var(--border)] sm:max-w-[15rem]" title={row.name} lang={nameLang}>{label(row.name)}</TableCell>
             {row.cells.map((cell, index) => (
               <TableCell className={classes("px-1 py-1.5 text-center", firstOfGroup[index] === true && index > 0 && "border-l")}>
-                {cell === "✓" ? <span class="inline-grid size-4 place-items-center rounded bg-good-soft text-[10px] font-bold text-good" aria-label={`passed on ${columns[index]?.column ?? ""}`}>✓</span> : <span class="inline-grid size-4 place-items-center rounded bg-bad-soft text-[10px] font-bold text-bad">{cell}</span>}
+                {cell === "✓" ? <span class="inline-grid size-4 place-items-center rounded bg-good-soft text-[10px] font-bold text-good" aria-label={fmt(t.passedOn, { column: columns[index]?.column ?? "" })}>✓</span> : <span class="inline-grid size-4 place-items-center rounded bg-bad-soft text-[10px] font-bold text-bad">{cell}</span>}
               </TableCell>
             ))}
           </TableRow>
@@ -107,13 +113,15 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
   </div>
   {hidden > 0 && (
     <label for="matrix-all" class="hidden sm:flex cursor-pointer items-center justify-center border-t px-4 py-2 text-sm font-medium text-muted-foreground transition-colors select-none hover:bg-muted/50 hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-inset [&_.less]:hidden peer-checked:[&_.less]:inline peer-checked:[&_.more]:hidden">
-      <span class="more">Show all {matrix.rows.length} scenarios ({hidden} more) ↓</span>
-      <span class="less">Show fewer ↑</span>
+      <span class="more">{fmt(t.showAll, { n: matrix.rows.length, hidden })}</span>
+      <span class="less">{t.showFewer}</span>
     </label>
   )}
   <div class="flex flex-wrap gap-x-6 gap-y-1 border-t px-4 py-3 text-sm">
-    <span>{t.scenarios} <b class="text-good">{matrix.summary}</b></span>
-    {matrix.roundTrip && <span>{t.roundTrips} <b class="text-good">{matrix.roundTrip}</b></span>}
-    {matrix.coverage && <span class="text-muted-foreground" lang={dataLang}>{matrix.coverage}</span>}
+    <span>{t.scenarios} <b class="text-good">{locale === DEFAULT_LOCALE ? matrix.summary : fmt(t.casesLine, counts(matrix.counts))}</b></span>
+    {matrix.roundTrip && <span>{t.roundTrips} <b class="text-good">{locale === DEFAULT_LOCALE ? matrix.roundTrip : fmt(t.casesLine, counts(matrix.roundTripCounts))}</b></span>}
+    {matrix.coverage && (
+      <span class="text-muted-foreground" lang={coverageLine === undefined && locale !== DEFAULT_LOCALE ? "en" : undefined}>{coverageLine ?? matrix.coverage}</span>
+    )}
   </div>
 </div>

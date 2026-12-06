@@ -1,11 +1,19 @@
 ---
 import Logo from "@/components/Logo.astro";
+import EnglishMark from "@/components/EnglishMark.astro";
 import { LANGUAGES, REPO, blob, measured } from "@/lib/site";
 import { DEFAULT_LOCALE, type Locale, fmt, getMessages, localizedPath } from "@/i18n";
 
 interface Props { readonly locale?: Locale }
 const { locale = DEFAULT_LOCALE } = Astro.props;
 const t = getMessages(locale).ui.footer;
+const en = locale === DEFAULT_LOCALE ? undefined : "en";
+/** Pages that exist only in English: the label is in the page's language, the link says its target is English. */
+const guides = [
+  ["/openapi/", t.openapi], ["/generate-sdk-from-openapi/", t.generate], ["/how-to-build-an-sdk/", t.howTo], ["/migrate/", t.migrate], ["/compare/", t.compare],
+  ["/openapi-generator-alternative/", t.alternative], ["/stainless-speakeasy-fern-alternative/", t.stainless], ["/compatibility/", t.compatibility], ["/changelog/", t.changelog],
+] as const;
+const project = [[blob("CONTRIBUTING.md"), t.contributing], [blob("SECURITY.md"), t.security], [blob("spec/subset.md"), t.subset]] as const;
 ---
 <footer class="border-t">
   <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 text-sm sm:px-6 md:grid-cols-4">
@@ -16,32 +24,22 @@ const t = getMessages(locale).ui.footer;
     <div>
       <p class="mb-3 font-medium">{t.generators}</p>
       <ul class="space-y-2 text-muted-foreground">
-        {LANGUAGES.map((language) => <li><a class="hover:text-foreground" href={`/languages/${language.slug}/`}>{fmt(t.generator, { name: language.name })}</a></li>)}
+        {LANGUAGES.map((language) => <li><a class="hover:text-foreground" href={`/languages/${language.slug}/`} hreflang={en}>{fmt(t.generator, { name: language.name })}</a><EnglishMark locale={locale} /></li>)}
       </ul>
     </div>
     <div>
       <p class="mb-3 font-medium">{t.guides}</p>
       <ul class="space-y-2 text-muted-foreground">
         <li><a class="hover:text-foreground" href={localizedPath(locale, "/start/")}>{t.start}</a></li>
-        <li><a class="hover:text-foreground" href="/openapi/">{t.openapi}</a></li>
-        <li><a class="hover:text-foreground" href="/generate-sdk-from-openapi/">Generate an SDK from OpenAPI</a></li>
-        <li><a class="hover:text-foreground" href="/how-to-build-an-sdk/">How to build an SDK</a></li>
-        <li><a class="hover:text-foreground" href="/migrate/">{t.migrate}</a></li>
-        <li><a class="hover:text-foreground" href="/compare/">{t.compare}</a></li>
-        <li><a class="hover:text-foreground" href="/openapi-generator-alternative/">OpenAPI Generator alternative</a></li>
-        <li><a class="hover:text-foreground" href="/stainless-speakeasy-fern-alternative/">Stainless, Speakeasy, Fern alternative</a></li>
-        <li><a class="hover:text-foreground" href="/compatibility/">Compatibility</a></li>
-        <li><a class="hover:text-foreground" href="/changelog/">Changelog</a></li>
-        <li><a class="hover:text-foreground" href="/llms.txt">llms.txt</a></li>
+        {guides.map(([href, label]) => <li><a class="hover:text-foreground" href={href} hreflang={en}>{label}</a><EnglishMark locale={locale} /></li>)}
+        <li><a class="hover:text-foreground" href="/llms.txt" hreflang={en}>llms.txt</a><EnglishMark locale={locale} /></li>
       </ul>
     </div>
     <div>
       <p class="mb-3 font-medium">{t.project}</p>
       <ul class="space-y-2 text-muted-foreground">
         <li><a class="hover:text-foreground" href={REPO}>GitHub</a></li>
-        <li><a class="hover:text-foreground" href={blob("CONTRIBUTING.md")}>{t.contributing}</a></li>
-        <li><a class="hover:text-foreground" href={blob("SECURITY.md")}>{t.security}</a></li>
-        <li><a class="hover:text-foreground" href={blob("spec/subset.md")}>{t.subset}</a></li>
+        {project.map(([href, label]) => <li><a class="hover:text-foreground" href={href} hreflang={en}>{label}</a><EnglishMark locale={locale} /></li>)}
       </ul>
     </div>
   </div>

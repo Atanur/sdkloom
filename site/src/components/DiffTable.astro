@@ -3,12 +3,13 @@
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LANGUAGES, measured } from "@/lib/site";
+import { describeChange, describeVerdict } from "@/lib/diff";
 import { DEFAULT_LOCALE, type Locale, getMessages } from "@/i18n";
 
 interface Props { readonly locale?: Locale }
 const { locale = DEFAULT_LOCALE } = Astro.props;
 const t = getMessages(locale).home.how;
-const dataLang = locale === DEFAULT_LOCALE ? undefined : "en";
+const verdict = describeVerdict(locale);
 ---
 <div class="overflow-hidden rounded-xl border bg-card">
   <Table className="min-w-[36rem]">
@@ -19,16 +20,19 @@ const dataLang = locale === DEFAULT_LOCALE ? undefined : "en";
       </TableRow>
     </TableHeader>
     <TableBody>
-      {measured.diff.changes.map((change) => (
+      {measured.diff.changes.map((change) => {
+        const words = describeChange(change, locale);
+        return (
         <TableRow>
-          <TableCell className="whitespace-normal" lang={dataLang}><span class="block font-mono text-[11px] text-muted-foreground">{change.rule}</span>{change.message}</TableCell>
+          <TableCell className="whitespace-normal"><span class="block font-mono text-[11px] text-muted-foreground" lang={locale === DEFAULT_LOCALE ? undefined : "en"}>{change.rule}</span><span lang={words.english ? "en" : undefined}>{words.text}</span></TableCell>
           {LANGUAGES.map((language) => {
             const level = (change.levels as Record<string, string>)[language.key] ?? "";
             return <TableCell className="text-center"><Badge variant="outline" className={level === "major" ? "border-transparent bg-bad-soft text-bad" : "border-transparent bg-good-soft text-good"}>{t.levels[level] ?? level}</Badge></TableCell>;
           })}
         </TableRow>
-      ))}
+        );
+      })}
     </TableBody>
   </Table>
-  <p class="border-t bg-muted/50 px-4 py-2.5 font-mono text-xs" lang={dataLang}>{measured.diff.verdict}</p>
+  <p class="border-t bg-muted/50 px-4 py-2.5 font-mono text-xs" lang={verdict.english ? "en" : undefined}>{verdict.text}</p>
 </div>

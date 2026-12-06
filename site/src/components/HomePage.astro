@@ -29,7 +29,6 @@ const t = m.home;
 const numbers = LOCALE_META[locale].numbers;
 const path = localizedPath(locale, "/");
 const alternates = Object.fromEntries(LOCALES.map((code) => [code, localizedPath(code, "/")])) as Record<Locale, string>;
-const dataLang = locale === "en" ? undefined : "en";
 
 const tabs = await Promise.all(
   LANGUAGES.map(async (language) => ({ value: language.key, label: language.name, color: language.color, html: await highlight((measured.code as Record<string, string>)[language.key] ?? "", SHIKI_LANG[language.key] ?? "text") })),
@@ -178,9 +177,9 @@ const description = m.tagline;
           <Card className="h-full transition-colors group-hover:border-foreground/30">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>{fmt(m.ui.footer.generator, { name: language.name })}</CardTitle>
-              <CardDescription lang={dataLang}>{language.runtimes}</CardDescription>
+              <CardDescription>{t.languages.items[language.key].runtimes}</CardDescription>
             </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">{fmt(t.languages.published, { registry: language.registry, http: language.http })}</CardContent>
+            <CardContent className="text-sm text-muted-foreground">{fmt(t.languages.published, { registry: t.languages.items[language.key].registry, http: language.http })}</CardContent>
           </Card>
         </a>
       ))}

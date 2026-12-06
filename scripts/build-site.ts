@@ -135,27 +135,61 @@ export function parseMatrix(text: string): Matrix {
   return { columns, rows, summary };
 }
 
+/** The numbers of a `27 cases · 486 passed · 0 failed · 0 n/a · 0 not run` line, so a page can word the line in its own language. */
+export interface Counts {
+  readonly cases: number;
+  readonly passed: number;
+  readonly failed: number;
+  readonly na: number;
+  readonly notRun: number;
+}
+
+export function parseCounts(line: string): Counts {
+  const match = line.match(/^(\d+) cases · (\d+) passed · (\d+) failed · (\d+) n\/a · (\d+) not run$/);
+  if (match === null) throw new Error(`not a result summary line: ${JSON.stringify(line)}`);
+  const [cases, passed, failed, na, notRun] = match.slice(1).map(Number) as [number, number, number, number, number];
+  return { cases, passed, failed, na, notRun };
+}
+
+/** `API coverage: 15/16 operations, 5/5 declared errors` as numbers; undefined for a line in another shape. */
+export function parseCoverage(line: string): { readonly operations: readonly [number, number]; readonly errors: readonly [number, number] } | undefined {
+  const match = line.match(/^API coverage: (\d+)\/(\d+) operations, (\d+)\/(\d+) declared errors$/);
+  if (match === null) return undefined;
+  const [a, b, c, d] = match.slice(1).map(Number) as [number, number, number, number];
+  return { operations: [a, b], errors: [c, d] };
+}
+
 export interface DiffChange {
   readonly rule: string;
+  /** The dotted path the change is at, e.g. types.Pet.tag. */
+  readonly path: string;
   readonly message: string;
   readonly levels: Readonly<Record<string, string>>;
 }
 
 /** `sdkloom diff` lines: `  RULE  path: message [typescript minor, …]`, then the verdict. */
-export function parseDiff(text: string): { readonly changes: readonly DiffChange[]; readonly verdict: string } {
+export interface DiffRelease {
+  readonly bump: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+export function parseDiff(text: string): { readonly changes: readonly DiffChange[]; readonly verdict: string; readonly release: DiffRelease } {
   const changes: DiffChange[] = [];
   let verdict = "";
   for (const line of text.split("\n")) {
-    const change = line.match(/^\s+([A-Z-]+)\s+[\w.]+: (.+) \[(.+)\]$/);
+    const change = line.match(/^\s+([A-Z-]+)\s+([\w.]+): (.+) \[(.+)\]$/);
     if (change !== null) {
-      const levels = Object.fromEntries((change[3] ?? "").split(", ").map((part) => part.split(" ") as [string, string]));
-      changes.push({ rule: change[1] ?? "", message: change[2] ?? "", levels });
+      const levels = Object.fromEntries((change[4] ?? "").split(", ").map((part) => part.split(" ") as [string, string]));
+      changes.push({ rule: change[1] ?? "", path: change[2] ?? "", message: change[3] ?? "", levels });
     } else if (line.startsWith("needs ")) {
       verdict = line.trim();
     }
   }
   if (changes.length === 0) throw new Error("no changes in the diff example");
-  return { changes, verdict };
+  const release = verdict.match(/^needs an? (\w+) release \(.*\): (\S+) → (\S+)$/);
+  if (release === null) throw new Error(`cannot read the diff verdict: ${JSON.stringify(verdict)}`);
+  return { changes, verdict, release: { bump: release[1] ?? "", from: release[2] ?? "", to: release[3] ?? "" } };
 }
 
 interface KitVersions {
@@ -235,6 +269,10 @@ export async function measure(): Promise<string> {
       ...matrix,
       roundTrip: rest.filter((line) => /cases · /.test(line))[1]?.trim() ?? "",
       coverage: rest.find((line) => line.startsWith("API coverage"))?.trim() ?? "",
+      /** The same lines as numbers, for pages that word them in their own language. */
+      counts: parseCounts(matrix.summary),
+      roundTripCounts: parseCounts(rest.filter((line) => /cases · /.test(line))[1]?.trim() ?? ""),
+      coverageCounts: parseCoverage(rest.find((line) => line.startsWith("API coverage"))?.trim() ?? "") ?? null,
     },
     diff: parseDiff(readFileSync(join(SITE, "data", "diff-example.txt"), "utf8")),
     sdkloomVersion: sdkloomVersion(),

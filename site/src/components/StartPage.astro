@@ -54,7 +54,7 @@ const title = ON_NPM ? t.titleNpm : t.titleSource;
     <div class="grid gap-4 lg:grid-cols-2">
       <CodeBlock lang="ts" title="sdkloom.config.ts" code={`import { defineConfig } from "@sdkloom/core";\n\nexport default defineConfig({\n  name: "petstore",\n  version: "0.1.0",\n  source: "sdk/index.ts",\n  targets: {\n${LANGUAGES.map((language) => `    ${language.config.replace("acme-payments", "petstore-sdk").replace("@acme/payments", "@acme/petstore").replace("com.acme.payments", "com.acme.petstore").replace("github.com/acme/payments-go", "github.com/acme/petstore-go").replace("Acme.Payments", "Acme.Petstore").replace('module: "payments"', 'module: "petstore"')},`).join("\n")}\n  },\n});`} />
       <div class="grid gap-4 sm:grid-cols-2">{LANGUAGES.map((language) => (
-        <a href={`/languages/${language.slug}/`} class="group"><Card size="sm" className="h-full transition-colors group-hover:border-foreground/30"><CardHeader><CardTitle className="flex items-center gap-2"><span class="size-2 rounded-full" style={`background:${language.color}`}></span>{language.name}</CardTitle><CardDescription>{language.registry}</CardDescription></CardHeader></Card></a>
+        <a href={`/languages/${language.slug}/`} class="group"><Card size="sm" className="h-full transition-colors group-hover:border-foreground/30"><CardHeader><CardTitle className="flex items-center gap-2"><span class="size-2 rounded-full" style={`background:${language.color}`}></span>{language.name}</CardTitle><CardDescription>{m.home.languages.items[language.key].registry}</CardDescription></CardHeader></Card></a>
       ))}</div>
     </div>
   </Section>

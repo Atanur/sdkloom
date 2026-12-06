@@ -1,0 +1,12 @@
+---
+// The small "EN" after a link whose target exists only in English. It is rendered only on translated pages (the
+// English site needs no marker); the language name in the page's language is the tooltip and the screen-reader text.
+// Used by Footer.astro.
+import { DEFAULT_LOCALE, type Locale, getMessages } from "@/i18n";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+---
+{locale !== DEFAULT_LOCALE && (
+  <span class="ml-1 align-middle" title={getMessages(locale).ui.englishOnly}><span lang="en" aria-hidden="true" class="rounded border px-1 py-px font-mono text-[10px] leading-none text-muted-foreground">EN</span><span class="sr-only"> ({getMessages(locale).ui.englishOnly})</span></span>
+)}

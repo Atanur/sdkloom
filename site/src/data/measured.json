@@ -672,12 +672,37 @@
     ],
     "summary": "27 cases · 486 passed · 0 failed · 0 n/a · 0 not run",
     "roundTrip": "20 cases · 280 passed · 0 failed · 0 n/a · 0 not run",
-    "coverage": "API coverage: 15/16 operations, 5/5 declared errors"
+    "coverage": "API coverage: 15/16 operations, 5/5 declared errors",
+    "counts": {
+      "cases": 27,
+      "passed": 486,
+      "failed": 0,
+      "na": 0,
+      "notRun": 0
+    },
+    "roundTripCounts": {
+      "cases": 20,
+      "passed": 280,
+      "failed": 0,
+      "na": 0,
+      "notRun": 0
+    },
+    "coverageCounts": {
+      "operations": [
+        15,
+        16
+      ],
+      "errors": [
+        5,
+        5
+      ]
+    }
   },
   "diff": {
     "changes": [
       {
         "rule": "FIELD-ADDED",
+        "path": "types.NewPet.age",
         "message": "field age was added (optional)",
         "levels": {
           "typescript": "minor",
@@ -690,6 +715,7 @@
       },
       {
         "rule": "FIELD-REQUIRED",
+        "path": "types.Pet.tag",
         "message": "types.Pet.tag is now required",
         "levels": {
           "typescript": "minor",
@@ -702,6 +728,7 @@
       },
       {
         "rule": "PARAM-ADDED",
+        "path": "operations.getPet.params.expand",
         "message": "parameter expand was added (optional)",
         "levels": {
           "typescript": "minor",
@@ -713,7 +740,12 @@
         }
       }
     ],
-    "verdict": "needs a major release (typescript minor, python minor, java major, go major, rust major, csharp major): 0.1.0 → 0.2.0"
+    "verdict": "needs a major release (typescript minor, python minor, java major, go major, rust major, csharp major): 0.1.0 → 0.2.0",
+    "release": {
+      "bump": "major",
+      "from": "0.1.0",
+      "to": "0.2.0"
+    }
   },
   "sdkloomVersion": "0.2.0",
   "compatibility": {
