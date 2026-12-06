@@ -1,11 +1,11 @@
 // <module>/models.py and <module>/errors.py.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
-import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
+import { kindOfVariant, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { decoder, docstring, encoder, oneOfEncodes, pyType, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
 
-const HELPERS = ["UNSET", "as_boolean", "as_decimal", "as_enum", "as_integer", "as_list", "as_map", "as_number", "as_object", "as_string", "field", "ordered_dict", "with_tag"];
+const HELPERS = ["UNSET", "as_boolean", "as_decimal", "as_enum", "as_integer", "as_list", "as_map", "as_number", "as_object", "as_string", "field", "json_kind", "one_of_mismatch", "ordered_dict", "with_tag"];
 
 export const python = (): CodeWriter => createCodeWriter({ indent: "    " });
 
@@ -104,17 +104,60 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, style:
   writer.line().line();
 }
 
+/** The class a oneOf variant is on Python 2.7, where isinstance takes a tuple of classes. */
+function py27Class(node: OneOfType["variants"][number], kind: string): string {
+  if (kind === "string") return "text_type";
+  if (kind === "number") return "(int, float)";
+  if (kind === "boolean") return "bool";
+  if (kind === "array") return "list";
+  return node.kind === "ref" ? node.name : "dict";
+}
+
+/** X = Union[...] (a tuple of classes on 2.7), decode_x which reads a value by its JSON kind, and encode_x when a variant needs it. */
+function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType, style: PythonStyle): void {
+  const fn = snake(named.name);
+  const kinds = node.variants.map((variant) => ({ variant, kind: kindOfVariant(ir, variant) }));
+  writer.line(
+    style.py27
+      ? `${named.name} = (${kinds.map(({ variant, kind }) => py27Class(variant, kind)).join(", ")},)`
+      : `${named.name} = Union[${node.variants.map(pyType).join(", ")}]`,
+  );
+  writer.line(`"""${named.doc ?? `${named.name}: ${kinds.map((entry) => entry.kind).join(" or ")}`}"""`);
+  writer.line().line();
+  writer.line(def(style, `decode_${fn}`, [["value", "Any"], ["path", "str", '"$"']], "Any")).indent((body) => {
+    body.line("kind = json_kind(value)");
+    kinds.forEach(({ variant, kind }) => {
+      const read = decoder(ir, variant, `types.${named.name}`);
+      body.line(`if kind == ${str(kind)}:`).indent((branch) => branch.line(`return ${read.startsWith("lambda") ? `(${read})` : read}(value, path)`));
+    });
+    body.line(`raise one_of_mismatch(path, (${kinds.map((entry) => str(entry.kind)).join(", ")},), value)`);
+  });
+  writer.line().line();
+  if (!oneOfEncodes(ir, named.name)) return;
+  writer.line(def(style, `encode_${fn}`, [["value", "Any"]], "Any")).indent((body) => {
+    docstring(body, [`The JSON form of a ${named.name}: unions inside it get their tags.`]);
+    body.line("kind = json_kind(value)");
+    kinds.forEach(({ variant, kind }) => {
+      const encoded = encoder(ir, variant, "value");
+      if (encoded !== "value") body.line(`if kind == ${str(kind)}:`).indent((branch) => branch.line(`return ${encoded}`));
+    });
+    body.line("return value");
+  });
+  writer.line().line();
+}
+
 export function emitModels(ir: Ir, header: string, style: PythonStyle = PY3): string {
   const body = python();
   ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(body, ir, named, named.type as ObjectType, style));
   ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(body, named, named.type as UnionType, style));
+  ir.types.filter((named) => named.type.kind === "oneOf").forEach((named) => emitOneOf(body, ir, named, named.type as OneOfType, style));
   const text = body.toString();
   const used = HELPERS.filter((name) => new RegExp(`\\b${name}\\b`).test(text));
   const writer = preamble(python().line(header), style);
   if (!style.py27) writer.line("from dataclasses import dataclass, field as _field");
   writer.line("from decimal import Decimal  # noqa: F401");
   typingImport(writer, style, "Any, Dict, Iterable, List, Union").line();
-  if (style.py27) writer.line("from ._runtime.compat import Record, factory");
+  if (style.py27) writer.line(`from ._runtime.compat import Record, factory${/\btext_type\b/.test(text) ? ", text_type" : ""}`);
   if (used.length > 0) writer.line(`from ._runtime.models import ${used.join(", ")}`);
   writer.line().line();
   text.split("\n").forEach((line) => writer.line(line));

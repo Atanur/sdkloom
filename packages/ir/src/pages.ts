@@ -34,6 +34,8 @@ function refsOf(node: TypeNode): readonly string[] {
       return node.fields.flatMap((field) => refsOf(field.type));
     case "union":
       return node.variants.map((variant) => variant.type);
+    case "oneOf":
+      return node.variants.flatMap(refsOf);
     default:
       return [];
   }

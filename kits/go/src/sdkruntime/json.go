@@ -113,6 +113,32 @@ func mismatch(path, expected string, value any) error {
 	return &DecodeError{Path: path, Message: "expected " + expected + ", got " + describe(value)}
 }
 
+// JSONKind is what JSON calls a parsed value: "string", "number", "boolean", "array", "object", "null" or "other".
+// A oneOf is read by it.
+func JSONKind(value any) string {
+	switch value.(type) {
+	case nil:
+		return "null"
+	case string:
+		return "string"
+	case bool:
+		return "boolean"
+	case json.Number, float64:
+		return "number"
+	case []any:
+		return "array"
+	case map[string]any:
+		return "object"
+	default:
+		return "other"
+	}
+}
+
+// OneOfMismatch is the error for a value whose JSON kind is none of a oneOf's variants.
+func OneOfMismatch(path string, kinds []string, value any) error {
+	return mismatch(path, "a value of one of these JSON kinds: "+strings.Join(kinds, ", "), value)
+}
+
 // AsObject accepts a JSON object.
 func AsObject(value any, path string) (map[string]any, error) {
 	if object, ok := value.(map[string]any); ok {

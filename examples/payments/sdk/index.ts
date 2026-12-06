@@ -54,6 +54,8 @@ const contact = {
   replyTo: t.optional(t.string({ wire: "reply_to", doc: "Where replies to this customer's receipts go." })),
   primaryMethod: t.optional(t.wire("primary_method", PaymentMethod)),
   cards: t.optional(t.list(Card, { wire: "saved_cards" })),
+  // A receipt copy goes to one address or to several: the API takes a string or a list of strings.
+  cc: t.optional(t.oneOf(t.string(), t.list(t.string()))),
 };
 
 const Customer = model("Customer", { id: t.string({ doc: "Customer id, e.g. cus_123." }), ...contact });

@@ -1,0 +1,49 @@
+{
+  "id": "0025-field-sent-as-a-list-received-as-a-string",
+  "name": "createCustomer sends cc as a list of strings and reads it back when the server answers with one string",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-ONE-OF"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "createCustomer",
+    "args": {
+      "body": {
+        "email": "ada@example.com",
+        "cc": [
+          "boss@example.com",
+          "audit@example.com"
+        ]
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/customers",
+    "json": {
+      "email": "ada@example.com",
+      "cc": [
+        "boss@example.com",
+        "audit@example.com"
+      ]
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "email": "ada@example.com",
+      "cc": "boss@example.com",
+      "id": "cus_10"
+    }
+  },
+  "expect": {
+    "equals": {
+      "email": "ada@example.com",
+      "cc": "boss@example.com",
+      "id": "cus_10"
+    }
+  }
+}

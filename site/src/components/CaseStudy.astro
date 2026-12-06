@@ -22,7 +22,7 @@ const facts = [
       {facts.map(([term, value]) => (<><dt class="text-muted-foreground">{term}</dt><dd class="font-medium">{value}</dd></>))}
     </dl>
     <p class="text-xs leading-relaxed text-muted-foreground">
-      The original line counts are the files that hold these operations, which also contain a few operations that were not moved. Not yet expressible, and written down as changes for users: <code>replyTo</code> becomes <code>reply_to</code> in Node (no separate wire names yet), <code>to</code> takes only a list, and the Python SDK's async methods have no counterpart.
+      The original line counts are the files that hold these operations, which also contain a few operations that were not moved. Written down as changes for users because sdkloom could not express them then: <code>replyTo</code> became <code>reply_to</code> in Node and <code>to</code> took only a list (both now possible with <code>t.string({ wire })</code> and <code>t.oneOf</code>), and the Python SDK's async methods have no counterpart.
     </p>
   </CardContent>
 </Card>

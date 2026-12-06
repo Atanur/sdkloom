@@ -12,6 +12,7 @@ const mapped = [
   ["components.schemas", "models (model())"],
   ["allOf", "one merged model"],
   ["oneOf / anyOf with a discriminator", "a union (union())"],
+  ["oneOf / anyOf without a discriminator, options of different JSON kinds (a string or an array), in a model field", "t.oneOf(…)"],
   ["nullable (3.0) or type: [..., \"null\"] (3.1)", "t.nullable(…)"],
   ["enum", "t.enum([...]); unknown values from newer servers are kept"],
   ["multipart/form-data bodies", "t.multipart()"],
@@ -19,7 +20,7 @@ const mapped = [
   ["4xx / 5xx responses", "named, typed errors"],
   ["securitySchemes", "the recipe to add (bearer, apiKeyHeader, basic, oauthClientCredentials)"],
 ];
-const warned = ["Recursive schemas", "Cookie parameters", "HEAD operations", "oneOf/anyOf without a discriminator", "Bodies other than JSON, multipart and bytes (sent as t.bytes())"];
+const warned = ["Recursive schemas", "Cookie parameters", "HEAD operations", "oneOf/anyOf without a discriminator whose options share a JSON kind", "Bodies other than JSON, multipart and bytes (sent as t.bytes())"];
 const faq = [
   { q: "How do I generate SDKs in several languages from an OpenAPI document?", a: "Run `sdkloom import openapi openapi.json` once to write sdk/index.ts, list the languages you want in sdkloom.config.ts, then run `sdkloom build`. You get TypeScript, Python, Java, Go, Rust and C# SDKs with no third-party dependencies; `sdkloom test` runs the same scenarios against all of them." },
   { q: "Which OpenAPI versions does sdkloom import?", a: "OpenAPI 3.0 and 3.1 documents in JSON. Swagger 2.0 needs converting to 3.x first." },

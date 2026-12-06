@@ -90,10 +90,10 @@ function inline(path: string): never {
   throw new Error(`${path}: inline object and union types are not supported; use model() or union()`);
 }
 
-export function kindOf(ir: Ir, name: string): "object" | "union" | "other" {
+export function kindOf(ir: Ir, name: string): "object" | "union" | "oneOf" | "other" {
   const found = ir.types.find((named) => named.name === name);
   if (found === undefined) throw new Error(`unknown type ${name}`);
-  return found.type.kind === "object" || found.type.kind === "union" ? found.type.kind : "other";
+  return found.type.kind === "object" || found.type.kind === "union" || found.type.kind === "oneOf" ? found.type.kind : "other";
 }
 
 export function javaType(node: TypeNode, path: string): string {
@@ -110,6 +110,7 @@ export function javaType(node: TypeNode, path: string): string {
       return node.name;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
@@ -129,6 +130,7 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
       return `${node.name}::fromJson`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
@@ -189,9 +191,10 @@ export function example(ir: Ir, node: TypeNode, path: string): string {
     case "map":
       return "Collections.emptyMap()";
     case "ref":
-      return kindOf(ir, node.name) === "union" ? `${camel(node.name)}()` : `${camel(node.name)}().build()`;
+      return kindOf(ir, node.name) === "object" ? `${camel(node.name)}().build()` : `${camel(node.name)}()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }

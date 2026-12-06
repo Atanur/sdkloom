@@ -19,7 +19,9 @@ except NameError:
 def round_trip(models, plain, case):
     if case["union"]:
         decoded = getattr(models, "decode_" + case["snake"])(case["value"])
-        return plain(getattr(models, "encode_" + case["snake"])(decoded))
+        # A oneOf has an encode_ function only when one of its variants needs help (a union inside it).
+        encode = getattr(models, "encode_" + case["snake"], None)
+        return plain(decoded if encode is None else encode(decoded))
     return plain(getattr(models, case["type"]).from_json(case["value"]).to_json())
 
 

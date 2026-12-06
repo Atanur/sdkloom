@@ -80,7 +80,7 @@ test("schemas: refs, enums, maps, lists, nullable anyOf, and fallbacks with warn
     Free: { type: "object" },
     Owner: { anyOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] },
     Person: { type: "object", title: "A person", required: ["name"], properties: { name: { type: "string" }, photo: { type: "string", format: "binary" } } },
-    Choice: { oneOf: [{ type: "string" }, { type: "integer" }] },
+    Choice: { oneOf: [{ type: "integer" }, { type: "number" }] },
     Thing: {
       type: "object",
       properties: {
@@ -216,4 +216,47 @@ test("review fixes: no code from comments, single-part allOf, self-containing li
   assert.match(source, /\["__proto__"\]: t\.optional\(t\.string\(\)\)/);
   assert.match(source, /headers: \{ "x-id": t\.optional\(t\.string\(\)\) \}/);
   assert.ok(warnings.some((warning) => /Tree refers back to itself/.test(warning)), warnings.join("; "));
+});
+
+test("oneOf without a discriminator becomes t.oneOf when the options have different JSON kinds, in a model field", async () => {
+  const { source, warnings } = importOpenApi(
+    document(
+      {
+        "/mail": {
+          post: {
+            operationId: "send",
+            requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/Mail" } } } },
+            responses: ok({ oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] }),
+          },
+        },
+      },
+      {
+        Mail: {
+          type: "object",
+          required: ["to"],
+          properties: {
+            to: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
+            cc: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }] },
+            size: { oneOf: [{ type: "integer" }, { type: "boolean" }, { $ref: "#/components/schemas/Extra" }] },
+            same: { oneOf: [{ type: "integer" }, { type: "number" }] },
+            nullable: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string" }, nullable: true }] },
+            single: { oneOf: [{ type: "string" }] },
+          },
+        },
+        Extra: { type: "object", properties: { a: { type: "string" } } },
+      },
+    ),
+  );
+  const ir = await load(source);
+
+  assert.match(source, /to: t\.oneOf\(t\.string\(\), t\.list\(t\.string\(\)\)\)/);
+  assert.match(source, /cc: t\.optional\(t\.oneOf\(t\.string\(\), t\.list\(t\.string\(\)\)\)\)/);
+  assert.match(source, /size: t\.optional\(t\.oneOf\(t\.int\(\), t\.bool\(\), Extra\)\)/);
+  assert.deepEqual(ir.types.filter((named) => named.type.kind === "oneOf").map((named) => named.name), ["IntOrBoolOrExtra", "StringOrStringList"]);
+  // Same kinds, a nullable option and a single option cannot be told apart: the first option is used, with a warning.
+  assert.match(source, /same: t\.optional\(t\.int\(\)\)/);
+  assert.match(source, /nullable: t\.optional\(t\.string\(\)\)/);
+  assert.equal(warnings.filter((warning) => /oneOf\/anyOf without a discriminator is only supported for options of different JSON kinds/.test(warning)).length, 4);
+  // A whole result cannot be a oneOf (only model fields can): the first option is used there too.
+  assert.match(source, /returns: t\.string\(\)/);
 });

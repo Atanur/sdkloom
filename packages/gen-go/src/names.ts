@@ -89,6 +89,12 @@ export function namedType(ir: Ir, name: string): NamedType {
   return found;
 }
 
+/** Unions and oneOfs are written by an Encode<Name> function; models by their ToJSON method. */
+export function hasEncoder(ir: Ir, name: string): boolean {
+  const kind = namedType(ir, name).type.kind;
+  return kind === "union" || kind === "oneOf";
+}
+
 /** The Go type of a type node; prefix is "" inside the SDK package and "<pkg>." elsewhere (mocks, harness). */
 export function goType(node: TypeNode, prefix = ""): string {
   switch (node.kind) {
@@ -104,6 +110,7 @@ export function goType(node: TypeNode, prefix = ""): string {
       return `${prefix}${exported(node.name)}`;
     case "object":
     case "union":
+    case "oneOf":
       return inline("type");
   }
 }
@@ -130,6 +137,7 @@ export function decoder(ir: Ir, node: TypeNode, path: string, prefix = ""): stri
       return `${prefix}Decode${exported(node.name)}`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
@@ -142,7 +150,7 @@ export function encoderFunc(ir: Ir, node: TypeNode, prefix = ""): string {
     case "map":
       return `func(entries ${goType(node, prefix)}) any { return ${RUNTIME}.EncodeMap(entries, ${encoderFunc(ir, node.value, prefix)}) }`;
     case "ref":
-      return namedType(ir, node.name).type.kind === "union" ? `${prefix}Encode${exported(node.name)}` : `${RUNTIME}.Plain[${goType(node, prefix)}]`;
+      return hasEncoder(ir, node.name) ? `${prefix}Encode${exported(node.name)}` : `${RUNTIME}.Plain[${goType(node, prefix)}]`;
     default:
       return `${RUNTIME}.Plain[${goType(node, prefix)}]`;
   }
@@ -156,7 +164,7 @@ export function encode(ir: Ir, node: TypeNode, expr: string, prefix = ""): strin
     case "map":
       return `${RUNTIME}.EncodeMap(${expr}, ${encoderFunc(ir, node.value, prefix)})`;
     case "ref":
-      return namedType(ir, node.name).type.kind === "union" ? `${prefix}Encode${exported(node.name)}(${expr})` : expr;
+      return hasEncoder(ir, node.name) ? `${prefix}Encode${exported(node.name)}(${expr})` : expr;
     default:
       return expr;
   }
@@ -192,6 +200,7 @@ export function example(node: TypeNode, path: string, prefix: string, examples: 
       return `${examples}.${exported(node.name)}()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }

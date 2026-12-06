@@ -90,6 +90,13 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("DecodeError", error.Name);
         }
 
+        public static void OneOfMismatchListsTheKindsAOneOfAccepts()
+        {
+            var error = Check.Throws<DecodeException>(() => throw Decode.OneOfMismatch("$.to", new[] { "string", "array" }, Json.Parse("5")));
+
+            Check.Equal("$.to: expected a value of one of these JSON kinds: string, array, got number 5", error.Message);
+        }
+
         public static void DecimalsKeepTheirScale()
         {
             Check.Equal("10.50", Decode.Decimal(Json.Str("10.50"), "$").ToString(System.Globalization.CultureInfo.InvariantCulture));

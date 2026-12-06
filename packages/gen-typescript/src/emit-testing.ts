@@ -59,6 +59,10 @@ function emitExamples(writer: CodeWriter, ir: Ir): void {
           fields.line("...overrides,");
         });
         body.line("}),");
+      } else if (type.kind === "oneOf") {
+        const first = type.variants[0];
+        if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
+        body.line(`${named.name}: () => ${exampleExpr(first, `types.${named.name}`)},`);
       } else if (type.kind === "union") {
         const first = type.variants[0];
         if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);

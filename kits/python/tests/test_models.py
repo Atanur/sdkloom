@@ -24,6 +24,8 @@ from sdkloom_runtime.models import (  # noqa: E402
     as_object,
     as_string,
     encode_json,
+    json_kind,
+    one_of_mismatch,
     with_tag,
     field,
 )
@@ -104,6 +106,20 @@ class EncodeTests(unittest.TestCase):
                 return {"x": Decimal("2"), "y": UNSET}
 
         self.assertEqual(encode_json([Model()]), b'[{"x":"2"}]')
+
+
+class OneOfTests(unittest.TestCase):
+    def test_json_kind_names_what_json_calls_a_value(self):
+        class Model(object):
+            def to_json(self):
+                return {}
+
+        kinds = [json_kind(value) for value in (None, True, "a", 1, 1.5, [1], (1,), {}, Model(), Decimal(1))]
+        self.assertEqual(kinds, ["null", "boolean", "string", "number", "number", "array", "array", "object", "object", "other"])
+
+    def test_one_of_mismatch_lists_the_kinds_a_one_of_accepts(self):
+        error = one_of_mismatch("$.to", ["string", "array"], 5)
+        self.assertEqual(str(error), "$.to: expected a value of one of these JSON kinds: string, array, got number 5")
 
 
 if __name__ == "__main__":

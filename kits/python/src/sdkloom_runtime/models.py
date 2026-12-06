@@ -97,6 +97,30 @@ def _mismatch(path, expected, value):
 _DECIMAL = re.compile(r"^-?\d+(\.\d+)?$")
 
 
+def json_kind(value):
+    # type: (Any) -> str
+    """What JSON calls a value (a oneOf is read, and written, by it): models count as objects, bool is not a number."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if is_text(value):
+        return "string"
+    if _is_number(value):
+        return "number"
+    if isinstance(value, (list, tuple)):
+        return "array"
+    if isinstance(value, dict) or hasattr(value, "to_json"):
+        return "object"
+    return "other"
+
+
+def one_of_mismatch(path, kinds, value):
+    # type: (str, Sequence[str], Any) -> DecodeError
+    """The error for a value whose JSON kind is none of a oneOf's variants."""
+    return _mismatch(path, "a value of one of these JSON kinds: " + ", ".join(kinds), value)
+
+
 def as_object(value, path):
     # type: (Any, str) -> Dict[str, Any]
     if not isinstance(value, dict):

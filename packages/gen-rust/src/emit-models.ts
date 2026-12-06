@@ -1,8 +1,8 @@
 // src/models.rs: structs with extra fields, decoders and ToJson; unions as enums with an Unknown variant.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
-import { doc, modelFieldDecoder, modelFieldType, pascal, rust, snake, str, typeName } from "./names.ts";
+import { kindOfVariant, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { decoder, doc, modelFieldDecoder, modelFieldType, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const RESERVED = new Set(["extra_fields"]);
 
@@ -108,10 +108,44 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
   writer.line("}").line();
 }
 
+/** A oneOf: an enum with a variant per JSON kind, read by the kind of the value. */
+function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType): void {
+  const name = typeName(named.name);
+  const variants = node.variants.map((variant) => ({ variant: pascal(variantLabel(variant)), kind: kindOfVariant(ir, variant), type: rustType(variant), read: decoder(ir, variant, `types.${named.name}`) }));
+  doc(writer, [named.doc ?? name, "", `One of: ${variants.map((entry) => `${entry.variant} (a JSON ${entry.kind})`).join(", ")}; read by the JSON kind of the value.`]);
+  deprecation(named).forEach((line) => writer.line(line));
+  writer.line("#[derive(Clone, Debug, PartialEq)]");
+  writer.line(`pub enum ${name} {`).indent((body) => variants.forEach((entry) => body.line(`${entry.variant}(${entry.type}),`)));
+  writer.line("}").line();
+
+  writer.line(`impl ${name} {`).indent((body) => {
+    doc(body, [`Reads a ${name} by the JSON kind of the value; path names it in errors, e.g. "$".`]);
+    body.line(`pub fn from_json(value: &Json, path: &str) -> Result<${name}, DecodeError> {`).indent((fn) => {
+      fn.line("match json_kind(value) {").indent((arms) => {
+        variants.forEach((entry) => arms.line(`${str(entry.kind)} => Ok(${name}::${entry.variant}((${entry.read})(value, path)?)),`));
+        arms.line(`_ => Err(one_of_mismatch(path, &[${variants.map((entry) => str(entry.kind)).join(", ")}], value)),`);
+      });
+      fn.line("}");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+
+  writer.line(`impl ToJson for ${name} {`).indent((body) => {
+    body.line("fn to_json(&self) -> Json {").indent((fn) => {
+      fn.line("match self {").indent((arms) => variants.forEach((entry) => arms.line(`${name}::${entry.variant}(value) => value.to_json(),`)));
+      fn.line("}");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+}
+
 export function emitModels(ir: Ir, header: string): string {
   const writer = rust().line(header).line("#![allow(unused_imports)]").line();
   writer.line("use crate::runtime::models::*;").line("use crate::runtime::{DecodeError, Json};").line("use std::collections::BTreeMap;").line();
   ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(writer, ir, named, named.type as ObjectType));
   ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(writer, named, named.type as UnionType));
+  ir.types.filter((named) => named.type.kind === "oneOf").forEach((named) => emitOneOf(writer, ir, named, named.type as OneOfType));
   return writer.toString();
 }

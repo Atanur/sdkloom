@@ -11,8 +11,11 @@ export function isRecord(value: unknown): value is Schema {
 
 const SCHEMA_REF = "#/components/schemas/";
 
-/** Where a type is used: inside a model (bytes are not allowed there) or as a whole body or result. */
-export type Place = "field" | "body";
+/**
+ * Where a type is used: inside a model (bytes are not allowed there), as a whole body or result, or as the items of a
+ * list that is a whole body or result (a oneOf needs a model field, so it is not used there either).
+ */
+export type Place = "field" | "body" | "list-body";
 
 /**
  * Turns schemas into sdkloom code. Component schemas that are objects or unions become named constants, emitted in
@@ -114,7 +117,7 @@ export class Schemas {
       case "boolean":
         return `t.bool(${doc})`;
       case "array":
-        return `t.list(${this.type(schema["items"] ?? undefined, `${hint}Item`)}${doc === "" ? "" : `, ${doc}`})`;
+        return `t.list(${this.type(schema["items"] ?? undefined, `${hint}Item`, place === "field" ? "field" : "list-body")}${doc === "" ? "" : `, ${doc}`})`;
       case "object":
       case undefined: {
         const properties = schema["properties"];
@@ -234,8 +237,38 @@ export class Schemas {
       return this.#declareInline(hint, (constant) => this.#unionDeclaration(constant, schema, this.#doc(schema)));
     }
     const options = (schema["oneOf"] ?? schema["anyOf"]) as readonly Json[];
-    this.#warn(`${hint}: oneOf/anyOf without a discriminator is not supported; used its first option`);
+    const distinct = place === "field" ? this.#distinctKinds(options) : undefined;
+    if (distinct !== undefined) return `t.oneOf(${options.map((option, index) => this.type(option, `${hint}Option${index + 1}`)).join(", ")})`;
+    this.#warn(`${hint}: oneOf/anyOf without a discriminator is only supported for options of different JSON kinds (a string or a list, say) in a model field; used its first option`);
     return this.type(options[0] ?? null, hint, place);
+  }
+
+  /** The JSON kinds of the options when there are at least two, all of them known and all different; otherwise undefined. */
+  #distinctKinds(options: readonly Json[]): readonly string[] | undefined {
+    const kinds = options.map((option) => this.#jsonKind(option, 0));
+    if (options.length < 2 || kinds.some((kind) => kind === undefined)) return undefined;
+    return new Set(kinds).size === kinds.length ? (kinds as string[]) : undefined;
+  }
+
+  /** What a value of this schema is in JSON, or undefined when it cannot be one variant of a oneOf. */
+  #jsonKind(schema: Json, depth: number): string | undefined {
+    if (!isRecord(schema) || depth > 8) return undefined;
+    const ref = schema["$ref"];
+    if (typeof ref === "string") return ref.startsWith(SCHEMA_REF) ? this.#jsonKind(this.#components[ref.slice(SCHEMA_REF.length)] ?? null, depth + 1) : undefined;
+    const { schema: plain, nullable } = this.#withoutNull(schema);
+    // Nullable variants cannot be told apart from an absent one; they are not variants of a oneOf.
+    if (nullable) return undefined;
+    if (isRecord(plain["discriminator"])) return Array.isArray(plain["oneOf"] ?? plain["anyOf"]) ? "object" : undefined;
+    if (Array.isArray(plain["oneOf"]) || Array.isArray(plain["anyOf"])) return undefined;
+    if (Array.isArray(plain["allOf"])) return "object";
+    if (Array.isArray(plain["enum"])) return plain["enum"].every((value) => typeof value === "string") ? "string" : undefined;
+    const type = Array.isArray(plain["type"]) ? (plain["type"].length === 1 ? plain["type"][0] : undefined) : plain["type"];
+    if (type === "string") return plain["format"] === "binary" ? undefined : "string";
+    if (type === "integer" || type === "number") return "number";
+    if (type === "boolean") return "boolean";
+    if (type === "array") return "array";
+    if (type === "object" || (type === undefined && isRecord(plain["properties"]))) return isRecord(plain["properties"]) && Object.keys(plain["properties"]).length > 0 ? "object" : isRecord(plain["additionalProperties"]) ? "object" : undefined;
+    return undefined;
   }
 
   #unionDeclaration(constant: string, schema: Schema, doc: string): string {

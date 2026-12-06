@@ -22,6 +22,10 @@ const Box = model(
     replyTo: t.optional(t.string({ wire: "reply_to" })),
     chosen: t.optional(t.wire("chosen_shape", Shape)),
     pickedShapes: t.optional(t.nullable(t.list(Shape, { wire: "picked_shapes" }))),
+    // Fields that are one of several JSON kinds; the list variant holds a model with a renamed field.
+    contact: t.optional(t.oneOf(t.string(), t.list(Other))),
+    flag: t.optional(t.nullable(t.oneOf(t.string(), t.int(), t.bool(), { name: "Flag", doc: "Text, a count or a switch." }))),
+    flags: t.optional(t.map(t.oneOf(t.string(), t.int(), t.bool(), { name: "Flag", doc: "Text, a count or a switch." }))),
   },
   { doc: 'Ends with a quote: "' },
 );

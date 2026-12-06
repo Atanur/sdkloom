@@ -54,7 +54,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "72ba0e1a2f5591f1b3024f9426e2e4b705dc454bcf6303b5fc055f9dbe4c0d4c",
+          "sha256": "557e52899e98d52a63931e2781dfd15c78114655a86f8bc2b5ced0b1728c210d",
           "versions": ">=3"
         },
         {
@@ -182,10 +182,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "Models.cs",
-          "sha256": "794c315780aebd6bb01299a6c1438e0a00c987039411c98b8f1c0728740cb2aa"
+          "sha256": "79d9e88c1676bc91c032cb0c5a5702015a642f59c5547d9f3fc6cd0b89e87849"
         },
         {
           "from": [
@@ -262,7 +263,7 @@
             "block:models.encode"
           ],
           "path": "Runtime/Models.cs",
-          "sha256": "344db069ba9e1310e66fd7d9cdb9636fa35f393837cb43445e0a07d45cd9dd09"
+          "sha256": "6404ee19907b02cb1b53584d539483360fd13cbcaf3b1f268805a1bab41b703d"
         },
         {
           "from": [
@@ -349,24 +350,25 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "Testing.cs",
-          "sha256": "4edd725f804b18fc7295c96e826bd4b1814e8ab15db629902abc414ce377ef01"
+          "sha256": "09e4931008688e9ff1a8751e62e7b8af1720460290a5cd2970640f9e666bd4a1"
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "csharp",
-          "sha256": "1cee3f7df4df55c3e3ce4bc5dd32b9f03329d0ea7bb1afd08f2b70237d1589cc",
+          "sha256": "e89c386f0af5eb46c385968fd9f51af996475cbf4d1e0cd0c0c1ae31d47a9481",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "af0d42f84fbdf452548a94873424db5716d016f6ce3b1a8e3872db09efd5813c"
+        "sha256": "a98ecf544057ba01edbabf8c257720989464407edad8708bf3f52be999a6dd0b"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.1.0"
@@ -430,7 +432,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "ed40fbf1768207bb43f5145855f5b73c21a536e1843b960adec2148afa24d5eb",
+          "sha256": "5162407e2d721d9b42b6a7d10e2574eae807a2efbeb53b24d072ec0eaa301c00",
           "versions": ">=1.18"
         },
         {
@@ -576,10 +578,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "models.go",
-          "sha256": "577a759e50abbc236e5a381708ba35f3125b5138e766d8d1e484bba1df696f4a"
+          "sha256": "37163c30bff8b17a0d94724f86e976742fcbcb3e437995d0b3e3fd032e194f6a"
         },
         {
           "from": [
@@ -614,10 +617,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "4adbcd8be06d5e525f6fa5991bff4fc8fec15c99932fc39554a21eb9929763e2"
+          "sha256": "570b396079c652a1b7b3aadb5bf34321374a3f537a105c6c487c08753b80683b"
         },
         {
           "from": [
@@ -656,7 +660,7 @@
             "block:models.encode"
           ],
           "path": "sdkruntime/json.go",
-          "sha256": "b7bce5a0a66f21bf539f31823a55e75b8412337286ab800103e4cbf10d678163"
+          "sha256": "44dbb593852f2a9340b6a3ed7e59a41ae767ff2f9b0b4cdb41ef1e3b6a7a21ba"
         },
         {
           "from": [
@@ -727,17 +731,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "go",
-          "sha256": "4bbc50f1e43004387111d40a323788e14bb132437834b48cde28375ecc21b23e",
+          "sha256": "07a9af5446613d6da8c74c2dad8c726e326ba68e6e21a3c5098aadb4f74776e9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "64e2fb565d42b8a10cec51bce96fbc8c0dd8b752144a06e83332d99c143e42e7"
+        "sha256": "a72c223de504f75aaeb968b9e426fab86f30dbe1cb9874001f3cbe953e3f251d"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.1.0"
@@ -846,7 +850,7 @@
         },
         {
           "id": "json.decode",
-          "sha256": "8345a31519031f406180c973491199ff045e8f3772b501372430a13d113f241e",
+          "sha256": "4da29445775af5ba96a73429de0aad962084a47ebc7df4783415a40d566e5bab",
           "versions": ">=8"
         },
         {
@@ -1029,7 +1033,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/AccountEvent.java",
           "sha256": "7dc70588ef1912f627165f75a89c8ec8ce2fe14882fbbc0b573a662fbe30f66c"
@@ -1067,7 +1072,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/AlreadyRefundedException.java",
           "sha256": "baf9a8c0a8232aac9f0e06ec04ef446f956325777aaa2528fc0d8638d2a16207"
@@ -1105,7 +1111,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/BankTransfer.java",
           "sha256": "0420f6cc70a226096fbbc92ec390f77ba0173c97904de6f9c67e3d082e4b3685"
@@ -1143,7 +1150,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Card.java",
           "sha256": "d8284d6aba8c2bb8a660d481c347399f91bd1707179355c0bc832fc8c40e888c"
@@ -1188,10 +1196,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
-          "sha256": "d33b946bdce657576312679f0498e5311dc5a9fb8c26b55c8a28fea20b12cd02"
+          "sha256": "ba2b3a91f39718f85e7ea1661aabd65ec5428dae83ee175ad57be252254a3eb6"
         },
         {
           "from": [
@@ -1226,7 +1235,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
           "sha256": "3a8f8cf1ee3df34b3a360fda833a6917e21c4a6388f0a56f8c9a8137454f3bdd"
@@ -1264,7 +1274,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/EventPage.java",
           "sha256": "741679a4a9a9f2335f43a6fb2f86104dc7375285fc45951df07f250729732eb8"
@@ -1302,7 +1313,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Export.java",
           "sha256": "c62eec9bd7b68d61c343f26d1eae190e6b3e3e08350fc88254d3a15e809cd17d"
@@ -1340,7 +1352,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/ExportRequest.java",
           "sha256": "d57940538ebc765b7a55496ca089e7878bdf1362173762158e758a72d496088b"
@@ -1378,7 +1391,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/InvalidPaymentException.java",
           "sha256": "9c057ac8c2891b450da86f36bf928d2126eeb2b94c1c31f25f4d00d1bd7c74c3"
@@ -1437,10 +1451,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewCustomer.java",
-          "sha256": "aea8775b017ba4557ba3248c1c7890f1869da57d79cd72912662c7818ba7e0b2"
+          "sha256": "5000526c81c92ee8a579e7e73accbba59638c44204b159cd03323bbf415f2969"
         },
         {
           "from": [
@@ -1475,7 +1490,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewPayment.java",
           "sha256": "79d526adfaca26c6850e0a1d411da65d2325bd8b25ef406efc927113726f6fac"
@@ -1513,7 +1529,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Payment.java",
           "sha256": "3c3ad10ddffa8979a07756d94eb523d0711830ad271a2a3e0e97bb718cf764de"
@@ -1551,7 +1568,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentDeclinedException.java",
           "sha256": "e3520fd02b77e068cf089ce7a1ef3e0bd1e1e3183f3f2e40719e74155c4db3b0"
@@ -1589,7 +1607,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentEvent.java",
           "sha256": "919cdb696205231ea40b8ff142c0d65775abf65a487499fab88cc452515ce18a"
@@ -1627,7 +1646,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentMethod.java",
           "sha256": "b38c1feeb4d8cf47ad01372a76c292d341b0d275277776a0301ac18c6192f4bb"
@@ -1665,7 +1685,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentNotFoundException.java",
           "sha256": "22b45ea19560753fd0e9dfa6a147827a3ed5c58cd9b6cc649d4dd5d16f0ff9af"
@@ -1703,7 +1724,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentPage.java",
           "sha256": "2c749c9da02a3ad1508eb16f22c2c4d0b1a66243463cb6f4fdfe50a148c8cc95"
@@ -1781,7 +1803,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
           "sha256": "105b0946546ed1c36c487820a5411ad1a7d8a87dcb73e3c58006f33bf78209de"
@@ -1826,10 +1849,50 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/StoredDocument.java",
           "sha256": "bd18ecdfad0de2d14bf8f5feecea16b7e6390e7f52f6d3eae978c891b90f052c"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
+          ],
+          "path": "src/main/java/com/example/payments/StringOrStringList.java",
+          "sha256": "c872c8db1c7623f981b8f89f298ffe44e5bc68f0dd86ca568d5cfd368ebc0bdf"
         },
         {
           "from": [
@@ -1873,7 +1936,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/UnknownPaymentMethod.java",
           "sha256": "ae9a25f6e0d13a1df177f5f5e04763011f52237391ad592a4fd0e6a4c62bce61"
@@ -1932,7 +1996,7 @@
             "block:json.decode"
           ],
           "path": "src/main/java/com/example/payments/runtime/Decode.java",
-          "sha256": "725ae32da6bddf54d1406e92afbbc650f192d4f1daee77bc5028e4555b6371fe"
+          "sha256": "fa41ce6f53447aa5ce48a32b29b7befa8eca56d8d8d2a19428360466c415cc17"
         },
         {
           "from": [
@@ -2231,10 +2295,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "da84b5dbb6cd3f3fc2af753cb112f59b0973fa9c72f4843003b7dc9ea9440912"
+          "sha256": "65e4b59966277e562b1a9f5953d0d1183e195bd549240800f6d1b646a439026c"
         },
         {
           "from": [
@@ -2260,17 +2325,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "5fa559e0d34897c954daaed7f9039c517829e11f348810378a914042a37e2bde",
+          "sha256": "d52b25c28ec3546b60d79c5c583a27ef37c327ed06ad881adb31012e1623866c",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "67ed086c6b17c4c6e847531f747066f8b4481a4af4eb55b69eebb6ded1cb990e"
+        "sha256": "2e4f56792ebc22e1b7267621b14ea886d27c415605a3152bc1dc4db614b5510c"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -2379,7 +2444,7 @@
         },
         {
           "id": "json.decode",
-          "sha256": "8345a31519031f406180c973491199ff045e8f3772b501372430a13d113f241e",
+          "sha256": "4da29445775af5ba96a73429de0aad962084a47ebc7df4783415a40d566e5bab",
           "versions": ">=8"
         },
         {
@@ -2562,7 +2627,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/AccountEvent.java",
           "sha256": "7dc70588ef1912f627165f75a89c8ec8ce2fe14882fbbc0b573a662fbe30f66c"
@@ -2600,7 +2666,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/AlreadyRefundedException.java",
           "sha256": "baf9a8c0a8232aac9f0e06ec04ef446f956325777aaa2528fc0d8638d2a16207"
@@ -2638,7 +2705,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/BankTransfer.java",
           "sha256": "0420f6cc70a226096fbbc92ec390f77ba0173c97904de6f9c67e3d082e4b3685"
@@ -2676,7 +2744,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Card.java",
           "sha256": "d8284d6aba8c2bb8a660d481c347399f91bd1707179355c0bc832fc8c40e888c"
@@ -2721,10 +2790,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
-          "sha256": "d33b946bdce657576312679f0498e5311dc5a9fb8c26b55c8a28fea20b12cd02"
+          "sha256": "ba2b3a91f39718f85e7ea1661aabd65ec5428dae83ee175ad57be252254a3eb6"
         },
         {
           "from": [
@@ -2759,7 +2829,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
           "sha256": "3a8f8cf1ee3df34b3a360fda833a6917e21c4a6388f0a56f8c9a8137454f3bdd"
@@ -2797,7 +2868,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/EventPage.java",
           "sha256": "741679a4a9a9f2335f43a6fb2f86104dc7375285fc45951df07f250729732eb8"
@@ -2835,7 +2907,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Export.java",
           "sha256": "c62eec9bd7b68d61c343f26d1eae190e6b3e3e08350fc88254d3a15e809cd17d"
@@ -2873,7 +2946,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/ExportRequest.java",
           "sha256": "d57940538ebc765b7a55496ca089e7878bdf1362173762158e758a72d496088b"
@@ -2911,7 +2985,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/InvalidPaymentException.java",
           "sha256": "9c057ac8c2891b450da86f36bf928d2126eeb2b94c1c31f25f4d00d1bd7c74c3"
@@ -2970,10 +3045,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewCustomer.java",
-          "sha256": "aea8775b017ba4557ba3248c1c7890f1869da57d79cd72912662c7818ba7e0b2"
+          "sha256": "5000526c81c92ee8a579e7e73accbba59638c44204b159cd03323bbf415f2969"
         },
         {
           "from": [
@@ -3008,7 +3084,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewPayment.java",
           "sha256": "79d526adfaca26c6850e0a1d411da65d2325bd8b25ef406efc927113726f6fac"
@@ -3046,7 +3123,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Payment.java",
           "sha256": "3c3ad10ddffa8979a07756d94eb523d0711830ad271a2a3e0e97bb718cf764de"
@@ -3084,7 +3162,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentDeclinedException.java",
           "sha256": "e3520fd02b77e068cf089ce7a1ef3e0bd1e1e3183f3f2e40719e74155c4db3b0"
@@ -3122,7 +3201,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentEvent.java",
           "sha256": "919cdb696205231ea40b8ff142c0d65775abf65a487499fab88cc452515ce18a"
@@ -3160,7 +3240,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentMethod.java",
           "sha256": "b38c1feeb4d8cf47ad01372a76c292d341b0d275277776a0301ac18c6192f4bb"
@@ -3198,7 +3279,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentNotFoundException.java",
           "sha256": "22b45ea19560753fd0e9dfa6a147827a3ed5c58cd9b6cc649d4dd5d16f0ff9af"
@@ -3236,7 +3318,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentPage.java",
           "sha256": "2c749c9da02a3ad1508eb16f22c2c4d0b1a66243463cb6f4fdfe50a148c8cc95"
@@ -3314,7 +3397,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
           "sha256": "105b0946546ed1c36c487820a5411ad1a7d8a87dcb73e3c58006f33bf78209de"
@@ -3359,10 +3443,50 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/StoredDocument.java",
           "sha256": "bd18ecdfad0de2d14bf8f5feecea16b7e6390e7f52f6d3eae978c891b90f052c"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
+          ],
+          "path": "src/main/java/com/example/payments/StringOrStringList.java",
+          "sha256": "c872c8db1c7623f981b8f89f298ffe44e5bc68f0dd86ca568d5cfd368ebc0bdf"
         },
         {
           "from": [
@@ -3406,7 +3530,8 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/UnknownPaymentMethod.java",
           "sha256": "ae9a25f6e0d13a1df177f5f5e04763011f52237391ad592a4fd0e6a4c62bce61"
@@ -3465,7 +3590,7 @@
             "block:json.decode"
           ],
           "path": "src/main/java/com/example/payments/runtime/Decode.java",
-          "sha256": "725ae32da6bddf54d1406e92afbbc650f192d4f1daee77bc5028e4555b6371fe"
+          "sha256": "fa41ce6f53447aa5ce48a32b29b7befa8eca56d8d8d2a19428360466c415cc17"
         },
         {
           "from": [
@@ -3764,10 +3889,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "da84b5dbb6cd3f3fc2af753cb112f59b0973fa9c72f4843003b7dc9ea9440912"
+          "sha256": "65e4b59966277e562b1a9f5953d0d1183e195bd549240800f6d1b646a439026c"
         },
         {
           "from": [
@@ -3793,17 +3919,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "36e5aae6929daf984df97114996ed18c7cd133ea204c16a211f7aebe27a0b0f1",
+          "sha256": "0f15223b529b06814d8d4b9928bea5eb0f21e905a5622eeb535df50b7bb4f07a",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "527c548b087daad195007adde691860ec3b51f71ed16a61a8524a83ea2a19287"
+        "sha256": "380c78fac43ab72e554582d694c1f5df87c2b2e6d57903a9017dbb9b88f8f343"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.1.0"
@@ -3887,7 +4013,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "23065a31ddf469fb326709a593b5c2efcab45540fffc70a805c469fa61d0ada9",
+          "sha256": "4cd4a2aaa5e262f648aa729879d9e8da92895716079a30e33ded9758cb0c0acb",
           "versions": ">=2.7"
         },
         {
@@ -3955,7 +4081,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "1157269fdffbe66e1a72781c6f25655af1ee11bb25c3a68ef45e456c9b095577"
+          "sha256": "00c038c9080ce2d38b4f916eeb1faf39515f5050756c4fcf3db6c044e99f76a8"
         },
         {
           "from": [],
@@ -4023,7 +4149,7 @@
             "block:models.encode"
           ],
           "path": "payments/_runtime/models.py",
-          "sha256": "bf2ef07024561c549cd357088575147edafe283e9fb0a57031ffbe765f42bfa7"
+          "sha256": "3b3c3ff049775809c45af6634787cecb8ef758cf81b965015ce1655484fcb3f0"
         },
         {
           "from": [
@@ -4165,10 +4291,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "payments/models.py",
-          "sha256": "86a98d6cfd8578c62e69b4908d0eea086da1b54bd510b3cb9b62dff3555b809b"
+          "sha256": "9a6224349b1a8e24524b3d75d44b5815cf939119f8f658afcd3f24bab3697fde"
         },
         {
           "from": [
@@ -4210,10 +4337,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "payments/testing.py",
-          "sha256": "54931f443cf091344ff9031e0cb70f905f8b3d368c9370433fcb112cdf4fc2b4"
+          "sha256": "925d0f8ed5aef60a67120645139db4eefc7df2a564155dae7a8aed4731db5928"
         },
         {
           "from": [
@@ -4231,17 +4359,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "8ec4dd3f02c22ce471152eddbb35659fdbee2e75ed85932d246d4d7b769fd9bf",
+          "sha256": "076b9cd37e731fab4137c1e74a2fd135b5a59c818e810df5152999614339a9b8",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "aaf1acb6dca69b56da5b3827f1df91ba0dea907047f410567cf6117098a1e236"
+        "sha256": "456aa827e12c079379939031a5c79743264794faae50621ffd742e12e20044fd"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -4310,7 +4438,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "23065a31ddf469fb326709a593b5c2efcab45540fffc70a805c469fa61d0ada9",
+          "sha256": "4cd4a2aaa5e262f648aa729879d9e8da92895716079a30e33ded9758cb0c0acb",
           "versions": ">=2.7"
         },
         {
@@ -4378,7 +4506,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "e6b274896f77bfa013c847a02a06c92c4d8bcdf72faab6201ce83b7934f49a60"
+          "sha256": "bbf4aee164887dc7916d73026105830a11af15a536e2b4bdd02656eb07e4e05c"
         },
         {
           "from": [],
@@ -4437,7 +4565,7 @@
             "block:models.encode"
           ],
           "path": "payments/_runtime/models.py",
-          "sha256": "a90a1d8a89c71d2f4c2243e3473ffbf41b811cfb216015113eacae2939e33931"
+          "sha256": "7b24e66739436c4fe99b252451576b066b316908c189b7a5a776aab38dee32cb"
         },
         {
           "from": [
@@ -4579,10 +4707,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "payments/models.py",
-          "sha256": "7cccdc26a1b3254f22283f77a03bcf2638b6d40d74d131fabf986730d46ae19e"
+          "sha256": "f55f5633da4bc6395b6789de3c7b67be64c1fc1d22e48366ac82b65aaa7e9880"
         },
         {
           "from": [
@@ -4624,10 +4753,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "payments/testing.py",
-          "sha256": "d157c192048aabdb20e2dad4bddf4185190ae968f649eeb406398e0d452b693d"
+          "sha256": "db3fcc2ca9c7e31441ff71d4aa102600f3fee448dbd8bcc65253d4d64ab24228"
         },
         {
           "from": [
@@ -4645,17 +4775,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "477dcf40167fcd6693dc3f4128c1e39a1c72b98d41118624adf588686fa6de53",
+          "sha256": "804799c68b2c09b8a6a9c420aaa6d1e834be009fb7cc3d8cd5a142c1cdbe323c",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "7fbae6dcb43c73de78e778ca74e6a5cd4949acddfc101e541ff6cd3f4af29e35"
+        "sha256": "bea2321a66aa7f67c8c43888031a29e9832c306cb32eb1477c24cc1b16caff56"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"
@@ -4734,7 +4864,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "ad000148a2870ced6cc97d0d48e8f59df395f7de6b13a592b1739bca749b715b",
+          "sha256": "4c45922f28eb2f3a85e15c034f37b20253c5f8a513480157f1323156916fd034",
           "versions": ">=1.70"
         },
         {
@@ -4903,10 +5033,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/mock.rs",
-          "sha256": "4d16d817b136cbe4b8466bc3c95ebf66cc05bd5a2dbb06c3cb704f65bf28d9ea"
+          "sha256": "d07bd35bf26569b460790d9d77e66b13b95b9cf013f5380691c1690bc58b4eae"
         },
         {
           "from": [
@@ -4925,10 +5056,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/models.rs",
-          "sha256": "3d8177808d5449c29f4b2fa011dfe8dbfa6c510adf1b4d692ec750feefddda36"
+          "sha256": "97abc4894cb0e3bb133514d8e4e281633613a9a6f64207788992ea4805965e39"
         },
         {
           "from": [
@@ -5001,7 +5133,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.rs",
-          "sha256": "58879f73f183243af9cde19bbd9e8c52e97e7d375ca0419f0b14324255245ce8"
+          "sha256": "94b700a9986885db8ff1b07e85bc5b649516df50560f77b66c345fa09b5c332e"
         },
         {
           "from": [
@@ -5064,17 +5196,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "rust",
-          "sha256": "1a6e89ba334943569700fdddf89a9c3ec049bb1b0b30f529409cdbec55b55389",
+          "sha256": "20b4a9136a38b95c6f2c8808016eeecf660ccbccaecdd0e5dadda1722667afce",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "987662a3976b017bb7350ccd99d5871eb64111a34fd376ccf942be61922b9a36"
+        "sha256": "6f544f4e563e969f4d456e0bc66187ae3f375f6130151991694628ff68e4b4e7"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"
@@ -5138,7 +5270,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "19db9c993bce16d35a15c52ce144491fddd81bb7d4c313ce5564c991e94ce315",
+          "sha256": "902c4068eef6c800132357cd40654a6c7e10025e8e78eac3e9b58edd3f80eee4",
           "versions": ">=18"
         },
         {
@@ -5301,10 +5433,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/models.ts",
-          "sha256": "c5b748cece8875e70641d7ccbf6779fb33b7588aa44d26cb1637bb9c74a9d9b7"
+          "sha256": "a65af6170f2d23013f823c6f13461c629fc224cb754a7b85fb40cd98ae68df41"
         },
         {
           "from": [
@@ -5350,7 +5483,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.ts",
-          "sha256": "dce498c442a570477beb980a7407643c05a4be69c17442f508b7be7efabcad63"
+          "sha256": "0f1d495580a29c52d00f1110c5881d7e4099f15a66d5e375b987e11b5561bda2"
         },
         {
           "from": [
@@ -5446,10 +5579,11 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
-            "ir:types.StoredDocument"
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
           ],
           "path": "src/testing.ts",
-          "sha256": "97c29fe404cae299314b124d3435d4f11838c3465935d58e7c84316569648b56"
+          "sha256": "2d15407daee93606dbc48a2f6530f96189ddda4d8b8c6d8fad9ed4890e9775f8"
         },
         {
           "from": [
@@ -5460,17 +5594,17 @@
         }
       ],
       "ir": {
-        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
+        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "4841e164e9759ff974c60fa071fdcab77d074e3b5cd4906d64081df1414abe95",
+          "sha256": "f07d1caeee73a561193aa5826bf0801ca454c6bbf28abd660ca7e127a8e0ae13",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "476411e8b20bda7da1997ad0dd740751cc36ecdbe17ec3e90d67def6a538b366"
+        "sha256": "93442ed6bb0c41ae244f3888a6ee6105c6d2757f4b97bbc64297191f4070a748"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

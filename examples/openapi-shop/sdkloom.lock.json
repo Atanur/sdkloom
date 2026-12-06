@@ -54,7 +54,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "72ba0e1a2f5591f1b3024f9426e2e4b705dc454bcf6303b5fc055f9dbe4c0d4c",
+          "sha256": "557e52899e98d52a63931e2781dfd15c78114655a86f8bc2b5ced0b1728c210d",
           "versions": ">=3"
         },
         {
@@ -215,7 +215,7 @@
             "block:models.encode"
           ],
           "path": "Runtime/Models.cs",
-          "sha256": "734b0ca4db21a1ef430dc4ff96d3513f2842f5abcc9eb08cdf6ac96e216289bc"
+          "sha256": "3488b437a9879a7a5b3526bb1d7b0a259a693a3e1482f30f664508f9b6b19df9"
         },
         {
           "from": [
@@ -297,12 +297,12 @@
       "kits": [
         {
           "name": "csharp",
-          "sha256": "1cee3f7df4df55c3e3ce4bc5dd32b9f03329d0ea7bb1afd08f2b70237d1589cc",
+          "sha256": "e89c386f0af5eb46c385968fd9f51af996475cbf4d1e0cd0c0c1ae31d47a9481",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "653f5c229783594286298ae757f111a8681ddc476e98b6712179565646da54e0"
+        "sha256": "a192eb2488bbac223acca6f62f4d3322266c5e278f7654979159fce3b1efc476"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.1.0"
@@ -366,7 +366,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "ed40fbf1768207bb43f5145855f5b73c21a536e1843b960adec2148afa24d5eb",
+          "sha256": "5162407e2d721d9b42b6a7d10e2574eae807a2efbeb53b24d072ec0eaa301c00",
           "versions": ">=1.18"
         },
         {
@@ -514,7 +514,7 @@
             "block:models.encode"
           ],
           "path": "sdkruntime/json.go",
-          "sha256": "b7bce5a0a66f21bf539f31823a55e75b8412337286ab800103e4cbf10d678163"
+          "sha256": "44dbb593852f2a9340b6a3ed7e59a41ae767ff2f9b0b4cdb41ef1e3b6a7a21ba"
         },
         {
           "from": [
@@ -604,12 +604,12 @@
       "kits": [
         {
           "name": "go",
-          "sha256": "4bbc50f1e43004387111d40a323788e14bb132437834b48cde28375ecc21b23e",
+          "sha256": "07a9af5446613d6da8c74c2dad8c726e326ba68e6e21a3c5098aadb4f74776e9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "133eb06693f6ce54631b89d6531270cd565892a04e717c0531b143e2bfa3d26d"
+        "sha256": "7d315244c1bc25251ec8b5542f9e216a440c7961b15585bcc1478a4832b3a977"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.1.0"
@@ -718,7 +718,7 @@
         },
         {
           "id": "json.decode",
-          "sha256": "8345a31519031f406180c973491199ff045e8f3772b501372430a13d113f241e",
+          "sha256": "4da29445775af5ba96a73429de0aad962084a47ebc7df4783415a40d566e5bab",
           "versions": ">=8"
         },
         {
@@ -1167,7 +1167,7 @@
             "block:json.decode"
           ],
           "path": "src/main/java/com/example/shop/runtime/Decode.java",
-          "sha256": "2ff4b6b786373a7630a0f76339fbc6399ee268b5f76cdcd863a21912d91d1d47"
+          "sha256": "a4397db4197274b5f30c8176e5c9ee77afe845d3fced2ffcece8f24cae04aceb"
         },
         {
           "from": [
@@ -1483,12 +1483,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "5fa559e0d34897c954daaed7f9039c517829e11f348810378a914042a37e2bde",
+          "sha256": "d52b25c28ec3546b60d79c5c583a27ef37c327ed06ad881adb31012e1623866c",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "27d0fe75e0f0d84bd49d7e33546791f2fc65cba587a9877b5824f4ee3b694564"
+        "sha256": "0d3377435394bb4c3951ec14a9321fb8e18644bb6f7e9fd7cad09b3d91acf0c0"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -1557,7 +1557,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "23065a31ddf469fb326709a593b5c2efcab45540fffc70a805c469fa61d0ada9",
+          "sha256": "4cd4a2aaa5e262f648aa729879d9e8da92895716079a30e33ded9758cb0c0acb",
           "versions": ">=2.7"
         },
         {
@@ -1691,7 +1691,7 @@
             "block:models.encode"
           ],
           "path": "shop/_runtime/models.py",
-          "sha256": "bf2ef07024561c549cd357088575147edafe283e9fb0a57031ffbe765f42bfa7"
+          "sha256": "3b3c3ff049775809c45af6634787cecb8ef758cf81b965015ce1655484fcb3f0"
         },
         {
           "from": [
@@ -1833,12 +1833,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "477dcf40167fcd6693dc3f4128c1e39a1c72b98d41118624adf588686fa6de53",
+          "sha256": "804799c68b2c09b8a6a9c420aaa6d1e834be009fb7cc3d8cd5a142c1cdbe323c",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "9467c52240b9a786c38406460e86f35a0246e980d6e8471e7fbef7c9c32096f4"
+        "sha256": "b23c98cc8008fd8c4f2de173babf15ab64e2953d61aa23aa2b3459bdbc3f20f9"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -1907,7 +1907,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "ad000148a2870ced6cc97d0d48e8f59df395f7de6b13a592b1739bca749b715b",
+          "sha256": "4c45922f28eb2f3a85e15c034f37b20253c5f8a513480157f1323156916fd034",
           "versions": ">=1.70"
         },
         {
@@ -2096,7 +2096,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.rs",
-          "sha256": "58879f73f183243af9cde19bbd9e8c52e97e7d375ca0419f0b14324255245ce8"
+          "sha256": "94b700a9986885db8ff1b07e85bc5b649516df50560f77b66c345fa09b5c332e"
         },
         {
           "from": [
@@ -2157,12 +2157,12 @@
       "kits": [
         {
           "name": "rust",
-          "sha256": "70e26db14fd5ee548c0097f3565d9c88ac598ea2d735cd59e94780ea2785bfeb",
+          "sha256": "c5c7ea15ebdfcea7e93671bb5859217b337f077feb814c7fbd1f925d5e5aed89",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "bbd35decde6997dabf3e09581f547738ac2c2a918903488118ff61e4f8fa07ef"
+        "sha256": "ef3df16de5d81f342b9b90b7a71155bccbefd3d66c0649f02c50e4bb9c7c10f0"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"
@@ -2226,7 +2226,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "19db9c993bce16d35a15c52ce144491fddd81bb7d4c313ce5564c991e94ce315",
+          "sha256": "902c4068eef6c800132357cd40654a6c7e10025e8e78eac3e9b58edd3f80eee4",
           "versions": ">=18"
         },
         {
@@ -2398,7 +2398,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.ts",
-          "sha256": "dce498c442a570477beb980a7407643c05a4be69c17442f508b7be7efabcad63"
+          "sha256": "0f1d495580a29c52d00f1110c5881d7e4099f15a66d5e375b987e11b5561bda2"
         },
         {
           "from": [
@@ -2489,12 +2489,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "4841e164e9759ff974c60fa071fdcab77d074e3b5cd4906d64081df1414abe95",
+          "sha256": "f07d1caeee73a561193aa5826bf0801ca454c6bbf28abd660ca7e127a8e0ae13",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "07fc27677b8ec91a6770d7e955e393239120561b7d2f241bfd1c796bfb43d393"
+        "sha256": "bb436b5b6e52d24cfe101593409aa67ea8ba6ca841fd68b25a62304dd6ac6665"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

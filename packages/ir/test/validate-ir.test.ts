@@ -569,3 +569,23 @@ test("a model's fields have unique JSON names, and only model fields have a wire
     ["middlewares[0].config[0].wire: only model fields have a wire name"],
   );
 });
+
+test("a oneOf has two or more variants of different JSON kinds and is only the type of a model field", () => {
+  const withOneOf = (variants: Loose[], use: "field" | "list" | "body" = "field"): string[] =>
+    issuesAfter((ir) => {
+      ir["types"].push({ name: "Either", type: { kind: "oneOf", variants } });
+      const ref = { kind: "ref", name: "Either" };
+      if (use === "body") ir["operations"][0]["returns"] = ref;
+      else ir["types"].push({ name: "Holder", type: { kind: "object", fields: [{ name: "value", type: use === "list" ? { kind: "list", item: ref } : ref, optional: false, nullable: false }] } });
+    });
+  const LIST = { kind: "list", item: STRING };
+
+  assert.deepEqual(withOneOf([STRING, LIST]), []);
+  assert.deepEqual(withOneOf([STRING, LIST], "list"), []);
+  assert.deepEqual(withOneOf([STRING, LIST], "body"), ["operations[0].returns: Either is a oneOf, which is only allowed as the type of a model field"]);
+  assert.deepEqual(withOneOf([STRING]), ["types[4].type.variants: must list at least two variants"]);
+  assert.deepEqual(withOneOf([STRING, { kind: "enum", values: ["a"] }]), ["types[4].type.variants[1]: variants 0 and 1 are both a JSON string, so a value could not be told apart"]);
+  assert.deepEqual(withOneOf([STRING, { kind: "primitive", name: "decimal" }]), ["types[4].type.variants[1]: decimal cannot be a oneOf variant: it has no single JSON kind"]);
+  assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Card" }, { kind: "map", value: STRING }]), ["types[4].type.variants[2]: variants 1 and 2 are both a JSON object, so a value could not be told apart"]);
+  assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Nope" }]), ["types[4].type.variants[1]: unknown type Nope"]);
+});

@@ -48,6 +48,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Field that may be missing | `t.optional(…)` |
 | Field that may be `null` | `t.nullable(…)`; both: `t.optional(t.nullable(…))` |
 | List / dictionary | `t.list(…)`, `t.map(…)` (string keys) |
+| Field that is a string or a list of strings (any variants of different JSON kinds) | `t.oneOf(t.string(), t.list(t.string()))`; optional name: `t.oneOf(a, b, { name: "To" })`; only as a model field |
 | Polymorphic type with a `type` field | `union("PaymentMethod", "type", { card: Card, bank_transfer: BankTransfer })` |
 | Inheritance (`Base` + subclasses) | copy the base fields into each model, or a union if there is a discriminator |
 | Unknown fields from newer servers | nothing to do: every SDK ignores them; `sdkloom contract` lists them |
@@ -76,9 +77,9 @@ Each row: what you find in the existing SDK, and what to write in the definition
 
 - HEAD and OPTIONS operations, cookie parameters.
 - Recursive models (a model containing itself).
-- Unions without a discriminator field (`oneOf` by shape).
+- Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields):
+  `t.oneOf` only tells string, number, bool, list and object apart.
 - Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).
 - Extra methods on generated models.
-- A field that is a string or a list of strings: declare the list, and note it as a change for callers.
 - Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).
 - WebSockets.

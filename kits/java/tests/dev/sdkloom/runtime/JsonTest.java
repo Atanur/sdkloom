@@ -50,6 +50,18 @@ public class JsonTest {
     }
 
     @Test
+    public void kindNamesWhatJsonCallsAValueAndOneOfMismatchListsTheAcceptedKinds() {
+        assertEquals(
+            listOf("null", "string", "boolean", "number", "number", "array", "object"),
+            listOf(Decode.kind(null), Decode.kind("a"), Decode.kind(true), Decode.kind(1L), Decode.kind(new BigDecimal("1.5")), Decode.kind(listOf(1)), Decode.kind(mapOf("a", 1))));
+        DecodeException error = assertThrows(DecodeException.class, () -> {
+            throw Decode.oneOfMismatch("$.to", listOf("string", "array"), 5L);
+        });
+
+        assertEquals("$.to: expected a value of one of these JSON kinds: string, array, got number 5", error.getMessage());
+    }
+
+    @Test
     public void optionalAndNullableAreIndependent() {
         Map<String, Object> obj = Decode.object(Json.parse("{\"a\":null}"), "$");
 

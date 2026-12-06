@@ -120,6 +120,7 @@ export function csType(ir: Ir, node: TypeNode): string {
       return isUnion(ir, node.name) ? unionInterface(node.name) : typeName(node.name);
     case "object":
     case "union":
+    case "oneOf":
       return inline("type");
   }
 }
@@ -178,6 +179,7 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
       return `${typeName(node.name)}.FromJson`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
@@ -224,6 +226,7 @@ export function encoder(ir: Ir, node: TypeNode, value: string, depth = 0): strin
       return isUnion(ir, node.name) ? `${typeName(node.name)}.ToJson(${value})` : `${value}.ToJson()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline("type");
   }
 }
@@ -271,6 +274,7 @@ export function example(ir: Ir, node: TypeNode, path: string, qualify: (type: st
       return `${typeName(node.name)}()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }

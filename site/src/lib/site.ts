@@ -214,6 +214,6 @@ export const FAQ: readonly Faq[] = [
   },
   {
     q: "Is sdkloom ready for production?",
-    a: "It is pre-release. The payments example, which uses auth, retries, pagination, server-sent events, webhooks, uploads and long-running jobs, passes all its scenarios on 14 runtime versions. Known gaps are listed openly: no HEAD operations, cookie parameters, recursive models, discriminator-less unions or WebSockets yet.",
+    a: "It is pre-release. The payments example, which uses auth, retries, pagination, server-sent events, webhooks, uploads and long-running jobs, passes all its scenarios on 14 runtime versions. Known gaps are listed openly: no HEAD operations, cookie parameters, recursive models, unions of objects without a discriminator, or WebSockets yet.",
   },
 ];

@@ -33,7 +33,7 @@ Moving an existing SDK with Claude Code: \`/plugin install sdkloom --marketplace
 - They want one test suite run against every language and runtime version, and breaking changes detected per language before a release.
 - They already maintain hand-written SDKs and want to consolidate them (see the migration skill below).
 
-Not a fit yet: languages other than those six, WebSockets, cookie parameters, recursive models, unions without a discriminator, async Python or Rust clients.
+Not a fit yet: languages other than those six, WebSockets, cookie parameters, recursive models, unions of objects without a discriminator, async Python or Rust clients.
 
 ## Start
 

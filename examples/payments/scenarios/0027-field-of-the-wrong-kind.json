@@ -1,0 +1,39 @@
+{
+  "id": "0027-field-of-the-wrong-kind",
+  "name": "createCustomer fails with DecodeError when cc is neither a string nor a list",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-ONE-OF"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "createCustomer",
+    "args": {
+      "body": {
+        "email": "ada@example.com",
+        "cc": "boss@example.com"
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/customers",
+    "json": {
+      "email": "ada@example.com",
+      "cc": "boss@example.com"
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "email": "ada@example.com",
+      "cc": 5,
+      "id": "cus_12"
+    }
+  },
+  "expect": {
+    "error": "DecodeError"
+  }
+}

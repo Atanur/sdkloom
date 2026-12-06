@@ -1,6 +1,7 @@
 // Turns an sdk() definition into the IR and collects middleware source code.
 
 import {
+  oneOfName,
   validateIr,
   type ErrorResponse,
   type Field,
@@ -15,7 +16,7 @@ import {
 import type { MiddlewareDef } from "./middleware.ts";
 import type { ErrorSpec, OperationDef, OperationSpec } from "./operations.ts";
 import type { SdkDef } from "./sdk.ts";
-import { metaOf, type Def, type Fields, type Meta, type ModelDef, type UnionDef } from "./types.ts";
+import { metaOf, type Def, type Fields, type Meta, type ModelDef, type OneOfDef, type UnionDef } from "./types.ts";
 
 export class ExtractError extends Error {
   readonly issues: readonly string[];
@@ -71,6 +72,13 @@ function byName<T extends { readonly name: string }>(a: T, b: T): number {
   return a.name < b.name ? -1 : 1;
 }
 
+/** JSON with sorted keys, to compare two type nodes. */
+function stable(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    typeof item === "object" && item !== null && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : item,
+  );
+}
+
 function fail(message: string): never {
   throw new ExtractError([message]);
 }
@@ -99,6 +107,8 @@ export function extract(definition: SdkDef): Extraction {
       case "model":
       case "union":
         return register(def);
+      case "oneOf":
+        return registerOneOf(def, path);
       case "optional":
       case "nullable":
         return fail(`${path}: optional and nullable are only allowed on fields and parameters`);
@@ -115,9 +125,24 @@ export function extract(definition: SdkDef): Extraction {
     return { name, type: toNode(inner.def, path), optional: inner.optional, nullable: inner.nullable, ...wire, ...fieldMeta(inner.def) };
   };
 
+  /** A oneOf is a named type; the same variants (and doc) under the same name are one type. */
+  const registerOneOf = (def: OneOfDef, path: string): TypeNode => {
+    const variants = def.variants.map((variant, index) => {
+      if (variant !== unwrap(variant).def) fail(`${path}: a oneOf variant cannot be optional, nullable or have a wire name`);
+      return toNode(variant, `${path}|${index}`);
+    });
+    const name = def.name ?? oneOfName(variants);
+    const type: NamedType = { name, type: { kind: "oneOf", variants }, ...metaOf(def) };
+    const existing = types.get(name);
+    if (existing !== undefined && stable(existing) !== stable(type)) fail(`two different types are named ${name}`);
+    types.set(name, type);
+    return { kind: "ref", name };
+  };
+
   const register = (def: ModelDef | UnionDef): TypeNode => {
     const existing = named.get(def.name);
     if (existing !== undefined && existing !== def) fail(`two different types are named ${def.name}`);
+    if (existing === undefined && types.has(def.name)) fail(`two different types are named ${def.name}`);
     if (existing === undefined) {
       named.set(def.name, def);
       const type: TypeNode =

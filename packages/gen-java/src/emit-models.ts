@@ -1,7 +1,7 @@
 // Models: one immutable class with a builder per object, one interface per union, one exception per named error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { wireName, type Field, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
+import { kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { camel, decoder, encoder, java, javadoc, javaType, pascal, str } from "./names.ts";
 
 const RESERVED = new Set([
@@ -16,7 +16,7 @@ const IMPORTED = new Map([
     "java.util.Optional", "java.util.Set", "java.util.stream.Collectors", "java.util.HashMap", "java.io.InputStream", "java.net.ProxySelector",
     "javax.net.ssl.SSLContext", "java.util.function.Consumer", "java.util.concurrent.CopyOnWriteArrayList",
   ].map((name): [string, string] => [name.slice(name.lastIndexOf(".") + 1), name]),
-  ...["ApiException", "Clock", "ClientRuntime", "Decode", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Webhooks", "WebhookSignatureException", "EventStream", "ServerSentEvent", "Links", "Waits", "MultipartForm", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
+  ...["ApiException", "Clock", "ClientRuntime", "Decode", "Decoder", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Webhooks", "WebhookSignatureException", "EventStream", "ServerSentEvent", "Links", "Waits", "MultipartForm", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
     (name): [string, string] => [name, `the runtime class ${name}`],
   ),
 ]);
@@ -280,6 +280,85 @@ function emitUnion(named: NamedType, node: UnionType, header: string, pkg: strin
   return writer.line("}").toString();
 }
 
+/** A oneOf: an immutable wrapper holding exactly one variant, with of<Variant> factories and as<Variant> accessors. */
+function emitOneOf(ir: Ir, named: NamedType, node: OneOfType, header: string, pkg: string): string {
+  const name = named.name;
+  const variants = node.variants.map((variant) => ({
+    label: variantLabel(variant),
+    kind: kindOfVariant(ir, variant),
+    type: javaType(variant, `types.${name}`),
+    read: decoder(ir, variant, `types.${name}`),
+    write: (expr: string): string => encoder(ir, variant, expr),
+  }));
+  const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.Decode`, `${pkg}.runtime.Decoder`, `${pkg}.runtime.Json`, `${pkg}.runtime.JsonValue`]);
+  const field = (label: string): string => `value${label}`;
+  javadoc(writer, [
+    named.doc ?? name,
+    "",
+    `One of: ${variants.map((variant) => `${variant.type} (a JSON ${variant.kind})`).join(", ")}. Create one with ${variants.map((variant) => `of${variant.label}`).join(" or ")}; ask which it is with the is methods and read it with the as methods.`,
+  ], deprecatedTags(named.deprecated));
+  writer.line(`public final class ${name} implements JsonValue {`).indent((body) => {
+    variants.forEach((variant) => body.line(`private final ${variant.type} ${field(variant.label)};`));
+    body.line().line(`private ${name}(${variants.map((variant) => `${variant.type} ${field(variant.label)}`).join(", ")}) {`).indent((fn) => {
+      variants.forEach((variant) => fn.line(`this.${field(variant.label)} = ${field(variant.label)};`));
+    });
+    body.line("}");
+    variants.forEach((variant) => {
+      const others = variants.map((other) => (other === variant ? "value" : "null")).join(", ");
+      body.line();
+      javadoc(body, [`A ${name} holding a ${variant.type}.`]);
+      body.line(`public static ${name} of${variant.label}(${variant.type} value) {`).indent((fn) => {
+        fn.line("if (value == null) {").indent((branch) => branch.line(`throw new IllegalArgumentException(${str(`${name}.of${variant.label}: value is required`)});`)).line("}");
+        fn.line(`return new ${name}(${others});`);
+      });
+      body.line("}");
+    });
+    variants.forEach((variant) => {
+      body.line();
+      javadoc(body, [`True when this holds a ${variant.type}.`]);
+      body.line(`public boolean is${variant.label}() {`).indent((fn) => fn.line(`return ${field(variant.label)} != null;`)).line("}");
+      body.line();
+      javadoc(body, [`The ${variant.type}; empty when this holds another variant.`]);
+      body.line(`public Optional<${variant.type}> as${variant.label}() {`).indent((fn) => fn.line(`return Optional.ofNullable(${field(variant.label)});`)).line("}");
+    });
+    body.line();
+    javadoc(body, [`Reads a ${name} from parsed JSON, choosing the variant by its JSON kind.`]);
+    body.line(`public static ${name} fromJson(Object value) {`).indent((fn) => fn.line('return fromJson(value, "$");')).line("}");
+    body.line();
+    javadoc(body, [`Reads a ${name} from parsed JSON found at the given JSON path.`]);
+    body.line(`public static ${name} fromJson(Object value, String path) {`).indent((fn) => {
+      fn.line("switch (Decode.kind(value)) {").indent((cases) => {
+        variants.forEach((variant) =>
+          cases.line(`case ${str(variant.kind)}: {`).indent((item) => {
+            item.line(`Decoder<${variant.type}> read = ${variant.read};`);
+            item.line(`return of${variant.label}(read.decode(value, path));`);
+          }).line("}"),
+        );
+        cases.line("default:").indent((item) => item.line(`throw Decode.oneOfMismatch(path, Arrays.<String>asList(${variants.map((variant) => str(variant.kind)).join(", ")}), value);`));
+      });
+      fn.line("}");
+    });
+    body.line("}");
+    body.line();
+    javadoc(body, ["The JSON tree of this value."]);
+    body.line("@Override").line("public Object toJson() {").indent((fn) => {
+      variants.forEach((variant) => fn.line(`if (${field(variant.label)} != null) {`).indent((branch) => branch.line(`return ${variant.write(field(variant.label))};`)).line("}"));
+      fn.line('throw new IllegalStateException("unreachable");');
+    });
+    body.line("}");
+    body.line().line("@Override").line("public boolean equals(Object object$) {").indent((fn) => {
+      fn.line("if (this == object$) {").indent((b) => b.line("return true;")).line("}");
+      fn.line(`if (!(object$ instanceof ${name})) {`).indent((b) => b.line("return false;")).line("}");
+      fn.line(`${name} that$ = (${name}) object$;`);
+      fn.line(`return ${variants.map((variant) => `Objects.equals(this.${field(variant.label)}, that$.${field(variant.label)})`).join(" && ")};`);
+    });
+    body.line("}");
+    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${variants.map((variant) => `this.${field(variant.label)}`).join(", ")});`)).line("}");
+    body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + Json.write(this);`)).line("}");
+  });
+  return writer.line("}").toString();
+}
+
 function emitUnknown(named: NamedType, header: string, pkg: string): string {
   const name = `Unknown${named.name}`;
   const writer = fileStart(header, pkg, ["java.util.Collections", "java.util.LinkedHashMap", "java.util.Map"]);
@@ -331,6 +410,7 @@ export function emitModels(ir: Ir, header: string, pkg: string): Map<string, str
   });
   for (const named of ir.types) {
     if (named.type.kind === "object") files.set(named.name, emitObject(ir, named, named.type, unionsOf.get(named.name) ?? [], header, pkg));
+    if (named.type.kind === "oneOf") files.set(named.name, emitOneOf(ir, named, named.type, header, pkg));
     if (named.type.kind === "union") {
       files.set(named.name, emitUnion(named, named.type, header, pkg));
       files.set(`Unknown${named.name}`, emitUnknown(named, header, pkg));

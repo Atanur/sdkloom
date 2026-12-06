@@ -32,6 +32,7 @@ export {
   type Infer,
   type InferFields,
   type Meta,
+  type OneOfOptions,
   type ModelType,
   type Type,
 } from "./types.ts";

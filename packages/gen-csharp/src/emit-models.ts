@@ -2,8 +2,8 @@
 // Unknown class and a static class that reads and writes it by its tag.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
-import { csharp, doc, fieldDecoder, fieldEncoder, fieldType, initializer, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
+import { kindOfVariant, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { csharp, csType, decode, doc, encoder, fieldDecoder, fieldEncoder, fieldType, initializer, isValueType, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 /** Members every model has; a field with one of these names would clash. */
 const RESERVED = new Set(["ExtraFields", "FromJson", "ToJson", "GetType", "GetHashCode", "Equals", "ToString", "MemberwiseClone"]);
@@ -106,6 +106,54 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
   writer.line("}").line();
 }
 
+const JSON_KIND: Readonly<Record<string, string>> = { string: "String", number: "Number", boolean: "Bool", array: "Array", object: "Object" };
+
+/** A oneOf: a sealed class holding one variant, with From<Variant> factories, nullable properties and IsX members. */
+function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType, q: (code: string) => string): void {
+  const name = typeName(named.name);
+  const variants = node.variants.map((variant) => {
+    const label = variantLabel(variant);
+    const type = q(csType(ir, variant));
+    const value = isValueType(variant);
+    return { label, kind: kindOfVariant(ir, variant), type, value, property: propertyName(named.name, label), node: variant };
+  });
+  doc(writer, [named.doc ?? name, "", `One of: ${variants.map((variant) => `${variant.label} (a JSON ${variant.kind})`).join(", ")}. Create one with ${variants.map((variant) => `From${variant.label}`).join(" or ")}; the property of the variant it holds is not null.`]);
+  deprecation(named).forEach((line) => writer.line(line));
+  writer.line(`public sealed class ${name} : IToJson`).line("{").indent((body) => {
+    body.line(`private ${name}(${variants.map((variant) => `${variant.type}? ${variant.property.charAt(0).toLowerCase()}${variant.property.slice(1)}Value`).join(", ")})`).line("{").indent((fn) => {
+      variants.forEach((variant) => fn.line(`${variant.property} = ${variant.property.charAt(0).toLowerCase()}${variant.property.slice(1)}Value;`));
+    });
+    body.line("}").line();
+    variants.forEach((variant) => {
+      doc(body, [`The ${variant.type} when this holds one; null otherwise.`]);
+      body.line(`public ${variant.type}? ${variant.property} { get; }`).line();
+      doc(body, [`True when this holds a ${variant.type}.`]);
+      body.line(`public bool Is${variant.label} => ${variant.property} != null;`).line();
+    });
+    variants.forEach((variant) => {
+      const others = variants.map((other) => (other === variant ? "value" : "null")).join(", ");
+      doc(body, [`A ${name} holding a ${variant.type}.`]);
+      body.line(`public static ${name} From${variant.label}(${variant.type} value) => new ${name}(${others});`).line();
+    });
+    doc(body, [`Reads a ${name} by the JSON kind of the value; path names it in errors, e.g. "$".`]);
+    body.line(`public static ${name} FromJson(Json json, string path)`).line("{").indent((fn) => {
+      fn.line("switch (json.Kind)").line("{").indent((arms) => {
+        variants.forEach((variant) => arms.line(`case JsonKind.${JSON_KIND[variant.kind]}:`).indent((arm) => arm.line(`return From${variant.label}(${q(decode(ir, variant.node, `types.${named.name}`, "json", "path"))});`)));
+        arms.line("default:").indent((arm) => arm.line(`throw Decode.OneOfMismatch(path, new[] { ${variants.map((variant) => str(variant.kind)).join(", ")} }, json);`));
+      });
+      fn.line("}");
+    });
+    body.line("}").line();
+    doc(body, ["The JSON form of the value held."]);
+    body.line("public Json ToJson()").line("{").indent((fn) => {
+      variants.forEach((variant) => fn.line(`if (${variant.property} != null)`).line("{").indent((branch) => branch.line(`return ${q(encoder(ir, variant.node, variant.value ? `${variant.property}.Value` : variant.property))};`)).line("}").line());
+      fn.line("throw new InvalidOperationException(\"a oneOf holds one variant\");");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
+}
+
 export function emitModels(ir: Ir, header: string, namespace: string): string {
   const writer = csharp().line(header).line("#pragma warning disable CS0618 // models refer to their own deprecated members").line();
   writer.line("using System;").line("using System.Collections.Generic;").line(`using ${namespace}.Runtime;`).line();
@@ -113,6 +161,7 @@ export function emitModels(ir: Ir, header: string, namespace: string): string {
     const q = qualifier(ir, namespace);
     ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(body, ir, named, named.type as ObjectType, q));
     ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(body, named, named.type as UnionType));
+    ir.types.filter((named) => named.type.kind === "oneOf").forEach((named) => emitOneOf(body, ir, named, named.type as OneOfType, q));
   });
   writer.line("}");
   return writer.toString().replace(/\n\n(\s*)}\n/g, "\n$1}\n");

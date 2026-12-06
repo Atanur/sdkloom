@@ -55,7 +55,12 @@ public final class SchemaRoundTrip {
         Class<?> type = Class.forName(pkg + "." + scenario.get("type"));
         Object decoded = type.getMethod("fromJson", Object.class).invoke(null, scenario.get("value"));
         if (Boolean.TRUE.equals(scenario.get("union"))) {
-            return type.getMethod("encode", type).invoke(null, decoded);
+            // A union interface has a static encode; a oneOf wrapper writes itself like a model.
+            try {
+                return type.getMethod("encode", type).invoke(null, decoded);
+            } catch (NoSuchMethodException none) {
+                return type.getMethod("toJson").invoke(decoded);
+            }
         }
         Method toJson = type.getMethod("toJson");
         return toJson.invoke(decoded);

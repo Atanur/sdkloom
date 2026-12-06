@@ -4,7 +4,7 @@
 // @requirement SDKL-JSON-004
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asArray, asBoolean, asDecimal, asEnum, asInteger, asMap, asNumber, asObject, asString, encodeArray, encodeJson, encodeMap, field } from "../src/models.ts";
+import { asArray, asBoolean, asDecimal, asEnum, asInteger, asMap, asNumber, asObject, asString, encodeArray, jsonKind, oneOfMismatch, encodeJson, encodeMap, field } from "../src/models.ts";
 
 test("asObject keeps fields it does not know", () => {
   assert.deepEqual(asObject({ a: 1, extra: "x" }, "$"), { a: 1, extra: "x" });
@@ -75,4 +75,9 @@ test("encodeArray and encodeMap encode every item and keep the map's keys", () =
 
   assert.deepEqual(encodeArray(["a", "b"], shout), ["A", "B"]);
   assert.deepEqual(encodeMap({ "reply_to": "x" }, shout), { "reply_to": "X" });
+});
+
+test("jsonKind names what JSON calls a value and oneOfMismatch lists the kinds a oneOf accepts", () => {
+  assert.deepEqual([null, [], {}, "a", 1, true, Number.NaN].map(jsonKind), ["null", "array", "object", "string", "number", "boolean", "other"]);
+  assert.match(oneOfMismatch("$.to", ["string", "array"], 5).message, /^\$\.to: expected a value of one of these JSON kinds: string, array, got number 5$/);
 });

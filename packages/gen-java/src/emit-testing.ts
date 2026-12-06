@@ -1,6 +1,6 @@
 // <pkg>.testing: <Name>Mock (a client answered by typed mocks) and <Name>Examples (valid example values).
 
-import type { Field, Ir } from "@sdkloom/ir";
+import { variantLabel, type Field, type Ir } from "@sdkloom/ir";
 import { clientName, configFields } from "./emit-client.ts";
 import { fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, example, javadoc, str, wire } from "./names.ts";
@@ -110,6 +110,12 @@ export function emitExamples(ir: Ir, header: string, pkg: string): string {
         body.line();
         javadoc(body, [`A ${named.name} builder with every required, non-nullable field set.`]);
         body.line(`public static ${named.name}.Builder ${camel(named.name)}() {`).indent((fn) => fn.line(`return ${named.name}.builder()${required.join("")};`)).line("}");
+      } else if (type.kind === "oneOf") {
+        const first = type.variants[0];
+        if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
+        body.line();
+        javadoc(body, [`A ${named.name}: the first variant, ${variantLabel(first)}.`]);
+        body.line(`public static ${named.name} ${camel(named.name)}() {`).indent((fn) => fn.line(`return ${named.name}.of${variantLabel(first)}(${example(ir, first, `types.${named.name}`)});`)).line("}");
       } else if (type.kind === "union") {
         const first = type.variants[0];
         if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);

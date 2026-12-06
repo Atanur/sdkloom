@@ -267,3 +267,36 @@ test("rejects wire names outside model fields, two wire names on one field and c
   assert.throws(() => extract(wrap(ops(model("Mail", { a: t.wire("x", t.string({ wire: "y" })) })))), /a field cannot have two wire names \(y and x\)/);
   assert.throws(() => extract(wrap(ops(model("Mail", { a: t.string({ wire: "b" }), b: t.string() })))), /types\[0\]\.type\.fields\[1\]\.name: JSON name b is already used by field a/);
 });
+
+test("t.oneOf becomes a named type that fields refer to, named after its variants unless named", () => {
+  const Mail = model("Mail", {
+    to: t.oneOf(t.string(), t.list(t.string())),
+    cc: t.optional(t.oneOf(t.string(), t.list(t.string()))),
+    size: t.oneOf(t.int(), t.bool(), Card, { name: "Size", doc: "A count, a switch or a card." }),
+    many: t.list(t.oneOf(t.string(), t.map(t.string()))),
+  });
+  const { ir } = extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { send: post("/mail", { body: Mail }) } }));
+  const oneOfs = ir.types.filter((named) => named.type.kind === "oneOf");
+
+  assert.deepEqual(oneOfs.map((named) => named.name), ["Size", "StringOrStringList", "StringOrStringMap"]);
+  assert.deepEqual(oneOfs[1]?.type, { kind: "oneOf", variants: [STRING, { kind: "list", item: STRING }] });
+  assert.equal(oneOfs[0]?.doc, "A count, a switch or a card.");
+  assert.deepEqual(oneOfs[0]?.type, { kind: "oneOf", variants: [{ kind: "primitive", name: "int" }, { kind: "primitive", name: "bool" }, { kind: "ref", name: "Card" }] });
+  const mail = ir.types.find((named) => named.name === "Mail");
+  assert.deepEqual(mail?.type.kind === "object" ? mail.type.fields.slice(0, 2).map((item) => item.type) : [], [{ kind: "ref", name: "StringOrStringList" }, { kind: "ref", name: "StringOrStringList" }]);
+});
+
+test("rejects a oneOf that clashes with another type, has variants of one JSON kind, or is used outside a model field", () => {
+  const wrap = (body: ReturnType<typeof model>, extra: Record<string, ReturnType<typeof post>> = {}) => sdk("A", { servers: { prod: "https://a.example.com" }, operations: { send: post("/mail", { body }), ...extra } });
+
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.int(), { name: "Card" }), b: Card }))), /two different types are named Card/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.int(), { name: "X" }), b: t.oneOf(t.string(), t.bool(), { name: "X" }) }))), /two different types are named X/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.secret()) }))), /variants 0 and 1 are both a JSON string/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.int(), t.number()) }))), /both a JSON number/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(Card, t.map(t.string())) }))), /both a JSON object/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.decimal()) }))), /decimal cannot be a oneOf variant/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.oneOf(t.int(), t.bool())) }))), /a oneOf cannot be a oneOf variant|oneOf variant/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.optional(t.int())) }))), /a oneOf variant cannot be optional, nullable or have a wire name/);
+  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: model("R", { a: t.string() }), query: { q: t.oneOf(t.string(), t.int()) } }) } })), /is a oneOf, which is only allowed as the type of a model field/);
+  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.list(t.oneOf(t.string(), t.int())) }) } })), /only allowed as the type of a model field/);
+});

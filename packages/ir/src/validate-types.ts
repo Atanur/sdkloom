@@ -9,7 +9,8 @@ import {
   listAt,
   type Report,
 } from "./checks.ts";
-import type { PrimitiveName } from "./ir.ts";
+import type { PrimitiveName, TypeNode } from "./ir.ts";
+import { NOT_ONE_OF_PRIMITIVES, variantKind } from "./one-of.ts";
 
 const PRIMITIVES: ReadonlySet<string> = new Set<PrimitiveName>([
   "string",
@@ -35,6 +36,8 @@ export interface TypeCheckOptions {
   readonly allowStream?: boolean;
   /** `multipart` is only allowed as an operation body. */
   readonly allowMultipart?: boolean;
+  /** A reference to a oneOf is only allowed as the type of a model field, or of the items of a list or map field. */
+  readonly allowOneOf?: boolean;
 }
 
 function checkPrimitive(node: Record<string, unknown>, path: string, context: TypeContext, options: TypeCheckOptions): void {
@@ -93,7 +96,7 @@ export function checkFields(value: unknown, path: string, context: TypeContext, 
     if (!model && "wire" in field) context.report(`${fieldPath}.wire`, "only model fields have a wire name");
     if (isNonEmptyString(field["name"])) track(field["name"], `${fieldPath}.name`);
     else context.report(`${fieldPath}.name`, "must be a non-empty string");
-    checkTypeNode(field["type"], `${fieldPath}.type`, context);
+    checkTypeNode(field["type"], `${fieldPath}.type`, context, { allowOneOf: model });
     checkBoolean(field, "optional", fieldPath, context.report);
     checkBoolean(field, "nullable", fieldPath, context.report);
     checkOptionalText(field, "doc", fieldPath, context.report);
@@ -124,6 +127,33 @@ function checkUnion(node: Record<string, unknown>, path: string, context: TypeCo
   });
 }
 
+/** oneOf: at least two variants, each a type with a JSON kind of its own (a string, a list, a model, ...). */
+function checkOneOf(node: Record<string, unknown>, path: string, context: TypeContext): void {
+  const variants = listAt(node["variants"], `${path}.variants`, context.report);
+  if (Array.isArray(node["variants"]) && variants.length < 2) context.report(`${path}.variants`, "must list at least two variants");
+  const kinds = new Map<string, number>();
+  variants.forEach((variant, index) => {
+    const variantPath = `${path}.variants[${index}]`;
+    checkTypeNode(variant, variantPath, context);
+    if (!isRecord(variant)) return;
+    if (variant["kind"] === "primitive" && NOT_ONE_OF_PRIMITIVES.has(variant["name"] as PrimitiveName)) {
+      context.report(variantPath, `${String(variant["name"])} cannot be a oneOf variant: it has no single JSON kind`);
+      return;
+    }
+    const kind = variantKind(variant as unknown as TypeNode, (name) => {
+      const found = context.kinds.get(name);
+      return typeof found === "string" ? found : undefined;
+    });
+    if (kind === undefined) {
+      if (variant["kind"] !== "ref" || context.kinds.has(String(variant["name"]))) context.report(variantPath, `a ${String(variant["kind"])} cannot be a oneOf variant`);
+      return;
+    }
+    const first = kinds.get(kind);
+    if (first === undefined) kinds.set(kind, index);
+    else context.report(variantPath, `variants ${first} and ${index} are both a JSON ${kind}, so a value could not be told apart`);
+  });
+}
+
 export function checkTypeNode(node: unknown, path: string, context: TypeContext, options: TypeCheckOptions = {}): void {
   if (!isRecord(node)) {
     context.report(path, "must be a type");
@@ -137,13 +167,16 @@ export function checkTypeNode(node: unknown, path: string, context: TypeContext,
       checkEnum(node, path, context);
       return;
     case "list":
-      checkTypeNode(node["item"], `${path}.item`, context);
+      checkTypeNode(node["item"], `${path}.item`, context, { allowOneOf: options.allowOneOf === true });
       return;
     case "map":
-      checkTypeNode(node["value"], `${path}.value`, context);
+      checkTypeNode(node["value"], `${path}.value`, context, { allowOneOf: options.allowOneOf === true });
       return;
     case "object":
       checkObject(node, path, context);
+      return;
+    case "oneOf":
+      checkOneOf(node, path, context);
       return;
     case "union":
       checkUnion(node, path, context);
@@ -151,6 +184,7 @@ export function checkTypeNode(node: unknown, path: string, context: TypeContext,
     case "ref": {
       const name = node["name"];
       if (typeof name !== "string" || !context.kinds.has(name)) context.report(path, `unknown type ${String(name)}`);
+      else if (context.kinds.get(name) === "oneOf" && options.allowOneOf !== true) context.report(path, `${name} is a oneOf, which is only allowed as the type of a model field`);
       return;
     }
     default:

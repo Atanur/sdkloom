@@ -1,7 +1,7 @@
 // <pkg>mock/mock.go: New() gives a client answered by typed mocks, a fake clock and recorded events; Examples gives
 // small valid values.
 
-import type { Ir, ObjectType, Operation, TypeNode } from "@sdkloom/ir";
+import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
 import { decoder, doc, encoderFunc, example, exported, go, goType, RUNTIME, str } from "./names.ts";
 
@@ -99,6 +99,16 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
           .filter((item) => !item.optional && !item.nullable)
           .map((item) => `${exported(item.name)}: ${example(item.type, `types.${named.name}.${item.name}`, prefix, "Examples")}`);
         fn.line(`return ${prefix}${name}{${fields.join(", ")}}`);
+      });
+      writer.line("}").line();
+    } else if (named.type.kind === "oneOf") {
+      const first = named.type.variants[0];
+      if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
+      const value = example(first, `types.${named.name}`, prefix, "Examples");
+      doc(writer, [`${name} returns a ${name} holding its first variant.`]);
+      writer.line(`func (examples) ${name}() ${prefix}${name} {`).indent((fn) => {
+        fn.line(`value := ${value}`);
+        fn.line(`return ${prefix}${name}{${exported(variantLabel(first))}: &value}`);
       });
       writer.line("}").line();
     } else if (named.type.kind === "union") {

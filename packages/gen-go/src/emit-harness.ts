@@ -97,12 +97,12 @@ function emitRoundTrip(writer: CodeWriter, ir: Ir, pkg: string): void {
   writer.line("func roundTrip(name string, value any) (any, error) {").indent((fn) => {
     fn.line("switch name {");
     ir.types.forEach((named) => {
-      if (named.type.kind !== "object" && named.type.kind !== "union") return;
+      if (named.type.kind !== "object" && named.type.kind !== "union" && named.type.kind !== "oneOf") return;
       const name = exported(named.name);
       fn.line(`case ${str(named.name)}:`).indent((branch) => {
         branch.line(`decoded, err := ${pkg}.Decode${name}(value, "$")`);
         branch.line("if err != nil {").indent((inner) => inner.line("return nil, err")).line("}");
-        branch.line(named.type.kind === "union" ? `return ${pkg}.Encode${name}(decoded), nil` : "return decoded, nil");
+        branch.line(named.type.kind !== "object" ? `return ${pkg}.Encode${name}(decoded), nil` : "return decoded, nil");
       });
     });
     fn.line("}");

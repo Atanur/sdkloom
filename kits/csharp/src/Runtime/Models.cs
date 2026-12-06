@@ -54,6 +54,9 @@ namespace Sdkloom.Runtime
 
         private static DecodeException Mismatch(string path, string expected, Json value) => new DecodeException(path, "expected " + expected + ", got " + Describe(value));
 
+        /// <summary>The error for a value whose JSON kind is none of a oneOf's variants; kinds are named like JSON does ("string", "array").</summary>
+        public static DecodeException OneOfMismatch(string path, string[] kinds, Json value) => Mismatch(path, "a value of one of these JSON kinds: " + string.Join(", ", kinds), value);
+
         public static Json Object(Json value, string path) => value.Kind == JsonKind.Object ? value : throw Mismatch(path, "an object", value);
 
         public static string String(Json value, string path) => value.AsString() ?? throw Mismatch(path, "a string", value);

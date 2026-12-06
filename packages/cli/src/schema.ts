@@ -1,7 +1,7 @@
 // Schema round-trip: deterministic samples for every model and union, decoded and re-encoded by each generated SDK.
 // A sample must come back unchanged in every language: unicode, long decimals, null, unknown fields and variants.
 
-import { wireName, type Field, type Ir, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
+import { variantLabel, wireName, type Field, type Ir, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 
 export interface SchemaSample {
   /** "Order", "PaymentMethod.card" or "PaymentMethod.unknown". */
@@ -9,7 +9,8 @@ export interface SchemaSample {
   /** The named type that decodes the sample. */
   readonly type: string;
   readonly union: boolean;
-  readonly value: Readonly<Record<string, unknown>>;
+  /** An object for a model or union; any JSON value for a oneOf. */
+  readonly value: unknown;
 }
 
 const TEXT = 'çğüşöı 🚀 "quoted" \\ tab\t';
@@ -47,6 +48,11 @@ function sampleOf(ir: Ir, node: TypeNode, path: string, stack: readonly string[]
     }
     case "object":
       return objectSample(ir, node.fields, path, stack, false);
+    case "oneOf": {
+      const first = node.variants[0];
+      if (first === undefined) throw new Error(`${path}: a oneOf needs a variant`);
+      return sampleOf(ir, first, path, stack);
+    }
     case "union": {
       const first = node.variants[0];
       if (first === undefined) throw new Error(`${path}: a union needs a variant`);
@@ -71,6 +77,10 @@ export function schemaSamples(ir: Ir): SchemaSample[] {
     const type = named.type;
     if (type.kind === "object") {
       return [{ id: named.name, type: named.name, union: false, value: objectSample(ir, type.fields, named.name, [named.name], true) }];
+    }
+    if (type.kind === "oneOf") {
+      // One sample per variant, so every JSON kind is decoded and encoded back.
+      return type.variants.map((variant): SchemaSample => ({ id: `${named.name}.${variantLabel(variant)}`, type: named.name, union: true, value: sampleOf(ir, variant, named.name, [named.name]) as never }));
     }
     if (type.kind !== "union") return [];
     const variants = type.variants.map((variant): SchemaSample => {

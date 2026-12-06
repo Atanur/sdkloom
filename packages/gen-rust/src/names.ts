@@ -121,6 +121,7 @@ export function rustType(node: TypeNode): string {
       return typeName(node.name);
     case "object":
     case "union":
+    case "oneOf":
       return inline("type");
   }
 }
@@ -147,6 +148,7 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
       return `${typeName(node.name)}::from_json`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
@@ -164,6 +166,7 @@ function reachable(ir: Ir, from: string, seen: Set<string> = new Set()): Set<str
   const named = namedType(ir, from).type;
   if (named.kind === "object") named.fields.forEach((item) => visit(item.type));
   else if (named.kind === "union") named.variants.forEach((variant) => visit({ kind: "ref", name: variant.type }));
+  else if (named.kind === "oneOf") named.variants.forEach(visit);
   return seen;
 }
 
@@ -218,6 +221,7 @@ export function example(node: TypeNode, path: string): string {
       return `${snake(node.name)}()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }

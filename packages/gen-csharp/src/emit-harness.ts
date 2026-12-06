@@ -223,6 +223,7 @@ export function emitHarness(ir: Ir, namespace: string): string {
         fn.line("switch (name)").line("{").indent((arms) => {
           ir.types.forEach((named) => {
             if (named.type.kind === "object") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
+            if (named.type.kind === "oneOf") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
             if (named.type.kind === "union") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.ToJson(${typeName(named.name)}.FromJson(value, "$"));`));
           });
           arms.line("default:").indent((arm) => arm.line('throw new SdkException("MissingDecoder: " + name);'));

@@ -2,7 +2,7 @@
 // @requirement SDKL-JSON-002
 // @requirement SDKL-JSON-003
 // @requirement SDKL-JSON-004
-use sdkruntime::runtime::models::{as_decimal, as_enum, as_integer, as_list, as_string, extra, nullable, optional, required, Decimal, ToJson};
+use sdkruntime::runtime::models::{as_decimal, as_enum, as_integer, as_list, as_string, extra, json_kind, nullable, one_of_mismatch, optional, required, Decimal, ToJson};
 use sdkruntime::runtime::Json;
 
 fn parse(text: &str) -> Json {
@@ -79,4 +79,12 @@ fn non_finite_numbers_are_written_as_null_and_decimal_exponents_are_bounded() {
     assert_eq!(Json::object(vec![("x", Json::from(f64::NAN))]).to_json_string(), r#"{"x":null}"#);
     assert_eq!(as_decimal(&parse("1.5e-2"), "$").unwrap(), Decimal::new("0.015"));
     assert!(as_decimal(&parse("1e999999999999"), "$").is_err());
+}
+
+#[test]
+fn json_kind_names_what_json_calls_a_value_and_one_of_mismatch_lists_the_accepted_kinds() {
+    let kinds: Vec<&str> = ["null", "\"a\"", "true", "1.5", "[1]", "{}"].iter().map(|text| json_kind(&parse(text))).collect();
+    assert_eq!(kinds, ["null", "string", "boolean", "number", "array", "object"]);
+    let error = one_of_mismatch("$.to", &["string", "array"], &parse("5"));
+    assert_eq!(error.to_string(), "$.to: expected a value of one of these JSON kinds: string, array, got number 5");
 }

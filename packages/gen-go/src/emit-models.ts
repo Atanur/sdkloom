@@ -1,8 +1,8 @@
 // models.go and errors.go of the SDK package.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
-import { decoder, doc, encodeField, exported, fieldType, go, RUNTIME, str } from "./names.ts";
+import { kindOfVariant, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { decoder, doc, encode, exported, fieldType, go, goType, RUNTIME, str, encodeField } from "./names.ts";
 
 const RESERVED = new Set(["ExtraFields", "ToJSON"]);
 
@@ -113,10 +113,73 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
   writer.line("}").line();
 }
 
+/** A oneOf: a struct with one pointer per variant (exactly one is set), DecodeX, EncodeX and encoding/json methods. */
+function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType): void {
+  const name = exported(named.name);
+  const variants = node.variants.map((variant) => ({
+    field: exported(variantLabel(variant)),
+    kind: kindOfVariant(ir, variant),
+    type: goType(variant),
+    node: variant,
+  }));
+  doc(writer, [
+    `${name} ${named.doc ?? "is one of several types told apart by their JSON kind."}`,
+    "",
+    `Exactly one field is set: ${variants.map((variant) => `${variant.field} (a JSON ${variant.kind})`).join(", ")}. It reads and writes itself as that value through encoding/json.`,
+    ...deprecation(named),
+  ]);
+  writer.line(`type ${name} struct {`).indent((body) => {
+    variants.forEach((variant) => {
+      doc(body, [`${variant.field} is set when the value is a ${variant.type}.`]);
+      body.line(`${variant.field} *${variant.type}`);
+    });
+  });
+  writer.line("}").line();
+
+  doc(writer, [`Decode${name} reads a ${name} by the JSON kind of the value; path names it in errors, e.g. "$".`]);
+  writer.line(`func Decode${name}(value any, path string) (${name}, error) {`).indent((fn) => {
+    fn.line("switch " + `${RUNTIME}.JSONKind(value) {`);
+    variants.forEach((variant) => {
+      fn.line(`case ${str(variant.kind)}:`);
+      fn.indent((branch) => {
+        branch.line(`decoded, err := ${decoder(ir, variant.node, `types.${named.name}`)}(value, path)`);
+        branch.line("if err != nil {").indent((inner) => inner.line(`return ${name}{}, err`)).line("}");
+        branch.line(`return ${name}{${variant.field}: &decoded}, nil`);
+      });
+    });
+    fn.line("}");
+    fn.line(`return ${name}{}, ${RUNTIME}.OneOfMismatch(path, []string{${variants.map((variant) => str(variant.kind)).join(", ")}}, value)`);
+  });
+  writer.line("}").line();
+
+  doc(writer, [`Encode${name} is the JSON form of a ${name}.`]);
+  writer.line(`func Encode${name}(value ${name}) any {`).indent((fn) => {
+    variants.forEach((variant) => {
+      fn.line(`if value.${variant.field} != nil {`).indent((branch) => branch.line(`return ${encode(ir, variant.node, `*value.${variant.field}`)}`)).line("}");
+    });
+    fn.line("return nil");
+  });
+  writer.line("}").line();
+
+  doc(writer, ["MarshalJSON writes the value that is set."]);
+  writer.line(`func (v ${name}) MarshalJSON() ([]byte, error) {`).indent((fn) => fn.line(`return ${RUNTIME}.EncodeJSON(Encode${name}(v))`)).line("}").line();
+  doc(writer, ["UnmarshalJSON reads the variant that matches the JSON kind."]);
+  writer.line(`func (v *${name}) UnmarshalJSON(data []byte) error {`).indent((fn) => {
+    fn.line(`parsed, err := ${RUNTIME}.ParseJSON(data)`);
+    fn.line("if err != nil {").indent((branch) => branch.line("return err")).line("}");
+    fn.line(`decoded, err := Decode${name}(parsed, "$")`);
+    fn.line("if err != nil {").indent((branch) => branch.line("return err")).line("}");
+    fn.line("*v = decoded");
+    fn.line("return nil");
+  });
+  writer.line("}").line();
+}
+
 export function emitModels(ir: Ir, header: string, pkg: string, module: string): string {
   const body = go();
   ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(body, ir, named, named.type as ObjectType));
   ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(body, named, named.type as UnionType));
+  ir.types.filter((named) => named.type.kind === "oneOf").forEach((named) => emitOneOf(body, ir, named, named.type as OneOfType));
   const writer = go().line(header).line(`package ${pkg}`).line();
   writer.line(`import ${str(`${module}/${RUNTIME}`)}`).line();
   writer.line(`var _ = ${RUNTIME}.AsString`).line();

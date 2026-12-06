@@ -1,7 +1,7 @@
 // src/mock.rs: mock_client() gives a client answered by typed mocks, a fake clock and recorded events; examples gives
 // small valid values.
 
-import type { Ir, ObjectType, Operation, TypeNode } from "@sdkloom/ir";
+import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
 import { boxed, decoder, doc, example, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
@@ -118,6 +118,11 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
           fn.line("}");
         });
         module.line("}").line();
+      } else if (named.type.kind === "oneOf") {
+        const first = named.type.variants[0];
+        if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
+        doc(module, [`A ${name} holding its first variant.`]);
+        module.line(`pub fn ${snake(named.name)}() -> ${name} {`).indent((fn) => fn.line(`${name}::${pascal(variantLabel(first))}(${example(first, `types.${named.name}`)})`)).line("}").line();
       } else if (named.type.kind === "union") {
         const first = named.type.variants[0];
         if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);

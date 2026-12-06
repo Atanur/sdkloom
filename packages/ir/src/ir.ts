@@ -59,12 +59,22 @@ export interface UnionType {
   readonly variants: readonly UnionVariant[];
 }
 
+/**
+ * A value that is one of several types told apart by their JSON kind, such as a string or a list of strings. Like
+ * object and union it is a named type, used through a ref, and only as the type of a model field (or of the items of a
+ * list or map field). The variants have different JSON kinds (see variantKind) and are at least two.
+ */
+export interface OneOfType {
+  readonly kind: "oneOf";
+  readonly variants: readonly TypeNode[];
+}
+
 export interface RefType {
   readonly kind: "ref";
   readonly name: string;
 }
 
-export type TypeNode = PrimitiveType | EnumType | ListType | MapType | ObjectType | UnionType | RefType;
+export type TypeNode = PrimitiveType | EnumType | ListType | MapType | ObjectType | UnionType | OneOfType | RefType;
 
 export interface NamedType {
   readonly name: string;

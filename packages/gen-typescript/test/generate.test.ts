@@ -162,3 +162,17 @@ test("models with fields sent under other names get an encoder, and decode and r
   // Models without renamed fields keep being their JSON: no encoder.
   assert.doesNotMatch(models, /function encodeLeaf/);
 });
+
+test("a oneOf is a union type with a decoder that reads the JSON kind, and an encoder when a variant has renamed fields", () => {
+  const models = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/models.ts") ?? "";
+
+  assert.match(models, /export type Flag = string \| number \| boolean;/);
+  assert.match(models, /export type StringOrOtherList = string \| readonly Other\[\];/);
+  assert.match(models, /case "string":\s+return asString\(value, path\);/);
+  assert.match(models, /case "array":\s+return \(\(value: unknown, path: string\) => asArray\(value, path, decodeOther\)\)\(value, path\);/);
+  assert.match(models, /throw oneOfMismatch\(path, \["string", "array"\], value\);/);
+  assert.match(models, /export function encodeStringOrOtherList\(value: StringOrOtherList\): unknown \{/);
+  assert.match(models, /case "array":\s+return \(\(items: readonly Other\[\]\) => encodeArray\(items, encodeOther\)\)\(value as readonly Other\[\]\);/);
+  // Flag has no variant with renamed fields: it is its JSON.
+  assert.doesNotMatch(models, /function encodeFlag/);
+});

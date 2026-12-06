@@ -42,6 +42,12 @@ export interface UnionDef extends Meta {
   readonly discriminator: string;
   readonly variants: Readonly<Record<string, ModelDef>>;
 }
+/** A value of one of several types told apart by their JSON kind; `name` is derived from the variants when absent. */
+export interface OneOfDef extends Meta {
+  readonly kind: "oneOf";
+  readonly name?: string;
+  readonly variants: readonly Def[];
+}
 export interface OptionalDef {
   readonly kind: "optional";
   readonly inner: Def;
@@ -58,7 +64,7 @@ export interface WireDef {
   readonly inner: Def;
 }
 
-export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OptionalDef | NullableDef | WireDef;
+export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OneOfDef | OptionalDef | NullableDef | WireDef;
 
 /** A described type. `T` is the TypeScript type it stands for (used only for inference). */
 export interface Type<T> {
@@ -97,6 +103,18 @@ function primitive<T>(name: PrimitiveName): (options?: FieldMeta) => Type<T> {
   return (options) => ({ def: { kind: "primitive", name, ...fieldMetaOf(options) } });
 }
 
+/** Options of t.oneOf: `name` names the generated type (StringOrStringList when absent). */
+export interface OneOfOptions extends Meta {
+  readonly name?: string;
+}
+
+function oneOf(...args: readonly (Type<unknown> | OneOfOptions)[]): Type<never> {
+  const last = args.at(-1);
+  const options = last !== undefined && !("def" in last) ? last : undefined;
+  const variants = (options === undefined ? args : args.slice(0, -1)) as readonly Type<unknown>[];
+  return { def: { kind: "oneOf", ...(options?.name === undefined ? {} : { name: options.name }), variants: variants.map((variant) => variant.def), ...metaOf(options) } };
+}
+
 export const t = {
   string: primitive<string>("string"),
   int: primitive<number>("int"),
@@ -120,6 +138,18 @@ export const t = {
   },
   map<T>(value: Type<T>, options?: FieldMeta): Type<Readonly<Record<string, T>>> {
     return { def: { kind: "map", value: value.def, ...fieldMetaOf(options) } };
+  },
+  /**
+   * A value that is one of several types told apart by their JSON kind: a string, a number, a bool, a list or an
+   * object (a model, map or union). `t.oneOf(t.string(), t.list(t.string()))` is a string or a list of strings; every
+   * SDK gets a type for it, named after its variants (StringOrStringList) unless the last argument gives a `name`.
+   * Only as the type of a model field, or of the items of a list or map field.
+   */
+  oneOf: oneOf as {
+    <A, B>(a: Type<A>, b: Type<B>, options?: OneOfOptions): Type<A | B>;
+    <A, B, C>(a: Type<A>, b: Type<B>, c: Type<C>, options?: OneOfOptions): Type<A | B | C>;
+    <A, B, C, D>(a: Type<A>, b: Type<B>, c: Type<C>, d: Type<D>, options?: OneOfOptions): Type<A | B | C | D>;
+    <A, B, C, D, E>(a: Type<A>, b: Type<B>, c: Type<C>, d: Type<D>, e: Type<E>, options?: OneOfOptions): Type<A | B | C | D | E>;
   },
   /**
    * The model field is sent as `name` in JSON while keeping its own name in code (`replyTo` ↔ "reply_to"). For a string,

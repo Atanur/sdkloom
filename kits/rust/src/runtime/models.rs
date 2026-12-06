@@ -42,6 +42,23 @@ fn mismatch(path: &str, expected: &str, value: &Json) -> DecodeError {
     DecodeError::new(path, &format!("expected {}, got {}", expected, describe(value)))
 }
 
+/// What JSON calls a value: "string", "number", "boolean", "array", "object" or "null". A oneOf is read by it.
+pub fn json_kind(value: &Json) -> &'static str {
+    match value {
+        Json::Null => "null",
+        Json::Bool(_) => "boolean",
+        Json::Number(_) => "number",
+        Json::String(_) => "string",
+        Json::Array(_) => "array",
+        Json::Object(_) => "object",
+    }
+}
+
+/// The error for a value whose JSON kind is none of a oneOf's variants.
+pub fn one_of_mismatch(path: &str, kinds: &[&str], value: &Json) -> DecodeError {
+    mismatch(path, &format!("a value of one of these JSON kinds: {}", kinds.join(", ")), value)
+}
+
 pub fn as_object<'a>(value: &'a Json, path: &str) -> Result<&'a Vec<(String, Json)>, DecodeError> {
     match value {
         Json::Object(fields) => Ok(fields),

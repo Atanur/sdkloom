@@ -88,6 +88,12 @@ export function namedKind(ir: Ir, name: string): NamedType["type"]["kind"] {
   return found.type.kind;
 }
 
+/** Unions and oneOfs are read and written by functions (decode_x, encode_x); models by their own methods. */
+export function hasFunctions(ir: Ir, name: string): boolean {
+  const kind = namedKind(ir, name);
+  return kind === "union" || kind === "oneOf";
+}
+
 export function pyType(node: TypeNode): string {
   switch (node.kind) {
     case "primitive":
@@ -102,6 +108,7 @@ export function pyType(node: TypeNode): string {
       return node.name;
     case "object":
     case "union":
+    case "oneOf":
       return inline("type");
   }
 }
@@ -117,15 +124,24 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
     case "map":
       return `lambda value, path: as_map(value, path, ${decoder(ir, node.value, path)})`;
     case "ref":
-      return namedKind(ir, node.name) === "union" ? `decode_${snake(node.name)}` : `${node.name}.from_json`;
+      return hasFunctions(ir, node.name) ? `decode_${snake(node.name)}` : `${node.name}.from_json`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
 
+/** Whether a oneOf has a variant that needs encoding (a union, or a list or map of them): otherwise it is its JSON. */
+export function oneOfEncodes(ir: Ir, name: string): boolean {
+  const found = ir.types.find((named) => named.name === name);
+  if (found?.type.kind !== "oneOf") return false;
+  return found.type.variants.some((variant) => encoder(ir, variant, "item") !== "item");
+}
+
 /** Expression that turns a field value into JSON-ready data; only unions need help (they add their tag). */
 export function encoder(ir: Ir, node: TypeNode, expr: string): string {
+  if (node.kind === "ref" && namedKind(ir, node.name) === "oneOf" && !oneOfEncodes(ir, node.name)) return expr;
   switch (node.kind) {
     case "list": {
       const item = encoder(ir, node.item, "item");
@@ -136,7 +152,7 @@ export function encoder(ir: Ir, node: TypeNode, expr: string): string {
       return item === "item" ? expr : `{key: None if item is None else ${item} for key, item in ${expr}.items()}`;
     }
     case "ref":
-      return namedKind(ir, node.name) === "union" ? `encode_${snake(node.name)}(${expr})` : expr;
+      return hasFunctions(ir, node.name) ? `encode_${snake(node.name)}(${expr})` : expr;
     default:
       return expr;
   }
@@ -156,6 +172,7 @@ export function example(node: TypeNode, path: string): string {
       return `self.${node.name}()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }

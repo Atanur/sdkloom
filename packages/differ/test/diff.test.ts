@@ -283,3 +283,16 @@ test("a field sent under another JSON name is a breaking behaviour change", () =
   assert.match(found[0]?.message ?? "", /now sent as reply_to instead of replyTo/);
   assert.deepEqual(diffApi(ir(mail("reply_to")), ir(mail("reply_to"))), []);
 });
+
+test("a field that becomes a oneOf is a type change, and its variants are walked for request and response positions", () => {
+  const mail = (to: Parameters<typeof model>[1]["to"]): SdkOptions => ({ ...BASE, operations: { ...operations, send: post("/mail", { body: model("Mail", { to }), returns: model("Sent", { to }) }) } });
+  const before = ir(mail(t.string()));
+  const after = ir(mail(t.oneOf(t.string(), t.list(model("Addr", { email: t.string() })))));
+  const rules = diffApi(before, after).map((change) => change.rule);
+
+  assert.ok(rules.includes("FIELD-TYPE-CHANGED"), rules.join(","));
+  assert.ok(rules.includes("TYPE-ADDED"), rules.join(","));
+  const widened = ir(mail(t.oneOf(t.string(), t.list(t.string()), t.map(t.string()))));
+  const changes = diffApi(after, widened).filter((change) => change.path.startsWith("types.StringOrAddrList") || change.rule === "TYPE-REMOVED");
+  assert.ok(changes.every((change) => change.bump.go === "major"), JSON.stringify(changes));
+});

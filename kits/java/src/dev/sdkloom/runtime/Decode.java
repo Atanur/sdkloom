@@ -52,6 +52,28 @@ public final class Decode {
         return new DecodeException(path, "expected " + expected + ", got " + describe(value));
     }
 
+    /** What JSON calls a value of a parsed tree: a oneOf is read by it. */
+    public static String kind(Object value) {
+        if (value == null) {
+            return "null";
+        }
+        if (value instanceof String) {
+            return "string";
+        }
+        if (value instanceof Boolean) {
+            return "boolean";
+        }
+        if (value instanceof Number) {
+            return "number";
+        }
+        return value instanceof List ? "array" : value instanceof Map ? "object" : "other";
+    }
+
+    /** The error for a value whose JSON kind is none of a oneOf's variants. */
+    public static DecodeException oneOfMismatch(String path, List<String> kinds, Object value) {
+        return mismatch(path, "a value of one of these JSON kinds: " + String.join(", ", kinds), value);
+    }
+
     @SuppressWarnings("unchecked")
     public static Map<String, Object> object(Object value, String path) {
         if (!(value instanceof Map)) {

@@ -89,6 +89,10 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, as
           .filter((item) => !item.optional)
           .map((item) => `${snake(item.name)}=${item.nullable ? "None" : example(item.type, `types.${named.name}.${item.name}`)}`);
         body.line(def(style, named.name, [["self"], ["**overrides", "Any"]], "Any")).indent((fn) => fn.line(`return replace(${named.name}(${required.join(", ")}), **overrides)`));
+      } else if (type.kind === "oneOf") {
+        const first = type.variants[0];
+        if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
+        body.line(def(style, named.name, [["self"]], "Any")).indent((fn) => fn.line(`return ${example(first, `types.${named.name}`)}`));
       } else if (type.kind === "union") {
         const first = type.variants[0];
         if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);

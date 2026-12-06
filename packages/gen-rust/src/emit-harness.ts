@@ -234,7 +234,7 @@ export function emitHarness(ir: Ir, lib: string, options: HarnessOptions = {}): 
   writer.line("fn round_trip(name: &str, value: &Json) -> Result<Json, Error> {").indent((fn) => {
     fn.line("match name {").indent((arms) => {
       ir.types.forEach((named) => {
-        if (named.type.kind === "object" || named.type.kind === "union") arms.line(`${str(named.name)} => Ok(${lib}::${typeName(named.name)}::from_json(value, "$")?.to_json()),`);
+        arms.line(`${str(named.name)} => Ok(${lib}::${typeName(named.name)}::from_json(value, "$")?.to_json()),`);
       });
       arms.line('_ => Err(Error::thrown(format!("MissingDecoder: {}", name))),');
     });

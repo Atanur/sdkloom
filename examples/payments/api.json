@@ -737,6 +737,15 @@
               "kind": "list"
             },
             "wire": "saved_cards"
+          },
+          {
+            "name": "cc",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "StringOrStringList"
+            }
           }
         ],
         "kind": "object"
@@ -903,6 +912,15 @@
               "kind": "list"
             },
             "wire": "saved_cards"
+          },
+          {
+            "name": "cc",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "StringOrStringList"
+            }
           }
         ],
         "kind": "object"
@@ -1179,6 +1197,25 @@
           }
         ],
         "kind": "object"
+      }
+    },
+    {
+      "name": "StringOrStringList",
+      "type": {
+        "kind": "oneOf",
+        "variants": [
+          {
+            "kind": "primitive",
+            "name": "string"
+          },
+          {
+            "item": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "kind": "list"
+          }
+        ]
       }
     }
   ],

@@ -175,6 +175,15 @@ A model field keeps one name in code and can be sent under another: `replyTo: t.
 `api.json`. Wire names must be unique within a model, and changing one is a breaking change that `sdkloom diff` reports
 (`FIELD-WIRE-CHANGED`). Only model fields can be renamed, not parameters.
 
+A field that is one of several JSON kinds, such as `"to": "a@example.com"` or `"to": ["a@example.com", "b@example.com"]`,
+is `to: t.oneOf(t.string(), t.list(t.string()))`. The variants must have different JSON kinds (string, number, bool,
+list, or object: a model, map or union) so the value is told apart by its kind, not by a tag; it works as the type of a
+model field, or of the items of a list or map field. Every SDK gets a type named after the variants
+(`StringOrStringList`, or the `name` in the last argument: `t.oneOf(t.string(), t.list(t.string()), { name: "To" })`):
+a union type in TypeScript, `Union` in Python, a wrapper class with `of<Variant>` factories and `is`/`as` accessors in
+Java, a sealed class with `From<Variant>` factories and one nullable property per variant in C#, a struct with one
+pointer per variant and `MarshalJSON`/`UnmarshalJSON` in Go, and an enum in Rust. Both forms are read and written.
+
 Long-running work is declared with `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done:
 ["succeeded", "failed"] })` on the operation that starts it; every SDK then also has `<operation>AndWait`, which starts
 the work and polls on the client's clock (instant with the fake clock in tests) until it is done or `timeoutMs` passes.
@@ -233,8 +242,9 @@ An existing API can start from its OpenAPI 3.0 or 3.1 document (JSON): `sdkloom 
 `allOf` is merged, `oneOf`/`anyOf` with a discriminator becomes a union, nullable fields (3.0 `nullable` or 3.1
 `type: [..., "null"]`) stay nullable, multipart bodies become `t.multipart()`, `text/event-stream` responses become
 `events`, and 4xx/5xx responses become named errors. Security schemes are listed with the recipe to add. Whatever cannot
-be carried over exactly (recursive schemas, cookie parameters, HEAD operations, `oneOf` without a discriminator) is
-printed as a warning. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios
+be carried over exactly (recursive schemas, cookie parameters, HEAD operations, a `oneOf` without a discriminator whose
+options share a JSON kind) is printed as a warning; a `oneOf` of options with different JSON kinds in a model field
+(a string or an array) becomes `t.oneOf`. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios
 in all six languages.
 
 ## Moving an existing SDK

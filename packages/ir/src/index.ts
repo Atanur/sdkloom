@@ -11,6 +11,7 @@ export type {
   Middleware,
   NamedType,
   ObjectType,
+  OneOfType,
   Operation,
   Pagination,
   Param,
@@ -28,5 +29,6 @@ export type {
   HmacSignature,
 } from "./ir.ts";
 export { apiSurface } from "./api-surface.ts";
+export { JSON_KINDS, kindOfVariant, oneOfName, variantKind, variantLabel, type JsonKind } from "./one-of.ts";
 export { validateIr } from "./validate-ir.ts";
 export { needsWire, pagedItems, wireName, wireTypes } from "./pages.ts";

@@ -2,7 +2,7 @@
 // recorded events; Examples gives small valid values. Generated types are named with global:: so a mock or an example
 // named like a model never hides it.
 
-import type { Ir, ObjectType, TypeNode } from "@sdkloom/ir";
+import { variantLabel, type Ir, type ObjectType, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
 import { propertyName } from "./emit-models.ts";
 import { csharp, csType, decoder, doc, encoder, example, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
@@ -96,6 +96,11 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
             required.forEach((item) => fields.line(`${propertyName(named.name, item.name)} = ${example(ir, item.type, `types.${named.name}.${item.name}`, q)},`));
           });
           body.line("};");
+        } else if (named.type.kind === "oneOf") {
+          const first = named.type.variants[0];
+          if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
+          doc(body, [`A ${typeName(named.name)} holding its first variant.`]);
+          body.line(`public static ${q(typeName(named.name))} ${typeName(named.name)}() => ${q(typeName(named.name))}.From${variantLabel(first)}(${example(ir, first, `types.${named.name}`, q)});`);
         } else if (named.type.kind === "union") {
           const first = named.type.variants[0];
           if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);

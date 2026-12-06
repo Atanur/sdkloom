@@ -85,6 +85,21 @@ export function asMap<T>(value: unknown, path: string, item: Decoder<T>): Record
   return Object.fromEntries(Object.entries(object).map(([key, entry]) => [key, item(entry, `${path}.${key}`)]));
 }
 
+/** What JSON calls a value: a oneOf is read by it. Numbers that are not finite are not JSON, so they read as "other". */
+export function jsonKind(value: unknown): "string" | "number" | "boolean" | "array" | "object" | "null" | "other" {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  if (typeof value === "string") return "string";
+  if (typeof value === "boolean") return "boolean";
+  if (typeof value === "object") return "object";
+  return typeof value === "number" && Number.isFinite(value) ? "number" : "other";
+}
+
+/** The error for a value whose JSON kind is none of a oneOf's variants. */
+export function oneOfMismatch(path: string, kinds: readonly string[], value: unknown): DecodeError {
+  return mismatch(path, `a value of one of these JSON kinds: ${kinds.join(", ")}`, value);
+}
+
 /**
  * The object without the given keys. Generated decoders keep fields they do not know by spreading the object, then set
  * the known ones; an optional field read as absent (null where it cannot be null) must not come back through the spread.

@@ -89,6 +89,7 @@ function positions(ir: Ir): { readonly request: Set<string>; readonly response: 
     const named = ir.types.find((candidate) => candidate.name === node.name)?.type;
     if (named?.kind === "object") named.fields.forEach((item) => walk(item.type, into));
     if (named?.kind === "union") named.variants.forEach((variant) => walk({ kind: "ref", name: variant.type }, into));
+    if (named?.kind === "oneOf") named.variants.forEach((variant) => walk(variant, into));
   };
   const request = new Set<string>();
   const response = new Set<string>();

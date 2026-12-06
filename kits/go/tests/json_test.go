@@ -125,3 +125,21 @@ func TestParseJSONRejectsTrailingTextLikeJSONParse(t *testing.T) {
 		t.Fatalf("whitespace after a value is fine, got %v", value)
 	}
 }
+
+func TestJSONKindNamesWhatJSONCallsAValue(t *testing.T) {
+	kinds := []string{}
+	for _, text := range []string{`null`, `"a"`, `true`, `1.5`, `[1]`, `{"a":1}`} {
+		kinds = append(kinds, JSONKind(parse(t, text)))
+	}
+
+	if got := strings.Join(kinds, ","); got != "null,string,boolean,number,array,object" {
+		t.Fatalf("kinds: %s", got)
+	}
+	if JSONKind(struct{}{}) != "other" {
+		t.Fatal("a Go struct is not JSON")
+	}
+	err := OneOfMismatch("$.to", []string{"string", "array"}, parse(t, `5`))
+	if err.Error() != "$.to: expected a value of one of these JSON kinds: string, array, got number 5" {
+		t.Fatalf("message: %v", err)
+	}
+}

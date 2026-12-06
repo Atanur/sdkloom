@@ -4,7 +4,7 @@
 
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { kindOfVariant, wireName, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import { buildInMemory, writeBuild } from "../build.ts";
 import type { Io } from "../io.ts";
 import { loadProject } from "../project.ts";
@@ -64,11 +64,18 @@ export function unknownFields(ir: Ir, type: TypeNode, value: unknown, path = "$"
     case "object":
       if (!isRecord(value)) break;
       for (const [key, item] of Object.entries(value)) {
-        const field = type.fields.find((candidate) => candidate.name === key);
+        const field = type.fields.find((candidate) => wireName(candidate) === key);
         if (field === undefined) found.add(`${path}.${key}`);
         else unknownFields(ir, field.type, item, `${path}.${key}`, found);
       }
       break;
+    case "oneOf": {
+      // The variant whose JSON kind the value has.
+      const kind = Array.isArray(value) ? "array" : value === null ? undefined : typeof value === "object" ? "object" : typeof value;
+      const variant = type.variants.find((candidate) => kindOfVariant(ir, candidate) === kind);
+      if (variant !== undefined) unknownFields(ir, variant, value, path, found);
+      break;
+    }
     case "union": {
       if (!isRecord(value)) break;
       const variant = type.variants.find((candidate) => candidate.tag === value[type.discriminator]);

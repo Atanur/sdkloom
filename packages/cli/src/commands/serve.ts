@@ -3,7 +3,7 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extract } from "@sdkloom/core";
-import type { Field, Ir, Operation, TypeNode } from "@sdkloom/ir";
+import { wireName, type Field, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import type { Io } from "../io.ts";
 import { loadProject, type Project } from "../project.ts";
 import { messageOf } from "./build.ts";
@@ -45,9 +45,13 @@ export function exampleValue(ir: Ir, node: TypeNode, stack: readonly string[] = 
         node.fields.flatMap((item: Field): [string, unknown][] => {
           const recursive = item.type.kind === "ref" && stack.includes(item.type.name);
           if (recursive && item.optional) return [];
-          return [[item.name, exampleValue(ir, item.type, stack)]];
+          return [[wireName(item), exampleValue(ir, item.type, stack)]];
         }),
       );
+    case "oneOf": {
+      const first = node.variants[0];
+      return first === undefined ? null : exampleValue(ir, first, stack);
+    }
     case "union": {
       const first = node.variants[0];
       if (first === undefined) return {};

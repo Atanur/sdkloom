@@ -65,6 +65,7 @@ export function tsType(node: TypeNode): string {
       return node.name;
     case "object":
     case "union":
+    case "oneOf":
       return inline("type");
   }
 }
@@ -84,6 +85,7 @@ export function decoderExpr(node: TypeNode, path: string): string {
       return `decode${node.name}`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
@@ -121,6 +123,7 @@ export function exampleExpr(node: TypeNode, path: string): string {
       return `examples.${node.name}()`;
     case "object":
     case "union":
+    case "oneOf":
       return inline(path);
   }
 }
