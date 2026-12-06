@@ -1,48 +1,54 @@
 // sdkloom init — creates a small working SDK project in the current directory.
+// `--targets a,b` writes exactly those targets (with placeholder names and a publish block); `--empty` skips the sample scenario and test.
+// The --targets flag was first parsed by @zeitounli in #8.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Io } from "../io.ts";
 import { CONFIG_FILE } from "../project.ts";
-import { TEMPLATE_FILES } from "../templates.ts";
+import { INIT_TARGETS, templateFiles, type InitTarget } from "../templates.ts";
 
-export function initCommand(io: Io, targets?: string): number {
+const EXIT_USAGE = 2;
+
+const isInitTarget = (name: string): name is InitTarget => (INIT_TARGETS as readonly string[]).includes(name);
+
+type ParsedTargets = { readonly ok: true; readonly targets: readonly InitTarget[] } | { readonly ok: false; readonly message: string };
+
+/** Splits "a, b,a" into unique, trimmed, valid target names in the order given. */
+function parseTargets(text: string): ParsedTargets {
+  const names = [...new Set(text.split(",").map((name) => name.trim()).filter((name) => name !== ""))];
+  const valid = INIT_TARGETS.join(", ");
+  if (names.length === 0) return { ok: false, message: `--targets needs at least one of: ${valid}` };
+  const unknown = names.filter((name) => !isInitTarget(name));
+  if (unknown.length > 0) return { ok: false, message: `unknown targets: ${unknown.join(", ")}; valid targets: ${valid}` };
+  return { ok: true, targets: names.filter(isInitTarget) };
+}
+
+export function initCommand(io: Io, targets?: string, empty = false): number {
+  const parsed = targets === undefined ? undefined : parseTargets(targets);
+  if (parsed !== undefined && !parsed.ok) {
+    io.err(parsed.message);
+    return EXIT_USAGE;
+  }
   if (existsSync(join(io.cwd, CONFIG_FILE))) {
     io.err(`${io.cwd} already contains ${CONFIG_FILE}`);
     return 1;
   }
-  const existing = TEMPLATE_FILES.find(([path]) => existsSync(join(io.cwd, path)));
+  const files = templateFiles({ targets: parsed?.ok === true ? parsed.targets : undefined, empty });
+  const existing = files.find(([path]) => existsSync(join(io.cwd, path)));
   if (existing !== undefined) {
     io.err(`${existing[0]} already exists; not overwriting it`);
     return 1;
   }
 
-  // پردازش تارگت‌های درخواستی
-  let targetConfig = 'targets: { typescript: { package: "petstore-sdk" } },';
-  if (targets) {
-    const requested = targets.split(",").map((t) => t.trim());
-    const targetLines = requested.map((t) => `    ${t}: { package: "petstore-sdk-${t}" }`).join(",\n");
-    targetConfig = `targets: {\n${targetLines}\n  },`;
-    io.out(`Configuring targets: ${requested.join(", ")}`);
+  for (const [path, text] of files) {
+    mkdirSync(dirname(join(io.cwd, path)), { recursive: true });
+    writeFileSync(join(io.cwd, path), text);
   }
 
-  for (const [path, text] of TEMPLATE_FILES) {
-    mkdirSync(dirname(join(io.cwd, path)), { recursive: true });
-    
-    // اگر فایل کانفیگ است، محتوای آن را با تارگت‌های سفارشی جایگزین می‌کنیم
-    let fileContent = text;
-    if (path === "sdkloom.config.ts") {
-      fileContent = text.replace(
-        'targets: { typescript: { package: "petstore-sdk" } },',
-        targetConfig
-      );
-    }
-    
-    writeFileSync(join(io.cwd, path), fileContent);
-  }
-  
   io.out("created a petstore SDK project:");
-  TEMPLATE_FILES.forEach(([path]) => io.out(`  ${path}`));
-  io.out("next: sdkloom build, then sdkloom test");
+  files.forEach(([path]) => io.out(`  ${path}`));
+  if (parsed?.ok === true) io.out(`targets: ${parsed.targets.join(", ")}`);
+  io.out(empty ? "next: replace sdk/index.ts with your API, then sdkloom build" : "next: sdkloom build, then sdkloom test");
   return 0;
 }

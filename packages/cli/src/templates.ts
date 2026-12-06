@@ -1,16 +1,60 @@
 // Files created by `sdkloom init`: a small, working petstore SDK project.
 
+const PROJECT_NAME = "petstore";
+
+/** Targets `sdkloom init --targets` can write, in the order the README lists languages. */
+export const INIT_TARGETS = ["typescript", "python", "java", "go", "rust", "csharp"] as const;
+export type InitTarget = (typeof INIT_TARGETS)[number];
+
+/** Placeholder coordinates for each language, derived from the project name; the author replaces them. */
+const TARGET_LINES: Readonly<Record<InitTarget, (name: string) => string>> = {
+  typescript: (name) => `typescript: { package: "@acme/${name}" }`,
+  python: (name) => `python: { package: "${name}-sdk", module: "${name}" }`,
+  java: (name) => `java: { package: "com.example.${name}", groupId: "com.example", artifactId: "${name}" }`,
+  go: (name) => `go: { module: "example.com/${name}" }`,
+  rust: (name) => `rust: { crate: "${name}-sdk" }`,
+  csharp: (name) => `csharp: { package: "Example.${name.charAt(0).toUpperCase()}${name.slice(1)}" }`,
+};
+
+const PUBLISH_BLOCK = (name: string): string[] => [
+  "  publish: {",
+  '    license: "Apache-2.0",',
+  `    homepage: "https://example.com/${name}",`,
+  `    repository: "https://github.com/example/${name}",`,
+  '    authors: ["Your Name"],',
+  "  },",
+];
+
+/** The default config: the TypeScript target only, no publish block. */
 const CONFIG = [
   'import { defineConfig } from "@sdkloom/core";',
   "",
   "export default defineConfig({",
-  '  name: "petstore",',
+  `  name: "${PROJECT_NAME}",`,
   '  version: "0.1.0",',
   '  source: "sdk/index.ts",',
-  '  targets: { typescript: { package: "petstore-sdk" } },',
+  `  targets: { typescript: { package: "${PROJECT_NAME}-sdk" } },`,
   "});",
   "",
 ].join("\n");
+
+/** sdkloom.config.ts for the given targets, with placeholder package names and a publish block. */
+function configFor(targets: readonly InitTarget[]): string {
+  return [
+    'import { defineConfig } from "@sdkloom/core";',
+    "",
+    "export default defineConfig({",
+    `  name: "${PROJECT_NAME}",`,
+    '  version: "0.1.0",',
+    '  source: "sdk/index.ts",',
+    "  targets: {",
+    ...targets.map((target) => `    ${TARGET_LINES[target](PROJECT_NAME)},`),
+    "  },",
+    ...PUBLISH_BLOCK(PROJECT_NAME),
+    "});",
+    "",
+  ].join("\n");
+}
 
 const DEFINITION = [
   'import { get, middleware, model, post, sdk, t } from "@sdkloom/core";',
@@ -76,10 +120,25 @@ const SCENARIO = `${JSON.stringify(
   2,
 )}\n`;
 
-export const TEMPLATE_FILES: readonly (readonly [string, string])[] = [
-  [".gitignore", "generated/\ndist/\n"],
-  ["sdkloom.config.ts", CONFIG],
-  ["sdk/index.ts", DEFINITION],
+const SAMPLE_FILES: readonly (readonly [string, string])[] = [
   ["tests/pets.test.ts", TESTS],
   ["scenarios/0001-get-pet.json", SCENARIO],
 ];
+
+export interface TemplateOptions {
+  /** Targets to write into the config; undefined keeps the default (TypeScript only). */
+  readonly targets?: readonly InitTarget[] | undefined;
+  /** Skip the sample scenario and test: definition and config only. */
+  readonly empty?: boolean;
+}
+
+export function templateFiles(options: TemplateOptions = {}): readonly (readonly [string, string])[] {
+  return [
+    [".gitignore", "generated/\ndist/\n"],
+    ["sdkloom.config.ts", options.targets === undefined ? CONFIG : configFor(options.targets)],
+    ["sdk/index.ts", DEFINITION],
+    ...(options.empty === true ? [] : SAMPLE_FILES),
+  ];
+}
+
+export const TEMPLATE_FILES: readonly (readonly [string, string])[] = templateFiles();

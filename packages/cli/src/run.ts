@@ -26,7 +26,8 @@ const USAGE = [
   "Usage: sdkloom <command>",
   "",
   "Commands:",
-  "  init                                         Create a small SDK project here",
+  "  init [--targets <list>] [--empty]            Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
+  "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test [--strict] [--container]                Build, run scenarios and your tests on every tested version",
   "  verify                                       Every check before a release: build, tests, version, packages",
@@ -64,7 +65,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -81,7 +82,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       USAGE.forEach((line) => io.out(line));
       return 0;
     case "init":
-      return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined);
+      return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true);
     case "build":
       return buildCommand(io, parsed.values["check"] === true);
     case "test":
