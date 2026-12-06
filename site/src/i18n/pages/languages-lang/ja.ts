@@ -107,7 +107,7 @@ export const messages: Messages = {
     },
     csharp: {
       registry: "NuGet",
-      runtimes: ".NET Core 3.0+ と .NET 5+ 向けの netstandard2.1 ライブラリ 1 つ（.NET 8 と 10 の SDK でテスト）。",
+      runtimes: ".NET 8+ 向けの netstandard2.1 ライブラリ 1 つ（.NET 8 と 10 の SDK でテスト）。",
       http: "System.Net.Http.HttpClient",
       idioms: [
         "await client.GetPaymentAsync(id, cancellationToken)。",

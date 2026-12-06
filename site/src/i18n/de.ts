@@ -200,7 +200,7 @@ export const de: Messages = {
         java: { registry: "Maven Central", runtimes: "Java 11 und neuer mit java.net.http (getestet mit 11 und 21), dazu ein optionales Java-8-Paket, das HttpURLConnection nutzt." },
         go: { registry: "Go-Module (Release taggen)", runtimes: "Go 1.18 und neuer (getestet mit 1.18 und 1.26)." },
         rust: { registry: "crates.io", runtimes: "Rust 1.70 und neuer (getestet mit 1.70 und 1.99). Die Crate spricht einfaches HTTP über std::net; für https übergeben Sie ihr einen Transport, der auf der bereits genutzten TLS-Bibliothek aufbaut." },
-        csharp: { registry: "NuGet", runtimes: "Eine netstandard2.1-Bibliothek für .NET Core 3.0+ und .NET 5+ (getestet mit den SDKs von .NET 8 und 10)." },
+        csharp: { registry: "NuGet", runtimes: "Eine netstandard2.1-Bibliothek für .NET 8+ (getestet mit den SDKs von .NET 8 und 10)." },
       },
     },
     migrate: {

@@ -2,5 +2,5 @@
   "name": "csharp",
   "language": "csharp",
   "version": "0.1.0",
-  "supports": ">=3"
+  "supports": ">=8"
 }

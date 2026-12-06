@@ -74,6 +74,7 @@ test("generates the project, the vendored kit under the SDK's namespace, errors,
   assert.match(files.get("Runtime/Http.cs") ?? "", /^namespace Acme\.Payments\.Runtime$/m);
   assert.doesNotMatch(files.get("Acme.Payments.csproj") ?? "", /PackageReference/);
   assert.match(files.get("Acme.Payments.csproj") ?? "", /<TargetFramework>netstandard2\.1<\/TargetFramework>/);
+  assert.match(files.get("README.md") ?? "", /netstandard2\.1 \(tested with \.NET 8 and 10; also runs on .*untested\)/);
   assert.deepEqual([...generateCSharp(input()).files], [...generateCSharp(input()).files], "generation is deterministic");
 });
 

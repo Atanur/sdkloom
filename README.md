@@ -47,7 +47,7 @@ Website: **[sdkloom.atanur.dev](https://sdkloom.atanur.dev)** · per-language pa
 
 **Support:** questions in [GitHub Discussions](https://github.com/Atanur/sdkloom/discussions); supported runtimes, end-of-life policy, versioning and where to report problems in [SUPPORT.md](SUPPORT.md).
 
-**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (netstandard2.1; built and tested with .NET 8 and 10, and expected to work on .NET Core 3.0+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
+**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (netstandard2.1; .NET 8+; built and tested with the .NET 8 and 10 SDKs) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
 
 ## Get started
 
@@ -173,7 +173,7 @@ SDK uses web-standard APIs only, and `sdkloom test` says so (or lists the Node.j
 
 Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values
 for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
-library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
+library. The C# SDK is one `netstandard2.1` library for .NET 8 and later with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
 
 Python and Rust SDKs can opt in to an async client with `async: true` on the target (`python: { package: "...", async: true }`):
 `Async<Name>Client` with `async def` methods and `async for` pagination and event streams, and `AsyncClient` returning futures

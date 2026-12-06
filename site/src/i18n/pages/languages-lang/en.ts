@@ -113,7 +113,7 @@ export const messages = {
     },
     csharp: {
       registry: "NuGet",
-      runtimes: "One netstandard2.1 library for .NET Core 3.0+ and .NET 5+ (tested with the .NET 8 and 10 SDKs).",
+      runtimes: "One netstandard2.1 library for .NET 8+ (tested with the .NET 8 and 10 SDKs).",
       http: "System.Net.Http.HttpClient",
       idioms: [
         "await client.GetPaymentAsync(id, cancellationToken).",

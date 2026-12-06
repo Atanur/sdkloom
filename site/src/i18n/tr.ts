@@ -200,7 +200,7 @@ export const tr: Messages = {
         java: { registry: "Maven Central", runtimes: "java.net.http ile Java 11 ve üzeri (11 ve 21'de test edilir); ayrıca HttpURLConnection kullanan, isteğe bağlı bir Java 8 paketi." },
         go: { registry: "Go modülleri (sürümü etiketleyin)", runtimes: "Go 1.18 ve üzeri (1.18 ve 1.26'da test edilir)." },
         rust: { registry: "crates.io", runtimes: "Rust 1.70 ve üzeri (1.70 ve 1.99'da test edilir). Crate, std::net üzerinden düz HTTP konuşur; https için zaten kullandığınız TLS kitaplığıyla oluşturulmuş bir Transport verin." },
-        csharp: { registry: "NuGet", runtimes: ".NET Core 3.0+ ve .NET 5+ için tek bir netstandard2.1 kitaplığı (.NET 8 ve 10 SDK'larıyla test edilir)." },
+        csharp: { registry: "NuGet", runtimes: ".NET 8+ için tek bir netstandard2.1 kitaplığı (.NET 8 ve 10 SDK'larıyla test edilir)." },
       },
     },
     migrate: {

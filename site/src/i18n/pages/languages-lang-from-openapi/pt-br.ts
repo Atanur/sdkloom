@@ -104,7 +104,7 @@ export const messages: Messages = {
     },
     csharp: {
       registry: "NuGet",
-      runtimes: "Uma biblioteca netstandard2.1 para .NET Core 3.0+ e .NET 5+ (testada com os SDKs do .NET 8 e 10).",
+      runtimes: "Uma biblioteca netstandard2.1 para .NET 8+ (testada com os SDKs do .NET 8 e 10).",
       idioms: [
         "`await client.GetPaymentAsync(id, cancellationToken)`.",
         "Toda chamada é assíncrona e recebe um CancellationToken.",

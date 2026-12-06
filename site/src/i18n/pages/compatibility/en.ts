@@ -12,7 +12,7 @@ export const messages = {
   kicker: "Compatibility",
   heading: "Supported runtimes, per language",
   /** {typescript}, {python}, {java}, {go} and {rust} are the minimum versions from the data, e.g. "3.8+". */
-  lede: "The sdkloom command needs Node.js 24 or later. The SDKs it generates need only their own language: TypeScript on Node.js {typescript}, Python {python}, Java {java}, Go {go}, Rust {rust} and .NET Core 3.0+/.NET 5+. Every SDK is tested on the oldest and newest version it supports, and old versions are never dropped.",
+  lede: "The sdkloom command needs Node.js 24 or later. The SDKs it generates need only their own language: TypeScript on Node.js {typescript}, Python {python}, Java {java}, Go {go}, Rust {rust} and .NET 8+. Every SDK is tested on the oldest and newest version it supports; a version that is no longer tested is not advertised as supported.",
   tableColumns: ["Language", "Supported", "Tested on (oldest, newest)", "HTTP stack", "Opt-in variants", "Async"],
   /** {subject} is the runtime name (Node.js, Python, ...), {oldest} and {newest} versions from the data. */
   testedCell: "{subject} {oldest} and {newest}",
@@ -53,7 +53,7 @@ export const messages = {
   faq: [
     { q: "Which runtime versions do the generated SDKs support?", a: "{ranges}. sdkloom tests each SDK on the oldest and newest version of that range; opt-in packages cover Python 2.7 and Java 8." },
     { q: "Does the sdkloom command itself need a particular Node.js version?", a: "Yes: Node.js 24 or later runs the `sdkloom` command. The SDKs it generates need only their own language runtime, not Node.js (the TypeScript SDK runs on Node.js 18 and later and on other web-standard runtimes)." },
-    { q: "Does sdkloom drop support for versions that reach end of life?", a: "No. Older versions are never dropped: they stay in the supported range or become separate opt-in packages. `sdkloom doctor` shows, for every package, the runtimes found on the machine and what is known about each version (end of life, TLS requirements), with sources; it only informs." },
+    { q: "Does sdkloom drop support for versions that reach end of life?", a: "Not silently. A version that reaches end of life stays supported while it is tested, or becomes a separate opt-in package; once a runtime can no longer be tested, it leaves the supported range at a major release. `sdkloom doctor` shows, for every package, the runtimes found on the machine and what is known about each version (end of life, TLS requirements), with sources; it only informs." },
     { q: "How do I support Python 2.7 or Java 8?", a: "Opt in per target: `variants: { py27: {} }` on the Python target publishes a separate `-py27` package with the same API and version; `variants: { jdk8: {} }` on the Java target publishes a JDK 8 package that uses HttpURLConnection instead of java.net.http. `sdkloom variants <language>` lists what each kit offers." },
     { q: "Where do the versions on this page come from?", a: "From the repository: the supported ranges and tested versions from each language kit's versions.json, and the columns of the test matrix from a saved run of `sdkloom test --container`. The page is rebuilt from them, not edited by hand." },
   ],

@@ -7,7 +7,7 @@ export const messages: Messages = {
   crumb: "兼容性",
   kicker: "兼容性",
   heading: "各语言支持的运行时",
-  lede: "sdkloom 命令需要 Node.js 24 或更高版本。它生成的 SDK 只需要各自语言的运行时：TypeScript 需要 Node.js {typescript}，Python {python}，Java {java}，Go {go}，Rust {rust}，以及 .NET Core 3.0+/.NET 5+。每个 SDK 都在其支持的最旧和最新版本上测试，旧版本永远不会被放弃。",
+  lede: "sdkloom 命令需要 Node.js 24 或更高版本。它生成的 SDK 只需要各自语言的运行时：TypeScript 需要 Node.js {typescript}，Python {python}，Java {java}，Go {go}，Rust {rust}，以及 .NET 8+。每个 SDK 都在其支持的最旧和最新版本上测试；不再测试的版本不会被宣传为受支持。",
   tableColumns: ["语言", "支持版本", "测试版本（最旧、最新）", "HTTP 栈", "可选变体", "异步"],
   testedCell: "{subject} {oldest} 和 {newest}",
   noVariants: "无",
@@ -42,7 +42,7 @@ export const messages: Messages = {
   faq: [
     { q: "生成的 SDK 支持哪些运行时版本？", a: "{ranges}。sdkloom 会在该范围内最旧和最新的版本上测试每个 SDK；可选包覆盖 Python 2.7 和 Java 8。" },
     { q: "sdkloom 命令本身需要特定的 Node.js 版本吗？", a: "需要：运行 `sdkloom` 命令需要 Node.js 24 或更高版本。它生成的 SDK 只需要各自语言的运行时，不需要 Node.js（TypeScript SDK 可运行在 Node.js 18 及更高版本以及其他符合 Web 标准的运行时上）。" },
-    { q: "sdkloom 会放弃已到达生命周期结束的版本吗？", a: "不会。旧版本永远不会被放弃：它们要么保留在支持范围内，要么成为独立的可选包。`sdkloom doctor` 会针对每个包显示本机上找到的运行时，以及每个版本的已知情况（生命周期结束、TLS 要求）并附上来源；它只提供信息。" },
+    { q: "sdkloom 会放弃已到达生命周期结束的版本吗？", a: "不会悄悄放弃。到达生命周期结束的版本只要仍在测试就继续受支持，或成为独立的可选包；当某个运行时无法再测试时，它会在主版本中退出支持范围。`sdkloom doctor` 会针对每个包显示本机上找到的运行时，以及每个版本的已知情况（生命周期结束、TLS 要求）并附上来源；它只提供信息。" },
     { q: "如何支持 Python 2.7 或 Java 8？", a: "按目标选择启用：在 Python 目标上设置 `variants: { py27: {} }` 会发布一个独立的 `-py27` 包，API 和版本号相同；在 Java 目标上设置 `variants: { jdk8: {} }` 会发布一个 JDK 8 包，它使用 HttpURLConnection 而不是 java.net.http。`sdkloom variants <language>` 会列出每个工具包提供的选项。" },
     { q: "本页的版本信息来自哪里？", a: "来自代码仓库：支持范围和测试版本来自各语言工具包的 versions.json，测试矩阵的列来自保存下来的一次 `sdkloom test --container` 运行结果。本页由这些数据重新生成，而不是手工编辑。" },
   ],
