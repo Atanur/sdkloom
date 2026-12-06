@@ -4,7 +4,9 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+// run.ts first: the language modules import each other through it.
 import { run } from "../src/run.ts";
+import { placeholderVersion } from "../src/languages/go.ts";
 import { failedIn, passedIn } from "./matrix.ts";
 
 const REPO = join(import.meta.dirname, "..", "..", "..");
@@ -100,4 +102,11 @@ test("publish packages a Go module zip and explains that Go publishes by tag", a
   assert.ok(existsSync(join(root, "dist", "go", "v0.1.0.zip")));
   const bom = JSON.parse(readFileSync(join(root, "dist", "go", "bom.cdx.json"), "utf8")) as { metadata: { component: { purl: string } } };
   assert.equal(bom.metadata.component.purl, "pkg:golang/example.com/petstore@v0.1.0");
+});
+
+test("a module path with a major version suffix is required at that major version", () => {
+  assert.equal(placeholderVersion("example.com/payments"), "v0.0.0");
+  assert.equal(placeholderVersion("github.com/acme/demo/v3"), "v3.0.0");
+  assert.equal(placeholderVersion("github.com/acme/demo/v1"), "v0.0.0");
+  assert.equal(placeholderVersion("github.com/acme/v2demo"), "v0.0.0");
 });

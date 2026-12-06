@@ -31,10 +31,19 @@ function packageOf(target: TargetBuild): string {
   return /^package (\w+)$/m.exec(target.files.get("client.go") ?? "")?.[1] ?? defaultPackage(target.module ?? "");
 }
 
+/**
+ * The version a consumer requires before replacing the module with its directory. Go checks it against the path:
+ * a module path ending in /v2 or later needs that major version (https://go.dev/ref/mod#major-version-suffixes).
+ */
+export function placeholderVersion(module: string): string {
+  const major = /\/v(\d+)$/.exec(module)?.[1];
+  return major !== undefined && Number(major) >= 2 ? `v${major}.0.0` : "v0.0.0";
+}
+
 /** A module that uses the generated SDK from its output directory. */
 function consumer(dir: string, name: string, root: string, target: TargetBuild): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "go.mod"), `module ${name}\n\ngo 1.18\n\nrequire ${target.module ?? ""} v0.0.0\n\nreplace ${target.module ?? ""} => ${JSON.stringify(toPosix(join(root, target.outDir)))}\n`);
+  writeFileSync(join(dir, "go.mod"), `module ${name}\n\ngo 1.18\n\nrequire ${target.module ?? ""} ${placeholderVersion(target.module ?? "")}\n\nreplace ${target.module ?? ""} => ${JSON.stringify(toPosix(join(root, target.outDir)))}\n`);
 }
 
 /** The harness binary for one runtime, built once per run; Go checks the SDK compiles on that version on the way. */

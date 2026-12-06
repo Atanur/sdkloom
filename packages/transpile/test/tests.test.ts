@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract } from "@sdkloom/core";
+import { extract, model, post, sdk, t } from "@sdkloom/core";
 import { definition } from "../../gen-typescript/test/fixture.ts";
 import { parseTestFile, translateTests } from "../src/index.ts";
 
@@ -111,4 +111,35 @@ test("uses a global regex", async () => {
   assert.deepEqual(out.translated, []);
   assert.match(out.skipped[0]?.reason ?? "", /SL-S004 a check ends with `return true`/);
   assert.match(out.skipped[1]?.reason ?? "", /SL-S004 regular expression flags other than i are not supported/);
+});
+
+test("fields named like keywords use the generated names, and each checked rejection has its own error", () => {
+  const Email = model("Email", { from: t.string(), class: t.optional(t.string()) });
+  const mail = extract(sdk("Mail", { servers: { production: "https://mail.example.com" }, operations: { sendEmail: post("/emails", { body: Email, returns: model("Sent", { id: t.string() }), errors: { 422: "Invalid" } }) } })).ir;
+  const source = `import { test } from "node:test";
+import assert from "node:assert/strict";
+import { InvalidError } from "../generated/typescript/src/index.ts";
+import { mockClient } from "../generated/typescript/src/testing.ts";
+
+test("two rejections", async () => {
+  const { client, mock } = mockClient();
+  mock.sendEmail.fails(422);
+  await assert.rejects(client.sendEmail({ body: { from: "a@example.com", class: "x" } }), (error) => {
+    assert.ok(error instanceof InvalidError);
+    return true;
+  });
+  await assert.rejects(client.sendEmail({ body: { from: "b@example.com" } }), (error) => {
+    assert.ok(error instanceof InvalidError);
+    return true;
+  });
+});
+`;
+  const python = translateTests(mail, parseTestFile("tests/mail.test.ts", source), { language: "python", module: "mail" });
+  assert.deepEqual(python.skipped, []);
+  assert.match(python.code, /Email\(from_="a@example\.com", class_="x"\)/);
+
+  const java = translateTests(mail, parseTestFile("tests/mail.test.ts", source), { language: "java", javaPackage: "com.example.mail" });
+  assert.deepEqual(java.skipped, []);
+  assert.match(java.code, /Email\.builder\(\)\.from\("a@example\.com"\)\.class_\("x"\)\.build\(\)/);
+  assert.equal(java.code.match(/^\s*\{\n\s*var error = assertThrows/gm)?.length, 2);
 });

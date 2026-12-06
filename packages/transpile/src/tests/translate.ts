@@ -35,13 +35,31 @@ interface Out {
   readonly tv: TV;
 }
 
-const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
+// The generated SDKs add "_" to names that are keywords (`from` → `from_`, `class` → `class_`); tests use the same
+// names. These sets match packages/gen-python/src/names.ts and packages/gen-java/src/names.ts.
+const PYTHON_KEYWORDS = new Set([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
+  "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try",
+  "while", "with", "yield",
+]);
+const JAVA_KEYWORDS = new Set([
+  "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum",
+  "extends", "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "native", "new",
+  "package", "private", "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw",
+  "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null", "var", "record", "yield",
+]);
+
+const snake = (name: string): string => {
+  const base = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
+  return PYTHON_KEYWORDS.has(base) ? `${base}_` : base;
+};
 const camel = (name: string): string => {
   const parts = name.split(/[^A-Za-z0-9]+/).filter((part) => part !== "");
-  return parts.map((part, index) => (index === 0 ? part.charAt(0).toLowerCase() + part.slice(1) : part.charAt(0).toUpperCase() + part.slice(1))).join("");
+  const joined = parts.map((part, index) => (index === 0 ? part.charAt(0).toLowerCase() + part.slice(1) : part.charAt(0).toUpperCase() + part.slice(1))).join("");
+  return JAVA_KEYWORDS.has(joined) ? `${joined}_` : joined;
 };
 const pascal = (name: string): string => {
-  const value = camel(name);
+  const value = camel(name).replace(/_$/, "");
   return value.charAt(0).toUpperCase() + value.slice(1);
 };
 const tsErrorClass = (name: string): string => (name.endsWith("Error") ? name : `${name}Error`);
@@ -684,7 +702,8 @@ class Translator {
     const body = check.statements.flatMap((statement) => this.statement(statement));
     return this.py
       ? [`with self.assertRaises(${type.python}) as caught:`, `    ${call}`, `${local} = caught.exception`, ...body]
-      : [`var ${local} = assertThrows(${type.java}.class, () -> ${call});`, ...body];
+      : // A block of its own: a test may check several rejections, each with an `error` of its own.
+        ["{", `    var ${local} = assertThrows(${type.java}.class, () -> ${call});`, ...body.map((line) => `    ${line}`), "}"];
   }
 
   resetVars(): void {
