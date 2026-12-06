@@ -33,7 +33,7 @@ const nodes = LANGUAGES.map((language, index) => {
     <text x="15" y="236" font-size="11" class="hs-mu">1 definition · TypeScript</text>
     {nodes.map((node) => (
       <g style={`--i:${node.index}`}>
-        <path class="hs-thread" d={node.path} stroke={node.language.color} />
+        <path class="hs-thread" d={node.path} stroke={node.language.color} pathLength="1" />
         <circle class="hs-shuttle" r="4" fill={node.language.color} style={`offset-path:path('${node.path}')`} />
         <g class="hs-node">
           <rect x="352" y={node.y} width="247" height="48" rx="10" class="hs-box" />
@@ -62,7 +62,7 @@ const nodes = LANGUAGES.map((language, index) => {
   .hs-caret { fill: var(--foreground); opacity: 0; }
   .hs.typing .hs-caret { opacity: .8; animation: hs-blink .9s steps(1) infinite; }
   @keyframes hs-blink { 50% { opacity: 0; } }
-  .hs-thread { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 160; stroke-dashoffset: 160; transition: stroke-dashoffset .9s ease-in-out; transition-delay: calc(var(--i) * .12s); }
+  .hs-thread { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; transition: stroke-dashoffset .9s ease-in-out; transition-delay: calc(var(--i) * .12s); }
   .hs.on-2 .hs-thread { stroke-dashoffset: 0; }
   .hs-shuttle { opacity: 0; }
   .hs.on-2.playing .hs-shuttle { animation: hs-travel .9s ease-in-out forwards; animation-delay: calc(var(--i) * .12s); }
