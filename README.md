@@ -100,6 +100,7 @@ sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic
 sdkloom record getPet --args '{"id":"p1"}' --config '{"apiKey":"…"}'   # one real call saved as a scenario, secrets masked
 sdkloom contract --base-url https://staging.example.com/v1 --config '{"apiKey":"…"}' --args '{"getPet":{"id":"p1"}}'
                        # every read operation against a real API: answers must fit the definition; extra fields are listed
+sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
 ```
 

@@ -85,6 +85,12 @@ declare module "node:fs" {
   export function readFileSync(path: string): Uint8Array;
   export function copyFileSync(source: string, destination: string): void;
   export function realpathSync(path: string): string;
+  export interface Dirent {
+    readonly name: string;
+    isFile(): boolean;
+    isDirectory(): boolean;
+  }
+  export function readdirSync(path: string, options: { readonly withFileTypes: true }): Dirent[];
   export function readdirSync(path: string, options?: { readonly recursive: true }): string[];
   export function statSync(path: string): Stats;
   export function writeFileSync(path: string, content: string | Uint8Array, options?: { readonly flag?: string }): void;

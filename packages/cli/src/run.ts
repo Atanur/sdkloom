@@ -2,6 +2,7 @@
 
 import { parseArgs, type ParsedArgs } from "node:util";
 import { buildCommand } from "./commands/build.ts";
+import { compareCommand } from "./commands/compare.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
 import { diffCommand } from "./commands/diff.ts";
 import { publishCommand } from "./commands/publish.ts";
@@ -35,6 +36,8 @@ const USAGE = [
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref>] [--behavior]      API changes since the last release, per language;",
   "                                               --behavior also runs that release's scenarios and tests",
+  "  compare <language> <path> [--strict]         Compare an existing SDK's public methods with the generated one:",
+  "                                               missing, renamed and new methods; --strict exits 1 if the old SDK has any missing",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
   "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
   "  record <operation> [--args <json>] [--config <json>] [--base-url <url>]",
@@ -103,6 +106,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       return contractCommand(io, { args: text("args"), config: text("config"), baseUrl: text("base-url") });
     }
+    case "compare":
+      return compareCommand(subcommand, target, parsed.values["strict"] === true, io);
     case "record": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), baseUrl: text("base-url") });

@@ -150,10 +150,24 @@ work around the generator.
 
 ## 5. Compare with the old SDK
 
-For each language, list the public API of the old package and the generated one (method names, parameters and
-their order, model fields, error classes). There is no tool for this yet; `api.json` describes the generated side. Every difference goes into the log under "breaking for users" or "new".
-Common ones: positional parameter order in Python and Java, `Optional` accessors in Java, error class names,
-pagination helpers that now exist (`listPaymentsAll`).
+For each language, compare the public API of the old package with the generated one. Run, from the new project,
+once per language you ship, with the path to the old SDK's sources (a directory, or one file):
+
+```sh
+sdkloom compare typescript ../old-sdk-ts
+sdkloom compare python ../old-sdk-py
+sdkloom compare java ../old-sdk-java --strict   # --strict exits 1 if the old SDK has a method the new one lacks
+```
+
+It builds in memory and prints, per language: methods only in the old SDK (would break users), possible renames
+(similar names; `getPayment`, `get_payment`, `GetPayment` and `GetPaymentAsync` count as the same name), methods only
+in the new SDK, and methods whose parameter count differs. The extractor is a documented heuristic, not a parser:
+it reads public methods and functions only, ignores tests, `node_modules` and the generated runtime directories, and
+does not see fields, model properties, constructors, error classes or parameter order. Check those by hand, and read
+the old SDK for anything the command could not see (the command fails when it finds no public methods at all).
+Every difference goes into the log under "breaking for users" or "new". Common ones: positional parameter order in
+Python and Java, `Optional` accessors in Java, error class names, pagination helpers that now exist (`listPaymentsAll`).
+Fix a rename in the definition (operation names become method names) rather than documenting it, when you can.
 
 **Check:** each difference is either removed (by renaming in the definition) or documented.
 
