@@ -1,0 +1,96 @@
+---
+// "Generate a <language> SDK from OpenAPI" in one language: English at /languages/<lang>/from-openapi/, the others at
+// /<code>/languages/<lang>/from-openapi/ (pages/[locale]/languages/[lang]/from-openapi.astro). Imported by those two
+// route files. Strings come from i18n/pages/languages-lang-from-openapi/<locale>.ts; the language's data from lib/site.ts.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import Faq from "@/components/Faq.astro";
+import Related from "@/components/Related.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, ON_NPM, measured, type Language } from "@/lib/site";
+import { SHIKI_LANG } from "@/lib/highlight";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { inlineParts } from "@/lib/inline";
+import { type Locale, fmt, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/languages-lang-from-openapi/en";
+
+interface Props { readonly locale: Locale; readonly language: Language }
+const { locale, language } = Astro.props;
+const m = getPage<Messages>("languages-lang-from-openapi", locale);
+const prose = (m.languages as Record<string, Messages["languages"]["typescript"] | undefined>)[language.slug];
+if (prose === undefined) throw new Error(`languages-lang-from-openapi: no messages for the language "${language.slug}"`);
+const values = { name: language.name, slug: language.slug, key: language.key, http: language.http, registry: prose.registry, runtimes: prose.runtimes };
+const others = LANGUAGES.filter((other) => other.key !== language.key);
+const run = ON_NPM ? "npx sdkloom" : "sdkloom";
+const englishPath = `/languages/${language.slug}/from-openapi/`;
+const path = localizedPath(locale, englishPath);
+const codes = [
+  `${run} init --targets ${language.slug} --empty`,
+  `${run} import openapi openapi.json`,
+  `${run} build`,
+  `${run} test\n${run} publish --dry-run`,
+];
+const steps = m.steps.map((step, index) => ({ title: fmt(step.title, values), text: fmt(step.text, values), code: codes[index] ?? "" }));
+const faq = m.faq.map((item) => ({ q: fmt(item.q, values), a: fmt(item.a, values) }));
+const related: readonly string[] = ["/generate-sdk-from-openapi/", "/openapi/", "/start/", "/compare/", "/openapi-generator-alternative/"];
+const languagesPath = linkTo(locale, "/languages/");
+const languagePath = linkTo(locale, `/languages/${language.slug}/`);
+const ledeParts = inlineParts(fmt(m.lede, values));
+const codeClass = "rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground";
+---
+<Base title={fmt(m.title, values)} description={fmt(m.description, values)} path={path} locale={locale} alternates={isTranslated(englishPath) ? alternatesFor(englishPath) : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumbLanguages, languagesPath], [language.name, languagePath], [m.crumb, path]]), faqPage(faq, locale)]}>
+  <section class="border-b">
+    <div class="mx-auto max-w-6xl px-4 pt-14 pb-12 sm:px-6">
+      <nav class="mb-4 text-sm text-muted-foreground" aria-label={m.breadcrumbLabel}><a class="hover:text-foreground" href={languagesPath}>{m.crumbLanguages}</a> / <a class="hover:text-foreground" href={languagePath}>{language.name}</a> / {m.crumb}</nav>
+      <h1 class="flex flex-wrap items-center gap-3 text-4xl font-semibold tracking-tight text-balance sm:text-5xl"><span class="size-4 rounded-full" style={`background:${language.color}`}></span>{fmt(m.heading, values)}</h1>
+      <p class="mt-4 max-w-3xl text-lg text-muted-foreground">{ledeParts.map((part) => (part.code ? <code>{part.text}</code> : part.text))}</p>
+      <div class="mt-6 flex flex-wrap gap-2">
+        <Badge variant="secondary">{prose.registry}</Badge>
+        <Badge variant="secondary">{fmt(m.httpBadge, values)}</Badge>
+        <Badge variant="secondary">{m.zeroDependencies}</Badge>
+      </div>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <LinkButton size="lg" href={linkTo(locale, "/openapi/")}>{m.carriesButton}</LinkButton>
+        <LinkButton size="lg" variant="outline" href={languagePath}>{fmt(m.generatorButton, values)}</LinkButton>
+      </div>
+    </div>
+  </section>
+
+  <Section title={fmt(m.stepsTitle, values)}>
+    <ol class="space-y-10">
+      {steps.map((step, index) => (
+        <li class="grid gap-4 lg:grid-cols-[1fr_1.2fr] lg:gap-8">
+          <div class="min-w-0">
+            <p class="mb-1 font-mono text-xs text-brand">{fmt(m.stepLabel, { n: index + 1 })}</p>
+            <h3 class="text-lg font-semibold tracking-tight">{step.title}</h3>
+            <p class="mt-2 text-muted-foreground">{inlineParts(step.text).map((part) => (part.code ? <code class={codeClass}>{part.text}</code> : part.text))}</p>
+          </div>
+          <div class="min-w-0"><CodeBlock code={step.code} lang="sh" title={m.terminalTitle} /></div>
+        </li>
+      ))}
+    </ol>
+  </Section>
+
+  <Section title={fmt(m.outputTitle, values)} kicker={m.outputKicker} muted>
+    <Fragment slot="lede">{m.outputLede}</Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CodeBlock code={(measured.code as Record<string, string>)[language.key] ?? ""} lang={SHIKI_LANG[language.key] ?? "text"} title={`generated/${language.key} · getPayment`} />
+      <Card>
+        <CardHeader><CardTitle>{fmt(m.idiomsTitle, values)}</CardTitle></CardHeader>
+        <CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{prose.idioms.map((idiom) => <li>{inlineParts(idiom).map((part) => (part.code ? <code class={codeClass}>{part.text}</code> : part.text))}</li>)}</ul></CardContent>
+      </Card>
+    </div>
+  </Section>
+
+  <Section title={fmt(m.faqTitle, values)}>
+    <Faq items={faq} />
+    <div class="mt-10 space-y-6">
+      <Related title={m.relatedTitle} links={related.map((href, index) => [m.relatedLabels[index] ?? "", linkTo(locale, href)] as const)} />
+      <Related title={m.otherLanguagesTitle} links={others.map((other) => [fmt(m.otherLanguage, { name: other.name }), linkTo(locale, `/languages/${other.slug}/from-openapi/`)] as const)} />
+    </div>
+  </Section>
+</Base>

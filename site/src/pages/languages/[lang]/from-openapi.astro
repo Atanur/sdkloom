@@ -1,78 +1,10 @@
 ---
-// "Generate a <language> SDK from OpenAPI": one page per language, with the real command, generated code and runtimes.
-import Base from "@/layouts/Base.astro";
-import Section from "@/components/Section.astro";
-import CodeBlock from "@/components/CodeBlock.astro";
-import Faq from "@/components/Faq.astro";
-import Related from "@/components/Related.astro";
-import Steps from "@/components/Steps.astro";
-import LinkButton from "@/components/LinkButton.astro";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LANGUAGES, ON_NPM, measured, type Language } from "@/lib/site";
-import { SHIKI_LANG } from "@/lib/highlight";
-import { breadcrumbs, faqPage } from "@/lib/schema";
+import FromOpenapiPage from "@/components/pages/languages-lang-from-openapi.astro";
+import { LANGUAGES } from "@/lib/site";
 
 export function getStaticPaths() {
   return LANGUAGES.map((language) => ({ params: { lang: language.slug }, props: { language } }));
 }
-
-const { language } = Astro.props as { language: Language };
-const others = LANGUAGES.filter((other) => other.key !== language.key);
-const run = ON_NPM ? "npx sdkloom" : "sdkloom";
-const path = `/languages/${language.slug}/from-openapi/`;
-const steps = [
-  { title: `Create a project with the ${language.name} target`, text: "`--empty` skips the sample scenario and test. Then edit the placeholder package name in sdkloom.config.ts.", code: `${run} init --targets ${language.slug} --empty`, file: "terminal" },
-  { title: "Import your OpenAPI document", text: "OpenAPI 3.0 or 3.1 in JSON. It replaces the sample definition `init` wrote (never one you edited). Read the warnings it prints.", code: `${run} import openapi openapi.json`, file: "terminal" },
-  { title: `Build the ${language.name} SDK`, text: `The SDK is written to generated/${language.key}/ and uses only the ${language.name} standard library; HTTP goes through ${language.http}.`, code: `${run} build`, file: "terminal" },
-  { title: "Test and package", text: `Scenarios run on every tested ${language.name} version. The dry run builds the ${language.registry} package with an SBOM.`, code: `${run} test\n${run} publish --dry-run`, file: "terminal" },
-];
-const faq = [
-  { q: `How do I generate a ${language.name} SDK from OpenAPI?`, a: `Run \`sdkloom init --targets ${language.slug} --empty\`, delete the sample sdk/index.ts, run \`sdkloom import openapi openapi.json\`, then \`sdkloom build\`. The ${language.name} SDK is written to generated/${language.key}/.` },
-  { q: `Which ${language.name} versions does the generated SDK support?`, a: language.runtimes },
-  { q: `Does the ${language.name} SDK from OpenAPI have dependencies?`, a: `No. It uses only the ${language.name} standard library; HTTP goes through ${language.http}.` },
-  { q: `Can I customize the ${language.name} SDK that the import creates?`, a: `Yes, in the definition, not in generated code: add middleware for auth, retries and signing, pagination, webhooks and logic functions to sdk/index.ts. They are written once in TypeScript and transpiled to ${language.name}. Which parts of OpenAPI the import does not carry over is listed on the OpenAPI page.` },
-  { q: `How do I publish the ${language.name} SDK?`, a: `\`sdkloom publish --dry-run\` builds the package for ${language.registry} with a CycloneDX SBOM; \`sdkloom publish --yes\` uploads it.` },
-];
+const { language } = Astro.props;
 ---
-<Base title={`Generate a ${language.name} SDK from OpenAPI`} description={`Generate a zero-dependency ${language.name} SDK from an OpenAPI 3.0 or 3.1 document with sdkloom: commands, generated code, supported versions and publishing to ${language.registry}.`} path={path} jsonLd={[breadcrumbs([["Home", "/"], ["Languages", "/languages/"], [language.name, `/languages/${language.slug}/`], ["From OpenAPI", path]]), faqPage(faq)]}>
-  <section class="border-b">
-    <div class="mx-auto max-w-6xl px-4 pt-14 pb-12 sm:px-6">
-      <nav class="mb-4 text-sm text-muted-foreground" aria-label="Breadcrumb"><a class="hover:text-foreground" href="/languages/">Languages</a> / <a class="hover:text-foreground" href={`/languages/${language.slug}/`}>{language.name}</a> / From OpenAPI</nav>
-      <h1 class="flex flex-wrap items-center gap-3 text-4xl font-semibold tracking-tight text-balance sm:text-5xl"><span class="size-4 rounded-full" style={`background:${language.color}`}></span>Generate a {language.name} SDK from OpenAPI</h1>
-      <p class="mt-4 max-w-3xl text-lg text-muted-foreground">Import your OpenAPI 3.0 or 3.1 JSON document with <code>sdkloom import openapi</code>, add <code>{language.slug}</code> as a target and run <code>sdkloom build</code>: you get an idiomatic {language.name} SDK that uses only the standard library ({language.http}). {language.runtimes}</p>
-      <div class="mt-6 flex flex-wrap gap-2">
-        <Badge variant="secondary">{language.registry}</Badge>
-        <Badge variant="secondary">HTTP: {language.http}</Badge>
-        <Badge variant="secondary">0 dependencies</Badge>
-      </div>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <LinkButton size="lg" href="/openapi/">What the import carries over</LinkButton>
-        <LinkButton size="lg" variant="outline" href={`/languages/${language.slug}/`}>{language.name} SDK generator</LinkButton>
-      </div>
-    </div>
-  </section>
-
-  <Section title={`From openapi.json to a ${language.name} SDK`}>
-    <Steps items={steps} />
-  </Section>
-
-  <Section title={`What the ${language.name} SDK looks like`} kicker="Real output" muted>
-    <Fragment slot="lede">The getPayment method of the payments example, as sdkloom wrote it. Models, errors and pagination from your OpenAPI document come out in the same style.</Fragment>
-    <div class="grid gap-4 lg:grid-cols-2">
-      <CodeBlock code={(measured.code as Record<string, string>)[language.key] ?? ""} lang={SHIKI_LANG[language.key] ?? "text"} title={`generated/${language.key} · getPayment`} />
-      <Card>
-        <CardHeader><CardTitle>Idiomatic {language.name}</CardTitle></CardHeader>
-        <CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{language.idioms.map((idiom) => <li>{idiom}</li>)}</ul></CardContent>
-      </Card>
-    </div>
-  </Section>
-
-  <Section title={`${language.name} SDK from OpenAPI: questions`}>
-    <Faq items={faq} />
-    <div class="mt-10 space-y-6">
-      <Related links={[["Generate an SDK from OpenAPI", "/generate-sdk-from-openapi/"], ["OpenAPI to SDKs", "/openapi/"], ["Get started", "/start/"], ["Compare SDK generators", "/compare/"], ["OpenAPI Generator alternative", "/openapi-generator-alternative/"]]} />
-      <Related title="Other languages" links={others.map((other) => [`${other.name} from OpenAPI`, `/languages/${other.slug}/from-openapi/`] as const)} />
-    </div>
-  </Section>
-</Base>
+<FromOpenapiPage locale="en" language={language} />
