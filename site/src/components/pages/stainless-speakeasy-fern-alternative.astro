@@ -1,0 +1,52 @@
+---
+// /stainless-speakeasy-fern-alternative/ in one language: English at /stainless-speakeasy-fern-alternative/, the others at
+// /<code>/stainless-speakeasy-fern-alternative/ (pages/[locale]/stainless-speakeasy-fern-alternative.astro).
+// Landing page for "Stainless, Speakeasy and Fern alternative": an open-source local CLI versus hosted SDK services.
+// Strings come from i18n/pages/stainless-speakeasy-fern-alternative/<locale>.ts.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import DataTable from "@/components/DataTable.astro";
+import Related from "@/components/Related.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES } from "@/lib/site";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { inlineParts } from "@/lib/inline";
+import { type Locale, fmt, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/stainless-speakeasy-fern-alternative/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("stainless-speakeasy-fern-alternative", locale);
+const path = localizedPath(locale, "/stainless-speakeasy-fern-alternative/");
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/stainless-speakeasy-fern-alternative/") ? alternatesFor("/stainless-speakeasy-fern-alternative/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]]), faqPage(m.faq, locale)]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{m.lede}</Fragment>
+    <div class="flex flex-wrap gap-3">
+      <LinkButton href={localizedPath(locale, "/start/")}>{m.getStarted}</LinkButton>
+      <LinkButton variant="outline" href={linkTo(locale, "/compare/")}>{m.compareAll}</LinkButton>
+    </div>
+  </Section>
+  <Section title={m.sideTitle} muted>
+    <Fragment slot="lede">{m.sideLede}</Fragment>
+    <DataTable columns={["", ...m.columns]} rows={m.rows} highlightLast minWidth="min-w-[44rem]" />
+  </Section>
+  <Section title={m.offersTitle}>
+    <Card><CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{m.offers.map((item) => <li>{item}</li>)}</ul></CardContent></Card>
+  </Section>
+  <Section title={m.insteadTitle} muted>
+    <div class="grid gap-4 md:grid-cols-3">
+      {m.instead.map((item) => <Card><CardHeader><CardTitle>{item.title}</CardTitle></CardHeader><CardContent className="text-muted-foreground">{inlineParts(item.text).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</CardContent></Card>)}
+    </div>
+  </Section>
+  <Section title={m.faqTitle}>
+    <Faq items={m.faq} />
+    <div class="mt-10 space-y-6">
+      <Related title={m.relatedTitle} links={[[m.relatedStart, localizedPath(locale, "/start/")], [m.relatedOpenapi, linkTo(locale, "/openapi/")], [m.relatedCompare, linkTo(locale, "/compare/")], [m.relatedOpenapiGenerator, linkTo(locale, "/openapi-generator-alternative/")], [m.relatedMigrate, linkTo(locale, "/migrate/")]]} />
+      <Related title={m.languagesTitle} links={LANGUAGES.map((language) => [fmt(m.languageGenerator, { name: language.name }), linkTo(locale, `/languages/${language.slug}/`)] as const)} />
+    </div>
+  </Section>
+</Base>

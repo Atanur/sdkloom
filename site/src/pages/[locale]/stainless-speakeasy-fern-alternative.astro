@@ -1,0 +1,11 @@
+---
+// /tr/stainless-speakeasy-fern-alternative/, /zh/..., ...: the page in each translated language (English stays at /stainless-speakeasy-fern-alternative/).
+import Page from "@/components/pages/stainless-speakeasy-fern-alternative.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<Page locale={locale} />
