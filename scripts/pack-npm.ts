@@ -126,7 +126,8 @@ function cliPackage(): Files {
   for (const dir of ["packages/cli/recipes", "kits"]) {
     for (const path of walk(join(ROOT, dir))) {
       const at = relative(ROOT, path).split("\\").join("/");
-      if (/(__pycache__|\/target\/|\/bin\/|\/obj\/|\.class$|\.pyc$)/.test(at)) continue;
+      // The template for new language kits and its guide are for contributors, not for the command.
+      if (/(__pycache__|\/target\/|\/bin\/|\/obj\/|\.class$|\.pyc$)/.test(at) || at.startsWith("kits/template/") || at === "kits/README.md") continue;
       files.set(`package/${at}`, readFileSync(path));
     }
   }
