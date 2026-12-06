@@ -1,0 +1,12 @@
+---
+// /tr/languages/python/from-openapi/, ...: the per-language OpenAPI guides in each translated language (English stays at /languages/<lang>/from-openapi/).
+import FromOpenapiPage from "@/components/pages/languages-lang-from-openapi.astro";
+import { TRANSLATED } from "@/i18n";
+import { LANGUAGES } from "@/lib/site";
+
+export function getStaticPaths() {
+  return TRANSLATED.flatMap((locale) => LANGUAGES.map((language) => ({ params: { locale, lang: language.slug }, props: { locale, language } })));
+}
+const { locale, language } = Astro.props;
+---
+<FromOpenapiPage locale={locale} language={language} />
