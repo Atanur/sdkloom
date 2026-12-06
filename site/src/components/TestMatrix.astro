@@ -29,11 +29,32 @@ const firstOfGroup = columns.map((entry, index) => index === 0 || columns[index 
 const hidden = Math.max(0, matrix.rows.length - VISIBLE_ROWS);
 /** Class names without the false ones: className:list only works on HTML elements, these are React components. */
 const classes = (...names: (string | false)[]): string => names.filter((name) => name !== false).join(" ");
+/** Per column, how many scenarios passed: the phone layout shows these instead of 18 columns of cells. */
+const passedIn = columns.map((_, index) => matrix.rows.filter((row) => row.cells[index] === "✓").length);
 const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-", " ");
 ---
 <div class="overflow-hidden rounded-xl border bg-card">
+  <!-- Phones: one line per language with each tested version's result, and the scenario names in a disclosure. -->
+  <div class="divide-y sm:hidden">
+    {groups.map((group) => (
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <span class="w-14 shrink-0 text-sm font-semibold">{LANGUAGE[group.language] ?? group.language}</span>
+        <div class="flex flex-1 flex-wrap gap-1.5">
+          {columns.map((entry, index) => entry.language !== group.language ? null : (
+            <span title={entry.column} class:list={["inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium", passedIn[index] === matrix.rows.length ? "bg-good-soft text-good" : "bg-bad-soft text-bad"]}>
+              {passedIn[index] === matrix.rows.length ? "✓" : "✗"} {entry.version}{entry.note !== "" && <span class="opacity-75">{entry.note}</span>}
+            </span>
+          ))}
+        </div>
+      </div>
+    ))}
+    <details class="group px-4 py-3 text-sm">
+      <summary class="cursor-pointer list-none font-medium text-muted-foreground group-open:mb-2 hover:text-foreground">{matrix.rows.length} scenarios, each passing on all {columns.length} columns <span class="group-open:hidden">↓</span><span class="hidden group-open:inline">↑</span></summary>
+      <ol class="list-decimal space-y-1 pl-5 text-muted-foreground">{matrix.rows.map((row) => <li title={row.name}>{label(row.name)}</li>)}</ol>
+    </details>
+  </div>
   <input type="checkbox" id="matrix-all" class="peer sr-only" />
-  <div class="[&_tr.extra]:hidden peer-checked:[&_tr.extra]:table-row">
+  <div class="hidden sm:block [&_tr.extra]:hidden peer-checked:[&_tr.extra]:table-row">
     <Table className="text-xs">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
@@ -66,7 +87,7 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
     </Table>
   </div>
   {hidden > 0 && (
-    <label for="matrix-all" class="flex cursor-pointer items-center justify-center border-t px-4 py-2 text-sm font-medium text-muted-foreground transition-colors select-none hover:bg-muted/50 hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-inset [&_.less]:hidden peer-checked:[&_.less]:inline peer-checked:[&_.more]:hidden">
+    <label for="matrix-all" class="hidden sm:flex cursor-pointer items-center justify-center border-t px-4 py-2 text-sm font-medium text-muted-foreground transition-colors select-none hover:bg-muted/50 hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-inset [&_.less]:hidden peer-checked:[&_.less]:inline peer-checked:[&_.more]:hidden">
       <span class="more">Show all {matrix.rows.length} scenarios ({hidden} more) ↓</span>
       <span class="less">Show fewer ↑</span>
     </label>
