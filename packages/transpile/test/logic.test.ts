@@ -77,3 +77,12 @@ test("middleware and logic call the project's logic functions, inputs in declare
   assert.throws(() => transpileLogic(self, '(input) => label({ country: "x" }).length', "java", list), /SL-L007 .*list label before self/);
   assert.match(transpileLogic(self, '(input) => feeCents({ amountCents: input.n, country: "DE" })', "java", list), /feeCents\(n, "DE"\)/);
 });
+
+test("a logic function is pure: Math.random and randomUUID are refused (SL-L003)", () => {
+  const roll: LogicFunction = { name: "roll", input: [field("n", "int")], returns: { kind: "primitive", name: "number" } };
+  for (const language of ["python", "java", "go", "rust", "csharp"] as const) {
+    assert.throws(() => transpileLogic(roll, "(input) => input.n * Math.random()", language), /SL-L003 Math\.random is not available in a logic function/);
+  }
+  const id: LogicFunction = { name: "id", input: [field("n", "int")], returns: { kind: "primitive", name: "string" } };
+  assert.throws(() => transpileLogic(id, "(input) => randomUUID()", "java"), /SL-L003 randomUUID is not available in a logic function/);
+});

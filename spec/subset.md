@@ -83,7 +83,10 @@ Its inputs are read as `input.<name>`; `input` is not a value on its own.
 **SL-L002** Inputs are required `t.int()`, `t.number()`, `t.string()` or `t.bool()`, and the result is one of those.
 Every `return` gives the declared type (an integer where a number is declared is fine) and never undefined.
 
-**SL-L003** There is no `req`, `next` or `ctx`, and nothing to `await`. The functions of SL-T010 are available.
+**SL-L003** There is no `req`, `next` or `ctx`, and nothing to `await`. The functions of SL-T010 are available, except
+`Math.random` and `randomUUID`: a logic function is pure, so the same inputs always give the same result in every
+language. Draw randomness in a middleware and pass it in as an input. (`Math.random` is not a cryptographic source
+either; never use it for secrets, use `randomUUID()` in a middleware.)
 
 **SL-L004** A local variable may not have the name of an input: inputs become the parameters of the generated
 function, and Java, Go and C# do not let a local shadow a parameter.
