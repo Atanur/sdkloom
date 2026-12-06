@@ -1,10 +1,19 @@
 {
   "name": "sdkloom",
   "description": "Skills for sdkloom, the open-source SDK generator for TypeScript, Python, Java, Go, Rust and C#: move an existing SDK into sdkloom and report what it is missing.",
-  "version": "0.1.0",
-  "author": { "name": "sdkloom contributors" },
+  "version": "0.2.0",
+  "author": {
+    "name": "sdkloom contributors"
+  },
   "homepage": "https://sdkloom.atanur.dev",
   "repository": "https://github.com/Atanur/sdkloom",
   "license": "Apache-2.0",
-  "keywords": ["sdk", "sdk-generator", "openapi", "api-client", "code-generation", "migration"]
+  "keywords": [
+    "sdk",
+    "sdk-generator",
+    "openapi",
+    "api-client",
+    "code-generation",
+    "migration"
+  ]
 }
