@@ -143,3 +143,133 @@ test("two rejections", async () => {
   assert.match(java.code, /Email\.builder\(\)\.from\("a@example\.com"\)\.class_\("x"\)\.build\(\)/);
   assert.equal(java.code.match(/^\s*\{\n\s*var error = assertThrows/gm)?.length, 2);
 });
+
+// The typed languages (Go, Rust, C#) share one engine; these tests cover what the Python/Java sample above cannot say
+// in a typed language: rejections, unions, bytes, requests and clocks.
+const TYPED_SOURCE = `import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ApiError, DecodeError, InvalidError, NotFoundError } from "../generated/typescript/src/index.ts";
+import { examples, mockClient } from "../generated/typescript/src/testing.ts";
+
+const card = { type: "card", last4: "4242" } as const;
+
+test("rejections are checked by class, by content and by condition", async () => {
+  const { client, mock } = mockClient();
+  mock.getOrder.fails(404, { message: "no" });
+  mock.createOrder.fails(422, { message: "bad" });
+  mock.countOrders.fails(503);
+
+  await assert.rejects(client.getOrder({ id: "x" }), NotFoundError);
+  await assert.rejects(client.createOrder({ body: { amount: "1.00", currency: "TRY" } }), (error: unknown) => {
+    assert.ok(error instanceof InvalidError);
+    assert.equal(error.status, 422);
+    assert.deepEqual(error.body, { message: "bad" });
+    return true;
+  });
+  await assert.rejects(client.raw.countOrders(), (error: unknown) => error instanceof ApiError && error.retryable);
+  assert.throws(() => mock.getOrder.returns("x"), DecodeError);
+});
+
+test("unions, bytes, requests and the clock", async () => {
+  const { client, mock } = mockClient();
+  mock.downloadReceipt.returns(new Uint8Array([37, 80]));
+  mock.uploadReceipt.returns(undefined);
+  mock.getOrder.returns({ ...examples.Order(), method: card, tags: ["a"] });
+
+  assert.deepEqual(await client.downloadReceipt({ id: "o1" }), new Uint8Array([37, 80]));
+  await client.uploadReceipt({ id: "o1", "x-request-id": "r1", body: new TextEncoder().encode("pdf") });
+  const order = await client.getOrder({ id: "o1" });
+
+  assert.deepEqual(order.method, card);
+  assert.equal(order.tags.length, 1);
+  assert.equal(mock.uploadReceipt.calls[0]?.header("x-request-id"), "r1");
+  assert.match(mock.getOrder.calls[0]?.url ?? "", /\\/orders\\/o1$/i);
+  assert.equal(new TextDecoder().decode(mock.uploadReceipt.calls[0]?.body as Uint8Array), "pdf");
+  assert.notEqual(mock.clock.now(), 5);
+});
+
+test("outside the typed subset", async () => {
+  const { client, mock } = mockClient();
+  assert.equal(mock.getOrder.calls[0]?.method ?? null, "GET");
+});
+
+test("a typo in a field is caught while translating", async () => {
+  const { mock } = mockClient();
+  mock.getOrder.returns(examples.Order({ idd: "x" }));
+});
+
+test("a regular expression with lookahead", async () => {
+  const { mock } = mockClient();
+  assert.match(mock.getOrder.calls[0]?.url ?? "", /orders(?=\\/)/);
+});
+`;
+
+const typedSkips = (language: string): string[] => [
+  `SL-S003 null is only supported as a JSON value, a returns() argument or in a comparison`,
+  `SL-S003 idd is not a field of Order`,
+  `SL-S004 the regular expression /orders(?=\\/)/ is not supported in ${language} tests`,
+];
+
+const GO = { language: "go", module: "example.com/payments", packageName: "payments" } as const;
+
+test("translates tests to Go: decoders over JSON, errors.As, one test per function", () => {
+  const out = translateTests(ir, parseTestFile("tests/orders.test.ts", SOURCE), GO);
+
+  assert.equal(out.path, "transpiled_test.go");
+  assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "lists map to plain arrays"]);
+  assert.match(out.code, /^package transpiled$/m);
+  assert.match(out.code, /func TestGetOrderReturnsTheOrderAndSendsTheKey\(t \*testing\.T\) \{\n\tdefer recoverTo\(t\)/);
+  assert.match(out.code, /client, mock := paymentsmock\.New\(payments\.Options\{APIKey: "secret"\}\)/);
+  assert.match(out.code, /mock\.GetOrder\.Returns\(decode\(payments\.DecodeOrder, spread\(plain\(paymentsmock\.Examples\.Order\(\)\), parse\(/);
+  assert.match(out.code, /found := ok\(client\.GetOrder\(ctx, "o 1", payments\.GetOrderParams\{Expand: sdkruntime\.Some\(decode\(sdkruntime\.AsList\(sdkruntime\.AsString\), parse\("\[\\"a\\"\]"\)\)\)\}\)\)/);
+  assert.match(out.code, /assertJSON\(t, plain\(found\.ID\), parse\("\\"o1\\""\), false\)/);
+  assert.match(out.code, /assertJSON\(t, plain\(found\.Note\), parse\("null"\), false\)/);
+  assert.match(out.code, /assertJSON\(t, plain\(at\(mock\.GetOrder\.Calls\(\), 0\)\.Header\("authorization"\)\), parse\("\\"Bearer secret\\""\), false\)/);
+  assert.match(out.code, /mapOf\(mock\.Events\(\), func\(event sdkruntime\.RecordedEvent\) any \{ return plain\(event\.Name\) \}\)/);
+  assert.deepEqual(out.skipped.map((item) => item.name), ["errors, raw results and decoding", "loops are not transpiled"]);
+  assert.match(out.skipped[0]?.reason ?? "", /SL-S003 "x" is not a int/);
+  assert.match(out.skipped[1]?.reason ?? "", /tests\/orders\.test\.ts, line 39: SL-S002 `let` is not supported in tests/);
+});
+
+test("Go: rejections use errors.As, unions are written with their tag, bytes compare as bytes", () => {
+  const out = translateTests(ir, parseTestFile("tests/typed.test.ts", TYPED_SOURCE), GO);
+
+  assert.deepEqual(out.skipped.map((item) => item.reason.replace(/^.*?: /, "").replace(/ \(see.*$/, "")), typedSkips("go"));
+  assert.match(out.code, /assertIs\[payments\.NotFoundError\]\(t, err\)/);
+  assert.match(out.code, /error_ := rejected\(errOf\(client\.CreateOrder\(ctx, decode\(payments\.DecodeNewOrder, parse\(/);
+  assert.match(out.code, /assertJSON\(t, plain\(apiErr\(error_\)\.Status\), parse\("422"\), false\)/);
+  assert.match(out.code, /assertIs\[\*sdkruntime\.APIError\]\(t, error_\)/);
+  assert.match(out.code, /assertIs\[\*sdkruntime\.DecodeError\]\(t, thrown\(func\(\) \{ mock\.GetOrder\.Returns\(decode\(payments\.DecodeOrder, parse\("\\"x\\""\)\)\) \}\)\)/);
+  assert.match(out.code, /mock\.DownloadReceipt\.Returns\(\[\]byte\{37, 80\}\)/);
+  assert.match(out.code, /mock\.UploadReceipt\.ReturnsNothing\(\)/);
+  assert.match(out.code, /check\(client\.UploadReceipt\(ctx, "o1", bytes\.NewReader\(\[\]byte\("pdf"\)\), payments\.UploadReceiptParams\{XRequestID: sdkruntime\.Some\("r1"\)\}\)\)/);
+  assert.match(out.code, /plain\(payments\.EncodePaymentMethod\(order\.Method\)\)/);
+  assert.match(out.code, /assertBytes\(t, ok\(client\.DownloadReceipt\(ctx, "o1"\)\), \[\]byte\{37, 80\}, false\)/);
+  assert.match(out.code, /assertMatch\(t, at\(mock\.GetOrder\.Calls\(\), 0\)\.URL, "[^"]*orders[^"]*o1\$", true\)/);
+  assert.match(out.code, /assertJSON\(t, plain\(mock\.Clock\.Now\(\)\), parse\("5"\), true\)/);
+});
+
+test("Go: names that are Go keywords or predeclared get an underscore, and names are unique", () => {
+  const source = `import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mockClient } from "../generated/typescript/src/testing.ts";
+
+test("same name", async () => {
+  const { mock } = mockClient();
+  const error = mock.events.map((type) => type.name);
+  assert.deepEqual(error, []);
+});
+
+test("same name", async () => {
+  const { mock } = mockClient();
+  assert.equal(mock.events.length, 0);
+});
+`;
+  const out = translateTests(ir, parseTestFile("tests/names.test.ts", source), GO);
+
+  assert.deepEqual(out.skipped, []);
+  assert.match(out.code, /error_ := mapOf\(mock\.Events\(\), func\(type_ sdkruntime\.RecordedEvent\) any/);
+  assert.match(out.code, /func TestSameName\(t \*testing\.T\)/);
+  assert.match(out.code, /func TestSameName2\(t \*testing\.T\)/);
+});
+

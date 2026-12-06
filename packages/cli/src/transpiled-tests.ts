@@ -1,9 +1,9 @@
-// TypeScript tests transpiled to Python and Java (spec/subset.md, "Tests") and run next to the author's native tests.
+// TypeScript tests transpiled to Python, Java, Go, Rust and C# (spec/subset.md, "Tests") and run next to the author's native tests.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ir } from "@sdkloom/ir";
-import { parseTestFile, translateTests, TranspileError, type TranslatedTests } from "@sdkloom/transpile";
+import { parseTestFile, translateTests, TranspileError, type TestTarget, type TranslatedTests } from "@sdkloom/transpile";
 import type { TargetBuild } from "./build.ts";
 import { listFiles, type Io } from "./io.ts";
 import { compileJava, javaSources, runJava } from "./java.ts";
@@ -23,14 +23,14 @@ function print(text: string, io: Io): void {
 }
 
 /** Translates every tests/*.test.ts for one language and reports what was transpiled and what was skipped. */
-function translateAll(root: string, dir: string, ir: Ir, target: TargetBuild, io: Io): TranslatedTests[] {
+export function translateAll(root: string, dir: string, ir: Ir, target: TargetBuild, test: TestTarget, io: Io): TranslatedTests[] {
   const files = listFiles(join(root, dir)).filter((path) => path.endsWith(".test.ts") && !path.includes("/"));
   const results: TranslatedTests[] = [];
   for (const path of files) {
     const file = `${dir}/${path}`;
     try {
       const parsed = parseTestFile(file, readFileSync(join(root, dir, path), "utf8"));
-      const result = translateTests(ir, parsed, target.language === "python" ? { language: "python", module: target.module ?? "" } : { language: "java", javaPackage: target.module ?? "" });
+      const result = translateTests(ir, parsed, test);
       io.out(`${file} → ${target.language}: ${result.translated.length} of ${result.translated.length + result.skipped.length} tests transpiled`);
       result.skipped.forEach((item) => io.out(`  skipped "${item.name}": ${item.reason}`));
       if (result.translated.length > 0) results.push(result);
@@ -42,7 +42,7 @@ function translateAll(root: string, dir: string, ir: Ir, target: TargetBuild, io
   return results;
 }
 
-function write(base: string, results: readonly TranslatedTests[]): void {
+export function writeTranslated(base: string, results: readonly TranslatedTests[]): void {
   results.forEach((result) => {
     mkdirSync(dirname(join(base, result.path)), { recursive: true });
     writeFileSync(join(base, result.path), result.code);
@@ -50,10 +50,10 @@ function write(base: string, results: readonly TranslatedTests[]): void {
 }
 
 export function runTranspiledPython(root: string, dir: string, ir: Ir, target: TargetBuild, workspace: string, runtimes: readonly Runtime[], io: Io): boolean {
-  const results = translateAll(root, dir, ir, target, io);
+  const results = translateAll(root, dir, ir, target, { language: "python", module: target.module ?? "" }, io);
   if (results.length === 0) return true;
   const out = join(workspace, "python-transpiled");
-  write(out, results);
+  writeTranslated(out, results);
   return installed(runtimes)
     .map((runtime) => {
       io.out(`transpiled tests on ${runtime.label}`);
@@ -69,12 +69,12 @@ export function runTranspiledPython(root: string, dir: string, ir: Ir, target: T
 }
 
 export function runTranspiledJava(root: string, dir: string, ir: Ir, target: TargetBuild, java: JavaClasses, workspace: string, runtimes: readonly Runtime[], io: Io): boolean {
-  const results = translateAll(root, dir, ir, target, io);
+  const results = translateAll(root, dir, ir, target, { language: "java", javaPackage: target.module ?? "" }, io);
   if (results.length === 0) return true;
   if (!java.compile()) return false;
   const sources = join(workspace, "java-transpiled-src");
   const classes = join(workspace, "java-transpiled");
-  write(sources, results);
+  writeTranslated(sources, results);
   const compiled = compileJava(javaSources(sources), classes, [java.sdk]);
   if (!compiled.ok) {
     print(compiled.output, io);

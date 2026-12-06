@@ -9,6 +9,7 @@ import { goModule, purl } from "@sdkloom/packager";
 import { listFiles, toPosix } from "../io.ts";
 import { GO_MIDDLEWARE_FILE, loadKit, lockOf, profilesOf, SDKLOOM_VERSION, type TargetBuild } from "../kits.ts";
 import { printOutput } from "../packaging.ts";
+import { translateAll, writeTranslated } from "../transpiled-tests.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { harnessCase, type CallOutcome, type Observation } from "../scenarios.ts";
 import type { ColumnContext, LanguageModule, SuiteContext } from "./types.ts";
@@ -91,6 +92,24 @@ function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[])
     .every(Boolean);
 }
 
+/** tests/*.test.ts translated to Go: a module of its own, so the native tests and these never share a package. */
+function transpiledTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {
+  const { root, dir, ir, target, ws, io } = suite;
+  const results = translateAll(root, dir, ir, target, { language: "go", module: target.module ?? "", packageName: packageOf(target) }, io);
+  if (results.length === 0) return true;
+  const module = ws.path("go-transpiled");
+  consumer(module, "sdkloomtranspiled", root, target);
+  writeTranslated(module, results);
+  return runtimes
+    .map((runtime) => {
+      io.out(`transpiled tests on ${runtime.label}`);
+      const run = spawnCommand(runtime.command, ["test", "./..."], { cwd: module, env: goEnv(), timeout: RUN_TIMEOUT_MS });
+      printOutput(`${run.stdout}${run.stderr}`, io.out);
+      return run.status === 0;
+    })
+    .every(Boolean);
+}
+
 function children(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).map((name) => join(dir, name)) : [];
 }
@@ -157,10 +176,7 @@ export const goLanguage: LanguageModule = {
 
   authorTests: (suite) => {
     const native = nativeTests(suite, installed(suite.runtimes));
-    if (listFiles(join(suite.root, suite.dir)).some((path) => path.endsWith(".test.ts") && !path.includes("/"))) {
-      suite.io.out(`${suite.dir}/*.test.ts → go: not transpiled yet; Go runs the scenarios, schema round-trips and ${toPosix(join(suite.dir, GO_TESTS))}/`);
-    }
-    return native;
+    return transpiledTests(suite, installed(suite.runtimes)) && native;
   },
   testFile: /_test\.go$/,
 

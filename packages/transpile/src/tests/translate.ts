@@ -2,15 +2,21 @@
 
 import type { Ir, NamedType, Operation, TypeNode } from "@sdkloom/ir";
 import { TranspileError } from "../errors.ts";
-import type { ObjectEntry, TestFile, TExpr, TStmt } from "./ast.ts";
+import type { TestFile, TExpr, TStmt } from "./ast.ts";
+import { goDialect, type GoTarget } from "./go.ts";
+import { conjuncts, Literals, tsErrorClass } from "./literals.ts";
+import { translateTyped } from "./typed.ts";
 
-export type TestTarget = { readonly language: "python"; readonly module: string } | { readonly language: "java"; readonly javaPackage: string };
+export type TestTarget =
+  | { readonly language: "python"; readonly module: string }
+  | { readonly language: "java"; readonly javaPackage: string }
+  | ({ readonly language: "go" } & GoTarget);
 
 export interface TranslatedTests {
   /** File name relative to the output directory, e.g. "test_payments.py" or "transpiled/PaymentsTsTest.java". */
   readonly path: string;
   readonly code: string;
-  /** Java only: the test class name. */
+  /** Java and C# only: the test class name. */
   readonly className?: string;
   readonly translated: readonly string[];
   readonly skipped: readonly { readonly name: string; readonly reason: string }[];
@@ -62,7 +68,6 @@ const pascal = (name: string): string => {
   const value = camel(name).replace(/_$/, "");
   return value.charAt(0).toUpperCase() + value.slice(1);
 };
-const tsErrorClass = (name: string): string => (name.endsWith("Error") ? name : `${name}Error`);
 const javaException = (name: string): string => `${name.replace(/(Error|Exception)$/, "")}Exception`;
 
 class Translator {
@@ -70,11 +75,13 @@ class Translator {
   private readonly ir: Ir;
   private readonly file: TestFile;
   private readonly py: boolean;
+  private readonly lit: Literals;
 
   constructor(ir: Ir, file: TestFile, target: TestTarget) {
     this.ir = ir;
     this.file = file;
     this.py = target.language === "python";
+    this.lit = new Literals(file, (name) => this.vars.has(name));
   }
 
   fail(line: number, message: string, rule = "SL-S003"): never {
@@ -87,43 +94,16 @@ class Translator {
 
   // ---- literals and coercion
 
-  /** Keyed entries of an object literal; spread is only allowed where plain JSON is built. */
   private keyed(expr: Extract<TExpr, { kind: "object" }>): { readonly key: string; readonly value: TExpr }[] {
-    return expr.entries.map((entry: ObjectEntry) => ("spread" in entry ? this.fail(expr.line, "spread is only supported in JSON values (returns, deepEqual)") : entry));
+    return this.lit.keyed(expr);
   }
 
   private isJson(expr: TExpr): boolean {
-    if (expr.kind === "name") {
-      const constant = this.file.constants.get(expr.name);
-      return constant !== undefined && !this.vars.has(expr.name) && this.isJson(constant);
-    }
-    if (expr.kind === "unary") return expr.op === "-" && expr.value.kind === "number";
-    if (expr.kind === "object") return expr.entries.every((entry) => !("spread" in entry) && this.isJson(entry.value));
-    if (expr.kind === "array") return expr.items.every((item) => this.isJson(item));
-    return expr.kind === "number" || expr.kind === "string" || expr.kind === "boolean" || expr.kind === "null";
+    return this.lit.isJson(expr);
   }
 
   private jsonValue(expr: TExpr): unknown {
-    switch (expr.kind) {
-      case "name":
-        return this.jsonValue(this.file.constants.get(expr.name) ?? expr);
-      case "unary":
-        return -Number(this.jsonValue(expr.value));
-      case "number":
-        return expr.value;
-      case "string":
-        return expr.value;
-      case "boolean":
-        return expr.value;
-      case "null":
-        return null;
-      case "object":
-        return Object.fromEntries(this.keyed(expr).map((entry) => [entry.key, this.jsonValue(entry.value)]));
-      case "array":
-        return expr.items.map((item) => this.jsonValue(item));
-      default:
-        return this.fail(expr.line, "not a JSON literal");
-    }
+    return this.lit.jsonValue(expr);
   }
 
   private pyJson(value: unknown): string {
@@ -165,7 +145,7 @@ class Translator {
   }
 
   private literal(expr: TExpr): TExpr {
-    return expr.kind === "name" && !this.vars.has(expr.name) && this.file.constants.has(expr.name) ? (this.file.constants.get(expr.name) ?? expr) : expr;
+    return this.lit.literal(expr);
   }
 
   /** The expression as a value of an IR type: object literals become typed models, decimals Decimal/BigDecimal. */
@@ -670,21 +650,13 @@ class Translator {
         const action = name === "throws" ? (first.kind === "arrow" ? first.body : this.fail(line, "assert.throws needs () => …", "SL-S004")) : first;
         const code = this.expr(action).code;
         if (second.kind === "block") return this.rejectsWith(code, second, line);
-        if (second.kind === "arrow") return this.rejectsWith(code, { kind: "block", line: second.line, params: second.params, statements: this.conjuncts(second.body) }, line);
+        if (second.kind === "arrow") return this.rejectsWith(code, { kind: "block", line: second.line, params: second.params, statements: conjuncts(second.body) }, line);
         const error = this.errorClass(second, line);
         return this.py ? [`with self.assertRaises(${error.python}):`, `    ${code}`] : [`assertThrows(${error.java}.class, () -> ${code});`];
       }
       default:
         return this.fail(line, `assert.${name} is not supported in transpiled tests`, "SL-S004");
     }
-  }
-
-  /** (error) => a && b && c as a check: each part becomes an assertion. */
-  private conjuncts(body: TExpr): TStmt[] {
-    if (body.kind === "and") return [...this.conjuncts(body.left), ...this.conjuncts(body.right)];
-    const assertOk = (value: TExpr): TStmt => ({ kind: "expression", line: body.line, value: { kind: "call", line: body.line, callee: { kind: "member", line: body.line, object: { kind: "name", line: body.line, name: "assert" }, name: "ok" }, args: [value] } });
-    if (body.kind === "instanceof" || body.kind === "binary") return [assertOk(body)];
-    return [assertOk({ kind: "binary", line: body.line, op: "===", left: body, right: { kind: "boolean", line: body.line, value: true } })];
   }
 
   /** assert.rejects(call, (error) => { assert…; return true; }): the error is caught, then checked. */
@@ -721,6 +693,7 @@ function methodName(name: string, taken: Set<string>, python: boolean): string {
 
 /** Translates every test of a file it can; the rest are listed with the rule they break. */
 export function translateTests(ir: Ir, file: TestFile, target: TestTarget): TranslatedTests {
+  if (target.language === "go") return translateTyped(ir, file, goDialect(target));
   const translator = new Translator(ir, file, target);
   const python = target.language === "python";
   const base = file.file.replace(/^.*\//, "").replace(/\.test\.ts$/, "").replace(/\.ts$/, "");
