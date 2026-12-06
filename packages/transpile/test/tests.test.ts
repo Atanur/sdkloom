@@ -273,3 +273,53 @@ test("same name", async () => {
   assert.match(out.code, /func TestSameName2\(t \*testing\.T\)/);
 });
 
+
+const RUST = { language: "rust", crate: "acme_payments" } as const;
+
+test("translates tests to Rust: from_json decoders, Params structs and an Error to inspect", () => {
+  const out = translateTests(ir, parseTestFile("tests/orders.test.ts", SOURCE), RUST);
+
+  assert.equal(out.path, "tests/transpiled.rs");
+  assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "lists map to plain arrays"]);
+  assert.match(out.code, /^use acme_payments::mock::\{examples, mock_client\};$/m);
+  assert.match(out.code, /fn test_get_order_returns_the_order_and_sends_the_key\(\) \{\n    let \(client, mock\) = mock_client\(Options \{ api_key: "secret"\.to_string\(\), \.\.Default::default\(\) \}\);/);
+  assert.match(out.code, /mock\.get_order\.returns\(decoded\(Order::from_json\(&spread\(plain\(&examples::order\(\)\), parse\(/);
+  assert.match(out.code, /let found = client\.get_order\(&"o 1"\.to_string\(\), &GetOrderParams \{ expand: Some\(decoded\(\(\|v: &Json, p: &str\| rt::as_list\(v, p, rt::as_string\)\)\(&parse\("\[\\"a\\"\]"\), "\$"\)\)\), \.\.Default::default\(\) \}\)\.unwrap\(\);/);
+  assert.match(out.code, /assert_json\(&plain\(&found\.id\.clone\(\)\), &parse\("\\"o1\\""\), false\);/);
+  assert.match(out.code, /assert_json\(&plain\(&\(mock\.get_order\.calls\(\)\.len\(\) as i64\)\), &parse\("1"\), false\);/);
+  assert.match(out.code, /mock\.events\(\)\.iter\(\)\.map\(\|event\| plain\(&event\.name\.clone\(\)\)\)\.collect::<Vec<Json>>\(\)/);
+  assert.deepEqual(out.skipped.map((item) => item.name), ["errors, raw results and decoding", "loops are not transpiled"]);
+});
+
+test("Rust: errors are inspected by name, decode failures panic with the Error, bytes use returns_bytes", () => {
+  const out = translateTests(ir, parseTestFile("tests/typed.test.ts", TYPED_SOURCE), RUST);
+
+  assert.deepEqual(out.skipped.map((item) => item.reason.replace(/^.*?: /, "").replace(/ \(see.*$/, "")), typedSkips("rust"));
+  assert.match(out.code, /let error = rejected\(client\.get_order\(&"x"\.to_string\(\), &GetOrderParams \{ \.\.Default::default\(\) \}\)\);\n\s+assert!\(error\.is\("NotFound"\), "instanceof NotFoundError"\);/);
+  assert.match(out.code, /assert_json\(&plain\(&\(api_of\(&error\)\.status as i64\)\), &parse\("422"\), false\);/);
+  assert.match(out.code, /rejected\(client\.raw\(\)\.count_orders\(&CallOptions::default\(\)\)\)/);
+  assert.match(out.code, /assert!\(error\.api\(\)\.is_some\(\), "instanceof ApiError"\);/);
+  assert.match(out.code, /let caught = thrown\(\|\| \{\n\s+mock\.get_order\.returns\(decoded\(Order::from_json\(&parse\("\\"x\\""\), "\$"\)\)\);\n\s+\}\);\n\s+assert!\(matches!\(caught, Error::Decode\(_\)\)/);
+  assert.match(out.code, /mock\.download_receipt\.returns_bytes\(vec!\[37_u8, 80\]\);/);
+  assert.match(out.code, /mock\.upload_receipt\.returns_nothing\(\);/);
+  assert.match(out.code, /&UploadReceiptParams \{ x_request_id: Some\("r1"\.to_string\(\)\), \.\.Default::default\(\) \}/);
+  assert.match(out.code, /assert_bytes\(&client\.download_receipt\(&"o1"\.to_string\(\)\)\.unwrap\(\), &vec!\[37_u8, 80\], false\);/);
+  assert.match(out.code, /assert_text\(&at\(&mock\.get_order\.calls\(\), 0\)\.url\.clone\(\), "\/orders\/o1", false, true, true\);/);
+});
+
+test("Rust: assert.match is literal text only, anything a regex engine would decide is skipped", () => {
+  const match = (pattern: string): string => `import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mockClient } from "../generated/typescript/src/testing.ts";
+
+test("m", async () => {
+  const { mock } = mockClient();
+  assert.match(mock.getOrder.calls[0]?.url ?? "", ${pattern});
+});
+`;
+  const run = (pattern: string) => translateTests(ir, parseTestFile("tests/m.test.ts", match(pattern)), RUST);
+
+  assert.match(run("/^https:\\/\\/api\\.example\\.com\\/orders$/").code, /assert_text\(.*"https:\/\/api\.example\.com\/orders", true, true, false\)/);
+  assert.match(run("/orders\\?x=1/").code, /"orders\?x=1", false, false, false/);
+  for (const pattern of ["/o.ders/", "/orders+/", "/(a|b)/", "/[a-z]/", "/\\d/"]) assert.match(run(pattern).skipped[0]?.reason ?? "", /SL-S004 the regular expression .* is not supported in rust tests/);
+});

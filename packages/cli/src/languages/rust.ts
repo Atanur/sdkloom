@@ -9,6 +9,7 @@ import { purl, rustCrate } from "@sdkloom/packager";
 import { listFiles, toPosix } from "../io.ts";
 import { loadKit, lockOf, profilesOf, RUST_MIDDLEWARE_FILE, SDKLOOM_VERSION, type TargetBuild } from "../kits.ts";
 import { printOutput } from "../packaging.ts";
+import { translateAll, writeTranslated } from "../transpiled-tests.ts";
 import { cratesUpload } from "../registries.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { harnessCase, type CallOutcome, type Observation } from "../scenarios.ts";
@@ -92,6 +93,24 @@ function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[])
     .every(Boolean);
 }
 
+/** tests/*.test.ts translated to Rust: an integration test of a crate of its own, apart from the native tests. */
+function transpiledTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {
+  const { root, dir, ir, target, ws, io } = suite;
+  const results = translateAll(root, dir, ir, target, { language: "rust", crate: libraryName(target.packageName) }, io);
+  if (results.length === 0) return true;
+  const crate = ws.path("rust-transpiled");
+  const manifest = consumer(crate, "sdkloom-transpiled", root, target);
+  writeTranslated(crate, results);
+  return runtimes
+    .map((runtime) => {
+      io.out(`transpiled tests on ${runtime.label}`);
+      const run = cargo(runtime, ["test"], manifest);
+      printOutput(`${run.stdout}${run.stderr}`, io.out);
+      return run.status === 0;
+    })
+    .every(Boolean);
+}
+
 /** rustup toolchain directories for a version: "1.70" matches 1.70-<host> and 1.70.0-<host>; stable matches any. */
 function toolchainDirs(version: string): string[] {
   const dir = join(process.env["RUSTUP_HOME"] ?? join(homedir(), ".rustup"), "toolchains");
@@ -157,10 +176,7 @@ export const rustLanguage: LanguageModule = {
 
   authorTests: (suite) => {
     const native = nativeTests(suite, installed(suite.runtimes));
-    if (listFiles(join(suite.root, suite.dir)).some((path) => path.endsWith(".test.ts") && !path.includes("/"))) {
-      suite.io.out(`${suite.dir}/*.test.ts → rust: not transpiled yet; Rust runs the scenarios, schema round-trips and ${toPosix(join(suite.dir, RUST_TESTS))}/`);
-    }
-    return native;
+    return transpiledTests(suite, installed(suite.runtimes)) && native;
   },
   testFile: /\/rust\/.*\.rs$|^rust\/.*\.rs$/,
 
