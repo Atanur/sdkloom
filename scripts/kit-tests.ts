@@ -39,8 +39,9 @@ function pythonKit(): boolean {
         // The tests of kit files this line leaves out (test_aio.py on 2.7: async syntax) are not run.
         const tests = join(KITS, "python", "tests");
         const modules = listFiles(tests).filter((path) => /^test_[^/]*\.py$/.test(path) && included(profile, path)).map((path) => path.replace(/\.py$/, ""));
-        const result = spawnSync(command[0] ?? "", [...command.slice(1), "-m", "unittest", ...modules], {
-          cwd: tests,
+        // Run from a script with absolute paths: a container keeps the project's paths but not the working directory.
+        const script = `import sys, unittest\nsys.path.insert(0, ${JSON.stringify(tests)})\nunittest.main(module=None, argv=["unittest"] + ${JSON.stringify(modules)})`;
+        const result = spawnSync(command[0] ?? "", [...command.slice(1), "-c", script], {
           stdio: "inherit",
           env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
         });
