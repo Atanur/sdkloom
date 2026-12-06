@@ -2,6 +2,7 @@
 
 **Write your API SDK once in TypeScript. Generate zero-dependency SDKs for TypeScript, Python, Java, Go, Rust and C#, and prove they behave the same.**
 
+[![npm](https://img.shields.io/npm/v/sdkloom.svg)](https://www.npmjs.com/package/sdkloom)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/website-sdkloom.atanur.dev-3d4fd6.svg)](https://sdkloom.atanur.dev)
 ![Languages](https://img.shields.io/badge/SDKs-TypeScript%20%7C%20Python%20%7C%20Java%20%7C%20Go%20%7C%20Rust%20%7C%20C%23-555.svg)
@@ -33,17 +34,24 @@ Website: **[sdkloom.atanur.dev](https://sdkloom.atanur.dev)** · per-language pa
 
 ## Get started
 
-sdkloom is not on npm yet; run it from a clone (Node.js 24+, nothing to install):
+sdkloom is on npm and needs Node.js 24 or later. Run it without installing:
 
 ```sh
-git clone https://github.com/Atanur/sdkloom ~/sdkloom
-mkdir -p ~/.local/bin && printf '#!/bin/sh\nexec node "$HOME/sdkloom/packages/cli/src/main.ts" "$@"\n' > ~/.local/bin/sdkloom && chmod +x ~/.local/bin/sdkloom
-
-mkdir my-sdk && cd my-sdk && git init
-sdkloom init                          # a small sample project
-sdkloom import openapi openapi.json   # or start from your OpenAPI document
-sdkloom build && sdkloom test
+npx sdkloom init                      # a small sample project
+npx sdkloom import openapi openapi.json   # or start from your OpenAPI document
+npx sdkloom build && npx sdkloom test
 ```
+
+Or add it to the project with your package manager (`@sdkloom/core` gives your editor the types for `sdk/index.ts`):
+
+```sh
+npm install --save-dev sdkloom @sdkloom/core    # then: npx sdkloom …
+pnpm add --save-dev sdkloom @sdkloom/core       # then: pnpm exec sdkloom …
+yarn add --dev sdkloom @sdkloom/core            # then: yarn sdkloom …
+bun add --dev sdkloom @sdkloom/core             # then: bunx sdkloom … (runs with Node.js)
+```
+
+Step by step: [sdkloom.atanur.dev/start](https://sdkloom.atanur.dev/start/).
 
 Moving an SDK you already ship? Give your coding agent the
 [migrate-to-sdkloom skill](skills/migrate-to-sdkloom/SKILL.md). In Claude Code:

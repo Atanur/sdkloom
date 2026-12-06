@@ -80,7 +80,7 @@ npm run verify
 npm run pack:npm                                                   # from the repository root
 npm publish ./dist-npm/sdkloom-core-<version>.tgz --access public   # first: sdkloom depends on it
 npm publish ./dist-npm/sdkloom-<version>.tgz
-cd site && SDKLOOM_ON_NPM=1 npm run deploy                         # the site shows the npm install commands
+cd site && npm run deploy                                          # rebuild and publish the website
 ```
 
 The version is `SDKLOOM_VERSION` in `packages/cli/src/kits.ts`.

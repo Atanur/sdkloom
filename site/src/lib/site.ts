@@ -148,11 +148,8 @@ export const LANGUAGES: readonly Language[] = [
   },
 ];
 
-/**
- * Whether the sdkloom packages are on npm. Until the first release the site shows how to run sdkloom from a clone;
- * build with SDKLOOM_ON_NPM=1 once `npm view sdkloom` answers.
- */
-export const ON_NPM = process.env["SDKLOOM_ON_NPM"] === "1";
+/** Whether the site shows the npm install commands (sdkloom and @sdkloom/core are on npm since 0.1.0); SDKLOOM_ON_NPM=0 shows the clone instead. */
+export const ON_NPM = process.env["SDKLOOM_ON_NPM"] !== "0";
 
 const FROM_SOURCE = [
   {
