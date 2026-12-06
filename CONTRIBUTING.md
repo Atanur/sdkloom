@@ -77,7 +77,7 @@ sdkloom ships as two npm packages: `sdkloom` (the command) and `@sdkloom/core` (
 
 ```sh
 npm run verify
-node scripts/pack-npm.ts
+npm run pack:npm                                                   # from the repository root
 npm publish dist-npm/sdkloom-core-<version>.tgz --access public   # first: sdkloom depends on it
 npm publish dist-npm/sdkloom-<version>.tgz
 cd site && SDKLOOM_ON_NPM=1 npm run deploy                         # the site shows the npm install commands

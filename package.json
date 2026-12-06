@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test \"packages/*/test/**/*.test.ts\" \"kits/*/tests/**/*.test.ts\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"packages/*/test/**/*.test.ts\" \"kits/*/tests/**/*.test.ts\"",
-    "verify": "node scripts/verify.ts"
+    "verify": "node scripts/verify.ts",
+    "pack:npm": "node scripts/pack-npm.ts"
   },
   "devDependencies": {
     "typescript": "7.0.2"
