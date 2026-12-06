@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changelogSection, nextVersion, onlyWebsite, prependChangelog, withVersion } from "./release.ts";
+import { changelogSection, isNewer, nextVersion, onlyBumpFiles, onlyWebsite, prependChangelog, releaseCommitVersion, withVersion } from "./release.ts";
 
 test("the next version follows the bump, and an explicit one must be newer", () => {
   assert.equal(nextVersion("0.1.0", "patch"), "0.1.1");
@@ -68,4 +68,26 @@ test("a commit that only changes the website is not a change to sdkloom", () => 
   assert.equal(onlyWebsite(["site/src/pages/index.astro", "README.md"]), false);
   assert.equal(onlyWebsite(["packages/cli/src/run.ts"]), false);
   assert.equal(onlyWebsite([]), false);
+});
+
+test("a run that stopped after the bump is recognised: the changed files are exactly the bump's", () => {
+  const bump = ["packages/cli/src/kits.ts", ".claude-plugin/plugin.json", "CHANGELOG.md", "examples/payments/sdkloom.lock.json", "examples/petstore/sdkloom.lock.json"];
+  assert.equal(onlyBumpFiles(bump), true);
+  assert.equal(onlyBumpFiles([...bump, "README.md"]), false);
+  assert.equal(onlyBumpFiles(["examples/payments/sdk/index.ts"]), false);
+  assert.equal(onlyBumpFiles([]), false);
+});
+
+test("a run that stopped before the tag is recognised from the release commit", () => {
+  assert.equal(releaseCommitVersion("chore: release v0.2.0"), "0.2.0");
+  assert.equal(releaseCommitVersion("chore: release v0.2.0 again"), undefined);
+  assert.equal(releaseCommitVersion("fix: release notes"), undefined);
+});
+
+test("versions are compared by number, not by text", () => {
+  assert.equal(isNewer("0.2.0", "0.1.0"), true);
+  assert.equal(isNewer("0.10.0", "0.9.0"), true);
+  assert.equal(isNewer("1.0.0", "0.99.99"), true);
+  assert.equal(isNewer("0.2.0", "0.2.0"), false);
+  assert.equal(isNewer("0.1.9", "0.2.0"), false);
 });

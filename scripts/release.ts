@@ -8,9 +8,10 @@
 //   push      main and the tag; a GitHub release with the changelog
 //   site      deploy sdkloom.atanur.dev and tell IndexNow
 //
-// Every step after the tag checks what is already done, so running the same command again after a failure (a
-// declined npm login, a network error) continues where it stopped. --dry-run changes nothing: it shows the version
-// and changelog, runs the quick checks and packs the tarballs.
+// Running the same command again after a failure continues where it stopped: after the bump (the working tree holds
+// exactly the bump's files), after the release commit (no tag yet) or after the tag; every publishing step checks what
+// is already done. --dry-run changes nothing: it shows the version and changelog, runs the quick checks and packs the
+// tarballs, or says which step it would continue from.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -41,6 +42,29 @@ export function nextVersion(current: string, request: string): string {
   const [a, b, c] = parse(request);
   if (a < major || (a === major && (b < minor || (b === minor && c <= patch)))) throw new Error(`${request} is not newer than ${current}`);
   return request;
+}
+
+/** Whether `a` is a newer version than `b` (both x.y.z). */
+export function isNewer(a: string, b: string): boolean {
+  const parse = (version: string): number[] => {
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+    if (match === null) throw new Error(`not a version: ${version}`);
+    return [Number(match[1]), Number(match[2]), Number(match[3])];
+  };
+  const [x = 0, y = 0, z = 0] = parse(a);
+  const [p = 0, q = 0, r = 0] = parse(b);
+  return x !== p ? x > p : y !== q ? y > q : z > r;
+}
+
+/** The files a version bump changes: the version, the plugin manifest, the changelog and the examples' locks. */
+export function onlyBumpFiles(files: readonly string[]): boolean {
+  const allowed = new Set(["packages/cli/src/kits.ts", ".claude-plugin/plugin.json", "CHANGELOG.md"]);
+  return files.length > 0 && files.every((file) => allowed.has(file) || /^examples\/[^/]+\/sdkloom\.lock\.json$/.test(file));
+}
+
+/** "chore: release v0.2.0" → "0.2.0": the release commit a failed run left without its tag. */
+export function releaseCommitVersion(subject: string): string | undefined {
+  return /^chore: release v(\d+\.\d+\.\d+)$/.exec(subject)?.[1];
 }
 
 const SECTIONS: readonly (readonly [string, string])[] = [
@@ -197,12 +221,42 @@ function main(): void {
   const request = args.find((arg) => !arg.startsWith("--"));
   const current = currentVersion();
 
-  // Running again after a failure: HEAD is already the release commit, so only the publishing steps remain.
+  // Running again after a failure, wherever the last run stopped. The steps are in order: bump, verify, commit, tag,
+  // then publishing; each resume picks up at the first step that is not done.
+  const notesOf = (version: string): string => (readFileSync(CHANGELOG, "utf8").split(/\n(?=## )/).find((part) => part.startsWith(`## ${version} `)) ?? "").trim();
+  // Changed tracked files (staged or not), by name; `git status` prefixes each with a code that the helper's trim breaks.
+  const status = git("diff", "--name-only", "HEAD").split("\n").filter((line) => line !== "");
+  const lastTag = git("describe", "--tags", "--abbrev=0", "--match", "v*").replace(/^v/, "");
+  const tagged = (version: string): boolean => git("tag", "--list", `v${version}`) !== "";
+
+  // The tag is on HEAD: only publishing remains.
   if (git("tag", "--points-at", "HEAD").split("\n").includes(`v${current}`)) {
     console.log(`continuing the release of ${current}`);
-    const notes = readFileSync(CHANGELOG, "utf8").split(/\n(?=## )/).find((part) => part.startsWith(`## ${current} `)) ?? "";
-    publishAndShip(current, notes.trim());
+    if (dryRun) return console.log(`\n✔ dry run: would publish, push, release and deploy ${current}`);
+    publishAndShip(current, notesOf(current));
     console.log(`\n✔ sdkloom ${current} is released`);
+    return;
+  }
+  // The release commit exists but the tag does not (the run stopped between them).
+  const committed = releaseCommitVersion(git("log", "-1", "--pretty=%s"));
+  if (committed !== undefined && status.length === 0 && !tagged(committed)) {
+    console.log(`continuing the release of ${committed}: tagging the release commit`);
+    if (dryRun) return console.log(`\n✔ dry run: would tag v${committed}, then publish, push, release and deploy`);
+    must("tag", "git", ["tag", "-a", `v${committed}`, "-m", `sdkloom ${committed}`]);
+    publishAndShip(committed, notesOf(committed));
+    console.log(`\n✔ sdkloom ${committed} is released`);
+    return;
+  }
+  // The version is bumped but not committed (verify failed or was interrupted): the working tree holds exactly the bump.
+  if (lastTag !== "" && status.length > 0 && onlyBumpFiles(status) && isNewer(current, lastTag)) {
+    console.log(`continuing the release of ${current}: the version is already bumped`);
+    if (dryRun) return console.log(`\n✔ dry run: would verify, commit, tag v${current}, then publish, push, release and deploy`);
+    if (skipVerify) console.log("\n! skipping npm run verify (--skip-verify)");
+    else must("npm run verify (every language, every runtime)", "npm", ["run", "verify"]);
+    must("commit the release", "git", ["commit", "-am", `chore: release v${current}`]);
+    must("tag", "git", ["tag", "-a", `v${current}`, "-m", `sdkloom ${current}`]);
+    publishAndShip(current, notesOf(current));
+    console.log(`\n✔ sdkloom ${current} is released: https://www.npmjs.com/package/sdkloom/v/${current}`);
     return;
   }
   if (request === undefined) throw new Error("usage: npm run release -- <patch|minor|major|x.y.z> [--dry-run] [--skip-verify]");

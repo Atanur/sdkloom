@@ -117,8 +117,10 @@ It checks that `main` is clean and the same as `origin/main` and that you are lo
 `SDKLOOM_VERSION` (`packages/cli/src/kits.ts`), the plugin version and `CHANGELOG.md` (from the conventional commit
 subjects since the last tag); rebuilds the examples; runs `npm run verify`; commits `chore: release vX.Y.Z` and tags it;
 packs and publishes `@sdkloom/core`, then `sdkloom` (npm asks you to confirm in the browser); pushes `main` and the tag;
-creates the GitHub release; and deploys the website. If a step fails after the tag (a declined login, the network),
-run the same command again: it continues from where it stopped.
+creates the GitHub release; and deploys the website. If a step fails (`npm run verify`, a declined login, the
+network), run the same command again: it continues from where it stopped, whether that was after the version bump
+(only the bump's files are changed), after the release commit, or after the tag. `--dry-run` says which step it would
+continue from. npm asks for the browser confirmation interactively, so run it in a terminal, not from a script.
 
 The packages come from `scripts/pack-npm.ts`: the sources as JavaScript (Node does not strip types inside
 `node_modules`) in the repository's layout, so the command's resolve hook (`packages/cli/src/resolve-core.ts`) maps
