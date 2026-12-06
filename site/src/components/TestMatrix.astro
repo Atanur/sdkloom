@@ -1,35 +1,76 @@
 ---
-// The saved output of `sdkloom test --container` on examples/payments, as a table.
+// The saved output of `sdkloom test --container` on examples/payments, as a table. Columns are grouped by language
+// (the py27 and jdk8 packages and the "+async" clients sit under their language), so 18 result columns stay narrow
+// enough to fit; the first rows show and the rest open with a CSS-only toggle, so every row is still in the HTML.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { measured } from "@/lib/site";
 
-const SHORT: Record<string, string> = { typescript: "TS", python: "Python", "python-py27": "py27 pkg", java: "Java", "java-jdk8": "jdk8 pkg", go: "Go", rust: "Rust", csharp: "C#" };
+const LANGUAGE: Record<string, string> = { typescript: "TS", python: "Python", java: "Java", go: "Go", rust: "Rust", csharp: "C#" };
+const VISIBLE_ROWS = 8;
 const { matrix } = measured;
+
+/** "python@3.8+async" → language "python", version "3.8", note "async"; "python-py27@2.7" → "python", "2.7", "pkg". */
+function describe(column: string): { language: string; version: string; note: string } {
+  const [name = "", rest = ""] = column.split("@");
+  const [version = "", suffix = ""] = rest.split("+");
+  const [language = name, variant] = name.split("-");
+  return { language, version, note: suffix !== "" ? suffix : variant !== undefined ? "pkg" : "" };
+}
+
+const columns = matrix.columns.map((column) => ({ column, ...describe(column) }));
+const groups = columns.reduce<{ language: string; span: number }[]>((all, entry) => {
+  const last = all.at(-1);
+  if (last !== undefined && last.language === entry.language) last.span += 1;
+  else all.push({ language: entry.language, span: 1 });
+  return all;
+}, []);
+/** Whether a column starts a new language group, for the dividing line. */
+const firstOfGroup = columns.map((entry, index) => index === 0 || columns[index - 1]?.language !== entry.language);
+const hidden = Math.max(0, matrix.rows.length - VISIBLE_ROWS);
+/** Class names without the false ones: className:list only works on HTML elements, these are React components. */
+const classes = (...names: (string | false)[]): string => names.filter((name) => name !== false).join(" ");
+const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-", " ");
 ---
 <div class="overflow-hidden rounded-xl border bg-card">
-  <Table className="text-xs">
-    <TableHeader>
-      <TableRow>
-        <TableHead className="sticky left-0 z-10 bg-card">Scenario</TableHead>
-        {matrix.columns.map((column) => {
-          const [language = "", version = ""] = column.split("@");
-          return <TableHead className="px-1.5 text-center leading-tight" title={column}><span class="block font-semibold text-foreground">{SHORT[language] ?? language}</span>{version}</TableHead>;
-        })}
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {matrix.rows.map((row) => (
-        <TableRow>
-          <TableCell className="sticky left-0 z-10 max-w-[8.5rem] truncate bg-card font-mono shadow-[1px_0_0_var(--border)] sm:max-w-none" title={row.name}>{row.name}</TableCell>
-          {row.cells.map((cell) => (
-            <TableCell className="px-1.5 text-center">
-              {cell === "✓" ? <span class="inline-grid size-5 place-items-center rounded bg-good-soft font-bold text-good" aria-label="passed">✓</span> : <span class="inline-grid size-5 place-items-center rounded bg-bad-soft font-bold text-bad">{cell}</span>}
-            </TableCell>
+  <input type="checkbox" id="matrix-all" class="peer sr-only" />
+  <div class="[&_tr.extra]:hidden peer-checked:[&_tr.extra]:table-row">
+    <Table className="text-xs">
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead rowSpan={2} className="sticky left-0 z-10 h-auto bg-card align-bottom">Scenario</TableHead>
+          {groups.map((group, index) => (
+            <TableHead colSpan={group.span} className={classes("h-7 px-1 text-center font-semibold text-foreground", index > 0 && "border-l")}>{LANGUAGE[group.language] ?? group.language}</TableHead>
           ))}
         </TableRow>
-      ))}
-    </TableBody>
-  </Table>
+        <TableRow className="hover:bg-transparent">
+          {columns.map((entry, index) => (
+            <TableHead title={entry.column} className={classes("h-auto px-1 pb-1.5 text-center align-top text-[11px] leading-tight font-normal", firstOfGroup[index] === true && index > 0 && "border-l")}>
+              {entry.version}
+              {entry.note !== "" && <span class="block text-[10px] text-muted-foreground">{entry.note}</span>}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {matrix.rows.map((row, rowIndex) => (
+          <TableRow className={rowIndex >= VISIBLE_ROWS ? "extra" : undefined}>
+            <TableCell className="sticky left-0 z-10 max-w-[9rem] truncate bg-card py-1.5 shadow-[1px_0_0_var(--border)] sm:max-w-[15rem]" title={row.name}>{label(row.name)}</TableCell>
+            {row.cells.map((cell, index) => (
+              <TableCell className={classes("px-1 py-1.5 text-center", firstOfGroup[index] === true && index > 0 && "border-l")}>
+                {cell === "✓" ? <span class="inline-grid size-4 place-items-center rounded bg-good-soft text-[10px] font-bold text-good" aria-label={`passed on ${columns[index]?.column ?? ""}`}>✓</span> : <span class="inline-grid size-4 place-items-center rounded bg-bad-soft text-[10px] font-bold text-bad">{cell}</span>}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  </div>
+  {hidden > 0 && (
+    <label for="matrix-all" class="flex cursor-pointer items-center justify-center border-t px-4 py-2 text-sm font-medium text-muted-foreground transition-colors select-none hover:bg-muted/50 hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-inset [&_.less]:hidden peer-checked:[&_.less]:inline peer-checked:[&_.more]:hidden">
+      <span class="more">Show all {matrix.rows.length} scenarios ({hidden} more) ↓</span>
+      <span class="less">Show fewer ↑</span>
+    </label>
+  )}
   <div class="flex flex-wrap gap-x-6 gap-y-1 border-t px-4 py-3 text-sm">
     <span>Scenarios: <b class="text-good">{matrix.summary}</b></span>
     {matrix.roundTrip && <span>Schema round-trips: <b class="text-good">{matrix.roundTrip}</b></span>}
