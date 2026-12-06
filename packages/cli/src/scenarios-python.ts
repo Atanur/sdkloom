@@ -31,12 +31,13 @@ function bodyDecoder(ir: Ir, node: TypeNode): readonly string[] | null {
   return named?.type.kind === "object" ? [node.name, "from_json"] : null;
 }
 
-function planCase(ir: Ir, scenario: Scenario, operation: Operation): Record<string, unknown> {
+function planCase(ir: Ir, scenario: Scenario, operation: Operation, asynchronous: boolean): Record<string, unknown> {
   const args = scenario.call.args;
   const named = operation.params.filter((param) => param.in !== "path" && param.name in args);
   return {
     id: scenario.id,
-    client: `${ir.name}Client`,
+    client: `${asynchronous ? "Async" : ""}${ir.name}Client`,
+    ...(asynchronous ? { async: true } : {}),
     timeout_ms: SCENARIO_TIMEOUT_MS,
     config: Object.fromEntries(Object.entries(scenario.config ?? {}).map(([key, value]) => [snake(key), value])),
     method: snake(operation.name),
@@ -66,7 +67,8 @@ export function roundTripPython(python: readonly string[], root: string, outDir:
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }
 
-export function observePython(python: readonly string[], root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[]): Map<string, Observation> {
+/** asynchronous: call the async client (Async<Name>Client) instead of the blocking one. */
+export function observePython(python: readonly string[], root: string, outDir: string, module: string, ir: Ir, scenarios: readonly Scenario[], asynchronous = false): Map<string, Observation> {
   const observations = new Map<string, Observation>();
   const runnable = scenarios.flatMap((scenario) => {
     const hook = scenario.webhook;
@@ -80,7 +82,7 @@ export function observePython(python: readonly string[], root: string, outDir: s
       observations.set(scenario.id, { outcome: { ok: false, error: "UnknownOperation", message: scenario.call.op } });
       return [];
     }
-    return [planCase(ir, scenario, operation)];
+    return [planCase(ir, scenario, operation, asynchronous)];
   });
   if (runnable.length === 0) return observations;
 

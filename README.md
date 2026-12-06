@@ -156,6 +156,12 @@ Every generated SDK uses only its language's standard library and ships typed mo
 for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
 library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`.
 
+Python and Rust SDKs can opt in to an async client with `async: true` on the target (`python: { package: "...", async: true }`):
+`Async<Name>Client` with `async def` methods and `async for` pagination and event streams, and `AsyncClient` returning futures
+any executor can await. The standard library has no asynchronous HTTP, so each call runs the blocking client on a thread
+(asyncio's executor; a `std::thread` in Rust) without blocking the event loop; the SDK still has no dependencies, and
+`sdkloom test` runs every scenario through both clients. The Python 2.7 variant has no async client.
+
 Lists page with `paginate: page.cursor({ items, next, param })`, `page.offset({ items, param, limit })` or
 `page.link({ items })` (the Link header's `rel="next"`, GitHub style; leave `items` out when the operation returns the
 list) on the operation; every SDK then also has `<operation>All`, an iterator over every item that fetches pages as it goes: `for await`

@@ -6,7 +6,7 @@ export default defineConfig({
   source: "sdk/index.ts",
   targets: {
     typescript: { package: "@example/payments" },
-    python: { package: "example-payments", module: "payments", variants: { py27: {} } },
+    python: { package: "example-payments", module: "payments", async: true, variants: { py27: {} } },
     java: { package: "com.example.payments", variants: { jdk8: {} } },
     go: { module: "example.com/payments" },
     rust: { crate: "example-payments", async: true },

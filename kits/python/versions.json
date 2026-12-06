@@ -15,6 +15,9 @@
       "test": [
         "2.7"
       ],
+      "exclude": [
+        "aio.py"
+      ],
       "strategies": {
         "syntax": "py27"
       }

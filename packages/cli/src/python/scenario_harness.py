@@ -8,6 +8,7 @@ from __future__ import absolute_import, division, unicode_literals
 
 import importlib
 import json
+import os
 import sys
 import threading
 
@@ -119,7 +120,11 @@ def _observe(sdk, models, plain, case):
                     positional.append(form)
                 else:
                     positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])
-            if case.get("events"):
+            if case.get("async"):
+                # The async client; its driver is a separate module because it needs Python 3.8 syntax.
+                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+                outcome = importlib.import_module("async_scenarios").call(client, case, positional, plain)
+            elif case.get("events"):
                 # Server-sent events: every event the stream delivers, with its data as JSON.
                 events = getattr(client, case["method"])(*positional, **case["keywords"])
                 outcome = {"ok": True, "value": [{"event": event.event, "id": event.id, "data": plain(event.data)} for event in events]}

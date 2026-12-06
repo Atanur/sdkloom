@@ -48,9 +48,9 @@ function context(root: string, column: Column, ir: Ir, ws: Workspace, io: Io): C
   return { root, target: column.target, runtime: column.runtime, ir, ws, io, ...(column.mode === undefined ? {} : { mode: column.mode }) };
 }
 
-/** The matrix column of a runtime version, or of its async client: "python@3.8 async". */
+/** The matrix column of a runtime version, or of its async client: "python@3.8+async". */
 function labelOf(runtime: { readonly label: string }, mode?: "async"): string {
-  return mode === undefined ? runtime.label : `${runtime.label} async`;
+  return mode === undefined ? runtime.label : `${runtime.label}+async`;
 }
 
 /** A target with an async client runs the scenarios twice: through the blocking client, then through the async one. */

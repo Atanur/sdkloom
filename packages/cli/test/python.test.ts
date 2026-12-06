@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { run } from "../src/run.ts";
-import { failedIn, passedIn } from "./matrix.ts";
+import { cells, failedIn, passedIn } from "./matrix.ts";
 
 const REPO = join(import.meta.dirname, "..", "..", "..");
 mkdirSync(join(REPO, ".tmp"), { recursive: true });
@@ -141,4 +141,33 @@ test("failing Python tests fail the run", async () => {
 
   assert.equal(result.code, 1);
   assert.ok(result.out.some((line) => /^FAILED \(failures=1\)/.test(line)), result.out.join("\n"));
+});
+
+test("async: true on the Python target adds the async client and runs every scenario through it too", async () => {
+  const restore = edit("sdkloom.config.ts", (text) => text.replace('python: { package: "petstore-sdk" }', 'python: { package: "petstore-sdk", async: true }'));
+  const built = await sdkloom("build");
+  const result = await sdkloom("test");
+  const lock = JSON.parse(readFileSync(join(root, "sdkloom.lock.json"), "utf8")) as { targets: Record<string, { blocks: Record<string, unknown> | { id: string }[] }> };
+  restore();
+
+  assert.equal(built.code, 0, built.err.join("\n"));
+  assert.ok(existsSync(join(root, "generated", "python", "petstore_sdk", "_runtime", "aio.py")));
+  assert.match(readFileSync(join(root, "generated", "python", "petstore_sdk", "client.py"), "utf8"), /^class AsyncPetstoreClient:$/m);
+  assert.ok(JSON.stringify(lock.targets["python"]).includes("aio.executor"));
+  const columns = [...cells(result.out, "0001-get-pet")];
+  assert.ok(columns.some(([label, cell]) => /^python@[\d.]+\+async$/.test(label) && cell === "✓"), result.out.join("\n"));
+  assert.ok(columns.some(([label, cell]) => /^python@[\d.]+$/.test(label) && cell === "✓"), result.out.join("\n"));
+  assert.equal(result.code, 0, [...result.out, ...result.err].join("\n"));
+});
+
+test("without async the Python SDK has no async runtime, and a variant cannot have it", async () => {
+  const rebuilt = await sdkloom("build");
+  const restore = edit("sdkloom.config.ts", (text) => text.replace('python: { package: "petstore-sdk" }', 'python: { package: "petstore-sdk", variants: { py27: { async: true } } }'));
+  const refused = await sdkloom("build");
+  restore();
+
+  assert.equal(rebuilt.code, 0, rebuilt.err.join("\n"));
+  assert.ok(!existsSync(join(root, "generated", "python", "petstore_sdk", "_runtime", "aio.py")));
+  assert.equal(refused.code, 1);
+  assert.match(refused.err.join("\n"), /targets\.python\.variants\.py27\.async: a Python variant has no async client/);
 });

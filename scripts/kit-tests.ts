@@ -36,7 +36,11 @@ function pythonKit(): boolean {
       .map((runtime) => {
         console.log(`python kit tests on ${runtime.label}`);
         const command = runtime.command ?? [];
-        const result = spawnSync(command[0] ?? "", [...command.slice(1), "-m", "unittest", "discover", "-s", join(KITS, "python", "tests")], {
+        // The tests of kit files this line leaves out (test_aio.py on 2.7: async syntax) are not run.
+        const tests = join(KITS, "python", "tests");
+        const modules = listFiles(tests).filter((path) => /^test_[^/]*\.py$/.test(path) && included(profile, path)).map((path) => path.replace(/\.py$/, ""));
+        const result = spawnSync(command[0] ?? "", [...command.slice(1), "-m", "unittest", ...modules], {
+          cwd: tests,
           stdio: "inherit",
           env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
         });

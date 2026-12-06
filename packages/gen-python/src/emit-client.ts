@@ -11,6 +11,15 @@ export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
 }
 
+export function asyncClientName(ir: Ir): string {
+  return `Async${clientName(ir)}`;
+}
+
+/** `async def` for the def line of an async method. */
+function asyncDef(style: PythonStyle, name: string, params: readonly Param[], returns: string): string {
+  return `async ${def(style, name, params, returns)}`;
+}
+
 const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "middleware", "on_event", "clock", "proxy", "ssl_context"];
 
 export function configFields(ir: Ir): Field[] {
@@ -112,23 +121,12 @@ function configValue(ir: Ir, name: string): string {
   return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
 }
 
-function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }, style: PythonStyle): void {
-  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
-  writer.line(classLine(style, "_Raw")).indent((body) => {
-    docstring(body, ["The same operations, returning RawResult(data, response) so the HTTP status and headers are available."]);
-    body.line(def(style, "__init__", [["self"], ["runtime", "ClientRuntime"]], "None")).indent((fn) => fn.line("self._runtime = runtime"));
-    ir.operations.forEach((operation) => {
-      const { params, args } = parameters(ir, operation);
-      body.line().line(def(style, snake(operation.name), params, "RawResult")).indent((fn) => fn.line(`return call_operation(self._runtime, ${specName(operation)}, ${args}, options)`));
-    });
-  });
-  writer.line().line();
-
-  const config = configFields(ir);
-  const settings: Param[] = [
+/** The constructor's parameters, shared by the blocking and the async client. */
+function clientSettings(ir: Ir): Param[] {
+  return [
     ["self"],
     "*",
-    ...config.map((item): Param => (item.optional ? [snake(item.name), pyType(item.type), "None"] : [snake(item.name), pyType(item.type)])),
+    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), pyType(item.type), "None"] : [snake(item.name), pyType(item.type)])),
     ["server", "str", "DEFAULT_SERVER"],
     ["base_url", "Optional[str]", "None"],
     ["transport", "Optional[Transport]", "None"],
@@ -140,6 +138,70 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
     ["ssl_context", "Optional[_ssl.SSLContext]", "None"],
     ...(ir.apiVersions === undefined ? [] : [["api_version", "Optional[str]", "None"] as Param]),
   ];
+}
+
+const ASYNC_NOTE = [
+  "Runs the blocking client on worker threads (asyncio's default executor): the standard library has no asynchronous",
+  "HTTP, so each call, and each step of an event stream, holds one thread while it waits for the network. Middleware,",
+  "transport and errors are those of the blocking client. Cancelling an awaiting task does not stop a call that has",
+  "started. Safe to share between tasks and threads.",
+];
+
+function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
+  writer.line(classLine(style, "_AsyncRaw")).indent((body) => {
+    docstring(body, ["The same operations, returning RawResult(data, response) so the HTTP status and headers are available."]);
+    body.line(def(style, "__init__", [["self"], ["runtime", "ClientRuntime"]], "None")).indent((fn) => fn.line("self._runtime = runtime"));
+    ir.operations.forEach((operation) => {
+      const { params, args } = parameters(ir, operation);
+      body.line().line(asyncDef(style, snake(operation.name), params, "RawResult")).indent((fn) => fn.line(`return await call_async(self._runtime, ${specName(operation)}, ${args}, options)`));
+    });
+  });
+  writer.line().line();
+
+  const settings = clientSettings(ir);
+  const forwarded = settings.flatMap((param) => (param === "*" || param[0] === "self" ? [] : [`${param[0]}=${param[0]}`]));
+  writer.line(classLine(style, asyncClientName(ir))).indent((body) => {
+    docstring(body, [ir.doc ?? ir.name, "", `The async client: the operations of ${clientName(ir)} as coroutines, async generators and async iterators.`, "", ...ASYNC_NOTE]);
+    body.line(def(style, "__init__", settings, "None")).indent((fn) => {
+      fn.line(`client = ${clientName(ir)}(${forwarded.join(", ")})`);
+      fn.line("self.raw = _AsyncRaw(client.raw._runtime)");
+      fn.line("self._clock = client._clock");
+    });
+    ir.operations.forEach((operation) => {
+      const { params, call } = parameters(ir, operation);
+      const name = snake(operation.name);
+      const returns = operation.events === undefined ? resultType(operation.returns) : "AsyncIterator[ServerSentEvent]";
+      body.line().line(asyncDef(style, name, params, returns)).indent((fn) => {
+        docstring(fn, operationDoc(operation));
+        if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${name} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
+        if (operation.events === undefined) {
+          fn.line(`return (await self.raw.${name}(${call})).data`);
+          return;
+        }
+        fn.line(`raw = await self.raw.${name}(${call})`);
+        fn.line("stream = iterate_blocking(raw.data)");
+        fn.line("try:").indent((loop) => loop.line("async for event in stream:").indent((each) => each.line("yield event")));
+        fn.line("finally:").indent((done) => done.line("await stream.aclose()"));
+      });
+      if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate, style, true);
+      if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait, style, true);
+    });
+  });
+}
+
+function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }, style: PythonStyle, asynchronous: boolean): void {
+  const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
+  writer.line(classLine(style, "_Raw")).indent((body) => {
+    docstring(body, ["The same operations, returning RawResult(data, response) so the HTTP status and headers are available."]);
+    body.line(def(style, "__init__", [["self"], ["runtime", "ClientRuntime"]], "None")).indent((fn) => fn.line("self._runtime = runtime"));
+    ir.operations.forEach((operation) => {
+      const { params, args } = parameters(ir, operation);
+      body.line().line(def(style, snake(operation.name), params, "RawResult")).indent((fn) => fn.line(`return call_operation(self._runtime, ${specName(operation)}, ${args}, options)`));
+    });
+  });
+  writer.line().line();
+
+  const settings = clientSettings(ir);
   writer.line(classLine(style, clientName(ir))).indent((body) => {
     docstring(body, [ir.doc ?? ir.name, "", "Thread-safe: one client can be shared between threads."]);
     body.line(def(style, "__init__", settings, "None")).indent((fn) => {
@@ -175,33 +237,40 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
       if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait, style);
     });
   });
+  if (asynchronous) {
+    writer.line().line();
+    emitAsyncClass(writer, ir, style);
+  }
 }
 
 /** <name>_all: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 /** <name>_and_wait: starts the work, then polls until it is done (kit block lro.wait). */
-function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, style: PythonStyle): void {
+function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, style: PythonStyle, asynchronous = false): void {
   const { params, call } = parameters(ir, operation);
   const name = snake(operation.name);
-  writer.line().line(def(style, `${name}_and_wait`, params, resultType(operation.returns))).indent((fn) => {
+  const [define, wait_, await_] = asynchronous ? [asyncDef, "wait_until_async", "await "] : [def, "wait_until", ""];
+  writer.line().line(define(style, `${name}_and_wait`, params, resultType(operation.returns))).indent((fn) => {
     docstring(fn, [
       `${name}, then ${snake(wait.poll)} every ${wait.intervalMs} ms until ${snake(wait.field)} is ${wait.done.join(" or ")}; the finished result.`,
       "",
       `Raises WaitTimeoutError when the work is not done within ${wait.timeoutMs} ms.`,
     ]);
-    fn.line(`first = self.${name}(${call})`);
+    fn.line(`first = ${await_}self.${name}(${call})`);
     fn.line(`done = (${wait.done.map((value) => `${str(value)}, `).join("")})`);
-    fn.line(`return wait_until(first, lambda current: self.${snake(wait.poll)}(current.${snake(wait.from)}, options=options), lambda current: current.${snake(wait.field)} in done, self._clock, ${wait.intervalMs}, ${wait.timeoutMs})`);
+    fn.line(`return ${await_}${wait_}(first, lambda current: self.${snake(wait.poll)}(current.${snake(wait.from)}, options=options), lambda current: current.${snake(wait.field)} in done, self._clock, ${wait.intervalMs}, ${wait.timeoutMs})`);
   });
 }
 
-function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination, style: PythonStyle): void {
+function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination, style: PythonStyle, asynchronous = false): void {
   const { item, field } = pagedItems(ir, operation);
   const { params } = parameters(ir, operation);
   const names = [...operation.params.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), "options"];
   const name = snake(operation.name);
   const absent = (value: string): string => `${value} is UNSET or ${value} is None`;
-  writer.line().line(def(style, `${name}_all`, params, `Iterator[${pyType(item)}]`)).indent((fn) => {
-    docstring(fn, [`Every item of every ${name} page, fetched as you iterate: \`for item in client.${name}_all(...)\`.`]);
+  // The async iterator is an async generator made by paginate_async from the same pagination rules; fetch returns coroutines.
+  const walk = asynchronous ? "paginate_async" : "paginate";
+  writer.line().line(def(style, `${name}_all`, params, `${asynchronous ? "AsyncIterator" : "Iterator"}[${pyType(item)}]`)).indent((fn) => {
+    docstring(fn, [asynchronous ? `Every item of every ${name} page, fetched as you iterate: \`async for item in client.${name}_all(...)\`.` : `Every item of every ${name} page, fetched as you iterate: \`for item in client.${name}_all(...)\`.`]);
     fn.line(`first = {${names.map((entry) => `${str(entry)}: ${entry}`).join(", ")}}`);
     if (paginate.kind === "link") {
       // The Link header names the next page: the same operation is called with that URL.
@@ -213,7 +282,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
         inner.line('url = next_link(page.response.header("link"))');
         inner.line('return None if url is None else {"url": url}');
       });
-      fn.line().line(`return paginate({}, fetch, lambda page: ${field === undefined ? "page.data" : `page.data.${snake(field)}`}, next_params)`);
+      fn.line().line(`return ${walk}({}, fetch, lambda page: ${field === undefined ? "page.data" : `page.data.${snake(field)}`}, next_params)`);
       return;
     }
     fn.line().line("def next_params(params, page, items):").indent((inner) => {
@@ -231,14 +300,14 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
       }
     });
     fn.line();
-    fn.line(`return paginate(first, lambda params: self.${name}(**params), lambda page: page.${snake(field ?? "")}, next_params)`);
+    fn.line(`return ${walk}(first, lambda params: self.${name}(**params), lambda page: page.${snake(field ?? "")}, next_params)`);
   });
 }
 
 /** Client and mock attributes besides the operations; an operation with one of these names would shadow them. */
 const TAKEN = ["raw", "transport", "clock", "events"];
 
-export function emitClient(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }, style: PythonStyle = PY3): string {
+export function emitClient(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }, style: PythonStyle = PY3, asynchronous = false): string {
   ir.operations.forEach((operation) => {
     if (TAKEN.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would shadow the ${snake(operation.name)} attribute of the client or its mock; rename the operation`);
   });
@@ -247,14 +316,14 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   body.line("}").line(`DEFAULT_SERVER = ${str(ir.defaultServer)}`).line("DEFAULT_TIMEOUT_MS = 60000").line();
   ir.operations.forEach((operation) => emitSpec(body, ir, operation));
   body.line();
-  emitClass(body, ir, sdk, style);
+  emitClass(body, ir, sdk, style, asynchronous);
   const text = body.toString();
 
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
   const writer = preamble(python().line(header), style);
   writer.line("import ssl as _ssl").line("import warnings  # noqa: F401");
   writer.line("from decimal import Decimal  # noqa: F401");
-  typingImport(writer, style, "Any, Dict, Iterable, Iterator, List, Optional, Sequence, Union").line();
+  typingImport(writer, style, `Any, ${asynchronous ? "AsyncIterator, " : ""}Dict, Iterable, Iterator, List, Optional, Sequence, Union`).line();
   writer.line("from . import middleware as _middleware  # noqa: F401");
   writer.line("from ._runtime.client import ApiVersion, CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
@@ -263,6 +332,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.pagination import next_link, paginate  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
   writer.line("from ._runtime.wait import WaitTimeoutError, wait_until  # noqa: F401");
+  if (asynchronous) writer.line("from ._runtime.aio import call_async, iterate_blocking, paginate_async, wait_until_async  # noqa: F401");
   writer.line("from ._runtime.multipart import MultipartForm  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);

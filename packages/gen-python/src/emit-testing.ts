@@ -1,7 +1,7 @@
 // <module>/testing.py: mock_client() and deterministic examples.
 
 import type { Field, Ir } from "@sdkloom/ir";
-import { clientName, configFields, textEvents } from "./emit-client.ts";
+import { asyncClientName, clientName, configFields, textEvents } from "./emit-client.ts";
 import { python } from "./emit-models.ts";
 import { decoder, docstring, encoder, example, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
@@ -17,7 +17,7 @@ function placeholder(item: Field): string {
   throw new Error(`config field ${item.name}: mock_client() cannot invent a value`);
 }
 
-export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3): string {
+export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, asynchronous = false): string {
   const client = clientName(ir);
   const writer = preamble(python().line(header), style);
   if (!style.py27) writer.line("from dataclasses import replace");
@@ -26,7 +26,7 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3): s
   if (style.py27) writer.line("from ._runtime.compat import replace");
   writer.line("from ._runtime.models import as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.testing import FakeClock, MockTransport, OperationMock");
-  writer.line(`from .client import ${client}`);
+  writer.line(`from .client import ${client}${asynchronous ? `, ${asyncClientName(ir)}` : ""}`);
   writer.line("from .models import *  # noqa: F401,F403").line().line();
   writer.line(`_MOCK_BASE_URL = ${str(MOCK_BASE_URL)}`).line().line();
 
@@ -54,22 +54,30 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3): s
   });
   writer.line().line();
 
-  writer.line(def(style, "mock_client", [["**options", "Any"]], `Tuple[${client}, ${ir.name}Mock]`)).indent((fn) => {
-    docstring(fn, [`A ${client} answered by typed mocks: middleware still runs, the clock is fake and events are recorded.`]);
-    fn.line("transport = MockTransport()").line("clock = FakeClock()").line(assign(style, "events", "List[Tuple[str, Any]]", "[]"));
-    fn.line('user_listener = options.pop("on_event", None)').line();
-    fn.line(def(style, "listener", [["name", "str"], ["fields", "Any"]], "None")).indent((inner) => {
-      inner.line("events.append((name, fields))");
-      inner.line("if user_listener is not None:").indent((branch) => branch.line("user_listener(name, fields)"));
+  const factories = [
+    { name: "mock_client", client, doc: `A ${client} answered by typed mocks: middleware still runs, the clock is fake and events are recorded.` },
+    ...(asynchronous
+      ? [{ name: "async_mock_client", client: asyncClientName(ir), doc: `Like mock_client, with an ${asyncClientName(ir)}: the mocks answer on the client's worker thread, so tests await calls as in production code.` }]
+      : []),
+  ];
+  for (const factory of factories) {
+    writer.line(def(style, factory.name, [["**options", "Any"]], `Tuple[${factory.client}, ${ir.name}Mock]`)).indent((fn) => {
+      docstring(fn, [factory.doc]);
+      fn.line("transport = MockTransport()").line("clock = FakeClock()").line(assign(style, "events", "List[Tuple[str, Any]]", "[]"));
+      fn.line('user_listener = options.pop("on_event", None)').line();
+      fn.line(def(style, "listener", [["name", "str"], ["fields", "Any"]], "None")).indent((inner) => {
+        inner.line("events.append((name, fields))");
+        inner.line("if user_listener is not None:").indent((branch) => branch.line("user_listener(name, fields)"));
+      });
+      fn.line();
+      fn.line(assign(style, "settings", "Any", `{${configFields(ir).filter((item) => !item.optional).map((item) => `${str(snake(item.name))}: ${placeholder(item)}`).join(", ")}}`));
+      fn.line("settings.update(options)");
+      // Named arguments before **settings: Python 2.7 allows nothing after **.
+      fn.line(`client = ${factory.client}(base_url=_MOCK_BASE_URL, transport=transport.send, clock=clock, on_event=listener, **settings)`);
+      fn.line(`return client, ${ir.name}Mock(transport, clock, events)`);
     });
-    fn.line();
-    fn.line(assign(style, "settings", "Any", `{${configFields(ir).filter((item) => !item.optional).map((item) => `${str(snake(item.name))}: ${placeholder(item)}`).join(", ")}}`));
-    fn.line("settings.update(options)");
-    // Named arguments before **settings: Python 2.7 allows nothing after **.
-    fn.line(`client = ${client}(base_url=_MOCK_BASE_URL, transport=transport.send, clock=clock, on_event=listener, **settings)`);
-    fn.line(`return client, ${ir.name}Mock(transport, clock, events)`);
-  });
-  writer.line().line();
+    writer.line().line();
+  }
 
   writer.line(classLine(style, "_Examples")).indent((body) => {
     docstring(body, ["Small, valid example values; pass overrides for the fields a test cares about."]);

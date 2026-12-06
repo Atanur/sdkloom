@@ -178,7 +178,7 @@ test(`the generated SDK runs against its mocks (${label} middleware)`, () => {
     "print('OK')",
   ].join("\n");
   writeFileSync(join(dir, "check.py"), script);
-  const result = spawnSync("python3", ["-I", join(dir, "check.py")], { encoding: "utf8" });
+  const result = spawnSync("python3", ["-I", join(dir, "check.py")], { encoding: "utf8", timeout: 60_000 });
 
   assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
 });
@@ -220,6 +220,123 @@ test("edge cases: union bodies and results, null unions, shadowing names, quotes
   }
   writeFileSync(join(root, "edge_check.py"), EDGE_CHECK);
   const result = spawnSync("python3", ["-I", join(root, "edge_check.py")], { encoding: "utf8" });
+
+  assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
+});
+
+test("without async the package has no async client, runtime module or async mock", () => {
+  const files = generatePython(input()).files;
+  const text = [...files.values()].join("\n");
+
+  assert.ok(!files.has("acme_payments/_runtime/aio.py"));
+  assert.doesNotMatch(text, /AsyncPaymentsClient|async def|async_mock_client|_runtime\.aio/);
+});
+
+test("async: true adds the async client next to the blocking one and says what it does", () => {
+  const files = generatePython({ ...input(), async: true }).files;
+  const client = files.get("acme_payments/client.py") ?? "";
+
+  assert.ok(files.has("acme_payments/_runtime/aio.py"));
+  assert.match(client, /^class AsyncPaymentsClient:$/m);
+  assert.match(client, /^    async def get_order\(self, id: str, \*, expand: List\[str\] = UNSET, options: Optional\[CallOptions\] = None\) -> Order:$/m);
+  assert.match(client, /worker threads/);
+  assert.match(files.get("acme_payments/__init__.py") ?? "", /AsyncPaymentsClient/);
+  assert.match(files.get("acme_payments/testing.py") ?? "", /^def async_mock_client\(/m);
+  assert.match(files.get("pyproject.toml") ?? "", /dependencies = \[\]/);
+  assert.deepEqual([...generatePython({ ...input(), async: true }).files], [...generatePython({ ...input(), async: true }).files]);
+});
+
+test("async: true is refused for py27 syntax with the way out", () => {
+  const py27 = input(null, "py27");
+
+  assert.throws(() => generatePython({ ...py27, async: true, kit: { ...py27.kit, supports: ">=2.7 <3" } }), /async[\s\S]*Python 2\.7[\s\S]*(remove|without)/i);
+});
+
+const ASYNC_CHECK = [
+  "import asyncio, sys, threading",
+  `sys.path.insert(0, ${JSON.stringify(join(root, "async"))})`,
+  "from decimal import Decimal",
+  "from acme_payments import AsyncPaymentsClient, NotFoundError, NewOrder",
+  "from acme_payments.testing import async_mock_client, examples",
+  "",
+  "async def main():",
+  "    client, mock = async_mock_client()",
+  "    assert isinstance(client, AsyncPaymentsClient)",
+  '    mock.get_order.returns(examples.Order(id="o1", amount=Decimal("10.50")))',
+  '    order = await client.get_order("o 1", expand=["a"])',
+  '    assert order.id == "o1" and order.amount == Decimal("10.50"), order',
+  '    assert mock.get_order.calls[0].url.endswith("/orders/o%201?expand=a")',
+  '    assert mock.get_order.calls[0].header("authorization") == "Bearer test"',
+  "    raw = await client.raw.get_order(\"o 1\")",
+  "    assert raw.response.status == 200 and raw.data.id == 'o1'",
+  "",
+  "    client, mock = async_mock_client()",
+  '    mock.get_order.fails(503).then.returns(examples.Order(id="after-retry"))',
+  '    assert (await client.get_order("3")).id == "after-retry"',
+  '    assert [event[0] for event in mock.events] == ["retry"], mock.events',
+  "",
+  "    client, mock = async_mock_client()",
+  '    mock.get_order.fails(404, {"message": "no"})',
+  "    try:",
+  '        await client.get_order("missing")',
+  "        raise SystemExit('expected NotFoundError')",
+  "    except NotFoundError as error:",
+  "        assert error.status == 404",
+  "    mock.count_orders.returns(3)",
+  "    assert await client.count_orders() == 3",
+  "    # two calls at once do not wait for each other's blocking work",
+  "    results = await asyncio.gather(client.count_orders(), client.count_orders())",
+  "    assert results == [3, 3]",
+  "asyncio.run(main())",
+  "print('OK')",
+].join("\n");
+
+test("the async client runs against its mocks", () => {
+  const dir = join(root, "async");
+  for (const [path, text] of generatePython({ ...input(null), async: true }).files) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  writeFileSync(join(dir, "check.py"), ASYNC_CHECK);
+  const result = spawnSync("python3", ["-I", join(dir, "check.py")], { encoding: "utf8", timeout: 60_000 });
+
+  assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
+});
+
+const ASYNC_EDGE_CHECK = [
+  "import asyncio, sys",
+  `sys.path.insert(0, ${JSON.stringify(join(root, "edge-async"))})`,
+  "from edge import AsyncEdgeClient, ServerSentEvent",
+  "from edge.testing import async_mock_client, examples",
+  "",
+  "async def main():",
+  "    client, mock = async_mock_client()",
+  '    mock.watch_log.returns([ServerSentEvent("message", "", "a"), ServerSentEvent("message", "", "b")])',
+  "    seen = [event.data async for event in client.watch_log()]",
+  "    assert seen == ['a', 'b'], seen",
+  "    stream = client.watch_log()",
+  "    first = await stream.__anext__()",
+  "    await stream.aclose()",
+  "    assert first.data == 'a'",
+  '    mock.list_shapes.returns({"shapes": [{"kind": "other", "size": 1}], "cursor": None})',
+  "    items = [item async for item in client.list_shapes_all(limit=5)]",
+  "    assert len(items) == 1 and items[0].size == 1, items",
+  '    mock.get_box.returns(examples.Box(data=[], other="ready", path="p", value="v"))',
+  '    mock.start_box.returns(examples.Box(data=[], other="pending", path="p", value="v"))',
+  '    done = await client.start_box_and_wait(examples.Box())',
+  "    assert done.other == 'ready', done",
+  "asyncio.run(main())",
+  "print('OK')",
+].join("\n");
+
+test("edge cases of the async client: event streams, pagination and waiting", () => {
+  const sdk = join(root, "edge-async");
+  for (const [path, text] of generatePython({ ...input(""), ir: edgeIr(), packageName: "edge", module: "edge", async: true }).files) {
+    mkdirSync(dirname(join(sdk, path)), { recursive: true });
+    writeFileSync(join(sdk, path), text);
+  }
+  writeFileSync(join(root, "edge_async_check.py"), ASYNC_EDGE_CHECK);
+  const result = spawnSync("python3", ["-I", join(root, "edge_async_check.py")], { encoding: "utf8", timeout: 60_000 });
 
   assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
 });

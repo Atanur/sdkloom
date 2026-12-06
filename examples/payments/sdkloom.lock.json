@@ -3351,6 +3351,21 @@
     "python": {
       "blocks": [
         {
+          "id": "aio.executor",
+          "sha256": "75c5c83f073d30ad87e84a7af829b9c15c70f6bd4b8c097b587e6c95f996197f",
+          "versions": ">=3.8"
+        },
+        {
+          "id": "aio.paginate",
+          "sha256": "5c1a7ffdda4ba92e99589c3b67aee75b8ddc6ad244f2e14a5b5d338641753776",
+          "versions": ">=3.8"
+        },
+        {
+          "id": "aio.wait",
+          "sha256": "2d341129c38318578960a81f169fd91f3be0dd4a07dd107251076eeb903c42e9",
+          "versions": ">=3.8"
+        },
+        {
           "id": "client.call",
           "sha256": "0fa1d81f1275df586f0ec4f0dc12b40e9c615a02473c843ef91eda69e14e0b28",
           "versions": ">=2.7"
@@ -3473,19 +3488,28 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "d92975cd956a8cea9f0acd51c367ddf9b9e69839f8d3b0749bd9cf894f61b622"
+          "sha256": "80a354d14019e4d7e73de26e39cd55cc44e6f10afc2daf890fcf5f9dc4668b58"
         },
         {
           "from": [
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "7b3f6e83d44b859222da55b7295703bfc230c36ef09066dff2de83b128cc65ba"
+          "sha256": "7eab8c8e8f0874ecdf6cb4f0d66e0ee8aa3bc635eecfe6f14f9b0f36a38219f6"
         },
         {
           "from": [],
           "path": "payments/_runtime/__init__.py",
           "sha256": "c0a6b07e590c5b93779086e1952735d807b6b84928070bd86240552cf4b4af57"
+        },
+        {
+          "from": [
+            "block:aio.executor",
+            "block:aio.paginate",
+            "block:aio.wait"
+          ],
+          "path": "payments/_runtime/aio.py",
+          "sha256": "e19f3709f26c3c599ff5d6182c65b0c426f130d0ef221568218ead13e947d6d0"
         },
         {
           "from": [
@@ -3619,7 +3643,7 @@
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "1572eebe8719c80f682daf1bde2d5e399f5a9ae3bb08af8fe4d96e6600ec70b3"
+          "sha256": "6e8eacdf56d865455b238e0ed043db79a8209647eb271a64ca79239db3696a72"
         },
         {
           "from": [
@@ -3717,7 +3741,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "payments/testing.py",
-          "sha256": "b67f28f86087ad46fa176d62d039dce49471cc3a8ab5427a258423ead7e31dc7"
+          "sha256": "e603a76e5d69d37f85f38f5c3a431b0dec6ad9e797904a16f57bf761145f8bf0"
         },
         {
           "from": [
@@ -3740,12 +3764,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "477dcf40167fcd6693dc3f4128c1e39a1c72b98d41118624adf588686fa6de53",
+          "sha256": "8ec4dd3f02c22ce471152eddbb35659fdbee2e75ed85932d246d4d7b769fd9bf",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "662c9328a709207ecd4ece6dc9a1e2f3e5a15aac0bb5dda56ae07a6584dce813"
+        "sha256": "c5490d025218fcb21bf971173070216670ae67d0f5275117a0ab24273dbee7f3"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

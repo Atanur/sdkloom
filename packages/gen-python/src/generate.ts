@@ -5,7 +5,7 @@ import { createFileTree, sha256, type FileTree, type LockBlockInput } from "@sdk
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
 import { PYTHON_HELPERS, pythonName, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
-import { clientName, emitClient } from "./emit-client.ts";
+import { asyncClientName, clientName, emitClient } from "./emit-client.ts";
 import { emitErrors, emitModels, errorClass, python } from "./emit-models.ts";
 import { emitTesting } from "./emit-testing.ts";
 import { comment, snake, str } from "./names.ts";
@@ -42,6 +42,16 @@ export interface PythonInput {
   readonly logicSources?: ReadonlyMap<string, string>;
   /** Text of custom/python/middleware.py: native functions that replace transpiled ones of the same name. */
   readonly middleware?: string;
+  /** Also generate the async client (asyncio, standard library only; Python 3.8 and later, never py27). */
+  readonly async?: boolean;
+}
+
+/** The runtime file that only an async client needs. */
+const ASYNC_RUNTIME = "aio.py";
+
+/** The kit as one package gets it: without the async runtime unless the package has an async client. */
+export function kitFor(kit: PythonKit, enabled: boolean): PythonKit {
+  return enabled ? kit : { ...kit, files: kit.files.filter((file) => file.path !== ASYNC_RUNTIME) };
 }
 
 export interface PythonOutput {
@@ -148,14 +158,14 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
   return writer.toString();
 }
 
-function emitInit(ir: Ir, header: string): string {
+function emitInit(ir: Ir, header: string, asynchronous: boolean): string {
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
   const models = ir.types.flatMap((named) => (named.type.kind === "union" ? [`Unknown${named.name}`, named.name] : [named.name]));
   const hooks = (ir.webhooks ?? []).map(webhookFunction);
   const logic = (ir.logic ?? []).map((entry) => pythonName(entry.name));
-  const names = [clientName(ir), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
+  const names = [clientName(ir), ...(asynchronous ? [asyncClientName(ir)] : []), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
   const writer = python().line(header);
-  writer.line(`from .client import ${clientName(ir)}, SERVERS`);
+  writer.line(`from .client import ${clientName(ir)}, ${asynchronous ? `${asyncClientName(ir)}, ` : ""}SERVERS`);
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
   if (models.length > 0) writer.line(`from .models import ${models.join(", ")}`);
   writer.line("from ._runtime.errors import ApiError, TransportError");
@@ -186,7 +196,7 @@ function emitPyproject(input: PythonInput): string {
 
 function emitReadme(input: PythonInput): string {
   const client = clientName(input.ir);
-  return python()
+  const writer = python()
     .line(`# ${input.packageName}`)
     .line()
     .line(input.ir.doc ?? "")
@@ -199,8 +209,14 @@ function emitReadme(input: PythonInput): string {
     .line(`client = ${client}(...)`)
     .line("```")
     .line()
-    .line(`Standard library only. Python ${input.kit.supports}. Test helpers: \`from ${input.module}.testing import mock_client, examples\`.`)
-    .toString();
+    .line(`Standard library only. Python ${input.kit.supports}. Test helpers: \`from ${input.module}.testing import mock_client, examples\`.`);
+  if (input.async === true) {
+    const asyncClient = asyncClientName(input.ir);
+    writer
+      .line()
+      .line(`Async: \`${asyncClient}\` has the same operations as coroutines (\`await client.get(...)\`), \`async for\` iteration for pagination and event streams, and \`from ${input.module}.testing import async_mock_client\`. The standard library has no asynchronous HTTP, so each call runs the blocking client on a worker thread of asyncio's default executor: the event loop is never blocked, but every call in flight, and every open event stream, holds a thread. Python 3.8 or later.`);
+  }
+  return writer.toString();
 }
 
 export function generatePython(input: PythonInput): PythonOutput {
@@ -216,8 +232,13 @@ export function generatePython(input: PythonInput): PythonOutput {
   const types = ir.types.map((named) => `ir:types.${named.name}`);
 
   const style: PythonStyle = input.kit.syntax === "py27" ? { py27: true } : PY3;
+  const asynchronous = input.async === true;
+  if (asynchronous && style.py27) {
+    throw new Error("async: true cannot be used with the Python 2.7 variant: async def needs Python 3.5 and the runtime needs 3.8. Remove async from this target (the default package can still have it) or build without the py27 variant.");
+  }
+  if (asynchronous && !input.kit.files.some((file) => file.path === ASYNC_RUNTIME)) throw new Error(`async: true needs the kit's ${ASYNC_RUNTIME}`);
   const blocks: LockBlockInput[] = [];
-  for (const file of [...input.kit.files].sort((a, b) => (a.path < b.path ? -1 : 1))) {
+  for (const file of [...kitFor(input.kit, asynchronous).files].sort((a, b) => (a.path < b.path ? -1 : 1))) {
     const vendored = vendor(file, input.kit, style.py27 ? [header, "# -*- coding: utf-8 -*-"] : [header]);
     add(`${input.module}/_runtime/${file.path}`, vendored.text, vendored.blocks.map((block) => `block:${block.id}`));
     vendored.blocks.forEach((block) => blocks.push({ id: block.id, versions: block.versions ?? "*", code: block.code }));
@@ -225,11 +246,11 @@ export function generatePython(input: PythonInput): PythonOutput {
   add(`${input.module}/models.py`, emitModels(ir, header, style), types);
   add(`${input.module}/errors.py`, emitErrors(ir, header, style), operations);
   add(`${input.module}/middleware.py`, emitMiddleware(ir, input.middlewareSources, input.middleware, header, style), ir.middlewares.map((entry) => `middleware:${entry.name}`));
-  add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }, style), ["ir:servers", ...operations]);
-  add(`${input.module}/testing.py`, emitTesting(ir, header, style), [...types, ...operations]);
+  add(`${input.module}/client.py`, emitClient(ir, header, { name: input.packageName, version: input.version }, style, asynchronous), ["ir:servers", ...operations]);
+  add(`${input.module}/testing.py`, emitTesting(ir, header, style, asynchronous), [...types, ...operations]);
   if ((ir.logic ?? []).length > 0) add(`${input.module}/logic.py`, emitLogic(ir, input.logicSources ?? new Map(), header, style), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   if ((ir.webhooks ?? []).length > 0) add(`${input.module}/webhooks.py`, emitWebhooks(ir, header, style), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
-  add(`${input.module}/__init__.py`, emitInit(ir, header), ["ir"]);
+  add(`${input.module}/__init__.py`, emitInit(ir, header, asynchronous), ["ir"]);
   add(`${input.module}/py.typed`, "", ["config"]);
   add("pyproject.toml", emitPyproject(input), ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);

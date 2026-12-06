@@ -66,6 +66,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Logging / metrics hooks | `ctx.emit("event.name", { … })`; callers subscribe in every language |
 | Caching a token between calls | `ctx.state.get/set(key, value, { ttlMs })` |
 | Helper functions with business rules | `logic("feeCents", { input: {…}, returns: t.int() }, (input) => …)` in `logic: [...]` |
+| Async client in Python or Rust (aiohttp, httpx, tokio) | `async: true` on the target: `Async<Name>Client` (asyncio) or `AsyncClient` (futures); the standard library has no async HTTP, so each call runs the blocking client on a thread; not in the py27 variant |
 | Webhook signature check | `webhooks: { name: webhook({ payload, signature: hmacSignature({ … }) }) }` |
 | Code that only one language can express | `custom/<language>/…` native middleware (log it as a gap) |
 
@@ -80,5 +81,5 @@ Each row: what you find in the existing SDK, and what to write in the definition
 - A field that is a string or a list of strings: declare the list, and note it as a change for callers.
 - Pagination by a `has_more` flag with the last item's id as the cursor (only a next-cursor field, offsets and Link
   headers).
-- Async methods in Python and Rust (TypeScript and C# are async, Java and Go synchronous, as each language prefers).
+- Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).
 - WebSockets.

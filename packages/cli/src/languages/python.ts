@@ -3,13 +3,14 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { generatePython, pep440, type PythonKit } from "@sdkloom/gen-python";
+import { generatePython, kitFor, pep440, type PythonKit } from "@sdkloom/gen-python";
 import { purl, pythonWheel } from "@sdkloom/packager";
 import { listFiles } from "../io.ts";
 import { defaultModule, loadKit, lockOf, profilesOf, PYTHON_MIDDLEWARE_FILE, PYTHON_RUNTIME, SDKLOOM_VERSION, variantProfile, withVariants, type TargetBuild } from "../kits.ts";
 import { printOutput } from "../packaging.ts";
 import type { KitProfile } from "../profiles.ts";
 import { pypiUpload } from "../registries.ts";
+import { ProjectError } from "../project.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { observePython, PYTHON, pythonEnv, roundTripPython } from "../scenarios-python.ts";
 import { runTranspiledPython } from "../transpiled-tests.ts";
@@ -67,13 +68,18 @@ export const python: LanguageModule = {
     if (target === undefined) return [];
     const middlewarePath = join(project.root, PYTHON_MIDDLEWARE_FILE);
     const middleware = existsSync(middlewarePath) ? readFileSync(middlewarePath, "utf8") : undefined;
+    for (const [name, settings] of Object.entries(target.variants ?? {})) {
+      if ((settings as { readonly async?: boolean }).async === true) throw new ProjectError(`targets.python.variants.${name}.async: a Python variant has no async client (the py27 variant cannot have one: asyncio needs Python 3.8). Set async: true on targets.python to give the default package one.`);
+    }
     return withVariants(target.variants, (variant): TargetBuild => {
       const profile = variant === undefined ? profilesOf("python").base : variantProfile("python", variant);
-      const kit = loadPythonKit(profile);
+      const asynchronous = variant === undefined && target.async === true;
+      const kit = kitFor(loadPythonKit(profile), asynchronous);
       const settings = variant === undefined ? undefined : target.variants?.[variant];
       const packageName = variant === undefined ? target.package : (settings?.package ?? `${target.package}-${variant}`);
       const module = target.module ?? defaultModule(target.package);
       const output = generatePython({
+        async: asynchronous,
         ir,
         middlewareSources,
         logicSources,
@@ -94,12 +100,13 @@ export const python: LanguageModule = {
         outDir: variant === undefined ? outDir : (settings?.outDir ?? `${outDir}-${variant}`),
         files: output.files,
         lockFile: lockOf("python", ir, kit, output),
+        ...(asynchronous ? { async: true } : {}),
         module,
       };
     });
   },
 
-  observe: ({ root, target, runtime, ir }, scenarios) => observePython(runtime.command, root, target.outDir, target.module ?? "", ir, scenarios),
+  observe: ({ root, target, runtime, ir, mode }, scenarios) => observePython(runtime.command, root, target.outDir, target.module ?? "", ir, scenarios, mode === "async"),
   roundTrip: ({ root, target, runtime }, samples) => roundTripPython(runtime.command, root, target.outDir, target.module ?? "", samples),
 
   /** A variant runs the transpiled tests too (its generated code differs); native tests are written for the default package. */
