@@ -224,7 +224,9 @@ declare class TextEncoder {
 declare class TextDecoder {
   decode(input?: Uint8Array, options?: { readonly stream?: boolean }): string;
 }
-declare class URLSearchParams {
+declare class URLSearchParams implements Iterable<[string, string]> {
+  constructor(init?: string);
+  [Symbol.iterator](): Iterator<[string, string]>;
   append(name: string, value: string): void;
   toString(): string;
 }
