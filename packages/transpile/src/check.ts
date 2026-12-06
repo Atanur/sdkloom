@@ -549,6 +549,14 @@ class Checker {
     return builtin.returns;
   }
 
+  /** A logic function is pure, so it never draws randomness (SL-L003); middleware may. */
+  private impure<T extends { readonly id: Builtin; readonly label: string }>(expr: Extract<Expr, { kind: "call" }>, call: T): T {
+    if (this.fn.logic && (call.id === "Math.random" || call.id === "randomUUID")) {
+      this.fail(expr.line, `${call.label} is not available in a logic function, which is pure: the same inputs must give the same result. Draw randomness in a middleware and pass it in as an input`, "SL-L003");
+    }
+    return call;
+  }
+
   private resolveCall(expr: Extract<Expr, { kind: "call" }>): { id: Builtin; label: string; returns: Type; arity?: readonly number[]; args?: readonly (Base | "number" | "any")[] } {
     const callee = expr.callee;
     const [, next, ctx] = this.fn.params;
@@ -559,7 +567,7 @@ class Checker {
       if (callee.name === "btoa") return { id: "btoa", label: "btoa", returns: t("string"), arity: [1], args: ["string"] };
       if (callee.name === "encodeURIComponent") return { id: "encodeURIComponent", label: "encodeURIComponent", returns: t("string"), arity: [1], args: ["string"] };
       // Helpers from @sdkloom/core: a random UUID (version 4) and HMAC-SHA256 of UTF-8 text with a UTF-8 key.
-      if (callee.name === "randomUUID") return { id: "randomUUID", label: "randomUUID", returns: t("string"), arity: [0], args: [] };
+      if (callee.name === "randomUUID") return this.impure(expr, { id: "randomUUID", label: "randomUUID", returns: t("string"), arity: [0], args: [] });
       if (callee.name === "hmacSha256Hex" || callee.name === "hmacSha256Base64") return { id: callee.name, label: callee.name, returns: t("string"), arity: [2], args: ["string", "string"] };
       if (this.lookup(callee.name) === undefined) this.fail(expr.line, `${callee.name} is not available`, "SL-T010");
       return this.fail(expr.line, `${callee.name} cannot be called`, "SL-T011");
@@ -582,7 +590,7 @@ class Checker {
       };
       const found = math[path[1] ?? ""];
       if (found === undefined || path.length !== 2) this.fail(expr.line, `Math.${path.slice(1).join(".")} is not available; use Math.min, max, floor, ceil, abs or random`, "SL-T010");
-      return { ...found, label: `Math.${path[1] ?? ""}` };
+      return this.impure(expr, { ...found, label: `Math.${path[1] ?? ""}` });
     }
     if (path?.[0] === ctx && this.lookup(ctx)?.type.base === "ctx") {
       const rest = path.slice(1).join(".");
