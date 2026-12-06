@@ -1,0 +1,71 @@
+---
+// Getting started, in one language: install with any package manager, then init, build, test, and where to go next.
+// English is /start/, the other languages are /<code>/start/ (pages/[locale]/start.astro).
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import Faq from "@/components/Faq.astro";
+import Rich from "@/components/Rich.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { CodeTabs } from "@/components/CodeTabs";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { INSTALL, LANGUAGES, ON_NPM, measured } from "@/lib/site";
+import { highlight } from "@/lib/highlight";
+import { breadcrumbs, faqPage, webPage } from "@/lib/schema";
+import { LOCALES, type Locale, getMessages, localizedPath } from "@/i18n";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getMessages(locale);
+const t = m.start;
+const path = localizedPath(locale, "/start/");
+const home = localizedPath(locale, "/");
+const alternates = Object.fromEntries(LOCALES.map((code) => [code, localizedPath(code, "/start/")])) as Record<Locale, string>;
+
+const install = await Promise.all(INSTALL.map(async (entry) => ({ value: entry.value, label: entry.value === "source" ? m.ui.fromSource : entry.label, html: await highlight(entry.code, "sh") })));
+const starter = measured.starter as Record<string, string>;
+const run = ON_NPM ? "npx sdkloom" : "sdkloom";
+const [needs, ...others] = t.faq;
+const faq = [...(needs ? [needs] : []), ...(ON_NPM ? [] : [{ q: t.faqNpmQ, a: t.faqNpmA }]), ...others];
+const commands = [
+  ["build", t.commentBuild],
+  ["test", t.commentTest],
+  ["test --container", t.commentContainer],
+  ["diff", t.commentDiff],
+  ["version", t.commentVersion],
+] as const;
+const terminal = [...commands.map(([sub, comment]) => `${run} ${sub.padEnd(16)} # ${comment}`), `${run} publish --dry-run`].join("\n");
+const title = ON_NPM ? t.titleNpm : t.titleSource;
+---
+<Base title={title} description={t.description} path={path} locale={locale} alternates={alternates} jsonLd={[breadcrumbs([[t.breadcrumbHome, home], [t.kicker, path]]), webPage(locale, path, title, t.description), faqPage(faq, locale)]}>
+  <Section as="h1" kicker={t.kicker} title={t.title}>
+    <Fragment slot="lede">{ON_NPM ? t.ledeNpm : t.ledeSource}{t.ledeEnd}</Fragment>
+    <div class="max-w-3xl"><CodeTabs client:visible tabs={install} caption="" /></div>
+  </Section>
+  <Section title={t.createTitle} muted>
+    <Fragment slot="lede"><Rich text={t.createLede} /></Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CodeBlock code={starter["sdk/index.ts"] ?? ""} lang="ts" title="sdk/index.ts" />
+      <CodeBlock code={starter["scenarios/0001-get-pet.json"] ?? ""} lang="json" title="scenarios/0001-get-pet.json" />
+    </div>
+  </Section>
+  <Section title={t.targetsTitle}>
+    <Fragment slot="lede"><Rich text={t.targetsLede} /></Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CodeBlock lang="ts" title="sdkloom.config.ts" code={`import { defineConfig } from "@sdkloom/core";\n\nexport default defineConfig({\n  name: "petstore",\n  version: "0.1.0",\n  source: "sdk/index.ts",\n  targets: {\n${LANGUAGES.map((language) => `    ${language.config.replace("acme-payments", "petstore-sdk").replace("@acme/payments", "@acme/petstore").replace("com.acme.payments", "com.acme.petstore").replace("github.com/acme/payments-go", "github.com/acme/petstore-go").replace("Acme.Payments", "Acme.Petstore").replace('module: "payments"', 'module: "petstore"')},`).join("\n")}\n  },\n});`} />
+      <div class="grid gap-4 sm:grid-cols-2">{LANGUAGES.map((language) => (
+        <a href={`/languages/${language.slug}/`} class="group"><Card size="sm" className="h-full transition-colors group-hover:border-foreground/30"><CardHeader><CardTitle className="flex items-center gap-2"><span class="size-2 rounded-full" style={`background:${language.color}`}></span>{language.name}</CardTitle><CardDescription>{language.registry}</CardDescription></CardHeader></Card></a>
+      ))}</div>
+    </div>
+  </Section>
+  <Section title={t.releaseTitle} muted>
+    <CodeBlock lang="sh" title={t.terminal} code={terminal} />
+    <div class="mt-8 flex flex-wrap gap-3">
+      <LinkButton href="/openapi/">{t.fromOpenapi}</LinkButton>
+      <LinkButton variant="outline" href="/migrate/">{t.moveSdk}</LinkButton>
+      <LinkButton variant="outline" href="/compatibility/">{t.runtimes}</LinkButton>
+      <LinkButton variant="outline" href={`${home}#how`}>{t.how}</LinkButton>
+    </div>
+  </Section>
+  <Section title={t.faqTitle}><Faq items={faq} /></Section>
+</Base>

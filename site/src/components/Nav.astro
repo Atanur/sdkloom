@@ -2,31 +2,41 @@
 import Logo from "@/components/Logo.astro";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import LinkButton from "@/components/LinkButton.astro";
+import LanguageMenu from "@/components/LanguageMenu.astro";
 import { REPO } from "@/lib/site";
+import { DEFAULT_LOCALE, type Locale, getMessages, localizedPath } from "@/i18n";
 
-interface Props { readonly path: string }
-const { path } = Astro.props;
+interface Props {
+  readonly path: string;
+  readonly locale?: Locale;
+  readonly alternates?: Partial<Record<Locale, string>>;
+}
+const { path, locale = DEFAULT_LOCALE, alternates } = Astro.props;
+const t = getMessages(locale).ui.nav;
+const home = localizedPath(locale, "/");
+// Only the home page and Get started exist in every language; the other pages are English.
 const links = [
-  { href: "/start/", label: "Get started" },
-  { href: "/#how", label: "How it works" },
-  { href: "/languages/", label: "Languages" },
-  { href: "/openapi/", label: "OpenAPI" },
-  { href: "/migrate/", label: "Migrate" },
-  { href: "/compare/", label: "Compare" },
+  { href: localizedPath(locale, "/start/"), label: t.start },
+  { href: `${home}#how`, label: t.how },
+  { href: "/languages/", label: t.languages },
+  { href: "/openapi/", label: t.openapi },
+  { href: "/migrate/", label: t.migrate },
+  { href: "/compare/", label: t.compare },
 ];
 ---
 <header class="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-  <nav class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6" aria-label="Main">
-    <a href="/" class="flex items-center gap-2 font-semibold tracking-tight">
+  <nav class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6" aria-label={t.label}>
+    <a href={home} class="flex items-center gap-2 font-semibold tracking-tight">
       <Logo size={24} /> sdkloom
     </a>
     <div class="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
       {links.map((link) => (
-        <a href={link.href} class:list={["transition-colors hover:text-foreground", path.startsWith(link.href) && link.href !== "/#how" && "text-foreground"]}>{link.label}</a>
+        <a href={link.href} class:list={["transition-colors hover:text-foreground", path.startsWith(link.href) && !link.href.endsWith("#how") && "text-foreground"]}>{link.label}</a>
       ))}
     </div>
     <div class="ml-auto flex items-center gap-1">
-      <LinkButton variant="outline" size="sm" href={REPO}>GitHub</LinkButton>
+      <LanguageMenu locale={locale} alternates={alternates} />
+      <LinkButton variant="outline" size="sm" href={REPO}>{t.github}</LinkButton>
       <ThemeToggle client:load />
     </div>
   </nav>

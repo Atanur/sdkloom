@@ -1,0 +1,11 @@
+---
+// /tr/, /zh/, /ja/, /es/, /pt-br/, /de/: the home page in each translated language (English stays at /).
+import HomePage from "@/components/HomePage.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<HomePage locale={locale} />

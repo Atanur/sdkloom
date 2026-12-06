@@ -1,0 +1,15 @@
+---
+// Renders a translated string: `code` between backticks becomes <code>, [label](url) becomes a link, the rest stays text.
+interface Props {
+  readonly text: string;
+  readonly codeClass?: string;
+  readonly linkClass?: string;
+}
+const { text, codeClass, linkClass } = Astro.props;
+const parts = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/).filter((piece) => piece !== "").map((piece) => {
+  if (piece.startsWith("`")) return { kind: "code" as const, text: piece.slice(1, -1), href: "" };
+  const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(piece);
+  return link ? { kind: "link" as const, text: link[1] ?? "", href: link[2] ?? "" } : { kind: "text" as const, text: piece, href: "" };
+});
+---
+{parts.map((part) => (part.kind === "code" ? <code class={codeClass}>{part.text}</code> : part.kind === "link" ? <a class={linkClass} href={part.href}>{part.text}</a> : part.text))}

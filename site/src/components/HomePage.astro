@@ -1,0 +1,219 @@
+---
+// The home page in one language. English is /, the other languages are /<code>/ (pages/[locale]/index.astro); every
+// string comes from i18n/<locale>.ts and every number from data/measured.json.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import HeroStory from "@/components/HeroStory.astro";
+import HeroSteps from "@/components/HeroSteps.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import TestMatrix from "@/components/TestMatrix.astro";
+import DiffTable from "@/components/DiffTable.astro";
+import Faq from "@/components/Faq.astro";
+import CaseStudy from "@/components/CaseStudy.astro";
+import Rich from "@/components/Rich.astro";
+import { CodeTabs } from "@/components/CodeTabs";
+import { WorkMatrix } from "@/components/WorkMatrix";
+import { CostCalculator } from "@/components/CostCalculator";
+import LinkButton from "@/components/LinkButton.astro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { INSTALL, LANGUAGES, ON_NPM, REPO, measured, tree } from "@/lib/site";
+import { highlight, SHIKI_LANG } from "@/lib/highlight";
+import { faqPage, software, sourceCode, webPage, website } from "@/lib/schema";
+import { LOCALES, LOCALE_META, type Locale, fmt, getMessages, localizedPath, num } from "@/i18n";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getMessages(locale);
+const t = m.home;
+const numbers = LOCALE_META[locale].numbers;
+const path = localizedPath(locale, "/");
+const alternates = Object.fromEntries(LOCALES.map((code) => [code, localizedPath(code, "/")])) as Record<Locale, string>;
+const dataLang = locale === "en" ? undefined : "en";
+
+const tabs = await Promise.all(
+  LANGUAGES.map(async (language) => ({ value: language.key, label: language.name, color: language.color, html: await highlight((measured.code as Record<string, string>)[language.key] ?? "", SHIKI_LANG[language.key] ?? "text") })),
+);
+const install = await Promise.all(INSTALL.map(async (entry) => ({ value: entry.value, label: entry.value === "source" ? m.ui.fromSource : entry.label, html: await highlight(entry.code, "sh") })));
+const max = Math.max(...Object.values(measured.lines));
+const start = localizedPath(locale, "/start/");
+const faq = [
+  { q: t.faq.installQ, a: ON_NPM ? t.faq.installNpm : t.faq.installSource },
+  ...t.faq.rest.map((item) => ({ q: item.q, a: fmt(item.a, { runtimes: measured.runtimes }) })),
+];
+const [measuredBefore = "", measuredAfter = ""] = t.stats.measured.split("{link}");
+const stats = [
+  [num(measured.definitionLines, locale), t.stats.definition],
+  [num(measured.generatedLines, locale), t.stats.generated],
+  [num(measured.checks, locale), fmt(t.stats.checks, { scenarios: measured.scenarios, columns: measured.columns, runtimes: measured.runtimes })],
+  ["0", t.stats.dependencies],
+];
+const title = t.title;
+const description = m.tagline;
+---
+<Base title={title} description={description} path={path} locale={locale} alternates={alternates} jsonLd={[software(locale), sourceCode(locale), website(locale), webPage(locale, path, title, description), faqPage(faq, locale)]}>
+  <section class="relative overflow-hidden border-b">
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_80%_-10%,var(--brand-soft),transparent)]"></div>
+    <div class="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-16 pb-12 sm:px-6 lg:grid-cols-[0.85fr_1.15fr] lg:pt-20">
+      <div class="min-w-0">
+        <Badge variant="outline" className="mb-5 gap-1.5 bg-background/60">{t.hero.badge}</Badge>
+        <h1 class="text-4xl leading-[1.04] font-semibold tracking-tight text-balance sm:text-6xl">{t.hero.titleA}<span class="text-brand">{t.hero.titleB}</span></h1>
+        <p class="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">{t.hero.lede}</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <LinkButton size="lg" href={start}>{t.hero.start}</LinkButton>
+          <LinkButton size="lg" variant="outline" href="/migrate/">{t.hero.bring}</LinkButton>
+        </div>
+      </div>
+      <div class="hidden min-w-0 sm:block"><HeroStory locale={locale} /></div>
+      <div class="grid grid-cols-2 gap-2 sm:hidden" aria-label={t.hero.linesLabel}>
+        {LANGUAGES.map((language) => (
+          <a href={`/languages/${language.slug}/`} class="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+            <span class="size-2 shrink-0 rounded-full" style={`background:${language.color}`}></span>
+            <span class="font-medium">{language.name}</span>
+            <span class="ml-auto font-mono text-xs text-muted-foreground">{num(measured.lines[language.key], locale)}</span>
+          </a>
+        ))}
+        <p class="col-span-2 text-xs text-muted-foreground">{fmt(t.hero.linesNote, { n: measured.definitionLines })}</p>
+      </div>
+    </div>
+    <div class="mx-auto hidden max-w-6xl px-4 pb-10 sm:px-6 md:block"><HeroSteps locale={locale} /></div>
+  </section>
+
+  <section class="border-b bg-muted/40" aria-labelledby="install-title">
+    <div class="mx-auto grid max-w-6xl items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
+      <div>
+        <h2 id="install-title" class="text-2xl font-semibold tracking-tight sm:text-3xl">{ON_NPM ? t.install.titleNpm : t.install.titleSource}</h2>
+        <p class="mt-2 max-w-md text-muted-foreground">{ON_NPM ? t.install.textNpm : t.install.textSource}</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <LinkButton href={start}>{t.install.guide}</LinkButton>
+          {ON_NPM && <LinkButton variant="outline" href="https://www.npmjs.com/package/sdkloom">{t.install.npm}</LinkButton>}
+          <LinkButton variant="outline" href={REPO}>{t.install.github}</LinkButton>
+        </div>
+      </div>
+      <div class="min-w-0"><CodeTabs client:visible tabs={install} caption="" /></div>
+    </div>
+  </section>
+
+  <section class="pt-12">
+    <div class="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pb-14 sm:px-6 md:grid-cols-4">
+      {stats.map(([value, label]) => (
+        <Card size="sm" className="gap-1">
+          <CardContent>
+            <p class="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+            <p class="text-sm text-muted-foreground">{label}</p>
+          </CardContent>
+        </Card>
+      ))}
+      <p class="col-span-full text-xs text-muted-foreground">{measuredBefore}<a class="underline underline-offset-2" href={tree("examples/payments")}>examples/payments</a>{measuredAfter}</p>
+    </div>
+  </section>
+
+  <Section id="problem" kicker={t.problem.kicker} title={t.problem.title} muted>
+    <Fragment slot="lede">{t.problem.lede}</Fragment>
+    <WorkMatrix client:visible t={t.work} numbers={numbers} />
+    <div class="mt-8 grid gap-4 md:grid-cols-3">
+      {t.problem.pains.map((item) => (
+        <Card>
+          <CardHeader>
+            <p class="text-sm font-semibold text-bad">{item.pain}</p>
+            <CardDescription>{item.story}</CardDescription>
+          </CardHeader>
+          <CardContent className="border-t border-dashed pt-4 text-sm"><span class="font-semibold text-brand">{t.problem.fixPrefix}</span>{item.fix}</CardContent>
+        </Card>
+      ))}
+    </div>
+  </Section>
+
+  <Section id="how" kicker={t.how.kicker} title={t.how.title}>
+    <Fragment slot="lede">{t.how.lede}</Fragment>
+    <ol class="space-y-6">
+      {t.how.steps.map((step, index) => (
+        <li><Card><CardContent className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+          <div><span class="mb-3 inline-grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">{index + 1}</span><h3 class="text-lg font-semibold">{step.title}</h3><p class="mt-2 text-sm text-muted-foreground"><Rich text={step.text} /></p></div>
+          {index === 0 && <CodeBlock code={measured.code.definition} lang="ts" title={t.how.definitionTitle} />}
+          {index === 1 && <CodeTabs client:visible tabs={tabs} caption={t.how.tabsCaption} />}
+          {index === 2 && <CodeBlock code={measured.code.scenario} lang="json" title="scenarios/0002-payment-not-found.json" />}
+          {index === 3 && <DiffTable locale={locale} />}
+        </CardContent></Card></li>
+      ))}
+    </ol>
+  </Section>
+
+  <Section id="proof" kicker={t.proof.kicker} title={fmt(t.proof.title, { runtimes: measured.runtimes })} muted>
+    <Fragment slot="lede">{t.proof.lede}</Fragment>
+    <TestMatrix locale={locale} />
+  </Section>
+
+  <Section id="cost" kicker={t.cost.kicker} title={t.cost.title}>
+    <Fragment slot="lede">{t.cost.lede}</Fragment>
+    <div class="mb-6 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+      <Card>
+        <CardHeader><CardTitle>{t.cost.linesTitle}</CardTitle><CardDescription>{t.cost.linesDesc}</CardDescription></CardHeader>
+        <CardContent className="space-y-2.5">
+          {[{ name: t.cost.youWrite, value: measured.definitionLines, color: "var(--brand)", you: true }, ...LANGUAGES.map((language) => ({ name: language.name, value: measured.lines[language.key], color: language.color, you: false }))].map((row) => (
+            <div class:list={["grid grid-cols-[5.5rem_1fr_3.5rem] items-center gap-3 text-sm", row.you && "font-semibold"]}>
+              <span>{row.name}</span>
+              <div class="h-3 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full" style={`width:${Math.max(0.8, (100 * row.value) / max).toFixed(1)}%;background:${row.color}`}></div></div>
+              <span class:list={["text-right tabular-nums", row.you ? "text-brand" : "text-muted-foreground"]}>{num(row.value, locale)}</span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>{t.cost.meansTitle}</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-muted-foreground">
+          <p><Rich text={fmt(t.cost.meansA, { generated: num(measured.generatedLines, locale), ratio: measured.ratio, scenarios: measured.scenarios })} /></p>
+          <p>{t.cost.meansB}</p>
+        </CardContent>
+      </Card>
+    </div>
+    <CostCalculator client:visible t={t.calc} numbers={numbers} />
+  </Section>
+
+  <Section id="languages" kicker={t.languages.kicker} title={t.languages.title} muted>
+    <Fragment slot="lede">{t.languages.lede}</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => (
+        <a href={`/languages/${language.slug}/`} class="group">
+          <Card className="h-full transition-colors group-hover:border-foreground/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>{fmt(m.ui.footer.generator, { name: language.name })}</CardTitle>
+              <CardDescription lang={dataLang}>{language.runtimes}</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">{fmt(t.languages.published, { registry: language.registry, http: language.http })}</CardContent>
+          </Card>
+        </a>
+      ))}
+    </div>
+  </Section>
+
+  <Section id="migrate" kicker={t.migrate.kicker} title={t.migrate.title}>
+    <Fragment slot="lede"><Rich text={fmt(t.migrate.lede, { href: "/migrate/" })} linkClass="text-brand underline-offset-2 hover:underline" /></Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CaseStudy locale={locale} />
+      <Card>
+        <CardHeader><CardTitle className="text-lg">{t.migrate.gapTitle}</CardTitle><CardDescription>{t.migrate.gapDesc}</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <div class="flex flex-wrap items-center gap-2 text-sm">{t.migrate.gapSteps.map((step, index) => (<>{index > 0 && <span class="text-muted-foreground">→</span>}<Badge variant="secondary">{step}</Badge></>))}</div>
+          <p class="text-sm text-muted-foreground"><Rich text={t.migrate.gapText} /></p>
+          <LinkButton variant="outline" href="/migrate/">{t.migrate.guide}</LinkButton>
+        </CardContent>
+      </Card>
+    </div>
+  </Section>
+
+  <Section id="faq" kicker={t.faq.kicker} title={t.faq.title} muted>
+    <Faq items={faq} />
+  </Section>
+
+  <section class="py-20 text-center">
+    <div class="mx-auto max-w-3xl px-4">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">{t.cta.title}</h2>
+      <p class="mt-3 text-muted-foreground">{t.cta.text}</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <LinkButton size="lg" href={start}>{t.cta.start}</LinkButton>
+        <LinkButton size="lg" variant="outline" href={REPO}>{t.cta.github}</LinkButton>
+      </div>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,36 @@
+---
+// The language selector: a native <details> menu of plain links, so it works without JavaScript. On pages that exist
+// in several languages each link goes to the same page in that language; on English-only pages it goes to the
+// localized home page.
+import { Languages } from "lucide-react";
+import { DEFAULT_LOCALE, LOCALE_META, LOCALES, type Locale, getMessages, localizedPath } from "@/i18n";
+
+interface Props {
+  readonly locale?: Locale;
+  readonly alternates?: Partial<Record<Locale, string>>;
+}
+const { locale = DEFAULT_LOCALE, alternates } = Astro.props;
+const t = getMessages(locale).ui;
+const items = LOCALES.map((code) => ({ code, label: LOCALE_META[code].label, lang: LOCALE_META[code].lang, href: alternates?.[code] ?? localizedPath(code, "/") }));
+---
+<details class="group relative" data-language-menu>
+  <summary class="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg border bg-background px-2.5 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden" aria-label={t.languageMenuLabel}>
+    <Languages className="size-4" aria-hidden="true" />
+    <span class="uppercase">{LOCALE_META[locale].lang.split("-")[0]}</span>
+  </summary>
+  <ul class="absolute right-0 z-50 mt-2 w-48 rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg">
+    {items.map((item) => (
+      <li>
+        <a href={item.href} hreflang={item.lang} lang={item.lang} aria-current={item.code === locale ? "true" : undefined} class:list={["block rounded-md px-3 py-2 transition-colors hover:bg-muted", item.code === locale && "bg-muted font-medium"]}>{item.label}</a>
+      </li>
+    ))}
+  </ul>
+</details>
+
+<script>
+  // Close the menu when the reader clicks elsewhere or presses Escape.
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>("[data-language-menu]")) {
+    document.addEventListener("click", (event) => { if (menu.open && !menu.contains(event.target as Node)) menu.open = false; });
+    menu.addEventListener("keydown", (event) => { if (event.key === "Escape") { menu.open = false; menu.querySelector("summary")?.focus(); } });
+  }
+</script>

@@ -4,6 +4,12 @@
 // enough to fit; the first rows show and the rest open with a CSS-only toggle, so every row is still in the HTML.
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { measured } from "@/lib/site";
+import { DEFAULT_LOCALE, type Locale, getMessages } from "@/i18n";
+
+interface Props { readonly locale?: Locale }
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const t = getMessages(locale).home.proof;
+const dataLang = locale === DEFAULT_LOCALE ? undefined : "en";
 
 const LANGUAGE: Record<string, string> = { typescript: "TS", python: "Python", java: "Java", go: "Go", rust: "Rust", csharp: "C#" };
 const VISIBLE_ROWS = 8;
@@ -58,7 +64,7 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
     <Table className="text-xs">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead rowSpan={2} className="sticky left-0 z-10 h-auto bg-card align-bottom">Scenario</TableHead>
+          <TableHead rowSpan={2} className="sticky left-0 z-10 h-auto bg-card align-bottom">{t.scenario}</TableHead>
           {groups.map((group, index) => (
             <TableHead colSpan={group.span} className={classes("h-8 px-1 text-center font-semibold text-foreground", index > 0 && "border-l")}>{LANGUAGE[group.language] ?? group.language}</TableHead>
           ))}
@@ -106,8 +112,8 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
     </label>
   )}
   <div class="flex flex-wrap gap-x-6 gap-y-1 border-t px-4 py-3 text-sm">
-    <span>Scenarios: <b class="text-good">{matrix.summary}</b></span>
-    {matrix.roundTrip && <span>Schema round-trips: <b class="text-good">{matrix.roundTrip}</b></span>}
-    {matrix.coverage && <span class="text-muted-foreground">{matrix.coverage}</span>}
+    <span>{t.scenarios} <b class="text-good">{matrix.summary}</b></span>
+    {matrix.roundTrip && <span>{t.roundTrips} <b class="text-good">{matrix.roundTrip}</b></span>}
+    {matrix.coverage && <span class="text-muted-foreground" lang={dataLang}>{matrix.coverage}</span>}
   </div>
 </div>

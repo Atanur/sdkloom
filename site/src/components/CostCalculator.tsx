@@ -3,39 +3,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import type { Messages } from "@/i18n/en";
 
-interface Field {
-  readonly key: string;
-  readonly label: string;
-  readonly initial: string;
-}
-
-const GROUPS: readonly { readonly title: string; readonly fields: readonly Field[] }[] = [
-  {
-    title: "Your SDK",
-    fields: [
-      { key: "langs", label: "Languages (1–6)", initial: "6" },
-      { key: "ops", label: "Operations", initial: "40" },
-      { key: "changes", label: "API changes per month", initial: "4" },
-      { key: "rate", label: "Cost per engineer hour ($)", initial: "100" },
-    ],
-  },
-  {
-    title: "By hand (assumptions)",
-    fields: [
-      { key: "handBase", label: "Foundation per language, hours", initial: "80" },
-      { key: "handOp", label: "Hours per operation, per language", initial: "3" },
-      { key: "handChange", label: "Hours per change, per language", initial: "2" },
-    ],
-  },
-  {
-    title: "With sdkloom (assumptions)",
-    fields: [
-      { key: "loomBase", label: "Setup and migration, hours", initial: "40" },
-      { key: "loomOp", label: "Hours per operation", initial: "1" },
-      { key: "loomChange", label: "Hours per change", initial: "1.5" },
-    ],
-  },
+/** The field keys, in the order of the labels in the messages: three groups. */
+const GROUPS: readonly { readonly keys: readonly string[]; readonly initial: readonly string[] }[] = [
+  { keys: ["langs", "ops", "changes", "rate"], initial: ["6", "40", "4", "100"] },
+  { keys: ["handBase", "handOp", "handChange"], initial: ["80", "3", "2"] },
+  { keys: ["loomBase", "loomOp", "loomChange"], initial: ["40", "1", "1.5"] },
 ];
 
 /** A number typed with either decimal mark; anything else counts as 0. */
@@ -44,12 +18,13 @@ function parse(text: string): number {
   return Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-const hours = (value: number): string => `${Math.round(value).toLocaleString("en-US")} h`;
 
 /** First-year engineering time by hand and with sdkloom, from assumptions the reader can change. */
-export function CostCalculator() {
+export function CostCalculator({ t, numbers }: { readonly t: Messages["home"]["calc"]; readonly numbers: string }) {
   const id = useId();
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(GROUPS.flatMap((group) => group.fields.map((field) => [field.key, field.initial]))));
+  const hours = (value: number): string => t.hoursUnit.replace("{n}", Math.round(value).toLocaleString(numbers));
+  const money = (value: number): string => `$${Math.round(value).toLocaleString(numbers)}`;
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(GROUPS.flatMap((group) => group.keys.map((key, index) => [key, group.initial[index] ?? ""]))));
   const v = (key: string): number => parse(values[key] ?? "");
   const langs = Math.min(6, Math.max(1, v("langs")));
   const hand = langs * (v("handBase") + v("ops") * v("handOp")) + 12 * v("changes") * langs * v("handChange");
@@ -62,20 +37,20 @@ export function CostCalculator() {
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
         <CardContent className="space-y-6">
-          {GROUPS.map((group) => (
-            <fieldset key={group.title} className="space-y-2.5">
-              <legend className="mb-2 text-sm font-semibold">{group.title}</legend>
-              {group.fields.map((field) => (
-                <div key={field.key} className="grid grid-cols-[1fr_6.5rem] items-center gap-3">
-                  <Label htmlFor={`${id}-${field.key}`} className="font-normal text-muted-foreground">{field.label}</Label>
+          {GROUPS.map((group, groupIndex) => (
+            <fieldset key={t.groups[groupIndex]?.title} className="space-y-2.5">
+              <legend className="mb-2 text-sm font-semibold">{t.groups[groupIndex]?.title}</legend>
+              {group.keys.map((key, fieldIndex) => (
+                <div key={key} className="grid grid-cols-[1fr_6.5rem] items-center gap-3">
+                  <Label htmlFor={`${id}-${key}`} className="font-normal text-muted-foreground">{t.groups[groupIndex]?.fields[fieldIndex]}</Label>
                   <Input
-                    id={`${id}-${field.key}`}
+                    id={`${id}-${key}`}
                     type="text"
                     inputMode="decimal"
                     autoComplete="off"
                     className="text-right tabular-nums"
-                    value={values[field.key]}
-                    onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
+                    value={values[key]}
+                    onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
                   />
                 </div>
               ))}
@@ -85,15 +60,15 @@ export function CostCalculator() {
       </Card>
       <Card aria-live="polite">
         <CardHeader>
-          <CardDescription>First-year engineering time saved</CardDescription>
+          <CardDescription>{t.saved}</CardDescription>
           <CardTitle className="text-4xl font-bold tracking-tight text-brand tabular-nums sm:text-5xl">{saved >= 0 ? hours(saved) : `−${hours(-saved)}`}</CardTitle>
-          <CardDescription>{saved >= 0 ? `about $${Math.round(saved * v("rate")).toLocaleString("en-US")} at your hourly cost` : "sdkloom costs more with these numbers"}</CardDescription>
+          <CardDescription>{saved >= 0 ? t.about.replace("{amount}", money(saved * v("rate"))) : t.worse}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="space-y-2.5 text-sm">
             {[
-              { label: "By hand", value: hand, className: "bg-warn-soft text-warn" },
-              { label: "With sdkloom", value: loom, className: "bg-brand text-brand-foreground" },
+              { label: t.byHand, value: hand, className: "bg-warn-soft text-warn" },
+              { label: t.withLoom, value: loom, className: "bg-brand text-brand-foreground" },
             ].map((bar) => (
               <div key={bar.label} className="grid grid-cols-[6.5rem_1fr] items-center gap-3">
                 <span className="text-muted-foreground">{bar.label}</span>
@@ -105,13 +80,13 @@ export function CostCalculator() {
           </div>
           <Separator />
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Each later year</dt>
-            <dd className="font-semibold tabular-nums">{later >= 0 ? `${hours(later)} saved` : `${hours(-later)} more`}</dd>
-            <dt className="text-muted-foreground">Adding a language</dt>
-            <dd className="font-semibold tabular-nums">{hours(v("handBase") + v("ops") * v("handOp"))} by hand · a config line with sdkloom</dd>
+            <dt className="text-muted-foreground">{t.later}</dt>
+            <dd className="font-semibold tabular-nums">{later >= 0 ? t.laterSaved.replace("{hours}", hours(later)) : t.laterMore.replace("{hours}", hours(-later))}</dd>
+            <dt className="text-muted-foreground">{t.adding}</dt>
+            <dd className="font-semibold tabular-nums">{t.addingValue.replace("{hours}", hours(v("handBase") + v("ops") * v("handOp")))}</dd>
           </dl>
           <p className="border-t border-dashed pt-4 text-xs leading-relaxed text-muted-foreground">
-            An estimate, not a measurement. By hand: languages × (foundation + operations × hours) + 12 × changes × languages × hours. With sdkloom: setup + operations × hours + 12 × changes × hours, once for all languages. The foundation is HTTP, errors, auth, retries, pagination, tests and a release pipeline. Replace the defaults with your own numbers.
+            {t.note}
           </p>
         </CardContent>
       </Card>

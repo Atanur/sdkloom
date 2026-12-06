@@ -3,6 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { LOCALE_META, TRANSLATED } from "../i18n";
 import { FAQ, INSTALL, LANGUAGES, ON_NPM, REPO, SITE_URL, SUMMARY, blob, measured, tree } from "./site";
 
 /** The repository root: the site is built from site/. */
@@ -42,6 +43,12 @@ Not a fit yet: languages other than those six, WebSockets, cookie parameters, re
 - [Payments example](${tree("examples/payments")}): a realistic SDK definition, its middleware, tests and scenarios
 - [OpenAPI example](${tree("examples/openapi-shop")}): an SDK generated from openapi.json
 - [OpenAPI to SDKs](${SITE_URL}/openapi/): what \`sdkloom import openapi\` carries over
+
+## Translations
+
+The home page and Get started are also available in other languages (this file stays English):
+
+${TRANSLATED.map((code) => `- [${LOCALE_META[code].label}](${SITE_URL}/${LOCALE_META[code].prefix}/)`).join("\n")}
 
 ## Languages
 

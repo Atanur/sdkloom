@@ -1,0 +1,11 @@
+---
+// /tr/start/, /zh/start/, ...: Get started in each translated language (English stays at /start/).
+import StartPage from "@/components/StartPage.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<StartPage locale={locale} />

@@ -1,28 +1,33 @@
 ---
 import Logo from "@/components/Logo.astro";
 import { LANGUAGES, REPO, blob, measured } from "@/lib/site";
+import { DEFAULT_LOCALE, type Locale, fmt, getMessages, localizedPath } from "@/i18n";
+
+interface Props { readonly locale?: Locale }
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const t = getMessages(locale).ui.footer;
 ---
 <footer class="border-t">
   <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 text-sm sm:px-6 md:grid-cols-4">
     <div class="space-y-3">
-      <a href="/" class="flex items-center gap-2 font-semibold"><Logo size={22} /> sdkloom</a>
-      <p class="text-muted-foreground">Open-source SDK generator for TypeScript, Python, Java, Go, Rust and C#. Apache-2.0.</p>
+      <a href={localizedPath(locale, "/")} class="flex items-center gap-2 font-semibold"><Logo size={22} /> sdkloom</a>
+      <p class="text-muted-foreground">{t.about}</p>
     </div>
     <div>
-      <p class="mb-3 font-medium">SDK generators</p>
+      <p class="mb-3 font-medium">{t.generators}</p>
       <ul class="space-y-2 text-muted-foreground">
-        {LANGUAGES.map((language) => <li><a class="hover:text-foreground" href={`/languages/${language.slug}/`}>{language.name} SDK generator</a></li>)}
+        {LANGUAGES.map((language) => <li><a class="hover:text-foreground" href={`/languages/${language.slug}/`}>{fmt(t.generator, { name: language.name })}</a></li>)}
       </ul>
     </div>
     <div>
-      <p class="mb-3 font-medium">Guides</p>
+      <p class="mb-3 font-medium">{t.guides}</p>
       <ul class="space-y-2 text-muted-foreground">
-        <li><a class="hover:text-foreground" href="/start/">Get started</a></li>
-        <li><a class="hover:text-foreground" href="/openapi/">OpenAPI to SDKs</a></li>
+        <li><a class="hover:text-foreground" href={localizedPath(locale, "/start/")}>{t.start}</a></li>
+        <li><a class="hover:text-foreground" href="/openapi/">{t.openapi}</a></li>
         <li><a class="hover:text-foreground" href="/generate-sdk-from-openapi/">Generate an SDK from OpenAPI</a></li>
         <li><a class="hover:text-foreground" href="/how-to-build-an-sdk/">How to build an SDK</a></li>
-        <li><a class="hover:text-foreground" href="/migrate/">Migrate an existing SDK</a></li>
-        <li><a class="hover:text-foreground" href="/compare/">Compare SDK generators</a></li>
+        <li><a class="hover:text-foreground" href="/migrate/">{t.migrate}</a></li>
+        <li><a class="hover:text-foreground" href="/compare/">{t.compare}</a></li>
         <li><a class="hover:text-foreground" href="/openapi-generator-alternative/">OpenAPI Generator alternative</a></li>
         <li><a class="hover:text-foreground" href="/stainless-speakeasy-fern-alternative/">Stainless, Speakeasy, Fern alternative</a></li>
         <li><a class="hover:text-foreground" href="/compatibility/">Compatibility</a></li>
@@ -31,14 +36,14 @@ import { LANGUAGES, REPO, blob, measured } from "@/lib/site";
       </ul>
     </div>
     <div>
-      <p class="mb-3 font-medium">Project</p>
+      <p class="mb-3 font-medium">{t.project}</p>
       <ul class="space-y-2 text-muted-foreground">
         <li><a class="hover:text-foreground" href={REPO}>GitHub</a></li>
-        <li><a class="hover:text-foreground" href={blob("CONTRIBUTING.md")}>Contributing</a></li>
-        <li><a class="hover:text-foreground" href={blob("SECURITY.md")}>Security</a></li>
-        <li><a class="hover:text-foreground" href={blob("spec/subset.md")}>Middleware subset</a></li>
+        <li><a class="hover:text-foreground" href={blob("CONTRIBUTING.md")}>{t.contributing}</a></li>
+        <li><a class="hover:text-foreground" href={blob("SECURITY.md")}>{t.security}</a></li>
+        <li><a class="hover:text-foreground" href={blob("spec/subset.md")}>{t.subset}</a></li>
       </ul>
     </div>
   </div>
-  <div class="mx-auto max-w-6xl px-4 pb-10 text-xs text-muted-foreground sm:px-6">Numbers on this site were measured from the repository on {measured.measuredOn}.</div>
+  <div class="mx-auto max-w-6xl px-4 pb-10 text-xs text-muted-foreground sm:px-6">{fmt(t.measured, { date: measured.measuredOn })}</div>
 </footer>
