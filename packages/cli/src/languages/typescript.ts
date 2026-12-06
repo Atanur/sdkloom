@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { generateTypeScript, type Kit } from "@sdkloom/gen-typescript";
 import { npmPackage, purl } from "@sdkloom/packager";
 import { listFiles } from "../io.ts";
@@ -12,6 +13,9 @@ import { printOutput } from "../packaging.ts";
 import { npmUpload } from "../registries.ts";
 import { observeJavaScript, roundTripJavaScript, writeJavaScript } from "../scenarios-javascript.ts";
 import type { ColumnContext, LanguageModule } from "./types.ts";
+
+/** Loaded into the test process so tests outside this repository can import @sdkloom/core. */
+const RESOLVE_CORE = pathToFileURL(join(import.meta.dirname, "..", "resolve-core.ts")).href;
 
 export function loadTypeScriptKit(): Kit {
   return loadKit("typescript", "src", ".ts", profilesOf("typescript").base);
@@ -40,7 +44,7 @@ function authorTests(root: string, dir: string, out: (line: string) => void): bo
   }
   // A test runner started from inside another test run must not report to the outer one.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"));
-  const result = spawnSync(process.execPath, ["--test", "--test-reporter=tap", ...files], { cwd: root, encoding: "utf8", env });
+  const result = spawnSync(process.execPath, ["--import", RESOLVE_CORE, "--test", "--test-reporter=tap", ...files], { cwd: root, encoding: "utf8", env });
   printOutput(`${result.stdout}${result.stderr}`, out);
   return result.status === 0;
 }

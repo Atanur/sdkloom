@@ -128,6 +128,20 @@ declare module "node:util" {
 declare module "node:module" {
   /** Replaces TypeScript type syntax with whitespace, keeping every position. */
   export function stripTypeScriptTypes(code: string, options?: { readonly mode?: "strip" }): string;
+  export interface ResolveContext {
+    readonly conditions: readonly string[];
+    readonly importAttributes: Readonly<Record<string, string>>;
+    readonly parentURL: string | undefined;
+  }
+  export interface ResolveResult {
+    readonly url: string;
+    readonly format?: string | null;
+    readonly shortCircuit?: boolean;
+  }
+  /** Synchronous module hooks for this thread (Node.js 22.15+, 23.5+). */
+  export function registerHooks(hooks: {
+    readonly resolve?: (specifier: string, context: ResolveContext, nextResolve: (specifier: string, context?: Partial<ResolveContext>) => ResolveResult) => ResolveResult;
+  }): { deregister(): void };
 }
 
 declare module "node:http" {
