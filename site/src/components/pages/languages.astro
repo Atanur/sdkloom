@@ -1,0 +1,40 @@
+---
+// /languages/ in one language: English at /languages/, the others at /<code>/languages/ (pages/[locale]/languages/index.astro).
+// Strings come from i18n/pages/languages/<locale>.ts.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, measured } from "@/lib/site";
+import { breadcrumbs } from "@/lib/schema";
+import { type Locale, fmt, localizedPath, num } from "@/i18n";
+import { alternatesFor, getPage, isTranslated } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/languages/en";
+import { assertEnglishMatchesSite } from "@/i18n/pages/languages-lang/consistency";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+assertEnglishMatchesSite();
+const m = getPage<Messages>("languages", locale);
+const path = localizedPath(locale, "/languages/");
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/languages/") ? alternatesFor("/languages/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]])]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{fmt(m.lede, { scenarios: measured.scenarios })}</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => {
+        const item = m.items[language.key as keyof typeof m.items];
+        return (
+          <a href={localizedPath(locale, `/languages/${language.slug}/`)} class="group">
+            <Card className="h-full transition-colors group-hover:border-foreground/30">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>{fmt(m.cardTitle, { name: language.name })}</CardTitle>
+                <CardDescription>{item.runtimes}</CardDescription>
+              </CardHeader>
+              <CardContent className="text-sm text-muted-foreground">{fmt(m.cardLines, { lines: num(measured.lines[language.key], locale), registry: item.registry })}</CardContent>
+            </Card>
+          </a>
+        );
+      })}
+    </div>
+  </Section>
+</Base>

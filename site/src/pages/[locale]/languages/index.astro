@@ -1,0 +1,11 @@
+---
+// /tr/languages/, /zh/languages/, ...: the languages overview in each translated language (English stays at /languages/).
+import LanguagesPage from "@/components/pages/languages.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<LanguagesPage locale={locale} />
