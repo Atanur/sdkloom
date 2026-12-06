@@ -144,3 +144,44 @@ test("init still refuses to overwrite a project", async () => {
   assert.equal(again.code, 1);
   assert.match(again.err.join("\n"), /already contains sdkloom\.config\.ts/);
 });
+
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
+
+function assertSecurityPolicy(root: string): void {
+  const text = readFileSync(join(root, "SECURITY.md"), "utf8");
+  assert.match(text, /^# Security Policy for petstore/m);
+  assert.match(text, /github\.com\/example\/petstore\/security\/advisories\/new/);
+  assert.match(text, /Report a vulnerability/);
+  assert.match(text, /\| Version \| Supported \|/);
+  assert.doesNotMatch(text, EMAIL, "the template must not contain an email address");
+}
+
+test("init writes a SECURITY.md template with the project name, private reporting and a versions table", async () => {
+  const root = freshDir();
+  const result = await sdkloomIn(root, "init");
+
+  assert.equal(result.code, 0, result.err.join("\n"));
+  assertSecurityPolicy(root);
+  assert.match(result.out.join("\n"), /SECURITY\.md/);
+});
+
+test("init --targets and --empty write SECURITY.md too", async () => {
+  const withTargets = freshDir();
+  assert.equal((await sdkloomIn(withTargets, "init", "--targets", "go,rust")).code, 0);
+  assertSecurityPolicy(withTargets);
+
+  const empty = freshDir();
+  assert.equal((await sdkloomIn(empty, "init", "--empty")).code, 0);
+  assertSecurityPolicy(empty);
+});
+
+test("init keeps a SECURITY.md the project already has", async () => {
+  const root = freshDir();
+  writeFileSync(join(root, "SECURITY.md"), "# mine\n");
+  const result = await sdkloomIn(root, "init");
+
+  assert.equal(result.code, 0, result.err.join("\n"));
+  assert.equal(readFileSync(join(root, "SECURITY.md"), "utf8"), "# mine\n");
+  assert.ok(existsSync(join(root, "sdkloom.config.ts")));
+  assert.match(result.out.join("\n"), /kept your SECURITY\.md/);
+});

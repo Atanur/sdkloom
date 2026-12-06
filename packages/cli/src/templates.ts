@@ -126,6 +126,39 @@ const SAMPLE_FILES: readonly (readonly [string, string])[] = [
   ["scenarios/0001-get-pet.json", SCENARIO],
 ];
 
+/** SECURITY.md for the SDK project: private reporting through the repository's Security tab and a versions table. */
+const SECURITY = (name: string): string =>
+  [
+    `# Security Policy for ${name}`,
+    "",
+    "## Reporting a vulnerability",
+    "",
+    "Please do **not** open a public issue for security problems.",
+    "",
+    "Report vulnerabilities privately through GitHub: open the repository's **Security** tab and choose",
+    `**Report a vulnerability** (or go to https://github.com/example/${name}/security/advisories/new).`,
+    "Include the affected version, steps to reproduce and the impact you expect.",
+    "",
+    "We aim to acknowledge reports within 3 working days and to agree on a fix and disclosure timeline with you.",
+    "",
+    "## Supported versions",
+    "",
+    "Replace this table with the versions you support.",
+    "",
+    "| Version | Supported |",
+    "|---|---|",
+    "| 0.1.x | yes |",
+    "",
+    "## Scope",
+    "",
+    `Vulnerabilities in ${name} and in the SDK packages published from it, for every language. Problems in the sdkloom`,
+    "toolchain itself go to https://github.com/Atanur/sdkloom/security/advisories/new.",
+    "",
+  ].join("\n");
+
+/** Files init writes only when the project does not have them yet; an existing one is kept. */
+export const KEPT_IF_PRESENT: readonly string[] = ["SECURITY.md"];
+
 export interface TemplateOptions {
   /** Targets to write into the config; undefined keeps the default (TypeScript only). */
   readonly targets?: readonly InitTarget[] | undefined;
@@ -138,6 +171,7 @@ export function templateFiles(options: TemplateOptions = {}): readonly (readonly
     [".gitignore", "generated/\ndist/\n"],
     ["sdkloom.config.ts", options.targets === undefined ? CONFIG : configFor(options.targets)],
     ["sdk/index.ts", DEFINITION],
+    ["SECURITY.md", SECURITY(PROJECT_NAME)],
     ...(options.empty === true ? [] : SAMPLE_FILES),
   ];
 }

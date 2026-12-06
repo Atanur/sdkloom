@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Io } from "../io.ts";
 import { CONFIG_FILE } from "../project.ts";
-import { INIT_TARGETS, templateFiles, type InitTarget } from "../templates.ts";
+import { INIT_TARGETS, KEPT_IF_PRESENT, templateFiles, type InitTarget } from "../templates.ts";
 
 const EXIT_USAGE = 2;
 
@@ -34,7 +34,9 @@ export function initCommand(io: Io, targets?: string, empty = false): number {
     io.err(`${io.cwd} already contains ${CONFIG_FILE}`);
     return 1;
   }
-  const files = templateFiles({ targets: parsed?.ok === true ? parsed.targets : undefined, empty });
+  const all = templateFiles({ targets: parsed?.ok === true ? parsed.targets : undefined, empty });
+  const kept = all.filter(([path]) => KEPT_IF_PRESENT.includes(path) && existsSync(join(io.cwd, path))).map(([path]) => path);
+  const files = all.filter(([path]) => !kept.includes(path));
   const existing = files.find(([path]) => existsSync(join(io.cwd, path)));
   if (existing !== undefined) {
     io.err(`${existing[0]} already exists; not overwriting it`);
@@ -48,6 +50,7 @@ export function initCommand(io: Io, targets?: string, empty = false): number {
 
   io.out("created a petstore SDK project:");
   files.forEach(([path]) => io.out(`  ${path}`));
+  kept.forEach((path) => io.out(`kept your ${path}`));
   if (parsed?.ok === true) io.out(`targets: ${parsed.targets.join(", ")}`);
   io.out(empty ? "next: replace sdk/index.ts with your API, then sdkloom build" : "next: sdkloom build, then sdkloom test");
   return 0;

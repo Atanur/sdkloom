@@ -2,16 +2,86 @@
 
 ## Reporting a vulnerability
 
-Please do **not** open a public issue for security problems.
+Please do **not** open a public issue, discussion or pull request for security problems.
 
-Report vulnerabilities privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**. Include the affected version, steps to reproduce and the impact you expect.
+Report vulnerabilities privately through GitHub private vulnerability reporting: open the repository's **Security** tab
+and choose **Report a vulnerability** (or go straight to
+[the advisory form](https://github.com/Atanur/sdkloom/security/advisories/new)). Include the affected version, steps to
+reproduce, the smallest definition or command that shows the problem, and the impact you expect.
 
-We aim to acknowledge reports within 3 working days and to agree on a fix and disclosure timeline with you.
+### What to expect
+
+| Step | Target |
+|---|---|
+| We acknowledge your report | within 3 working days |
+| We assess it (confirmed or not, severity, affected versions) | within 7 days |
+| A fix, or a mitigation plan with a date, for high and critical issues | within 30 days |
+
+We work with you on a coordinated disclosure: the advisory is published once a fixed version is available (or the
+agreed date has passed), and you are credited in it unless you prefer not to be. If we decide a report is not a
+vulnerability, we say why.
+
+### CVE process
+
+Advisories are handled with GitHub Security Advisories. When a vulnerability is confirmed, we request a CVE identifier
+through the advisory, and the CVE is published together with the fixed release. The fix and the advisory are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Scope
 
-- The sdkloom toolchain (this repository).
-- Code that sdkloom generates into SDKs, including kit blocks.
+In scope:
+
+- the sdkloom toolchain (this repository): the `sdkloom` command and its packages;
+- the npm packages `sdkloom` and `@sdkloom/core`;
+- code that sdkloom generates into SDKs, including kit blocks (the runtime code copied into every SDK) and transpiled
+  middleware and logic.
+
+Out of scope: the website in [site/](site/), unless it serves malicious content to visitors; vulnerabilities in an SDK
+that someone generated from their own definition and that come from that definition (report those to its author);
+vulnerabilities in third-party toolchains such as Node.js, Python or a JDK.
+
+## What sdkloom accesses
+
+This is what the code does today; if you find it doing more, that is a bug to report.
+
+**Files.** sdkloom reads the project directory (config, definition, scenarios, tests, `custom/`, recipes). It writes
+`generated/<language>/`, `api.json` and `sdkloom.lock.json` (`build`), `dist/` (`publish`), the files named by `init`,
+`recipe add`, `import openapi`, `record` and `version` (the config, `CHANGELOG.md` and `migrations/`), and temporary
+directories while testing. `sdkloom diff` runs `git` to read earlier versions of files.
+
+**It runs your code.** `sdkloom` loads `sdkloom.config.ts` and the definition by importing them, and `sdkloom test`
+and `record` run generated SDKs, your tests and your middleware, using the toolchains it finds (Node.js, Python, a JDK,
+Go, cargo, dotnet). Treat a project you did not write like any other code you run.
+
+**Network.** sdkloom makes network requests only here:
+
+- `sdkloom publish --yes` uploads packages to the registries (npm, PyPI, Maven Central, crates.io, NuGet) with the
+  tokens you set in environment variables; `publish --dry-run` uploads nothing;
+- `sdkloom record` and `sdkloom contract` call an API: the `--base-url` you give, or, for `record`, the server named
+  in the definition when you give none;
+- `sdkloom kit sources --verify` fetches the documentation pages that kit blocks cite;
+- `sdkloom test --container` uses a local container engine (Docker), which pulls an official language image from its
+  registry when it is not present.
+
+`sdkloom serve` and the test harnesses listen only on `127.0.0.1`. `sdkloom import openapi` reads a local file and
+fetches nothing. `sdkloom test` runs offline: Go with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared.
+
+**No telemetry.** sdkloom has no telemetry, no analytics and no update checks, and the generated SDKs contact only the
+API you configured. (sdkloom sets `DOTNET_CLI_TELEMETRY_OPTOUT` for the `dotnet` commands it runs.)
+
+## Supply chain
+
+- **No runtime dependencies.** sdkloom and the SDKs it generates have zero third-party runtime dependencies: the
+  `sdkloom` npm package depends only on `@sdkloom/core`, which is ours, and each SDK uses its language's standard library.
+  The TypeScript compiler is the only dev dependency of this repository.
+- **Cited kit blocks.** Every kit block names a primary source from an allow-list and quotes it. `sdkloom kit check`
+  enforces that a source, a quote and a test exist; `sdkloom kit sources --verify` fetches the pages and checks every
+  quote word for word.
+- **SBOM.** `sdkloom publish` writes a CycloneDX SBOM next to every package it builds.
+- **Release builds.** The npm packages are built by `scripts/pack-npm.ts` from the tagged release commit, after
+  `npm run verify` passed ([how a release is made](CONTRIBUTING.md#releasing-sdkloom)).
+- **The website** in [site/](site/) is a separate project with its own dependencies; the toolchain and the generated SDKs
+  do not use it.
 
 ## Supported versions
 
@@ -24,3 +94,9 @@ Security fixes follow the version policy in [SUPPORT.md](SUPPORT.md#versions-and
 | After 1.0: latest minor, and the previous minor for 6 months | Yes |
 
 Before 1.0 there are no long-term-support branches; after 1.0, fixes for the previous minor ship as patch releases from a `release/x.y` branch.
+
+## For SDK authors
+
+`sdkloom init` writes a `SECURITY.md` template into your project (an existing one is kept): private reporting through
+your repository's Security tab and a table of supported versions. Replace the placeholder repository name and
+versions, and enable private vulnerability reporting in your repository's settings.
