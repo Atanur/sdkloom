@@ -159,6 +159,28 @@ test("spec check reports untested requirements and unknown references", async ()
   ]);
 });
 
+test("spec check does not read the placeholder requirement of kits/template", async () => {
+  const files = {
+    ...baseFiles(),
+    "kits/template/src/example.py": "# @requirement TEMPLATE-EXAMPLE-001\n",
+    "kits/template/tests/test_example.py": "# @requirement TEMPLATE-EXAMPLE-001\n",
+  };
+  const result = await runIn(files, ["spec", "check"]);
+
+  assert.equal(result.code, 0, result.out.join("\n"));
+  assert.deepEqual(result.out, ["1 requirement, no issues"]);
+});
+
+test("the shipped kits/template passes kit check with the synthetic allow-list", async () => {
+  const repo = join(import.meta.dirname, "..", "..", "..");
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await run(["kit", "check", "kits/template", "--allowed-sources", "examples/kits/allowed-sources.json"], { cwd: repo, out: (line) => out.push(line), err: (line) => err.push(line) });
+
+  assert.equal(code, 0, `${out.join("\n")}${err.join("\n")}`);
+  assert.deepEqual(out, ["kit template: 1 block, no issues"]);
+});
+
 test("conformance check passes a valid suite", async () => {
   const result = await runIn(baseFiles(), ["conformance", "check"]);
 

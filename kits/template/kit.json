@@ -1,0 +1,6 @@
+{
+  "name": "template",
+  "language": "python",
+  "version": "0.0.0",
+  "supports": ">=3.8"
+}

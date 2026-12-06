@@ -285,6 +285,7 @@ the SDKs it generates still have none. `node scripts/build-site.ts` measures the
 `sdkloom diff` runs (`site/data/`) into `site/src/data/measured.json`. `cd site && npm run deploy` builds the site and
 publishes it to Cloudflare with Wrangler.
 
+Want another language? [kits/README.md](kits/README.md) explains how to add one, with a skeleton in [kits/template](kits/template).
 See [CONTRIBUTING.md](CONTRIBUTING.md). Getting help and what is supported: [SUPPORT.md](SUPPORT.md).
 
 ## License

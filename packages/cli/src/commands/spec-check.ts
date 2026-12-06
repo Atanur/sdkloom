@@ -7,6 +7,7 @@ import { listFiles, plural, readJson, summary, type Io } from "../io.ts";
 
 const REQUIREMENTS_DIR = "spec/requirements";
 const KITS_DIR = "kits";
+const TEMPLATE_KIT = "template";
 const CASES_DIR = "conformance/cases";
 
 function kitReferences(root: string): Reference[] {
@@ -16,6 +17,8 @@ function kitReferences(root: string): Reference[] {
     const file = `${KITS_DIR}/${path}`;
     const kind = area === "src" ? "implementation" : "test";
     const kit = path.split("/")[0] ?? "";
+    // kits/template is the skeleton for new languages: its requirement id is a placeholder, not a real requirement.
+    if (kit === TEMPLATE_KIT) return [];
     return extractRequirementTags(readFileSync(join(root, file), "utf8"), file).map((tag) => ({ ...tag, kind, kit }));
   });
 }

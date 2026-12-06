@@ -29,7 +29,7 @@ npm install
 npm run verify
 ```
 
-`npm run verify` is the single gate (there is no CI service). It runs, in order: type checking, tests with an 80% coverage threshold, `sdkloom kit check` on the example kit, `sdkloom spec check` and `sdkloom conformance check`.
+`npm run verify` is the single gate (there is no CI service). It runs, in order: type checking, tests with an 80% coverage threshold, `sdkloom kit check` on the example kit, `sdkloom spec check` and `sdkloom conformance check` (it also checks the skeleton in `kits/template`).
 
 ## Website
 
@@ -89,6 +89,12 @@ Use `<type>: <description>` with one of: `feat`, `fix`, `refactor`, `docs`, `tes
 2. Find the primary source; record `@source`, a verbatim `@quote` and `@retrieved`.
 3. Write the block between `@block` and `@end` with `@summary`, `@versions`, `@tests` and `@requirement`.
 4. Run `npm run verify`.
+
+## Adding a language
+
+A new language is a kit, a generator, a CLI language module and a transpiler emitter. [kits/README.md](kits/README.md)
+walks through the kit format, the interfaces each part must implement and the conformance requirements, and
+[kits/template](kits/template) is a checked skeleton to copy.
 
 ## Reporting a gap
 
