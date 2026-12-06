@@ -1,0 +1,130 @@
+---
+// /compatibility/ in one language: English at /compatibility/, the others at /<code>/compatibility/ (pages/[locale]/compatibility.astro).
+// Which runtime versions each generated SDK supports and is tested on, opt-in variants, async, the end-of-life policy and gaps.
+// Versions come from kits/*/versions.json and the saved test matrix through scripts/build-site.ts (data/measured.json); they
+// are never typed into the messages. Strings come from i18n/pages/compatibility/<locale>.ts.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import DataTable from "@/components/DataTable.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import EnglishMark from "@/components/EnglishMark.astro";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, REPO, blob, measured } from "@/lib/site";
+import { inlineParts } from "@/lib/inline";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { DEFAULT_LOCALE, type Locale, fmt, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/compatibility/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("compatibility", locale);
+const path = localizedPath(locale, "/compatibility/");
+
+// The "not supported yet" list is translated by hand; when the English feature map changes, the build must say so.
+if (m.notAvailableYet.length !== measured.notAvailableYet.length) {
+  throw new Error(`compatibility (${locale}): measured.notAvailableYet has ${measured.notAvailableYet.length} items but src/i18n/pages/compatibility/${locale}.ts has ${m.notAvailableYet.length}; translate the new or removed item in every language`);
+}
+if (locale === DEFAULT_LOCALE) {
+  measured.notAvailableYet.forEach((item, index) => {
+    if (m.notAvailableYet[index] !== item) throw new Error(`compatibility (en): notAvailableYet[${index}] in en.ts differs from measured.notAvailableYet; update en.ts and the translations`);
+  });
+}
+
+type Compat = { range: string; tested: string[]; variants: { name: string; range: string; tested: string[] }[]; notes: { version: string; text: string; source: string }[] };
+const compat = measured.compatibility as Record<string, Compat>;
+const range = (text: string): string => text.replace(/>=\s*/g, "≥ ").replace(/<\s*/g, "< ");
+/** The minimum version of a kit as "3.8+". */
+const minimum = (key: string): string => `${(compat[key] as Compat).range.replace(/^>=\s*/, "")}+`;
+const ASYNC: Record<string, string> = { python: m.asyncPython, rust: m.asyncRust };
+/** What the version numbers in a kit refer to (runtime names, not translated). */
+const SUBJECT: Record<string, string> = { typescript: "Node.js", python: "Python", java: "Java", go: "Go", rust: "Rust", csharp: ".NET" };
+const columnsOf = (keys: readonly string[]): string[] => measured.matrix.columns.filter((column) => keys.includes(column.split("@")[0] ?? "") && !column.includes("+"));
+/** Prose text with {placeholders} for links: the parts, each either text or a link. */
+const withLinks = (template: string, links: Record<string, { text: string; href: string }>): { text: string; href?: string }[] =>
+  template.split(/\{(\w+)\}/).map((piece, index) => (index % 2 === 1 ? (links[piece] ?? { text: `{${piece}}` }) : { text: piece })).filter((part) => part.text !== "");
+/** `code` spans in a lede become plain <code>. */
+const codeParts = inlineParts;
+/** Text that stays English on a translated page (quotes from the kits' version notes). */
+const dataLang = locale === DEFAULT_LOCALE ? undefined : "en";
+const linkClass = "text-brand underline-offset-2 hover:underline";
+
+const rows = LANGUAGES.map((language) => {
+  const kit = compat[language.key] as Compat;
+  const subject = SUBJECT[language.key] ?? language.name;
+  const variants = kit.variants.length === 0 ? m.noVariants : kit.variants.map((variant) => fmt(m.variant, { name: variant.name, range: range(variant.range), tested: variant.tested.join(", ") })).join(m.variantSeparator);
+  return [language.name, `${subject} ${range(kit.range)}`, fmt(m.testedCell, { subject, oldest: kit.tested[0] ?? "", newest: kit.tested[kit.tested.length - 1] ?? "" }), language.http, variants, ASYNC[language.key] ?? m.noAsync];
+});
+const eol = LANGUAGES.flatMap((language) => (compat[language.key] as Compat).notes.map((note) => ({ language: language.name, key: language.key, ...note })));
+const ranges = LANGUAGES.map((language) => `${SUBJECT[language.key] ?? language.name} ${range((compat[language.key] as Compat).range)}`).join("; ");
+const faq = m.faq.map((item) => ({ q: item.q, a: fmt(item.a, { ranges }) }));
+const measuredParts = withLinks(fmt(m.measured, { date: measured.measuredOn, checks: measured.checks, runtimes: measured.runtimes }), {
+  matrix: { text: m.matrixLink, href: `${localizedPath(locale, "/")}#proof` },
+  languagePage: { text: m.languagePageLink, href: linkTo(locale, "/languages/") },
+});
+const preReleaseParts = withLinks(fmt(m.preRelease, { version: measured.sdkloomVersion }), {
+  security: { text: m.securityLink, href: blob("SECURITY.md") },
+  readme: { text: m.readmeLink, href: blob("README.md") },
+  repository: { text: m.repositoryLink, href: REPO },
+});
+/** Related pages: a link to the English page gets the "EN" mark, as in the footer. */
+const related = [
+  { label: m.related[0], href: localizedPath(locale, "/start/"), english: false },
+  { label: m.related[1], href: linkTo(locale, "/languages/"), english: !isTranslated("/languages/") },
+  { label: m.related[2], href: linkTo(locale, "/compare/"), english: !isTranslated("/compare/") },
+  { label: m.related[3], href: "/changelog/", english: true },
+];
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/compatibility/") ? alternatesFor("/compatibility/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]]), faqPage(faq, locale)]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{fmt(m.lede, { typescript: minimum("typescript"), python: minimum("python"), java: minimum("java"), go: minimum("go"), rust: minimum("rust") })}</Fragment>
+    <DataTable columns={m.tableColumns} rows={rows} minWidth="min-w-[62rem]" />
+    <p class="mt-4 text-sm text-muted-foreground">{measuredParts.map((part) => (part.href === undefined ? part.text : <a class={linkClass} href={part.href}>{part.text}</a>))}</p>
+  </Section>
+
+  <Section title={m.matrixTitle} muted>
+    <Fragment slot="lede">{codeParts(m.matrixLede).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => (
+        <Card size="sm">
+          <CardHeader><CardTitle className="flex items-center gap-2"><span class="size-2 rounded-full" style={`background:${language.color}`}></span>{language.name}</CardTitle></CardHeader>
+          <CardContent className="font-mono text-sm text-muted-foreground">{columnsOf(language.matrixKeys).join(" · ")}</CardContent>
+        </Card>
+      ))}
+    </div>
+  </Section>
+
+  <Section title={m.eolTitle}>
+    <Fragment slot="lede">{codeParts(m.eolLede).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</Fragment>
+    <div class="grid gap-4 md:grid-cols-2">
+      {eol.map((note) => (
+        <Card size="sm">
+          <CardHeader><CardTitle>{SUBJECT[note.key] ?? note.language} {note.version}</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p lang={dataLang}>{inlineParts(note.text).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</p>
+            <a class={`break-all ${linkClass}`} href={note.source} rel="noopener">{note.source}</a>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  </Section>
+
+  <Section title={m.gapsTitle} muted>
+    <Fragment slot="lede">{m.gapsLede}</Fragment>
+    <Card><CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{m.notAvailableYet.map((item) => <li>{inlineParts(item).map((part) => (part.code ? <code class="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">{part.text}</code> : part.text))}</li>)}</ul></CardContent></Card>
+    <p class="mt-4 text-sm text-muted-foreground">{preReleaseParts.map((part) => (part.href === undefined ? part.text : <a class={linkClass} href={part.href}>{part.text}</a>))}</p>
+  </Section>
+
+  <Section title={m.faqTitle}>
+    <Faq items={faq} />
+    <div class="mt-10">
+      <div>
+        <p class="mb-3 text-sm font-medium">{m.relatedTitle}</p>
+        <div class="flex flex-wrap gap-2">{related.map((link) => (link.english && locale !== DEFAULT_LOCALE
+          ? <span class="inline-flex items-center"><LinkButton variant="outline" size="sm" href={link.href}>{link.label}</LinkButton><EnglishMark locale={locale} /></span>
+          : <LinkButton variant="outline" size="sm" href={link.href}>{link.label}</LinkButton>))}</div>
+      </div>
+    </div>
+  </Section>
+</Base>
