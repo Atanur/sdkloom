@@ -20,8 +20,18 @@ const SHARED = {
   "/generate-sdk-from-openapi/": ["src/lib/openapi.ts"],
 };
 
-/** The source files of the page at `path` ("/start/", "/languages/go/from-openapi/"). */
+/** Locale prefixes of the translated pages (home and Get started); English has none. See src/i18n/index.ts. */
+const LOCALES = ["tr", "zh", "ja", "es", "pt-br", "de"];
+
+/** The source files of the page at `path` ("/start/", "/tr/start/", "/languages/go/from-openapi/"). */
 export function sourcesOf(path) {
+  // Home and Get started are one component each, filled with the strings of their language.
+  const translated = path.match(/^\/(?:([a-z]{2}(?:-[a-z]{2})?)\/)?(start\/)?$/);
+  if (translated !== null && (translated[1] === undefined || LOCALES.includes(translated[1]))) {
+    const locale = translated[1] ?? "en";
+    const page = translated[2] === undefined ? "src/components/HomePage.astro" : "src/components/StartPage.astro";
+    return [page, `src/i18n/${locale}.ts`, "src/data/measured.json"];
+  }
   const language = path.match(/^\/languages\/[^/]+\/(from-openapi\/)?$/);
   if (language !== null) return [language[1] === undefined ? `${PAGES}/languages/[lang].astro` : `${PAGES}/languages/[lang]/from-openapi.astro`, "src/lib/site.ts"];
   const name = path === "/" ? "index" : path.replace(/^\/|\/$/g, "");
