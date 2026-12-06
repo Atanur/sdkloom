@@ -74,6 +74,7 @@ const faq = [
         <CardContent className="space-y-3 text-muted-foreground">
           <p>{language.runtimes}</p>
           <p>{language.tests}</p>
+          <p><a class="text-brand underline-offset-2 hover:underline" href="/compatibility/">All supported versions, variants and known gaps</a></p>
           <p>In the payments example: <b class="text-foreground">{passed} of {measured.scenarios * columns.length}</b> scenario checks passed on {columns.join(", ")}.</p>
         </CardContent>
       </Card>

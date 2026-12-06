@@ -715,6 +715,128 @@
     ],
     "verdict": "needs a major release (typescript minor, python minor, java major, go major, rust major, csharp major): 0.1.0 → 0.2.0"
   },
+  "sdkloomVersion": "0.1.0",
+  "compatibility": {
+    "typescript": {
+      "range": ">=18",
+      "tested": [
+        "18",
+        "24"
+      ],
+      "variants": [],
+      "notes": [
+        {
+          "version": "18",
+          "text": "End of life since 2025-04-30 in the Node.js release schedule.",
+          "source": "https://github.com/nodejs/Release/blob/main/schedule.json"
+        }
+      ]
+    },
+    "python": {
+      "range": ">=3.8",
+      "tested": [
+        "3.8",
+        "3.15"
+      ],
+      "variants": [
+        {
+          "name": "py27",
+          "range": ">=2.7 <3",
+          "tested": [
+            "2.7"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "version": "2.7",
+          "text": "End of life: \"Support officially stopped January 1 2020\". The transport needs 2.7.9 or later, the first 2.7 release with ssl.create_default_context (TLS 1.2, SNI and certificate checks).",
+          "source": "https://peps.python.org/pep-0373/"
+        },
+        {
+          "version": "3.8",
+          "text": "End of life since 2024-10-07.",
+          "source": "https://devguide.python.org/versions/"
+        }
+      ]
+    },
+    "java": {
+      "range": ">=11",
+      "tested": [
+        "11",
+        "21"
+      ],
+      "variants": [
+        {
+          "name": "jdk8",
+          "range": ">=8 <11",
+          "tested": [
+            "8"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "version": "8",
+          "text": "Oracle Premier Support ended March 2022; Extended Support runs until December 2030.",
+          "source": "https://www.oracle.com/java/technologies/java-se-support-roadmap.html"
+        },
+        {
+          "version": "11",
+          "text": "Oracle Premier Support ended September 2023; Extended Support runs until January 2032.",
+          "source": "https://www.oracle.com/java/technologies/java-se-support-roadmap.html"
+        }
+      ]
+    },
+    "go": {
+      "range": ">=1.18",
+      "tested": [
+        "1.18",
+        "1.26"
+      ],
+      "variants": [],
+      "notes": [
+        {
+          "version": "1.18",
+          "text": "No longer supported upstream: \"Each major Go release is supported until there are two newer major releases.\" The generated SDK needs 1.18 for generics.",
+          "source": "https://go.dev/doc/devel/release"
+        }
+      ]
+    },
+    "rust": {
+      "range": ">=1.70",
+      "tested": [
+        "1.70",
+        "1.99"
+      ],
+      "variants": [],
+      "notes": []
+    },
+    "csharp": {
+      "range": ">=3",
+      "tested": [
+        "8",
+        "10"
+      ],
+      "variants": [],
+      "notes": [
+        {
+          "version": "3",
+          "text": "The SDK is one netstandard2.1 library: .NET Core 3.0+, .NET 5+, Mono 6.4+ and Unity. Its reference assemblies ship with every .NET SDK, so it builds offline. .NET Framework needs netstandard2.0, whose references come from NuGet; that would be an opt-in variant.",
+          "source": "https://learn.microsoft.com/en-us/dotnet/standard/net-standard"
+        }
+      ]
+    }
+  },
+  "notAvailableYet": [
+    "HEAD and OPTIONS operations, cookie parameters.",
+    "Recursive models (a model containing itself).",
+    "Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields): `t.oneOf` only tells string, number, bool, list and object apart.",
+    "Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).",
+    "Extra methods on generated models.",
+    "Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).",
+    "WebSockets."
+  ],
   "starter": {
     "sdkloom.config.ts": "import { defineConfig } from \"@sdkloom/core\";\n\nexport default defineConfig({\n  name: \"petstore\",\n  version: \"0.1.0\",\n  source: \"sdk/index.ts\",\n  targets: { typescript: { package: \"petstore-sdk\" } },\n});\n",
     "sdk/index.ts": "import { get, middleware, model, post, sdk, t } from \"@sdkloom/core\";\n\nconst Pet = model(\"Pet\", { id: t.string({ doc: \"Pet id.\" }), name: t.string(), tag: t.optional(t.string()) }, { doc: \"A pet.\" });\nconst NewPet = model(\"NewPet\", { name: t.string(), tag: t.optional(t.string()) });\n\nconst bearer = middleware(\"bearer\", { config: { apiKey: t.secret({ doc: \"API key.\" }) } }, async (req, next, ctx) =>\n  next(req.withHeader(\"authorization\", `Bearer ${ctx.config.apiKey}`)),\n);\n\nexport default sdk(\"Petstore\", {\n  doc: \"A small pet store API.\",\n  servers: { production: \"https://petstore.example.com/v1\" },\n  use: [bearer],\n  operations: {\n    getPet: get(\"/pets/{id}\", { path: { id: t.string() }, returns: Pet, errors: { 404: \"NotFound\" }, doc: \"Returns one pet.\" }),\n    listPets: get(\"/pets\", { query: { limit: t.optional(t.int()) }, returns: t.list(Pet), doc: \"Lists pets.\" }),\n    createPet: post(\"/pets\", { body: NewPet, returns: Pet, doc: \"Adds a pet.\" }),\n  },\n});\n",

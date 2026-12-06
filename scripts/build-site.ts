@@ -26,6 +26,10 @@ const LANGUAGES = [
   { key: "csharp", file: "csharp/Client.cs", signature: /^\s*public async Task<Payment> GetPaymentAsync\(string id, CancellationToken/ },
 ] as const;
 
+const KITS = join(ROOT, "kits");
+const FEATURE_MAP = join(ROOT, "skills", "migrate-to-sdkloom", "references", "feature-map.md");
+const KIT_LANGUAGES = ["typescript", "python", "java", "go", "rust", "csharp"] as const;
+
 const SOURCE_EXTENSIONS = [".ts", ".py", ".java", ".go", ".rs", ".cs"];
 
 function lineCount(path: string): number {
@@ -154,6 +158,50 @@ export function parseDiff(text: string): { readonly changes: readonly DiffChange
   return { changes, verdict };
 }
 
+interface KitVersions {
+  readonly default: { readonly range: string; readonly test: readonly string[] };
+  readonly variants?: Readonly<Record<string, { readonly range: string; readonly test: readonly string[] }>>;
+  readonly notes?: Readonly<Record<string, { readonly text: string; readonly source: string }>>;
+}
+
+/** Per language: the supported range, the versions tested, opt-in variants and the end-of-life notes, from kits/<language>/versions.json. */
+export function compatibility(): Record<string, unknown> {
+  return Object.fromEntries(
+    KIT_LANGUAGES.map((language) => {
+      const kit = JSON.parse(readFileSync(join(KITS, language, "versions.json"), "utf8")) as KitVersions;
+      return [
+        language,
+        {
+          range: kit.default.range,
+          tested: kit.default.test,
+          variants: Object.entries(kit.variants ?? {}).map(([name, variant]) => ({ name, range: variant.range, tested: variant.test })),
+          notes: Object.entries(kit.notes ?? {}).map(([version, note]) => ({ version, text: note.text, source: note.source })),
+        },
+      ];
+    }),
+  );
+}
+
+/** The bullets under "Not available yet" in the migration feature map, each joined onto one line. */
+export function notAvailableYet(text: string): string[] {
+  const section = text.split(/^## Not available yet.*$/m)[1] ?? "";
+  const items: string[] = [];
+  for (const line of section.split("\n")) {
+    if (/^## /.test(line)) break;
+    if (line.startsWith("- ")) items.push(line.slice(2).trim());
+    else if (/^\s+\S/.test(line) && items.length > 0) items[items.length - 1] += ` ${line.trim()}`;
+  }
+  if (items.length === 0) throw new Error("no 'Not available yet' bullets in the feature map");
+  return items;
+}
+
+/** SDKLOOM_VERSION from the CLI source. */
+export function sdkloomVersion(): string {
+  const match = readFileSync(join(ROOT, "packages", "cli", "src", "kits.ts"), "utf8").match(/export const SDKLOOM_VERSION = "([^"]+)"/);
+  if (match?.[1] === undefined) throw new Error("SDKLOOM_VERSION not found in packages/cli/src/kits.ts");
+  return match[1];
+}
+
 export async function measure(): Promise<string> {
   const quiet = { cwd: PAYMENTS, out: () => {}, err: (line: string) => console.error(line) };
   if ((await run(["build"], quiet)) !== 0) throw new Error("examples/payments did not build");
@@ -189,6 +237,9 @@ export async function measure(): Promise<string> {
       coverage: rest.find((line) => line.startsWith("API coverage"))?.trim() ?? "",
     },
     diff: parseDiff(readFileSync(join(SITE, "data", "diff-example.txt"), "utf8")),
+    sdkloomVersion: sdkloomVersion(),
+    compatibility: compatibility(),
+    notAvailableYet: notAvailableYet(readFileSync(FEATURE_MAP, "utf8")),
     /** What `sdkloom init` writes. */
     starter: Object.fromEntries(TEMPLATE_FILES.filter(([path]) => path === "sdkloom.config.ts" || path === "sdk/index.ts" || path.startsWith("scenarios/"))),
   };
