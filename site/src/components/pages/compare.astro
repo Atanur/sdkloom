@@ -1,0 +1,53 @@
+---
+// /compare/ in one language: English at /compare/, the others at /<code>/compare/ (pages/[locale]/compare.astro).
+// Strings come from i18n/pages/compare/<locale>.ts.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { type Locale, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/compare/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("compare", locale);
+const path = localizedPath(locale, "/compare/");
+const { columns, rows, faq } = m;
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/compare/") ? alternatesFor("/compare/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]]), faqPage(faq, locale)]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{m.lede}</Fragment>
+    <div class="overflow-hidden rounded-xl border bg-card">
+      <Table className="min-w-[52rem]">
+        <TableHeader>
+          <TableRow>
+            <TableHead></TableHead>
+            {columns.map((column, index) => <TableHead className={index === columns.length - 1 ? "text-brand" : "whitespace-normal"}>{column}</TableHead>)}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map(([label, ...cells]) => (
+            <TableRow>
+              <TableCell className="font-medium whitespace-normal">{label}</TableCell>
+              {cells.map((cell, index) => <TableCell className={index === cells.length - 1 ? "bg-brand-soft/60 font-medium whitespace-normal" : "whitespace-normal text-muted-foreground"}>{cell}</TableCell>)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  </Section>
+  <Section title={m.fitTitle} muted>
+    <div class="grid gap-4 md:grid-cols-2">
+      <Card><CardHeader><CardTitle>{m.goodTitle}</CardTitle></CardHeader><CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">
+        {m.good.map((item) => <li>{item}</li>)}
+      </ul></CardContent></Card>
+      <Card><CardHeader><CardTitle>{m.elsewhereTitle}</CardTitle></CardHeader><CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">
+        {m.elsewhere.map((item) => <li>{item}</li>)}
+      </ul></CardContent></Card>
+    </div>
+  </Section>
+  <Section title={m.faqTitle}><Faq items={faq} /></Section>
+</Base>
