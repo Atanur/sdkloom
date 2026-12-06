@@ -7,7 +7,7 @@ import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
 import { containerRoot } from "../containers.ts";
 import { apiCoverage, renderCoverage, type TestSource } from "../coverage.ts";
-import { listFiles, type Io } from "../io.ts";
+import { listFiles, type Io, type SkippedTest } from "../io.ts";
 import { LANGUAGE_MODULES, languageModule } from "../languages/index.ts";
 import type { ColumnContext, Workspace } from "../languages/types.ts";
 import { loadProject } from "../project.ts";
@@ -15,7 +15,9 @@ import { judge, loadScenarios, observationDifferences, sameJson, type CallOutcom
 import { portabilityReport } from "../portability.ts";
 import { installed, runtimesFor, type InstalledRuntime, type Runtime, type RuntimeOptions } from "../runtimes.ts";
 import { schemaSamples, type SchemaSample } from "../schema.ts";
+import { reportSkips } from "../transpiled-tests.ts";
 import { messageOf, reportBuilt } from "./build.ts";
+
 
 function workspace(): Workspace & { readonly dispose: () => void } {
   const dir = mkdtempSync(join(containerRoot(), "sdkloom-test-"));
@@ -174,11 +176,14 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
     const schemaPassed = options.full ? runSchemaRoundTrip(io.cwd, runtimes, columns, result.ir, io, ws) : true;
     // Informational: Node.js-only APIs keep the TypeScript SDK out of browsers and edge workers.
     if (options.full) result.targets.filter((target) => target.language === "typescript").forEach((target) => portabilityReport(target.files).forEach((line) => io.out(line)));
+    const skipped: SkippedTest[] = [];
+    const testIo: Io = { ...io, onSkip: (skip) => skipped.push(skip) };
     const testsPassed = result.targets.map((target) =>
-      languageModule(target.language).authorTests({ root: io.cwd, dir: options.testsDir, ir: result.ir, target, runtimes: runtimes.filter((runtime) => runtime.target === target.name), ws, io }),
+      languageModule(target.language).authorTests({ root: io.cwd, dir: options.testsDir, ir: result.ir, target, runtimes: runtimes.filter((runtime) => runtime.target === target.name), ws, io: testIo }),
     );
     if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, options.testsDir))).forEach((line) => io.out(line));
-    return complete && scenariosPassed && schemaPassed && testsPassed.every(Boolean);
+    const transpiled = reportSkips(skipped, options.strict ?? false, io);
+    return complete && scenariosPassed && schemaPassed && testsPassed.every(Boolean) && transpiled;
   } finally {
     ws.dispose();
   }

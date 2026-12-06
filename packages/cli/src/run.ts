@@ -20,6 +20,7 @@ import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
 import { versionCommand } from "./commands/version.ts";
 import type { Io } from "./io.ts";
+import type { Bump } from "@sdkloom/differ";
 
 export type { Io } from "./io.ts";
 
@@ -34,8 +35,11 @@ const USAGE = [
   "  verify                                       Every check before a release: build, tests, version, packages",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
-  "  diff [--against <git ref>] [--behavior]      API changes since the last release, per language;",
-  "                                               --behavior also runs that release's scenarios and tests",
+  "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
+  "                                               API changes since the last release, per language; --behavior also runs",
+  "                                               that release's scenarios and tests; --fail-on major|minor|patch exits 1",
+  "                                               when they need that release or a larger one; --json and --sarif print",
+  "                                               the changes for scripts and code scanners",
   "  compare <language> <path> [--strict]         Compare an existing SDK's public methods with the generated one:",
   "                                               missing, renamed and new methods; --strict exits 1 if the old SDK has any missing",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
@@ -70,7 +74,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -92,8 +96,24 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return buildCommand(io, parsed.values["check"] === true);
     case "test":
       return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true);
-    case "diff":
-      return diffCommand(io, typeof parsed.values["against"] === "string" ? parsed.values["against"] : undefined, parsed.values["behavior"] === true);
+    case "diff": {
+      const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
+      const failOn = text("fail-on");
+      if (failOn !== undefined && !["major", "minor", "patch"].includes(failOn)) return usageError(`--fail-on must be major, minor or patch, not ${failOn}`, io);
+      const against = text("against");
+      const baseline = text("baseline");
+      if (against !== undefined && baseline !== undefined) return usageError("--baseline and --against name the same comparison; pass one of them", io);
+      const json = parsed.values.json === true;
+      const sarif = parsed.values.sarif === true;
+      if (json && sarif) return usageError("--json and --sarif are two output formats; pass one of them", io);
+      return diffCommand(io, {
+        ...(against === undefined ? {} : { against }),
+        ...(baseline === undefined ? {} : { baseline }),
+        ...(parsed.values.behavior === true ? { behavior: true } : {}),
+        ...(failOn === undefined ? {} : { failOn: failOn as Bump }),
+        ...(json ? { format: "json" as const } : sarif ? { format: "sarif" as const } : {}),
+      });
+    }
     case "version":
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "verify":

@@ -142,3 +142,6 @@ recorded request's `body`. `?.` reads like `.`.
 `assert.ok(a === b)`, `assert.ok(a !== b)` and `assert.ok(error instanceof ErrorClass)`; `assert.match(text, /regex/)`;
 `await assert.rejects(client.op(…), ErrorClass or check)` and `assert.throws(() => …, ErrorClass)`. Bytes compare as
 bytes.
+
+A test outside these rules is not silently lost: `sdkloom test` lists it with the rule it breaks, and `--strict` fails
+on it. A test that only TypeScript runs is reported as a skip, never as a pass.

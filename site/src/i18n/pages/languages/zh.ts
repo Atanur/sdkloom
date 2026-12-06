@@ -17,6 +17,6 @@ export const messages: Messages = {
     java: { registry: "Maven Central", runtimes: "Java 11 及更高版本，使用 java.net.http（在 11 和 21 上测试），另有可选的 Java 8 包，使用 HttpURLConnection。" },
     go: { registry: "Go modules（给发布打 tag）", runtimes: "Go 1.18 及更高版本（在 1.18 和 1.26 上测试）。" },
     rust: { registry: "crates.io", runtimes: "Rust 1.70 及更高版本（在 1.70 和 1.99 上测试）。该 crate 通过 std::net 使用明文 HTTP；如需 https，请提供基于你已在用的 TLS 库构建的 Transport。" },
-    csharp: { registry: "NuGet", runtimes: "一个 netstandard2.1 库，适用于 .NET Core 3.0+ 和 .NET 5+（使用 .NET 8 和 10 SDK 测试）。" },
+    csharp: { registry: "NuGet", runtimes: "一个 netstandard2.1 库，适用于 .NET 8+（使用 .NET 8 和 10 SDK 测试）。" },
   },
 };

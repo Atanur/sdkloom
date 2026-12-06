@@ -79,7 +79,7 @@ test("build writes a netstandard2.1 project with the kit, mocks and errors, and 
   }
   assert.match(readFileSync(join(root, "generated", "csharp", "Middleware.cs"), "utf8"), /public static async Task<HttpResponse> bearer\(HttpRequest req, Next next, Context ctx\)/);
   const lock = JSON.parse(readFileSync(join(root, "sdkloom.lock.json"), "utf8")) as { targets: Record<string, { profile: string }> };
-  assert.equal(lock.targets["csharp"]?.profile, "csharp@>=3");
+  assert.equal(lock.targets["csharp"]?.profile, "csharp@>=8");
   assert.deepEqual((await sdkloom("build", "--check")).out, ["build is up to date"]);
 });
 

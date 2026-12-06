@@ -47,7 +47,7 @@ Website: **[sdkloom.atanur.dev](https://sdkloom.atanur.dev)** · per-language pa
 
 **Support:** questions in [GitHub Discussions](https://github.com/Atanur/sdkloom/discussions); supported runtimes, end-of-life policy, versioning and where to report problems in [SUPPORT.md](SUPPORT.md).
 
-**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (netstandard2.1; built and tested with .NET 8 and 10, and expected to work on .NET Core 3.0+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
+**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (netstandard2.1; .NET 8+; built and tested with the .NET 8 and 10 SDKs) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
 
 ## Get started
 
@@ -127,6 +127,8 @@ Releasing:
 
 ```sh
 sdkloom diff [--behavior]  # API changes since the last tag, per language, and the version they need
+sdkloom diff --fail-on major --json   # CI gate: exit 1 on a breaking change, print the report for scripts (--sarif for code scanners)
+sdkloom diff --baseline dist/api.json # compare with an api.json file instead of a git ref
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
 sdkloom verify             # build --check, tests, version check, packaging — everything before a release
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
@@ -139,12 +141,18 @@ optional field added to a request model breaks Rust (struct literals name every 
 parameter breaks compiled C# callers. `sdkloom diff` reports each change per language, and a release only needs the
 bump of the languages the SDK has. Go modules are published by pushing the tag, so `publish` says what to push.
 
+In CI, `sdkloom diff --fail-on <major|minor|patch>` exits 1 when the changes need that release or a larger one (a
+failed `--behavior` check counts as breaking). `--json` prints the baseline, the needed bump per language and every
+change as one document; `--sarif` prints the same changes as a SARIF 2.1.0 log. Progress goes to stderr, so stdout
+is only the report.
+
 `sdkloom test` runs every scenario on the versions each kit lists (oldest and newest for most; C# is tested with .NET 8
 and 10), using the toolchains it finds on the machine: interpreters, JDKs, `~/sdk/go1.18*`, rustup toolchains, the SDKs
 of a `dotnet` installation (or the ones named by `SDKLOOM_PYTHON_3_8`, `SDKLOOM_JAVA_HOME_11`, `SDKLOOM_GO_1_18`, `SDKLOOM_CARGO_1_70`, …). Nothing is
 downloaded: Go runs with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared. `--container` runs the
 versions that are missing in their official images (`python:2.7-slim`, `eclipse-temurin:8-jdk`, `golang:1.18`,
-`rust:1.70`, `mcr.microsoft.com/dotnet/sdk:8.0`, …); `--strict` fails when a version did not run.
+`rust:1.70`, `mcr.microsoft.com/dotnet/sdk:8.0`, …); `--strict` fails when a version did not run or a TypeScript test
+could not be transpiled for a language. Every skipped test is listed at the end with the rule it breaks.
 
 ```text
                     typescript@18  typescript@24  python@3.8  python@3.15  python-py27@2.7  java@11  java@21  java-jdk8@8  go@1.18  go@1.26  rust@1.70  rust@1.99  csharp@8  csharp@10
@@ -166,7 +174,7 @@ SDK uses web-standard APIs only, and `sdkloom test` says so (or lists the Node.j
 
 Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values
 for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
-library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
+library. The C# SDK is one `netstandard2.1` library for .NET 8 and later with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
 
 Python and Rust SDKs can opt in to an async client with `async: true` on the target (`python: { package: "...", async: true }`):
 `Async<Name>Client` with `async def` methods and `async for` pagination and event streams, and `AsyncClient` returning futures

@@ -207,7 +207,7 @@ function emitReadme(input: CSharpInput): string {
     .line(`var client = new ${input.namespace}.Client(new ${input.namespace}.Options());`)
     .line("```")
     .line()
-    .line(`netstandard2.1 (.NET Core 3.0+, .NET 5+, Mono, Unity); no package dependencies. Every operation is async and takes a CancellationToken. Test helpers: \`${input.namespace}.Testing.MockClient.Create()\` and \`${input.namespace}.Testing.Examples\`.`)
+    .line(`netstandard2.1 (tested with .NET 8 and 10; also runs on .NET Core 3.0+, .NET 5-7, Mono and Unity, untested); no package dependencies. Every operation is async and takes a CancellationToken. Test helpers: \`${input.namespace}.Testing.MockClient.Create()\` and \`${input.namespace}.Testing.Examples\`.`)
     .toString();
 }
 

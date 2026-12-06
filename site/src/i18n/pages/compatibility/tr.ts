@@ -7,7 +7,7 @@ export const messages: Messages = {
   crumb: "Uyumluluk",
   kicker: "Uyumluluk",
   heading: "Desteklenen çalışma zamanları, dil dil",
-  lede: "sdkloom komutu Node.js 24 veya üstünü gerektirir. Ürettiği SDK'lar yalnızca kendi dillerini gerektirir: Node.js {typescript} üzerinde TypeScript, Python {python}, Java {java}, Go {go}, Rust {rust} ve .NET Core 3.0+/.NET 5+. Her SDK, desteklediği en eski ve en yeni sürümde test edilir; eski sürümler asla bırakılmaz.",
+  lede: "sdkloom komutu Node.js 24 veya üstünü gerektirir. Ürettiği SDK'lar yalnızca kendi dillerini gerektirir: Node.js {typescript} üzerinde TypeScript, Python {python}, Java {java}, Go {go}, Rust {rust} ve .NET 8+. Her SDK, desteklediği en eski ve en yeni sürümde test edilir; artık test edilmeyen bir sürüm destekleniyor olarak gösterilmez.",
   tableColumns: ["Dil", "Desteklenen", "Test edilen (en eski, en yeni)", "HTTP altyapısı", "İsteğe bağlı varyantlar", "Asenkron"],
   testedCell: "{subject} {oldest} ve {newest}",
   noVariants: "Yok",
@@ -42,7 +42,7 @@ export const messages: Messages = {
   faq: [
     { q: "Üretilen SDK'lar hangi çalışma zamanı sürümlerini destekler?", a: "{ranges}. sdkloom her SDK'yı bu aralığın en eski ve en yeni sürümünde test eder; isteğe bağlı paketler Python 2.7 ve Java 8'i kapsar." },
     { q: "sdkloom komutunun kendisi belirli bir Node.js sürümü gerektirir mi?", a: "Evet: `sdkloom` komutunu Node.js 24 veya üstü çalıştırır. Ürettiği SDK'lar yalnızca kendi dillerinin çalışma zamanını gerektirir, Node.js'i değil (TypeScript SDK'sı Node.js 18 ve üstünde ve diğer web standardı çalışma zamanlarında çalışır)." },
-    { q: "sdkloom ömrünü doldurmuş sürümlerin desteğini bırakır mı?", a: "Hayır. Eski sürümler asla bırakılmaz: desteklenen aralıkta kalırlar ya da ayrı, isteğe bağlı paketler olurlar. `sdkloom doctor` her paket için makinede bulunan çalışma zamanlarını ve her sürüm hakkında bilinenleri (ömrünün dolması, TLS gereksinimleri) kaynaklarıyla gösterir; yalnızca bilgilendirir." },
+    { q: "sdkloom ömrünü doldurmuş sürümlerin desteğini bırakır mı?", a: "Sessizce değil. Ömrünü dolduran bir sürüm, test edildiği sürece desteklenir ya da ayrı, isteğe bağlı bir paket olur; artık test edilemeyen bir çalışma zamanı büyük bir sürümde desteklenen aralıktan çıkar. `sdkloom doctor` her paket için makinede bulunan çalışma zamanlarını ve her sürüm hakkında bilinenleri (ömrünün dolması, TLS gereksinimleri) kaynaklarıyla gösterir; yalnızca bilgilendirir." },
     { q: "Python 2.7 veya Java 8'i nasıl desteklerim?", a: "Hedef başına açın: Python hedefinde `variants: { py27: {} }`, aynı API ve sürümle ayrı bir `-py27` paketi yayımlar; Java hedefinde `variants: { jdk8: {} }`, java.net.http yerine HttpURLConnection kullanan bir JDK 8 paketi yayımlar. `sdkloom variants <language>` her kit'in neler sunduğunu listeler." },
     { q: "Bu sayfadaki sürümler nereden geliyor?", a: "Depodan: desteklenen aralıklar ve test edilen sürümler her dil kitinin versions.json dosyasından, test matrisinin sütunları ise `sdkloom test --container` komutunun kayıtlı bir çalıştırmasından gelir. Sayfa bunlardan yeniden üretilir, elle düzenlenmez." },
   ],

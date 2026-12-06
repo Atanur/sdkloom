@@ -111,3 +111,112 @@ test("diff fails clearly without a baseline", async () => {
   assert.equal(result.code, 1);
   assert.match(result.err.join("\n"), /no api\.json at v9\.9\.9; build and commit it first, or pass --against <ref>/);
 });
+
+// The project is at v0.2.0 here, whose Pet has an id and a name only (see the version test above).
+const RELEASED_PET = 'const Pet = model("Pet", { id: t.string({ doc: "Pet id." }), name: t.string() }, { doc: "A pet." });';
+const withoutName = (text: string): string => text.replace(RELEASED_PET, RELEASED_PET.replace(", name: t.string()", ""));
+const withAge = (text: string): string => text.replace(RELEASED_PET, RELEASED_PET.replace("name: t.string()", "name: t.string(), age: t.optional(t.int())"));
+
+test("diff --fail-on exits 1 when the release needed is that bump or larger", async () => {
+  const released = definition();
+  writeFileSync(join(root, "sdk", "index.ts"), withoutName(released));
+  const major = await sdkloom("diff", "--against", "v0.2.0", "--fail-on", "major");
+  const tooStrict = await sdkloom("diff", "--against", "v0.2.0", "--fail-on", "minor");
+  writeFileSync(join(root, "sdk", "index.ts"), withAge(released));
+  const minor = await sdkloom("diff", "--against", "v0.2.0", "--fail-on", "minor");
+  const allowed = await sdkloom("diff", "--against", "v0.2.0", "--fail-on", "major");
+  writeFileSync(join(root, "sdk", "index.ts"), released);
+  const none = await sdkloom("diff", "--against", "v0.2.0", "--fail-on", "patch");
+  const invalid = await sdkloom("diff", "--fail-on", "tiny");
+
+  assert.deepEqual([major.code, tooStrict.code, minor.code, allowed.code, none.code], [1, 1, 1, 0, 0]);
+  assert.match(major.err.join("\n"), /the API changes need a major release; --fail-on major/);
+  assert.match(minor.err.join("\n"), /the API changes need a minor release; --fail-on minor/);
+  assert.equal(none.err.join("\n"), "");
+  assert.equal(invalid.code, 2);
+  assert.match(invalid.err.join("\n"), /--fail-on must be major, minor or patch, not tiny/);
+});
+
+test("diff --json prints one JSON document with the changes, the bump and the next version", async () => {
+  const released = definition();
+  writeFileSync(join(root, "sdk", "index.ts"), withoutName(released));
+  const result = await sdkloom("diff", "--against", "v0.2.0", "--json", "--fail-on", "major");
+  writeFileSync(join(root, "sdk", "index.ts"), released);
+
+  assert.equal(result.code, 1);
+  // stdout is the document alone; the reason for the exit code goes to stderr.
+  assert.match(result.err.join("\n"), /the API changes need a major release; --fail-on major/);
+  const report = JSON.parse(result.out.join("\n")) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(report), ["baseline", "version", "bump", "nextVersion", "bumpByLanguage", "changes"]);
+  assert.equal(report.baseline, "v0.2.0");
+  assert.equal(report.bump, "major");
+  assert.equal(report.nextVersion, "0.3.0");
+  assert.deepEqual(report.bumpByLanguage, { typescript: "major" });
+  const changes = report.changes as { rule: string; path: string; message: string; bump: Record<string, string> }[];
+  assert.deepEqual(changes.map((change) => [change.rule, change.path, change.bump.rust]), [["FIELD-REMOVED", "types.Pet.name", "major"]]);
+  assert.match(changes[0]?.message ?? "", /field name was removed/);
+});
+
+test("diff --sarif prints a SARIF 2.1.0 log that code scanning can read", async () => {
+  const released = definition();
+  writeFileSync(join(root, "sdk", "index.ts"), withAge(released));
+  const result = await sdkloom("diff", "--against", "v0.2.0", "--sarif");
+  writeFileSync(join(root, "sdk", "index.ts"), released);
+
+  assert.equal(result.code, 0, result.err.join("\n"));
+  interface Sarif {
+    readonly version: string;
+    readonly runs: { readonly tool: { readonly driver: { readonly name: string; readonly rules: { readonly id: string; readonly shortDescription: { readonly text: string } }[] } }; readonly results: Result[] }[];
+  }
+  interface Result {
+    readonly ruleId: string;
+    readonly level: string;
+    readonly message: { readonly text: string };
+    readonly locations: { readonly logicalLocations: { readonly fullyQualifiedName: string }[] }[];
+  }
+  const log = JSON.parse(result.out.join("\n")) as Sarif;
+  assert.equal(log.version, "2.1.0");
+  const [run] = log.runs;
+  assert.equal(run?.tool.driver.name, "sdkloom");
+  assert.deepEqual(run?.tool.driver.rules, [{ id: "FIELD-ADDED", shortDescription: { text: "Field added" } }]);
+  assert.equal(run?.results.length, 1);
+  assert.equal(run?.results[0]?.ruleId, "FIELD-ADDED");
+  assert.equal(run?.results[0]?.level, "warning");
+  assert.match(run?.results[0]?.message.text ?? "", /types\.Pet\.age: field age was added \(optional\) \[minor\]/);
+  assert.equal(run?.results[0]?.locations[0]?.logicalLocations[0]?.fullyQualifiedName, "types.Pet.age");
+});
+
+test("diff --baseline compares with an api.json file instead of a git ref", async () => {
+  const released = definition();
+  const saved = readFileSync(join(root, "api.json"), "utf8");
+  mkdirSync(join(root, "baselines"), { recursive: true });
+  writeFileSync(join(root, "baselines", "v0.1.0.json"), saved);
+  const same = await sdkloom("diff", "--baseline", "baselines/v0.1.0.json");
+  writeFileSync(join(root, "sdk", "index.ts"), withoutName(released));
+  const changed = await sdkloom("diff", "--baseline", "baselines/v0.1.0.json", "--json");
+  writeFileSync(join(root, "sdk", "index.ts"), released);
+  const missing = await sdkloom("diff", "--baseline", "baselines/nope.json");
+  const both = await sdkloom("diff", "--baseline", "baselines/v0.1.0.json", "--against", "v0.2.0");
+
+  assert.equal(same.code, 0, same.err.join("\n"));
+  assert.ok(same.out.includes("no API changes since baselines/v0.1.0.json"), same.out.join("\n"));
+  assert.equal(changed.code, 0);
+  assert.equal(JSON.parse(changed.out.join("\n")).baseline, "baselines/v0.1.0.json");
+  assert.equal(missing.code, 1);
+  assert.match(missing.err.join("\n"), /baselines\/nope\.json: file not found/);
+  assert.equal(both.code, 2);
+  assert.match(both.err.join("\n"), /--baseline and --against name the same comparison; pass one/);
+});
+
+test("diff --json --behavior keeps progress on stderr and reports a behavioural break as a failure", async () => {
+  const definitionPath = join(root, "sdk", "index.ts");
+  const released = readFileSync(definitionPath, "utf8");
+  writeFileSync(definitionPath, released.replace("`Bearer ${ctx.config.apiKey}`", "`Token ${ctx.config.apiKey}`"));
+  const result = await sdkloom("diff", "--behavior", "--against", "v0.2.0", "--json", "--fail-on", "major");
+  writeFileSync(definitionPath, released);
+
+  assert.equal(result.code, 1);
+  assert.deepEqual(Object.keys(JSON.parse(result.out.join("\n"))), ["baseline", "version", "bump", "nextVersion", "bumpByLanguage", "behavior", "changes"]);
+  assert.equal(JSON.parse(result.out.join("\n")).behavior, "failed");
+  assert.match(result.err.join("\n"), /behavioural break/);
+});

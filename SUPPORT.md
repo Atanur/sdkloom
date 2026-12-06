@@ -38,7 +38,7 @@ the newest version listed under "Tested". The ranges and tested versions come fr
 | Java | 11 or later | 11, 21 | `jdk8`: Java 8, package `<name>-jdk8` |
 | Go | 1.18 or later | 1.18, 1.26 | none |
 | Rust | 1.70 or later | 1.70, 1.99 | none |
-| C# | .NET Core 3.0+ and .NET 5+ (one `netstandard2.1` library) | .NET SDK 8, 10 | none |
+| C# | .NET 8 or later (one `netstandard2.1` library) | .NET SDK 8, 10 | none |
 
 A variant has the same API and version as the default package under its own package name; you opt in with
 `variants: { py27: {} }` or `variants: { jdk8: {} }` on the target (see the README), and `sdkloom variants <language>`

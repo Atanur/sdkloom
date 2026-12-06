@@ -200,7 +200,7 @@ export const ja: Messages = {
         java: { registry: "Maven Central", runtimes: "java.net.http を使う Java 11 以降（11 と 21 でテスト）。HttpURLConnection を使う、オプトインの Java 8 向けパッケージもあります。" },
         go: { registry: "Go modules（リリースにタグを付ける）", runtimes: "Go 1.18 以降（1.18 と 1.26 でテスト）。" },
         rust: { registry: "crates.io", runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト）。クレートは std::net 上の平文 HTTP で通信します。https には、すでに使っている TLS ライブラリで作った Transport を渡してください。" },
-        csharp: { registry: "NuGet", runtimes: ".NET Core 3.0+ と .NET 5+ 向けの netstandard2.1 ライブラリ 1 つ（.NET 8 と 10 の SDK でテスト）。" },
+        csharp: { registry: "NuGet", runtimes: ".NET 8+ 向けの netstandard2.1 ライブラリ 1 つ（.NET 8 と 10 の SDK でテスト）。" },
       },
     },
     migrate: {

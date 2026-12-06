@@ -211,7 +211,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "a28dbe9423e59379cc1fc870ec9ad585d6c425f46ceccac5c555df1614d0c152"
+          "sha256": "5f100a758e6dac967b1cb754d821e162a6b359ccc8fe4f5988ee20c5f4ee2843"
         },
         {
           "from": [
@@ -368,9 +368,9 @@
         }
       ],
       "output": {
-        "sha256": "7426d1cdb73e0ccd5de97ce05fecdd2beea32c6bd569fddac5d12c0239463549"
+        "sha256": "d635e5270857eec5645768c0c5ecbb2af2eb72070adee5e9cd99021813a81a1b"
       },
-      "profile": "csharp@>=3",
+      "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
     },
     "go": {
