@@ -1,0 +1,11 @@
+---
+// /tr/how-to-build-an-sdk/, /zh/how-to-build-an-sdk/, ...: the guide in each translated language (English stays at /how-to-build-an-sdk/).
+import HowToPage from "@/components/pages/how-to-build-an-sdk.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<HowToPage locale={locale} />

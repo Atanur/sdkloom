@@ -1,0 +1,53 @@
+---
+// /how-to-build-an-sdk/ in one language: English at /how-to-build-an-sdk/, the others at /<code>/how-to-build-an-sdk/
+// (pages/[locale]/how-to-build-an-sdk.astro). Strings come from i18n/pages/how-to-build-an-sdk/<locale>.ts.
+// Imported by the two route files; reads its messages through getPage().
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import Related from "@/components/Related.astro";
+import Steps from "@/components/Steps.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { LANGUAGES, ON_NPM, measured } from "@/lib/site";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { type Locale, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/how-to-build-an-sdk/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("how-to-build-an-sdk", locale);
+const path = localizedPath(locale, "/how-to-build-an-sdk/");
+const run = ON_NPM ? "npx sdkloom" : "sdkloom";
+const code = [
+  { code: `${run} init --targets typescript,python,java,go,rust,csharp\n${run} build   # ${m.commentBuild}`, file: m.terminalTitle },
+  { code: measured.code.definition, lang: "ts" as const, file: "sdk/index.ts" },
+  { code: `${run} recipe list\n${run} recipe add bearer\n${run} recipe add retry\n${run} recipe add idempotencyKey`, file: m.terminalTitle },
+  { code: `errors: { 404: "NotFound", 422: { name: "Invalid", type: Problem } }`, lang: "ts" as const, file: m.insideOperation },
+  { code: `paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" })`, lang: "ts" as const, file: m.insideOperation },
+  { code: `${run} record getPet --args '{"id":"p1"}'\n${run} test\n${run} test --container   # ${m.commentDocker}\n${run} contract --base-url https://staging.example.com/v1`, file: m.terminalTitle },
+  { code: `${run} diff\n${run} version\n${run} verify   # ${m.commentVerify}`, file: m.terminalTitle },
+  { code: `${run} publish --dry-run\n${run} publish --yes`, file: m.terminalTitle },
+];
+const steps = m.steps.map((step, index) => ({ ...step, ...code[index] }));
+const faq = m.faq;
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/how-to-build-an-sdk/") ? alternatesFor("/how-to-build-an-sdk/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]]), faqPage(faq, locale)]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{m.lede}</Fragment>
+    <div class="flex flex-wrap gap-3">
+      <LinkButton href={localizedPath(locale, "/start/")}>{m.installCta}</LinkButton>
+      <LinkButton variant="outline" href={linkTo(locale, "/openapi/")}>{m.openapiCta}</LinkButton>
+    </div>
+  </Section>
+  <Section title={m.stepsTitle} muted>
+    <Steps items={steps} label={m.stepLabel} />
+  </Section>
+  <Section title={m.faqTitle}>
+    <Faq items={faq} />
+    <div class="mt-10 space-y-6">
+      <Related title={m.related} links={[[m.relatedStart, localizedPath(locale, "/start/")], [m.relatedGenerate, linkTo(locale, "/generate-sdk-from-openapi/")], [m.relatedMigrate, linkTo(locale, "/migrate/")], [m.relatedCompare, linkTo(locale, "/compare/")]]} />
+      <Related title={m.languagesTitle} links={LANGUAGES.map((language) => [m.languageLink.replace("{name}", language.name), linkTo(locale, `/languages/${language.slug}/`)] as const)} />
+    </div>
+  </Section>
+</Base>
