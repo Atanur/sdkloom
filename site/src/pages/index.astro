@@ -30,21 +30,19 @@ const pains = [
 ---
 <Base title="sdkloom: one definition, SDKs in six languages, proven identical" description={TAGLINE} path="/" jsonLd={[software, sourceCode, website, faqPage()]}>
   <section class="relative overflow-hidden border-b">
-    <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_80%_-10%,var(--brand-soft),transparent)]"></div>
-    <div class="mx-auto grid max-w-6xl items-end gap-10 px-4 pt-16 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
-      <div class="min-w-0">
-        <Badge variant="outline" className="mb-5 gap-1.5 bg-background/60">Open source · Apache-2.0 · zero dependencies</Badge>
-        <h1 class="text-4xl leading-[1.04] font-semibold tracking-tight text-balance sm:text-6xl">Write your SDK once. Ship six. <span class="text-brand">Prove they agree.</span></h1>
-        <p class="mt-5 max-w-xl text-lg text-muted-foreground">Describe your API, auth and client logic in TypeScript. sdkloom generates idiomatic SDKs for TypeScript, Python, Java, Go, Rust and C#, then runs the same tests against every one of them, on every runtime version you support.</p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <LinkButton size="lg" href="/start/">Get started →</LinkButton>
-          <LinkButton size="lg" variant="outline" href="/migrate/">Bring your SDK</LinkButton>
-        </div>
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_50%_-10%,var(--brand-soft),transparent)]"></div>
+    <div class="mx-auto flex max-w-4xl flex-col items-center px-4 pt-16 text-center sm:px-6 lg:pt-24">
+      <Badge variant="outline" className="mb-6 gap-1.5 bg-background/60">Open source · Apache-2.0 · zero dependencies</Badge>
+      <h1 class="text-4xl leading-[1.04] font-semibold tracking-tight text-balance sm:text-6xl">Write your SDK once. Ship six. <span class="text-brand">Prove they agree.</span></h1>
+      <p class="mt-5 max-w-2xl text-lg text-pretty text-muted-foreground">Describe your API, auth and client logic in TypeScript. sdkloom generates idiomatic SDKs for TypeScript, Python, Java, Go, Rust and C#, then runs the same tests against every one of them, on every runtime version you support.</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <LinkButton size="lg" href="/start/">Get started →</LinkButton>
+        <LinkButton size="lg" variant="outline" href="/migrate/">Bring your SDK</LinkButton>
       </div>
-      <div class="min-w-0"><CodeTabs client:visible tabs={install} caption={ON_NPM ? "Node.js 24 or later. Generated SDKs need nothing but their own language." : "Node.js 24 or later; npm packages come with the first release."} /></div>
+      <div class="mt-8 w-full max-w-xl text-left"><CodeTabs client:visible tabs={install} caption={ON_NPM ? "Node.js 24 or later. Generated SDKs need nothing but their own language." : "Node.js 24 or later; npm packages come with the first release."} /></div>
     </div>
-    <div class="mx-auto max-w-6xl px-4 pt-10 pb-8 sm:px-6">
-      <div class="mx-auto hidden max-w-4xl sm:block"><HeroStory /></div>
+    <div class="mx-auto max-w-6xl px-4 pt-12 pb-8 sm:px-6">
+      <div class="hidden sm:block"><HeroStory /></div>
       <div class="grid grid-cols-2 gap-2 sm:hidden" aria-label="Lines generated per language">
         {LANGUAGES.map((language) => (
           <a href={`/languages/${language.slug}/`} class="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
