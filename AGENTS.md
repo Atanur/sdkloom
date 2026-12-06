@@ -18,7 +18,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first; this file is the short version.
 
 ```sh
 npm install
-npm run verify                             # the only gate: typecheck, tests (80% coverage), kit/spec/conformance checks, examples
+npm run check:pr                           # quick pull request checks (tests changed, typecheck, Node-only unit tests)
+npm run verify                             # the full gate: typecheck, tests (80% coverage), kit/spec/conformance checks, examples
 node packages/cli/src/main.ts help         # the sdkloom command
 node scripts/kit-tests.ts <language>       # one kit's tests (--container for missing runtimes)
 cd examples/payments && node ../../packages/cli/src/main.ts test

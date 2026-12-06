@@ -42,3 +42,6 @@ pnpm-debug.log*
 
 # npm packages of sdkloom itself (scripts/pack-npm.ts)
 dist-npm/
+
+# Worktrees of local coding agents
+.claude/worktrees/

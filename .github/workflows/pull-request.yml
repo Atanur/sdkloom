@@ -1,0 +1,43 @@
+# Quick checks for every pull request: code changes come with tests, typecheck, and the unit tests that need only
+# Node.js (scripts/check-pr.ts, the same as `npm run check:pr`). They take about a minute. The full gate, every language
+# on every supported runtime, is `npm run verify`, which a maintainer runs before merging.
+name: pull request
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "packages/**"
+      - "kits/**"
+      - "scripts/**"
+      - "types/**"
+      - "conformance/**"
+      - "examples/**"
+      - "spec/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quick-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/check-pr.ts --base origin/${{ github.base_ref }}
+        env:
+          SDKLOOM_NO_TESTS_NEEDED: ${{ contains(github.event.pull_request.labels.*.name, 'no-tests-needed') && '1' || '' }}

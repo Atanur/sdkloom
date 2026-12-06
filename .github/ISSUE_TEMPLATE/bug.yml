@@ -1,0 +1,51 @@
+name: Bug
+description: sdkloom or a generated SDK behaves wrongly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Security problems: please do not open an issue; see [SECURITY.md](https://github.com/Atanur/sdkloom/blob/main/SECURITY.md).
+        Describe the API generically: no hosts, credentials or customer data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, and what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: The smallest definition (one model, one operation) and, if behaviour is involved, a scenario. This becomes the test for the fix.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      description: The command you ran (`sdkloom build`, `sdkloom test` …) and what it printed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: languages
+    attributes:
+      label: Languages and runtime versions affected
+      placeholder: "e.g. python@3.8, java@11; or: all"
+  - type: input
+    id: version
+    attributes:
+      label: sdkloom version
+      description: The npm version, or the git commit if you run it from a clone.
+      placeholder: "0.1.0"
+    validations:
+      required: true

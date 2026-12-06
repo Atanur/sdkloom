@@ -17,7 +17,7 @@ export function initCommand(io: Io, targets?: string): number {
     return 1;
   }
 
-  // اگر فلگ targets داده شده باشد، فایل‌ها را بر اساس آن فیلتر می‌کنیم (فعلاً فقط برای نمونه)
+  // The requested targets are only echoed for now; writing them into the config is #6.
   const requestedTargets = targets ? targets.split(",") : undefined;
 
   for (const [path, text] of TEMPLATE_FILES) {

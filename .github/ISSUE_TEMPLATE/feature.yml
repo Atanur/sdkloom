@@ -1,0 +1,29 @@
+name: Feature request
+description: An idea that would make writing or shipping SDKs easier
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or impossible today, for an SDK author or for the people using the SDKs?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: How it could look in sdk/index.ts, sdkloom.config.ts or on the command line. sdkloom prefers small building blocks over big features.
+    validations:
+      required: true
+  - type: textarea
+    id: languages
+    attributes:
+      label: How it looks in each language
+      description: Optional. A feature lands when it works, with a scenario, in TypeScript, Python, Java, Go, Rust and C#.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this

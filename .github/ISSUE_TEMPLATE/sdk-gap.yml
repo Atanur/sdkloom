@@ -1,0 +1,58 @@
+name: SDK gap
+description: Something an existing SDK does that sdkloom cannot express, or does differently
+labels: ["gap"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gaps found while moving a real SDK are the most useful reports sdkloom gets. See [reporting gaps](https://github.com/Atanur/sdkloom/blob/main/skills/migrate-to-sdkloom/references/gaps.md).
+        Describe the API generically: no hosts, credentials or customer data.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - bug
+        - conformance (languages disagree)
+        - subset limit (SL-T / SL-L rule)
+        - importer gap (OpenAPI)
+        - missing feature
+        - platform gap (runtime version)
+        - tooling gap (release, versioning, packaging)
+    validations:
+      required: true
+  - type: textarea
+    id: existing
+    attributes:
+      label: What the existing SDK does
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal definition
+      description: One model, one operation; a scenario if behaviour is involved.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Command and output
+      render: text
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Workaround used for now
+      description: A native custom/ file, a t.bytes() body, a dropped field, or none. It tells us how urgent this is.
+  - type: input
+    id: version
+    attributes:
+      label: sdkloom version
+      placeholder: "0.1.0"

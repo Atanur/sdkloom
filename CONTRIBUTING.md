@@ -49,6 +49,30 @@ site/                  the website (separate Astro project with its own dependen
 types/                 minimal declarations for the Node.js built-ins we use
 ```
 
+## Pull requests
+
+1. Open or pick an issue first for anything bigger than a small fix, so the approach can be agreed on.
+2. Write the failing test, then the change (see "Where tests go").
+3. Run `npm run check:pr`: it checks that code changes come with tests, typechecks, and runs the unit tests that need
+   only Node.js, in about a minute. Every pull request runs the same checks on GitHub.
+4. Run `npm run verify` if you have the toolchains; otherwise say so in the pull request and a maintainer runs it
+   before merging. It builds and tests every example in all six languages on every supported runtime.
+5. Fill in the pull request template, including `Fixes #<issue>`.
+
+A pull request that changes code under `packages/*/src`, `kits/*/src` or `scripts/` without changing any test fails
+the check. When no test can apply (a comment, a log message), a maintainer adds the `no-tests-needed` label.
+
+## Where tests go
+
+| Change | Test |
+|---|---|
+| A package (`packages/<name>/src`) | `packages/<name>/test/*.test.ts` (node:test) |
+| The `sdkloom` command | `packages/cli/test/*.test.ts`, driving `run([...])` on a temporary project |
+| Behaviour every generated SDK shares | a conformance case in `conformance/`, or a scenario in `examples/*/scenarios/` |
+| A kit block (`kits/<lang>/src`) | the kit's `tests/` directory, named in the block's `@tests` |
+| The middleware subset or transpiler | `packages/transpile/test/`, plus a differential sample that runs in all six languages |
+| A script (`scripts/*.ts`) | `scripts/*.test.ts` |
+
 ## Commits
 
 Use `<type>: <description>` with one of: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`.

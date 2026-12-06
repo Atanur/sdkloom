@@ -219,7 +219,7 @@ in all six languages.
 [skills/migrate-to-sdkloom](skills/migrate-to-sdkloom/SKILL.md) is an agent skill (it works as a checklist for people
 too) that moves an SDK you already ship into sdkloom: inventory, definition, behaviour, scenarios, a comparison of
 the old and new public API per language, and a release plan. What sdkloom cannot express yet is written up as an
-[SDK gap](.github/ISSUE_TEMPLATE/sdk-gap.md) issue, so it can be fixed for everyone.
+[SDK gap](.github/ISSUE_TEMPLATE/sdk-gap.yml) issue, so it can be fixed for everyone.
 
 ## Development
 
