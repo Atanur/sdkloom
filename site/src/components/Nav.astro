@@ -5,6 +5,7 @@ import LinkButton from "@/components/LinkButton.astro";
 import LanguageMenu from "@/components/LanguageMenu.astro";
 import { REPO } from "@/lib/site";
 import { DEFAULT_LOCALE, type Locale, getMessages, localizedPath } from "@/i18n";
+import { linkTo } from "@/i18n/pages";
 
 interface Props {
   readonly path: string;
@@ -15,14 +16,14 @@ const { path, locale = DEFAULT_LOCALE, alternates } = Astro.props;
 const ui = getMessages(locale).ui;
 const t = ui.nav;
 const home = localizedPath(locale, "/");
-// Only the home page and Get started exist in every language; the other pages are English.
+// Home and Get started exist in every language; a page links to its translation when it has one, else to English.
 const links = [
   { href: localizedPath(locale, "/start/"), label: t.start },
   { href: `${home}#how`, label: t.how },
-  { href: "/languages/", label: t.languages },
-  { href: "/openapi/", label: t.openapi },
-  { href: "/migrate/", label: t.migrate },
-  { href: "/compare/", label: t.compare },
+  { href: linkTo(locale, "/languages/"), label: t.languages },
+  { href: linkTo(locale, "/openapi/"), label: t.openapi },
+  { href: linkTo(locale, "/migrate/"), label: t.migrate },
+  { href: linkTo(locale, "/compare/"), label: t.compare },
 ];
 ---
 <header class="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">

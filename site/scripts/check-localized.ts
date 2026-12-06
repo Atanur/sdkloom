@@ -4,12 +4,22 @@
 //
 //   node scripts/check-localized.ts      run after `astro build`; exits 1 and lists page + word on a hit
 
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const DIST = join(import.meta.dirname, "..", "dist");
 const LOCALES = ["tr", "zh", "ja", "es", "pt-br", "de"];
-const PAGES = ["", "start/"];
+
+/** Every built page under /<locale>/, as "start/" or "languages/go/": the pages are found, not listed, so a newly translated page is checked at once. */
+export function localizedPages(root: string): string[] {
+  const walk = (dir: string, prefix: string): string[] =>
+    readdirSync(dir).flatMap((entry) => {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) return walk(path, `${prefix}${entry}/`);
+      return entry === "index.html" ? [prefix] : [];
+    });
+  return walk(root, "");
+}
 /** English words that no page in the six languages uses as its own word. */
 const ENGLISH = /\b(the|and|with|from|your|you|that|this|which|when|each|every|into|only|before|after|have|been|will|are|not|can|for)\b/i;
 /** A file name, path or version such as scenarios/0002-payment-not-found.json: one token, not prose. */
@@ -70,15 +80,16 @@ export function metaText(html: string): string[] {
 
 if (import.meta.main) {
   const hits: Hit[] = [];
+  let checked = 0;
   for (const locale of LOCALES) {
-    for (const page of PAGES) {
-      const file = join(DIST, locale, page, "index.html");
-      if (!existsSync(file)) {
-        console.error(`check-localized: ${file} is missing`);
-        process.exitCode = 1;
-        continue;
-      }
-      const html = readFileSync(file, "utf8");
+    const pages = localizedPages(join(DIST, locale));
+    if (!pages.includes("") || !pages.includes("start/")) {
+      console.error(`check-localized: /${locale}/ lacks its home page or Get started`);
+      process.exitCode = 1;
+    }
+    for (const page of pages) {
+      checked += 1;
+      const html = readFileSync(join(DIST, locale, page, "index.html"), "utf8");
       const where = `/${locale}/${page}`;
       for (const text of [...visibleText(html), ...metaText(html)]) {
         if (IDENTIFIER.test(text)) continue;
@@ -89,5 +100,5 @@ if (import.meta.main) {
   }
   for (const hit of hits) console.error(`check-localized: ${hit.where} shows the English word "${hit.word}": ${hit.text}`);
   if (hits.length > 0) process.exitCode = 1;
-  else if (process.exitCode !== 1) console.log(`check-localized: ${LOCALES.length * PAGES.length} localized pages have no visible English words`);
+  else if (process.exitCode !== 1) console.log(`check-localized: ${checked} localized pages have no visible English words`);
 }

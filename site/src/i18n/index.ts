@@ -43,7 +43,7 @@ export const TRANSLATED = LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 const ALL: Record<Locale, Messages> = { en, tr, zh, ja, es, "pt-br": ptBr, de };
 
 /** Fails the build when a translation has a key English does not have, lacks one it has, or has a list of another length. */
-function assertSameShape(reference: unknown, candidate: unknown, path: string, locale: string): void {
+export function assertSameShape(reference: unknown, candidate: unknown, path: string, locale: string): void {
   if (typeof reference === "string") {
     if (typeof candidate !== "string" || candidate === "") throw new Error(`i18n ${locale}: ${path} must be a non-empty string`);
     const wanted = [...reference.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort().join(",");

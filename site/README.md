@@ -39,3 +39,24 @@ English first, then the translations. `lastmod` is the day the files a page is b
 (`src/lib/lastmod.mjs`), or today while one of them has uncommitted changes, so the same commit gives the same sitemap.
 Build from a full clone: a shallow clone has too little history for the dates to be right. The old addresses
 `/sitemap-index.xml` and `/sitemap-0.xml` redirect to it (`public/_redirects`).
+
+## Translating a page
+
+Home and Get started are translated through `src/i18n/<locale>.ts`. Every other page uses one folder per page:
+
+| What | Where |
+|---|---|
+| Strings | `src/i18n/pages/<slug>/en.ts` (the source of truth; exports `messages` and `type Messages = typeof messages`) and `tr.ts`, `zh.ts`, `ja.ts`, `es.ts`, `pt-br.ts`, `de.ts` (each `export const messages: Messages = {…}`, importing the type from `./en`) |
+| The page | `src/components/pages/<slug>.astro`, taking a `locale` prop; it reads `getPage<Messages>("<slug>", locale)` |
+| English route | `src/pages/<path>.astro`, one line rendering the component with `locale="en"` |
+| Other languages | `src/pages/[locale]/<path>.astro` with `getStaticPaths` over `TRANSLATED` (see `[locale]/start.astro`) |
+
+`<slug>` is the English URL path joined with dashes (`slug.mjs`): `/openapi/` is `openapi`, `/languages/` is `languages`,
+`/languages/go/` is `languages-lang`, `/languages/go/from-openapi/` is `languages-lang-from-openapi`.
+
+Nothing is registered by hand. A folder with only `en.ts` is an English page. Adding all six translations makes the
+page "translated": the build fails if only some languages are there or a translation's shape differs from English, and
+then the footer and nav link to the translated page without the "EN" marker, every language gets hreflang tags, the
+sitemap lists `/<locale>/<path>/` with its own `lastmod`, and `scripts/check-localized.ts` checks the new pages for
+English words. Pass `alternates={alternatesFor("/<path>/")}` and `locale` to `Base`, as `components/pages/openapi.astro`
+does. Code, commands, identifiers and numbers are not translated; numbers come from `data/measured.json`.

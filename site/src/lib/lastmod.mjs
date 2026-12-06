@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { slugOfPath } from "../i18n/slug.mjs";
 
 /** site/: the build runs there. The sitemap endpoint is bundled, so this file's own location is not reliable. */
 const SITE_DIR = process.cwd();
@@ -19,22 +20,29 @@ const SHARED = {
   "/generate-sdk-from-openapi/": ["src/lib/openapi.ts"],
 };
 
-/** Locale prefixes of the translated pages (home and Get started); English has none. See src/i18n/index.ts. */
-const LOCALES = ["tr", "zh", "ja", "es", "pt-br", "de"];
-
-/** The source files of the page at `path` ("/start/", "/tr/start/", "/languages/go/from-openapi/"). */
+/** The source files of the page at `path` ("/start/", "/tr/openapi/", "/languages/go/from-openapi/"). */
 export function sourcesOf(path) {
-  // Home and Get started are one component each, filled with the strings of their language.
-  const translated = path.match(/^\/(?:([a-z]{2}(?:-[a-z]{2})?)\/)?(start\/)?$/);
-  if (translated !== null && (translated[1] === undefined || LOCALES.includes(translated[1]))) {
-    const locale = translated[1] ?? "en";
-    const page = translated[2] === undefined ? "src/components/HomePage.astro" : "src/components/StartPage.astro";
-    return [page, `src/i18n/${locale}.ts`, "src/data/measured.json"];
+  // A translated page: the English page's sources plus its own language file.
+  const localized = path.match(/^\/(tr|zh|ja|es|pt-br|de)(\/.*)$/);
+  if (localized !== null) {
+    const [, locale, english] = localized;
+    if (english === "/" || english === "/start/") {
+      // Home and Get started are one component each, filled with the strings of their language.
+      const page = english === "/" ? "src/components/HomePage.astro" : "src/components/StartPage.astro";
+      return [page, `src/i18n/${locale}.ts`, "src/data/measured.json"];
+    }
+    return [...sourcesOf(english), `src/i18n/pages/${slugOfPath(english)}/${locale}.ts`];
   }
+  if (path === "/" || path === "/start/") {
+    return [path === "/" ? "src/components/HomePage.astro" : "src/components/StartPage.astro", "src/i18n/en.ts", "src/data/measured.json"];
+  }
+  const slug = slugOfPath(path);
+  // The route file, the component and the English messages of a page that has them, and what the page reads.
+  const own = [`src/components/pages/${slug}.astro`, `src/i18n/pages/${slug}/en.ts`];
   const language = path.match(/^\/languages\/[^/]+\/(from-openapi\/)?$/);
-  if (language !== null) return [language[1] === undefined ? `${PAGES}/languages/[lang].astro` : `${PAGES}/languages/[lang]/from-openapi.astro`, "src/lib/site.ts"];
+  if (language !== null) return [language[1] === undefined ? `${PAGES}/languages/[lang].astro` : `${PAGES}/languages/[lang]/from-openapi.astro`, "src/lib/site.ts", ...own];
   const name = path.replace(/^\/|\/$/g, "");
-  return [`${PAGES}/${name}.astro`, `${PAGES}/${name}/index.astro`, ...(SHARED[path] ?? [])];
+  return [`${PAGES}/${name}.astro`, `${PAGES}/${name}/index.astro`, ...(SHARED[path] ?? []), ...own];
 }
 
 function git(args) {

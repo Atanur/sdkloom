@@ -3,12 +3,13 @@ import Logo from "@/components/Logo.astro";
 import EnglishMark from "@/components/EnglishMark.astro";
 import { LANGUAGES, REPO, blob, measured } from "@/lib/site";
 import { DEFAULT_LOCALE, type Locale, fmt, getMessages, localizedPath } from "@/i18n";
+import { isTranslated, linkTo } from "@/i18n/pages";
 
 interface Props { readonly locale?: Locale }
 const { locale = DEFAULT_LOCALE } = Astro.props;
 const t = getMessages(locale).ui.footer;
 const en = locale === DEFAULT_LOCALE ? undefined : "en";
-/** Pages that exist only in English: the label is in the page's language, the link says its target is English. */
+/** A page that exists in the reader's language links there; one that exists only in English keeps its English link, labelled in the page's language and marked "EN". */
 const guides = [
   ["/openapi/", t.openapi], ["/generate-sdk-from-openapi/", t.generate], ["/how-to-build-an-sdk/", t.howTo], ["/migrate/", t.migrate], ["/compare/", t.compare],
   ["/openapi-generator-alternative/", t.alternative], ["/stainless-speakeasy-fern-alternative/", t.stainless], ["/compatibility/", t.compatibility], ["/changelog/", t.changelog],
@@ -24,14 +25,21 @@ const project = [[blob("CONTRIBUTING.md"), t.contributing], [blob("SECURITY.md")
     <div>
       <p class="mb-3 font-medium">{t.generators}</p>
       <ul class="space-y-2 text-muted-foreground">
-        {LANGUAGES.map((language) => <li><a class="hover:text-foreground" href={`/languages/${language.slug}/`} hreflang={en}>{fmt(t.generator, { name: language.name })}</a><EnglishMark locale={locale} /></li>)}
+        {LANGUAGES.map((language) => {
+          const path = `/languages/${language.slug}/`;
+          const translated = isTranslated(path);
+          return <li><a class="hover:text-foreground" href={linkTo(locale, path)} hreflang={translated ? undefined : en}>{fmt(t.generator, { name: language.name })}</a>{!translated && <EnglishMark locale={locale} />}</li>;
+        })}
       </ul>
     </div>
     <div>
       <p class="mb-3 font-medium">{t.guides}</p>
       <ul class="space-y-2 text-muted-foreground">
         <li><a class="hover:text-foreground" href={localizedPath(locale, "/start/")}>{t.start}</a></li>
-        {guides.map(([href, label]) => <li><a class="hover:text-foreground" href={href} hreflang={en}>{label}</a><EnglishMark locale={locale} /></li>)}
+        {guides.map(([href, label]) => {
+          const translated = isTranslated(href);
+          return <li><a class="hover:text-foreground" href={linkTo(locale, href)} hreflang={translated ? undefined : en}>{label}</a>{!translated && <EnglishMark locale={locale} />}</li>;
+        })}
         <li><a class="hover:text-foreground" href="/llms.txt" hreflang={en}>llms.txt</a><EnglishMark locale={locale} /></li>
       </ul>
     </div>
