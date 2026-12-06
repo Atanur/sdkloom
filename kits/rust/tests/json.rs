@@ -86,5 +86,6 @@ fn json_kind_names_what_json_calls_a_value_and_one_of_mismatch_lists_the_accepte
     let kinds: Vec<&str> = ["null", "\"a\"", "true", "1.5", "[1]", "{}"].iter().map(|text| json_kind(&parse(text))).collect();
     assert_eq!(kinds, ["null", "string", "boolean", "number", "array", "object"]);
     let error = one_of_mismatch("$.to", &["string", "array"], &parse("5"));
-    assert_eq!(error.to_string(), "$.to: expected a value of one of these JSON kinds: string, array, got number 5");
+    assert_eq!(error.path, "$.to");
+    assert_eq!(error.message, "expected a value of one of these JSON kinds: string, array, got number 5");
 }
