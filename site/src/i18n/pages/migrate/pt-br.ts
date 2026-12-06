@@ -1,0 +1,32 @@
+import type { Messages } from "./en";
+
+export const messages: Messages = {
+  title: "Migre um SDK existente para o sdkloom",
+  description: "Uma skill passo a passo para agentes de programação com IA (e para pessoas) que leva para o sdkloom um SDK que você já publica: mesmos nomes de pacote e de método, comprovado por cenários e com cada diferença visível para os usuários documentada.",
+  crumbHome: "Início",
+  crumb: "Migrar",
+  kicker: "Migrar",
+  heading: "Traga o SDK que você já publica",
+  lede: "A skill migrate-to-sdkloom é um guia em Markdown simples que o seu agente de programação pode seguir: Claude Code, Codex, Cursor ou qualquer agente que leia arquivos. Também funciona como checklist para pessoas.",
+  giveTitle: "Entregue ao seu agente",
+  giveDesc: "Aponte o agente para a skill ou instale-a como skill do Claude Code.",
+  promptTitle: "prompt",
+  installTitle: "Claude Code: instale a skill",
+  stepsTitle: "Sete passos",
+  stepLabel: "Passo {n}",
+  steps: [
+    { title: "Inventário", text: "Cada método público, modelo, fluxo de autenticação, nova tentativa e utilitário dos SDKs existentes, em uma única tabela." },
+    { title: "Definir", text: "sdkloom import openapi se você tem uma especificação; caso contrário, o mapa de recursos transforma cada recurso do SDK em uma linha de definição. Mesmos nomes de pacote, mesmos nomes de método." },
+    { title: "Mover o comportamento", text: "Receitas para autenticação e novas tentativas, middleware para o resto, logic() para regras de negócio. Arquivos nativos em custom/ só quando nada mais serve." },
+    { title: "Comprovar", text: "Cenários a partir de chamadas reais (sdkloom record), seus testes portados uma vez, sdkloom contract contra o staging." },
+    { title: "Comparar", text: "A API pública antiga ao lado da nova, linguagem por linguagem. Cada diferença é eliminada ou documentada para os usuários." },
+    { title: "Publicar", text: "Marque a versão antiga com uma tag e depois execute sdkloom diff, version, verify e publish --dry-run." },
+    { title: "Reportar lacunas", text: "Tudo o que o sdkloom não conseguiu expressar vira um rascunho de issue ou um pull request." },
+  ],
+  readSkill: "Leia a skill",
+  featureMap: "Mapa de recursos",
+  reportingGaps: "Reportar lacunas",
+  gapsTitle: "Quando falta algo no sdkloom",
+  gapsLede: "Toda migração encontra alguma coisa. A skill classifica a lacuna (bug, limite do subconjunto, lacuna do importador, recurso ausente), a reduz à menor definição que a mostra, confere se ela ainda não foi reportada e redige uma issue com o modelo de lacuna de SDK. Você decide se vai publicá-la; uma correção entra quando seu cenário passa nas seis linguagens.",
+  issueTemplates: "Modelos de issue",
+};

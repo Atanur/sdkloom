@@ -1,0 +1,32 @@
+import type { Messages } from "./en";
+
+export const messages: Messages = {
+  title: "Ein bestehendes SDK zu sdkloom migrieren",
+  description: "Ein Schritt-für-Schritt-Skill für KI-Coding-Agenten (und Menschen), der ein SDK, das Sie bereits ausliefern, nach sdkloom überführt: gleiche Paket- und Methodennamen, durch Szenarien belegt, jeder für Nutzer sichtbare Unterschied dokumentiert.",
+  crumbHome: "Startseite",
+  crumb: "Migration",
+  kicker: "Migration",
+  heading: "Bringen Sie das SDK mit, das Sie bereits ausliefern",
+  lede: "Der Skill migrate-to-sdkloom ist eine schlichte Markdown-Anleitung, der Ihr Coding-Agent folgen kann: Claude Code, Codex, Cursor oder jeder Agent, der Dateien liest. Für Menschen funktioniert er ebenso als Checkliste.",
+  giveTitle: "Geben Sie ihn Ihrem Agenten",
+  giveDesc: "Verweisen Sie den Agenten auf den Skill oder installieren Sie ihn als Claude-Code-Skill.",
+  promptTitle: "Prompt",
+  installTitle: "Claude Code: den Skill installieren",
+  stepsTitle: "Sieben Schritte",
+  stepLabel: "Schritt {n}",
+  steps: [
+    { title: "Bestandsaufnahme", text: "Jede öffentliche Methode, jedes Modell, jeder Auth-Ablauf, jeder Retry und jede Hilfsfunktion der bestehenden SDKs in einer Tabelle." },
+    { title: "Definieren", text: "sdkloom import openapi, wenn Sie eine Spezifikation haben; sonst macht die Feature-Map aus jedem SDK-Feature eine Zeile Definition. Gleiche Paketnamen, gleiche Methodennamen." },
+    { title: "Verhalten übertragen", text: "Rezepte für Auth und Retries, Middleware für den Rest, logic() für Geschäftsregeln. Native custom/-Dateien nur, wenn sonst nichts passt." },
+    { title: "Belegen", text: "Szenarien aus echten Aufrufen (sdkloom record), Ihre Tests einmal portiert, sdkloom contract gegen Staging." },
+    { title: "Vergleichen", text: "Die alte öffentliche API neben der neuen, pro Sprache. Jeder Unterschied wird beseitigt oder für Nutzer dokumentiert." },
+    { title: "Veröffentlichen", text: "Die alte Version taggen, dann sdkloom diff, version, verify und publish --dry-run." },
+    { title: "Lücken melden", text: "Alles, was sdkloom nicht ausdrücken konnte, wird zu einem Issue-Entwurf oder einem Pull Request." },
+  ],
+  readSkill: "Den Skill lesen",
+  featureMap: "Feature-Map",
+  reportingGaps: "Lücken melden",
+  gapsTitle: "Wenn sdkloom etwas fehlt",
+  gapsLede: "Jede Migration findet etwas. Der Skill ordnet die Lücke ein (Fehler, Grenze der Teilmenge, Lücke im Importer, fehlendes Feature), reduziert sie auf die kleinste Definition, die sie zeigt, prüft, dass sie noch nicht gemeldet ist, und entwirft ein Issue mit der Vorlage für SDK-Lücken. Ob Sie es veröffentlichen, entscheiden Sie; ein Fix wird übernommen, wenn sein Szenario in allen sechs Sprachen besteht.",
+  issueTemplates: "Issue-Vorlagen",
+};

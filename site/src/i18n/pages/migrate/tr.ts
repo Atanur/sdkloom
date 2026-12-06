@@ -1,0 +1,32 @@
+import type { Messages } from "./en";
+
+export const messages: Messages = {
+  title: "Mevcut bir SDK'yı sdkloom'a taşıyın",
+  description: "Yapay zekâ kodlama ajanları (ve insanlar) için adım adım bir beceri: zaten yayınladığınız SDK'yı sdkloom'a taşır; aynı paket ve metot adları, senaryolarla kanıtlanmış sonuç, kullanıcıya dönük her fark yazıya dökülmüş.",
+  crumbHome: "Ana sayfa",
+  crumb: "Geçiş",
+  kicker: "Geçiş",
+  heading: "Zaten yayınladığınız SDK'yı getirin",
+  lede: "migrate-to-sdkloom becerisi, kodlama ajanınızın izleyebileceği sade bir Markdown rehberidir: Claude Code, Codex, Cursor veya dosya okuyan herhangi bir ajan. İnsanlar için de bir kontrol listesi işlevi görür.",
+  giveTitle: "Ajanınıza verin",
+  giveDesc: "Ajanı beceriye yönlendirin ya da bir Claude Code becerisi olarak kurun.",
+  promptTitle: "istem",
+  installTitle: "Claude Code: beceriyi kurun",
+  stepsTitle: "Yedi adım",
+  stepLabel: "Adım {n}",
+  steps: [
+    { title: "Envanter", text: "Mevcut SDK'ların her genel metodu, modeli, kimlik doğrulama akışı, yeniden denemesi ve yardımcısı tek bir tabloda." },
+    { title: "Tanımla", text: "Elinizde bir spec varsa sdkloom import openapi; yoksa özellik haritası her SDK özelliğini bir tanım satırına dönüştürür. Aynı paket adları, aynı metot adları." },
+    { title: "Davranışı taşı", text: "Kimlik doğrulama ve yeniden denemeler için tarifler, gerisi için middleware, iş kuralları için logic(). Yerel custom/ dosyaları yalnızca başka hiçbir şey uymadığında." },
+    { title: "Kanıtla", text: "Gerçek çağrılardan senaryolar (sdkloom record), testlerinizin bir kez taşınmış hâli, staging'e karşı sdkloom contract." },
+    { title: "Karşılaştır", text: "Eski genel API ile yenisi, dil dil yan yana. Her fark ya giderilir ya da kullanıcılar için yazıya dökülür." },
+    { title: "Yayınla", text: "Eski sürümü etiketleyin, ardından sdkloom diff, version, verify ve publish --dry-run." },
+    { title: "Eksikleri bildir", text: "sdkloom'un ifade edemediği her şey bir issue taslağına ya da pull request'e dönüşür." },
+  ],
+  readSkill: "Beceriyi okuyun",
+  featureMap: "Özellik haritası",
+  reportingGaps: "Eksikleri bildirme",
+  gapsTitle: "sdkloom'da bir şey eksik olduğunda",
+  gapsLede: "Her geçiş bir şey bulur. Beceri eksiği sınıflandırır (hata, alt küme sınırı, içe aktarıcı eksiği, eksik özellik), onu gösteren en küçük tanıma indirger, henüz bildirilmediğini denetler ve SDK eksiği şablonuyla bir issue taslağı hazırlar. Göndermeye siz karar verirsiniz; bir düzeltme, senaryosu altı dilde de geçtiğinde girer.",
+  issueTemplates: "Issue şablonları",
+};

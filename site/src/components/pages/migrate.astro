@@ -1,0 +1,57 @@
+---
+// /migrate/ in one language: English at /migrate/, the others at /<code>/migrate/ (pages/[locale]/migrate.astro).
+// Strings come from i18n/pages/migrate/<locale>.ts. The agent prompt and the shell commands stay as they are.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import CaseStudy from "@/components/CaseStudy.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { blob, tree } from "@/lib/site";
+import { breadcrumbs } from "@/lib/schema";
+import { type Locale, fmt, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/migrate/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("migrate", locale);
+const path = localizedPath(locale, "/migrate/");
+const prompt = `Move our SDK to sdkloom. Follow the skill at
+https://github.com/Atanur/sdkloom/blob/main/skills/migrate-to-sdkloom/SKILL.md
+step by step. The existing SDKs are in ./sdks (TypeScript, Python, Go).
+Keep a MIGRATION-LOG.md, do not publish anything, and draft (do not post)
+an issue for every gap you find.`;
+const install = `git clone https://github.com/Atanur/sdkloom ~/sdkloom\nmkdir -p ~/.claude/skills\ncp -r ~/sdkloom/skills/migrate-to-sdkloom ~/.claude/skills/`;
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/migrate/") ? alternatesFor("/migrate/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]])]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{m.lede}</Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader><CardTitle>{m.giveTitle}</CardTitle><CardDescription>{m.giveDesc}</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <CodeBlock lang="text" code={prompt} title={m.promptTitle} />
+          <CodeBlock lang="sh" title={m.installTitle} code={install} />
+        </CardContent>
+      </Card>
+      <CaseStudy locale={locale} />
+    </div>
+  </Section>
+  <Section title={m.stepsTitle} muted>
+    <ol class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {m.steps.map((step, index) => (
+        <li><Card className="h-full"><CardHeader><p class="text-sm font-semibold text-brand">{fmt(m.stepLabel, { n: index + 1 })}</p><CardTitle>{step.title}</CardTitle><CardDescription>{step.text}</CardDescription></CardHeader></Card></li>
+      ))}
+    </ol>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <LinkButton href={blob("skills/migrate-to-sdkloom/SKILL.md")}>{m.readSkill}</LinkButton>
+      <LinkButton variant="outline" href={blob("skills/migrate-to-sdkloom/references/feature-map.md")}>{m.featureMap}</LinkButton>
+      <LinkButton variant="outline" href={blob("skills/migrate-to-sdkloom/references/gaps.md")}>{m.reportingGaps}</LinkButton>
+    </div>
+  </Section>
+  <Section title={m.gapsTitle}>
+    <Fragment slot="lede">{m.gapsLede}</Fragment>
+    <LinkButton variant="outline" href={tree(".github/ISSUE_TEMPLATE")}>{m.issueTemplates}</LinkButton>
+  </Section>
+</Base>

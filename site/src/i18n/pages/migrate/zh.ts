@@ -1,0 +1,32 @@
+import type { Messages } from "./en";
+
+export const messages: Messages = {
+  title: "将现有 SDK 迁移到 sdkloom",
+  description: "一个面向 AI 编程助手（也适用于人）的分步技能，把你已在发布的 SDK 迁移到 sdkloom：包名和方法名保持不变，用场景证明行为一致，并写明每一处面向用户的差异。",
+  crumbHome: "首页",
+  crumb: "迁移",
+  kicker: "迁移",
+  heading: "带上你已在发布的 SDK",
+  lede: "migrate-to-sdkloom 技能是一份朴素的 Markdown 指南，你的编程助手可以照着执行：Claude Code、Codex、Cursor，或任何能读取文件的助手。对人来说，它同样是一份检查清单。",
+  giveTitle: "交给你的助手",
+  giveDesc: "让助手读取该技能，或把它安装为 Claude Code 技能。",
+  promptTitle: "提示词",
+  installTitle: "Claude Code：安装该技能",
+  stepsTitle: "七个步骤",
+  stepLabel: "第 {n} 步",
+  steps: [
+    { title: "盘点", text: "现有 SDK 的每个公开方法、模型、认证流程、重试和辅助函数，汇总在一张表里。" },
+    { title: "定义", text: "有规范文档就用 sdkloom import openapi；否则由功能对照表把每个 SDK 功能变成一行定义。包名相同，方法名相同。" },
+    { title: "迁移行为", text: "认证和重试用配方，其余用中间件，业务规则用 logic()。只有别无他法时才使用原生 custom/ 文件。" },
+    { title: "证明一致", text: "由真实调用生成场景（sdkloom record），把你的测试移植一次，并针对 staging 运行 sdkloom contract。" },
+    { title: "对比", text: "按语言并排对比旧的公开 API 与新的 API。每一处差异要么消除，要么为用户写明。" },
+    { title: "发布", text: "为旧版本打标签，然后运行 sdkloom diff、version、verify 和 publish --dry-run。" },
+    { title: "反馈缺口", text: "sdkloom 无法表达的内容，都会变成一份 issue 草稿或一个 pull request。" },
+  ],
+  readSkill: "阅读该技能",
+  featureMap: "功能对照表",
+  reportingGaps: "反馈缺口",
+  gapsTitle: "当 sdkloom 缺少某些东西时",
+  gapsLede: "每次迁移都会发现一些问题。该技能会对缺口分类（bug、子集限制、导入器缺口、缺失功能），把它缩减为能复现它的最小定义，确认尚未被报告，并按 SDK 缺口模板起草 issue。是否发布由你决定；当修复对应的场景在全部六种语言中通过时，修复才会合入。",
+  issueTemplates: "Issue 模板",
+};

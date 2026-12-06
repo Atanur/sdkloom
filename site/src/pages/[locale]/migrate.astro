@@ -1,0 +1,11 @@
+---
+// /tr/migrate/, /zh/migrate/, ...: Migrate in each translated language (English stays at /migrate/).
+import MigratePage from "@/components/pages/migrate.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<MigratePage locale={locale} />

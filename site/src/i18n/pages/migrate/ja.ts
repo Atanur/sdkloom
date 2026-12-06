@@ -1,0 +1,32 @@
+import type { Messages } from "./en";
+
+export const messages: Messages = {
+  title: "既存の SDK を sdkloom に移行する",
+  description: "AI コーディングエージェント（と人）向けのステップバイステップのスキル。すでに出荷している SDK を sdkloom に移します。パッケージ名もメソッド名もそのまま、シナリオで裏付け、ユーザーに見えるすべての差異を書き残します。",
+  crumbHome: "ホーム",
+  crumb: "移行",
+  kicker: "移行",
+  heading: "すでに出荷している SDK を持ち込む",
+  lede: "migrate-to-sdkloom スキルは、コーディングエージェントが従えるシンプルな Markdown のガイドです。Claude Code、Codex、Cursor、ファイルを読めるエージェントならどれでも使えます。人間向けのチェックリストとしても使えます。",
+  giveTitle: "エージェントに渡す",
+  giveDesc: "エージェントにスキルを読ませるか、Claude Code のスキルとしてインストールします。",
+  promptTitle: "プロンプト",
+  installTitle: "Claude Code: スキルをインストール",
+  stepsTitle: "7 つのステップ",
+  stepLabel: "ステップ {n}",
+  steps: [
+    { title: "棚卸し", text: "既存 SDK のすべての公開メソッド、モデル、認証フロー、リトライ、ヘルパーを 1 つの表にまとめます。" },
+    { title: "定義", text: "仕様書があれば sdkloom import openapi。なければ機能マップが SDK の各機能を定義の 1 行に変換します。パッケージ名もメソッド名も同じです。" },
+    { title: "挙動を移す", text: "認証とリトライにはレシピ、そのほかはミドルウェア、ビジネスルールには logic()。ネイティブの custom/ ファイルは、ほかに手段がないときだけ使います。" },
+    { title: "証明する", text: "実際の呼び出しから作るシナリオ（sdkloom record）、一度だけ移植するテスト、staging に対する sdkloom contract。" },
+    { title: "比較する", text: "古い公開 API と新しい API を言語ごとに並べて比べます。差異は解消するか、ユーザー向けに書き残します。" },
+    { title: "リリース", text: "古いバージョンにタグを付け、続いて sdkloom diff、version、verify、publish --dry-run を実行します。" },
+    { title: "ギャップを報告", text: "sdkloom で表現できなかったものは、issue の下書きかプルリクエストになります。" },
+  ],
+  readSkill: "スキルを読む",
+  featureMap: "機能マップ",
+  reportingGaps: "ギャップの報告",
+  gapsTitle: "sdkloom に足りないものがあったとき",
+  gapsLede: "どの移行でも何かしら見つかります。スキルはギャップを分類し（バグ、サブセットの制限、インポーターのギャップ、足りない機能）、それを示す最小の定義にまで絞り込み、未報告であることを確認したうえで、SDK ギャップのテンプレートで issue の下書きを作ります。投稿するかどうかはあなたが決めます。修正は、そのシナリオが六言語すべてで成功したときに取り込まれます。",
+  issueTemplates: "issue テンプレート",
+};
