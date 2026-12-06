@@ -110,10 +110,12 @@ test("stream: a successful body arrives chunk by chunk, past the timeout; an err
       void later.then(() => response.end("data: two\n\n"));
     },
     async (baseUrl) => {
-      const streamed = await fetchTransport()(new HttpRequest("GET", `${baseUrl}/events`), { stream: true, timeoutMs: 50 });
+      // The timeout covers the headers; the body then arrives after it. Generous margins keep this stable on a busy
+      // machine: the headers come within 250 ms, the rest only after 400.
+      const streamed = await fetchTransport()(new HttpRequest("GET", `${baseUrl}/events`), { stream: true, timeoutMs: 250 });
       const chunks = streamed.chunks();
       const first = await chunks.next();
-      await new Promise<void>((resolve) => setTimeout(() => resolve(), 80));
+      await new Promise<void>((resolve) => setTimeout(() => resolve(), 400));
       release();
       const rest: string[] = [];
       for await (const chunk of chunks) rest.push(new TextDecoder().decode(chunk));
