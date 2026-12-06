@@ -93,18 +93,21 @@ says where each kind of gap lives in the code. A fix is done when its scenario p
 
 ## Releasing sdkloom
 
-sdkloom ships as two npm packages: `sdkloom` (the command) and `@sdkloom/core` (the definition API, with its types).
-`node scripts/pack-npm.ts` writes both to `dist-npm/`: the sources as JavaScript (Node does not strip types inside
+Releases are made by hand, from a maintainer's machine, with one command:
+
+```sh
+npm run release -- minor --dry-run   # the next version, its changelog, quick checks and the tarballs; changes nothing
+npm run release -- minor             # or patch, major, or an exact version such as 0.3.0
+```
+
+It checks that `main` is clean and the same as `origin/main` and that you are logged in to npm and `gh`; bumps
+`SDKLOOM_VERSION` (`packages/cli/src/kits.ts`), the plugin version and `CHANGELOG.md` (from the conventional commit
+subjects since the last tag); rebuilds the examples; runs `npm run verify`; commits `chore: release vX.Y.Z` and tags it;
+packs and publishes `@sdkloom/core`, then `sdkloom` (npm asks you to confirm in the browser); pushes `main` and the tag;
+creates the GitHub release; and deploys the website. If a step fails after the tag (a declined login, the network),
+run the same command again: it continues from where it stopped.
+
+The packages come from `scripts/pack-npm.ts`: the sources as JavaScript (Node does not strip types inside
 `node_modules`) in the repository's layout, so the command's resolve hook (`packages/cli/src/resolve-core.ts`) maps
 `./x.ts` and `@sdkloom/<package>` imports inside the package. `npm run verify` installs both tarballs offline and runs
 `init`, `build` and `test` through the installed bin.
-
-```sh
-npm run verify
-npm run pack:npm                                                   # from the repository root
-npm publish ./dist-npm/sdkloom-core-<version>.tgz --access public   # first: sdkloom depends on it
-npm publish ./dist-npm/sdkloom-<version>.tgz
-cd site && npm run deploy                                          # rebuild and publish the website
-```
-
-The version is `SDKLOOM_VERSION` in `packages/cli/src/kits.ts`.
