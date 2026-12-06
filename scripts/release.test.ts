@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changelogSection, nextVersion, prependChangelog, withVersion } from "./release.ts";
+import { changelogSection, nextVersion, onlyWebsite, prependChangelog, withVersion } from "./release.ts";
 
 test("the next version follows the bump, and an explicit one must be newer", () => {
   assert.equal(nextVersion("0.1.0", "patch"), "0.1.1");
@@ -61,4 +61,11 @@ test("the changelog is for users of sdkloom: website commits are left out", () =
     "feat: t.oneOf for fields of one of several JSON kinds",
   ]);
   assert.equal(section, "## 0.2.0 (2026-12-07)\n\n### Features\n\n- t.oneOf for fields of one of several JSON kinds\n");
+});
+
+test("a commit that only changes the website is not a change to sdkloom", () => {
+  assert.equal(onlyWebsite(["site/src/pages/index.astro", "site/public/og.png"]), true);
+  assert.equal(onlyWebsite(["site/src/pages/index.astro", "README.md"]), false);
+  assert.equal(onlyWebsite(["packages/cli/src/run.ts"]), false);
+  assert.equal(onlyWebsite([]), false);
 });

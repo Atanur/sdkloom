@@ -131,10 +131,23 @@ function preflight(): void {
   if (!sh("gh", ["auth", "status"], { quiet: true }).ok) throw new Error("log in to GitHub first: gh auth login");
 }
 
+/** Whether every file a commit changed is in the website (site/): that is not a change to sdkloom. */
+export function onlyWebsite(files: readonly string[]): boolean {
+  return files.length > 0 && files.every((file) => file.startsWith("site/"));
+}
+
 function subjectsSinceLastTag(): readonly string[] {
   const last = git("describe", "--tags", "--abbrev=0", "--match", "v*");
   const range = last === "" ? "HEAD" : `${last}..HEAD`;
-  return git("log", range, "--no-merges", "--pretty=format:%s").split("\n").filter((line) => line !== "");
+  // One block per commit: its subject, then the files it changed.
+  const log = git("log", range, "--no-merges", "--name-only", "--pretty=format:%x00%s");
+  return log
+    .split("\0")
+    .filter((block) => block !== "")
+    .flatMap((block) => {
+      const [subject = "", ...files] = block.split("\n").filter((line) => line !== "");
+      return onlyWebsite(files) ? [] : [subject];
+    });
 }
 
 function indexNowKey(): string | undefined {
