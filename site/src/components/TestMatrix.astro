@@ -60,14 +60,27 @@ const label = (name: string): string => name.replace(/^\d+-/, "").replaceAll("-"
         <TableRow className="hover:bg-transparent">
           <TableHead rowSpan={2} className="sticky left-0 z-10 h-auto bg-card align-bottom">Scenario</TableHead>
           {groups.map((group, index) => (
-            <TableHead colSpan={group.span} className={classes("h-7 px-1 text-center font-semibold text-foreground", index > 0 && "border-l")}>{LANGUAGE[group.language] ?? group.language}</TableHead>
+            <TableHead colSpan={group.span} className={classes("h-8 px-1 text-center font-semibold text-foreground", index > 0 && "border-l")}>{LANGUAGE[group.language] ?? group.language}</TableHead>
           ))}
         </TableRow>
         <TableRow className="hover:bg-transparent">
           {columns.map((entry, index) => (
-            <TableHead title={entry.column} className={classes("h-auto px-1 pb-1.5 text-center align-top text-[11px] leading-tight font-normal", firstOfGroup[index] === true && index > 0 && "border-l")}>
-              {entry.version}
-              {entry.note !== "" && <span class="block text-[10px] text-muted-foreground">{entry.note}</span>}
+            <TableHead className={classes("h-auto px-1 pt-2 pb-2 text-center align-middle text-[11px] leading-tight font-normal", firstOfGroup[index] === true && index > 0 && "border-l")}>
+              {entry.note === "" ? (
+                <span title={entry.column}>{entry.version}</span>
+              ) : (
+                <span tabindex="0" aria-describedby={`matrix-tip-${index}`} class="group/tip relative inline-flex cursor-help items-center gap-0.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {entry.version}
+                  {entry.note === "async" ? (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="size-3 text-brand" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+                  ) : (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="size-3 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 8 12 3 3 8v8l9 5 9-5z" /><path d="M3 8l9 5 9-5M12 13v8" /></svg>
+                  )}
+                  <span id={`matrix-tip-${index}`} role="tooltip" class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-[11px] font-medium whitespace-nowrap text-background opacity-0 shadow-md transition-opacity group-hover/tip:opacity-100 group-focus-visible/tip:opacity-100">
+                    {entry.note === "async" ? "async client" : "separate package"}
+                  </span>
+                </span>
+              )}
             </TableHead>
           ))}
         </TableRow>
