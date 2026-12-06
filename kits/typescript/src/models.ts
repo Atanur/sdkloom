@@ -133,6 +133,16 @@ function isUnknownVariant(value: unknown): value is { readonly raw: unknown } {
   return typeof candidate["unknownTag"] === "string" && typeof candidate["raw"] === "object" && Object.values(candidate).includes("$unknown");
 }
 
+/** The items with each one encoded; generated encoders use it for list fields whose items are sent under other names. */
+export function encodeArray<T>(items: readonly T[], encode: (item: T) => unknown): unknown[] {
+  return items.map(encode);
+}
+
+/** The map with each value encoded; the keys are data and stay as they are. */
+export function encodeMap<T>(entries: Readonly<Record<string, T>>, encode: (value: T) => unknown): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(entries).map(([key, value]) => [key, encode(value)]));
+}
+
 export function encodeJson(value: unknown): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(value, (_key, item: unknown) => (isUnknownVariant(item) ? item.raw : item)));
 }

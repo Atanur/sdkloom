@@ -550,3 +550,22 @@ test("logic names may not clash with types, middleware, operations or names the 
   assert.match(issues[0] ?? "", /^logic\[0\]\.name: \w+ would clash with type \w+ in some languages; rename the logic function$/);
   assert.equal(issues[1], "logic[1].name: new_client would clash with a name the generated SDKs use in some languages; rename the logic function");
 });
+
+test("a model's fields have unique JSON names, and only model fields have a wire name", () => {
+  const withFields = (fields: Loose[]): string[] =>
+    issuesAfter((ir) => {
+      ir["types"].push({ name: "Mail", type: { kind: "object", fields } });
+    });
+  const field = (name: string, extra: Loose = {}): Loose => ({ name, type: STRING, optional: false, nullable: false, ...extra });
+
+  assert.deepEqual(withFields([field("replyTo", { wire: "reply_to" }), field("to")]), []);
+  assert.deepEqual(withFields([field("replyTo", { wire: "to" }), field("to")]), ["types[4].type.fields[1].name: JSON name to is already used by field replyTo"]);
+  assert.deepEqual(withFields([field("a", { wire: "b" }), field("b", { wire: "a" })]), []);
+  assert.deepEqual(withFields([field("a", { wire: "" })]), ["types[4].type.fields[0].wire: must be a non-empty string"]);
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir["middlewares"][0]["config"][0]["wire"] = "api_key";
+    }),
+    ["middlewares[0].config[0].wire: only model fields have a wire name"],
+  );
+});

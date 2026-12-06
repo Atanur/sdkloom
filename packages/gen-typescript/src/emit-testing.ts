@@ -1,11 +1,11 @@
 // src/testing.ts: a typed mockClient() and deterministic examples for every model.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, NamedType, Operation } from "@sdkloom/ir";
+import { wireTypes, type Field, type Ir, type NamedType, type Operation } from "@sdkloom/ir";
 import { clientName, configFields } from "./emit-client.ts";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { docComment, importLine, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, decoderExpr, exampleExpr, resultType, textEvents, tsType } from "./types.ts";
+import { bodyKind, decoderExpr, encoderFn, exampleExpr, resultType, textEvents, tsType } from "./types.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -27,17 +27,19 @@ function mockType(operation: Operation): string {
   return kind === "stream" || kind === "bytes" ? "Uint8Array" : resultType(operation.returns);
 }
 
-function mockExpr(operation: Operation): string {
+function mockExpr(operation: Operation, wired: ReadonlySet<string>): string {
   const route = `transport.route(${quote(operation.method)}, ${quote(operation.path)})`;
   if (operation.events !== undefined) {
     const check = textEvents(operation.events) ? "undefined" : decoderExpr(operation.events, `operations.${operation.name}.events`);
-    return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}, ${check}, "events")`;
+    const encode = encoderFn(operation.events, wired);
+    return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}, ${check}, "events"${encode === undefined ? "" : `, ${encode}`})`;
   }
-  const decoder =
-    bodyKind(operation.returns) === "json" && operation.returns !== undefined
-      ? `, ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)}`
-      : "";
-  return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}${decoder})`;
+  const json = bodyKind(operation.returns) === "json" && operation.returns !== undefined;
+  const decoder = json && operation.returns !== undefined ? `, ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)}` : "";
+  const encode = json && operation.returns !== undefined ? encoderFn(operation.returns, wired) : undefined;
+  // The encoder is the fifth argument: the answer's kind ("events") and, without a decoder, the decoder are skipped.
+  const skipped = encode === undefined ? "" : decoder === "" ? ", undefined, undefined" : ", undefined";
+  return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}${decoder}${skipped}${encode === undefined ? "" : `, ${encode}`})`;
 }
 
 function emitExamples(writer: CodeWriter, ir: Ir): void {
@@ -69,6 +71,7 @@ function emitExamples(writer: CodeWriter, ir: Ir): void {
 
 export function emitTesting(ir: Ir, header: string): string {
   const client = clientName(ir);
+  const wired = wireTypes(ir);
   const body = createCodeWriter();
   body.line("export interface RecordedEvent {").indent((fields) => {
     fields.line("readonly name: string;");
@@ -111,7 +114,7 @@ export function emitTesting(ir: Ir, header: string): string {
       });
       fn.line("});");
       fn.line(`const mock: ${ir.name}Mock = {`).indent((mock) => {
-        ir.operations.forEach((operation) => mock.line(`${operation.name}: ${mockExpr(operation)},`));
+        ir.operations.forEach((operation) => mock.line(`${operation.name}: ${mockExpr(operation, wired)},`));
         mock.line("transport,");
         mock.line("clock,");
         mock.line("events,");
@@ -131,7 +134,7 @@ export function emitTesting(ir: Ir, header: string): string {
   importLine(writer, "./runtime/models.ts", usedNames(text, MODEL_HELPERS), []);
   importLine(writer, "./client.ts", [client], [`${ir.name}Options`]);
   const typeNames = ir.types.map((named) => named.name);
-  importLine(writer, "./models.ts", usedNames(text, typeNames.map((name) => `decode${name}`)), usedNames(text, typeNames));
+  importLine(writer, "./models.ts", usedNames(text, typeNames.flatMap((name) => [`decode${name}`, `encode${name}`])), usedNames(text, typeNames));
   writer.line().line('export { FakeClock, MockTransport, OperationMock } from "./runtime/testing.ts";').line();
   text.split("\n").forEach((line) => writer.line(line));
   return writer.toString();

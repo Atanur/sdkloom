@@ -1,6 +1,6 @@
 // Maps IR types to TypeScript types, decoders and example values.
 
-import type { Operation, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { needsWire, type Operation, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 import { quote } from "./naming.ts";
 
 /** Discriminator value used for union variants the SDK does not know yet. */
@@ -85,6 +85,24 @@ export function decoderExpr(node: TypeNode, path: string): string {
     case "object":
     case "union":
       return inline(path);
+  }
+}
+
+/**
+ * A function that turns a value of this type into the JSON it is sent as (fields sent under their wire names), or
+ * undefined when the value already is its JSON. `wired` is wireTypes(ir).
+ */
+export function encoderFn(node: TypeNode, wired: ReadonlySet<string>): string | undefined {
+  if (!needsWire(node, wired)) return undefined;
+  switch (node.kind) {
+    case "ref":
+      return `encode${node.name}`;
+    case "list":
+      return `(items: ${tsType(node)}) => encodeArray(items, ${encoderFn(node.item, wired) ?? "(item) => item"})`;
+    case "map":
+      return `(entries: ${tsType(node)}) => encodeMap(entries, ${encoderFn(node.value, wired) ?? "(value) => value"})`;
+    default:
+      return undefined;
   }
 }
 

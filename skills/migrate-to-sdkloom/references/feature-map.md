@@ -44,6 +44,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Money as a decimal string | `t.decimal()` (never `t.number()` for money) |
 | Timestamps | `t.datetime()` (RFC 3339 text) |
 | Enum | `t.enum(["pending", "succeeded"])`; unknown values from the server are kept, not errors |
+| Field named `replyTo` in code, `reply_to` on the wire | `replyTo: t.optional(t.string({ wire: "reply_to" }))`; for a model, union or list: `t.wire("reply_to", t.optional(Model))` |
 | Field that may be missing | `t.optional(…)` |
 | Field that may be `null` | `t.nullable(…)`; both: `t.optional(t.nullable(…))` |
 | List / dictionary | `t.list(…)`, `t.map(…)` (string keys) |
@@ -78,7 +79,6 @@ Each row: what you find in the existing SDK, and what to write in the definition
 - Unions without a discriminator field (`oneOf` by shape).
 - Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).
 - Extra methods on generated models.
-- A field whose SDK name differs from its JSON name (`replyTo` ↔ `reply_to`): the JSON name is used everywhere.
 - A field that is a string or a list of strings: declare the list, and note it as a change for callers.
 - Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).
 - WebSockets.

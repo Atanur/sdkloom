@@ -1,13 +1,13 @@
 // src/models.ts: one interface and one forward-compatible decoder per named type.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { wireName, wireTypes, type Field, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
 import { docComment, importLine, memberDoc, propertyKey, quote, usedNames } from "./naming.ts";
-import { decoderExpr, tsType, UNKNOWN_VARIANT } from "./types.ts";
+import { decoderExpr, encoderFn, tsType, UNKNOWN_VARIANT } from "./types.ts";
 
-export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "field", "omit"];
+export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "encodeArray", "encodeMap", "field", "omit"];
 
-function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType): void {
+function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wired: ReadonlySet<string>): void {
   docComment(writer, memberDoc(named.doc, named.deprecated));
   writer
     .line(`export interface ${named.name} {`)
@@ -27,15 +27,16 @@ function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType): voi
       node.fields.forEach((field, index) => {
         const decoder = decoderExpr(field.type, `types.${named.name}.${field.name}`);
         const flags = `{ optional: ${field.optional}, nullable: ${field.nullable} }`;
-        body.line(`const f${index} = field(object, ${quote(field.name)}, path, ${decoder}, ${flags}) as ${named.name}[${quote(field.name)}];`);
+        body.line(`const f${index} = field(object, ${quote(wireName(field))}, path, ${decoder}, ${flags}) as ${named.name}[${quote(field.name)}];`);
       });
       body
         .line("return {")
         .indent((result) => {
           // Unknown fields come back through the spread; optional fields that cannot be null are left out of it, so a
           // null the decoder read as absent does not return.
-          const absentWhenNull = node.fields.filter((field) => field.optional && !field.nullable).map((field) => quote(field.name));
-          result.line(absentWhenNull.length === 0 ? "...object," : `...(omit(object, [${absentWhenNull.join(", ")}])),`);
+          // The wire name of a renamed field is left out too: its value comes back under the field's own name.
+          const left = node.fields.filter((field) => (field.optional && !field.nullable) || wireName(field) !== field.name).map((field) => quote(wireName(field)));
+          result.line(left.length === 0 ? "...object," : `...(omit(object, [${[...new Set(left)].join(", ")}])),`);
           node.fields.forEach((field, index) => {
             const key = propertyKey(field.name);
             result.line(field.optional ? `...(f${index} === undefined ? {} : { ${key}: f${index} }),` : `${key}: f${index},`);
@@ -45,9 +46,34 @@ function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType): voi
     })
     .line("}")
     .line();
+  if (wired.has(named.name)) emitObjectEncoder(writer, named, node, wired);
 }
 
-function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void {
+/** One field as it is sent: under its wire name, with nested values encoded; absent stays absent. */
+function encodedField(field: Field, wired: ReadonlySet<string>): string {
+  const read = `value[${quote(field.name)}]`;
+  const encode = encoderFn(field.type, wired);
+  const call = encode === undefined ? read : `${encode.includes("=>") ? `(${encode})` : encode}(${read})`;
+  const present = field.nullable && encode !== undefined ? `${read} === null ? null : ${call}` : call;
+  const entry = `${propertyKey(wireName(field))}: ${present}`;
+  return field.optional ? `...(${read} === undefined ? {} : { ${entry} }),` : `${entry},`;
+}
+
+/** encode<Name>: the model as the JSON it is sent as; fields it does not know are kept. */
+function emitObjectEncoder(writer: CodeWriter, named: NamedType, node: ObjectType, wired: ReadonlySet<string>): void {
+  const touched = node.fields.filter((field) => wireName(field) !== field.name || encoderFn(field.type, wired) !== undefined);
+  const renamed = node.fields.filter((field) => wireName(field) !== field.name).map((field) => quote(field.name));
+  writer.line(`export function encode${named.name}(value: ${named.name}): JsonObject {`).indent((body) => {
+    body.line("return {").indent((result) => {
+      result.line(renamed.length === 0 ? "...value," : `...omit({ ...value }, [${renamed.join(", ")}]),`);
+      touched.forEach((field) => result.line(encodedField(field, wired)));
+    });
+    body.line("};");
+  });
+  writer.line("}").line();
+}
+
+function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, wired: ReadonlySet<string>): void {
   const key = propertyKey(node.discriminator);
   docComment(writer, [...memberDoc(named.doc, named.deprecated), `Unknown variants decode to { ${node.discriminator}: "${UNKNOWN_VARIANT}" } and keep the raw value.`]);
   writer.line(`export type ${named.name} =`).indent((body) => {
@@ -73,13 +99,27 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
     })
     .line("}")
     .line();
+  if (wired.has(named.name)) {
+    writer.line(`export function encode${named.name}(value: ${named.name}): unknown {`).indent((body) => {
+      body.line(`switch (value[${quote(node.discriminator)}]) {`).indent((cases) => {
+        node.variants
+          .filter((variant) => wired.has(variant.type))
+          .forEach((variant) => cases.line(`case ${quote(variant.tag)}:`).indent((item) => item.line(`return { ...encode${variant.type}(value), ${key}: ${quote(variant.tag)} };`)));
+        // Variants that are their JSON, and unknown variants, which encodeJson writes back as received.
+        cases.line("default:").indent((item) => item.line("return value;"));
+      });
+      body.line("}");
+    });
+    writer.line("}").line();
+  }
 }
 
 export function emitModels(ir: Ir, header: string): string {
   const body = createCodeWriter();
+  const wired = wireTypes(ir);
   for (const named of ir.types) {
-    if (named.type.kind === "object") emitObject(body, named, named.type);
-    else if (named.type.kind === "union") emitUnion(body, named, named.type);
+    if (named.type.kind === "object") emitObject(body, named, named.type, wired);
+    else if (named.type.kind === "union") emitUnion(body, named, named.type, wired);
     else throw new Error(`types.${named.name}: only model() and union() can be named`);
   }
   const text = body.toString();

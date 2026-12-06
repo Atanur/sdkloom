@@ -169,6 +169,12 @@ leave `items` out when the operation returns the list) on the operation; every S
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 
+A model field keeps one name in code and can be sent under another: `replyTo: t.string({ wire: "reply_to" })` (or
+`t.wire("reply_to", Model)` for a model, union or list field) is `replyTo` in TypeScript, `reply_to` in Python and Rust,
+`replyTo()` in Java, `ReplyTo` in Go and C#, and `reply_to` in every JSON body, response, mock, schema round-trip and
+`api.json`. Wire names must be unique within a model, and changing one is a breaking change that `sdkloom diff` reports
+(`FIELD-WIRE-CHANGED`). Only model fields can be renamed, not parameters.
+
 Long-running work is declared with `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done:
 ["succeeded", "failed"] })` on the operation that starts it; every SDK then also has `<operation>AndWait`, which starts
 the work and polls on the client's clock (instant with the fake clock in tests) until it is done or `timeoutMs` passes.

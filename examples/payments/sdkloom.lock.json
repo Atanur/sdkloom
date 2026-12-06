@@ -107,6 +107,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -124,11 +125,12 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "e4e005777aa58697914675d936d31bfad7f810e2b5e0f4f0d0e7e8bf3893d6e3"
+          "sha256": "656d5e5bc95fba9f111264125dd3c958364dd9a92ce4efc4a4ab6d8b2fe568fa"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -173,6 +175,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -182,7 +185,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "Models.cs",
-          "sha256": "0322f47d7b99b61af627c6e4a7865925ce3023eee4d25cb7ae42e80c615417be"
+          "sha256": "794c315780aebd6bb01299a6c1438e0a00c987039411c98b8f1c0728740cb2aa"
         },
         {
           "from": [
@@ -316,6 +319,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -338,6 +342,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -347,11 +352,11 @@
             "ir:types.StoredDocument"
           ],
           "path": "Testing.cs",
-          "sha256": "d58eef9bf92f0ba34df23e58c1aabb6fb941c7ed8498118929c9f43b97353cc8"
+          "sha256": "4edd725f804b18fc7295c96e826bd4b1814e8ab15db629902abc414ce377ef01"
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -361,7 +366,7 @@
         }
       ],
       "output": {
-        "sha256": "4d9db20c93c82b5c5307b77cbead5eff11883b81fb68c726f2ff3a941c206b7d"
+        "sha256": "af0d42f84fbdf452548a94873424db5716d016f6ce3b1a8e3872db09efd5813c"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.1.0"
@@ -486,6 +491,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -503,11 +509,12 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "aa8ff4999c1a26f3a3917fba11c92bb0adc40ec03cecd96fc5976477e2191e94"
+          "sha256": "9e564b6ed444570873ebce1975556d47846018c36628981530254b1597ba0214"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -562,6 +569,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -571,11 +579,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "models.go",
-          "sha256": "1457c132c2bdb87521e27f401d1d0b08fd82b468f6d96abd0baa52a6b6b98d73"
+          "sha256": "577a759e50abbc236e5a381708ba35f3125b5138e766d8d1e484bba1df696f4a"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -598,6 +607,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -607,7 +617,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "2637b5b9e36731a9a3b06d96b6910a61ca22dc114bdf8104db9d992e81a39678"
+          "sha256": "4adbcd8be06d5e525f6fa5991bff4fc8fec15c99932fc39554a21eb9929763e2"
         },
         {
           "from": [
@@ -717,7 +727,7 @@
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -727,7 +737,7 @@
         }
       ],
       "output": {
-        "sha256": "541b11877d6483b2e565fde73c4b9a02a635ac6420c8db6678c3459723b1c352"
+        "sha256": "64e2fb565d42b8a10cec51bce96fbc8c0dd8b752144a06e83332d99c143e42e7"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.1.0"
@@ -989,6 +999,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1011,6 +1022,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1025,6 +1037,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1047,6 +1060,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1061,6 +1075,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1083,6 +1098,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1097,6 +1113,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1119,6 +1136,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1140,6 +1158,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1162,6 +1181,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1171,11 +1191,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
-          "sha256": "b0b649cdad9ca99ac4f0f5c828a3173af3d9331895c82e01a82b2337eb5ee100"
+          "sha256": "d33b946bdce657576312679f0498e5311dc5a9fb8c26b55c8a28fea20b12cd02"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1198,6 +1219,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1207,11 +1229,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
-          "sha256": "3a620298bed8bb0d34a88f2edc1bba08a49a4e663ba2d7659eeaaa75e5d65416"
+          "sha256": "3a8f8cf1ee3df34b3a360fda833a6917e21c4a6388f0a56f8c9a8137454f3bdd"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1234,6 +1257,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1248,6 +1272,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1270,6 +1295,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1284,6 +1310,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1306,6 +1333,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1320,6 +1348,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1342,6 +1371,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1377,6 +1407,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1399,6 +1430,45 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem",
+            "ir:types.StoredDocument"
+          ],
+          "path": "src/main/java/com/example/payments/NewCustomer.java",
+          "sha256": "aea8775b017ba4557ba3248c1c7890f1869da57d79cd72912662c7818ba7e0b2"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1413,6 +1483,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1435,6 +1506,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1449,6 +1521,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1471,6 +1544,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1485,6 +1559,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1507,6 +1582,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1521,6 +1597,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1543,6 +1620,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1557,6 +1635,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1579,6 +1658,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1593,6 +1673,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1615,6 +1696,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1629,6 +1711,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1646,7 +1729,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "3300e585e0d7e69b2d2b004b9f92e9b963a016b74b8fc966cc282c665ffdb694"
+          "sha256": "62e97ac403f4780a4b12dbadd4df0e3df31c5582ab5b1a8cdd99ee0a73ee2a87"
         },
         {
           "from": [
@@ -1668,6 +1751,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1690,6 +1774,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1711,6 +1796,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1733,6 +1819,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -1756,6 +1843,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -1778,6 +1866,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2135,6 +2224,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2144,11 +2234,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "50f89dea0e305a3d0082d6b36be1cf71363c58094ac08c4bbee540aadad965d1"
+          "sha256": "da84b5dbb6cd3f3fc2af753cb112f59b0973fa9c72f4843003b7dc9ea9440912"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2165,11 +2256,11 @@
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "9f6f5fe6f511450a51a225f35013ef6294194c6d1a206028f5a08202386f9ce1"
+          "sha256": "848fba5d3cf72ffc23313e8a8ec4dde04478782ab14a706ecd5a438a6d294d33"
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -2179,7 +2270,7 @@
         }
       ],
       "output": {
-        "sha256": "244f30f7016b6a1337537a41a85d7de12db7903e27cda404da4ae0e2ead652e8"
+        "sha256": "67ed086c6b17c4c6e847531f747066f8b4481a4af4eb55b69eebb6ded1cb990e"
       },
       "profile": "java@>=11",
       "sdkloom": "0.1.0"
@@ -2441,6 +2532,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2463,6 +2555,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2477,6 +2570,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2499,6 +2593,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2513,6 +2608,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2535,6 +2631,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2549,6 +2646,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2571,6 +2669,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2592,6 +2691,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2614,6 +2714,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2623,11 +2724,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
-          "sha256": "b0b649cdad9ca99ac4f0f5c828a3173af3d9331895c82e01a82b2337eb5ee100"
+          "sha256": "d33b946bdce657576312679f0498e5311dc5a9fb8c26b55c8a28fea20b12cd02"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2650,6 +2752,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2659,11 +2762,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
-          "sha256": "3a620298bed8bb0d34a88f2edc1bba08a49a4e663ba2d7659eeaaa75e5d65416"
+          "sha256": "3a8f8cf1ee3df34b3a360fda833a6917e21c4a6388f0a56f8c9a8137454f3bdd"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2686,6 +2790,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2700,6 +2805,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2722,6 +2828,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2736,6 +2843,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2758,6 +2866,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2772,6 +2881,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2794,6 +2904,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2829,6 +2940,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2851,6 +2963,45 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem",
+            "ir:types.StoredDocument"
+          ],
+          "path": "src/main/java/com/example/payments/NewCustomer.java",
+          "sha256": "aea8775b017ba4557ba3248c1c7890f1869da57d79cd72912662c7818ba7e0b2"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2865,6 +3016,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2887,6 +3039,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2901,6 +3054,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2923,6 +3077,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2937,6 +3092,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2959,6 +3115,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -2973,6 +3130,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -2995,6 +3153,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3009,6 +3168,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3031,6 +3191,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3045,6 +3206,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3067,6 +3229,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3081,6 +3244,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3098,7 +3262,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "50ae57668a01bfc52a9246495eb0fac724a95f88e4c9c6a3a154764c2bd469a7"
+          "sha256": "1b5583e5464b29d13d9e345bc64a3d279e1cacc5215b6802caaecc310539492d"
         },
         {
           "from": [
@@ -3120,6 +3284,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3142,6 +3307,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3163,6 +3329,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3185,6 +3352,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3208,6 +3376,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3230,6 +3399,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3587,6 +3757,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3596,11 +3767,12 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "50f89dea0e305a3d0082d6b36be1cf71363c58094ac08c4bbee540aadad965d1"
+          "sha256": "da84b5dbb6cd3f3fc2af753cb112f59b0973fa9c72f4843003b7dc9ea9440912"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3617,11 +3789,11 @@
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "9f6f5fe6f511450a51a225f35013ef6294194c6d1a206028f5a08202386f9ce1"
+          "sha256": "848fba5d3cf72ffc23313e8a8ec4dde04478782ab14a706ecd5a438a6d294d33"
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -3631,7 +3803,7 @@
         }
       ],
       "output": {
-        "sha256": "ca00a995a1f71090fca058ff9a618cc5b2c826f2028a122c8a6b8b3a6b73cf8a"
+        "sha256": "527c548b087daad195007adde691860ec3b51f71ed16a61a8524a83ea2a19287"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.1.0"
@@ -3783,7 +3955,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "dfd7347252aaee18f30a2c6842b957163ff54583e0fb3b27044ff9d67a6405f0"
+          "sha256": "1157269fdffbe66e1a72781c6f25655af1ee11bb25c3a68ef45e456c9b095577"
         },
         {
           "from": [],
@@ -3915,6 +4087,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3932,11 +4105,12 @@
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "809804a288c9ae482026c43d2cdac1175fc6643fc321e8e64485b52cd4e89c1c"
+          "sha256": "1b75c5e917afb3308f1519c7aa47327364ed92c13cc107fe8d6711e319f9a088"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -3984,6 +4158,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -3993,7 +4168,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "payments/models.py",
-          "sha256": "ddf597795fb12e17e3bbf11801b3bcbb5bc420da2a7a79a5204d9a642b8a1d5f"
+          "sha256": "86a98d6cfd8578c62e69b4908d0eea086da1b54bd510b3cb9b62dff3555b809b"
         },
         {
           "from": [
@@ -4005,6 +4180,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4027,6 +4203,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -4036,7 +4213,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "payments/testing.py",
-          "sha256": "dc67078d71fe41acedd0e5a9f648972e541fd15c368da71b527499f99f93395e"
+          "sha256": "54931f443cf091344ff9031e0cb70f905f8b3d368c9370433fcb112cdf4fc2b4"
         },
         {
           "from": [
@@ -4054,7 +4231,7 @@
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -4064,7 +4241,7 @@
         }
       ],
       "output": {
-        "sha256": "d266c9ad301e3b0977d1fd73024b76268d46d346ddf69cb0a4eed9a919599580"
+        "sha256": "aaf1acb6dca69b56da5b3827f1df91ba0dea907047f410567cf6117098a1e236"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"
@@ -4201,7 +4378,7 @@
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "f76ec600f69155bc99f9098d40ba4d6eba539649197e15967af669c415e85203"
+          "sha256": "e6b274896f77bfa013c847a02a06c92c4d8bcdf72faab6201ce83b7934f49a60"
         },
         {
           "from": [],
@@ -4324,6 +4501,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4341,11 +4519,12 @@
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "ef6abcefaf33d00b97425b10f8143cc4f5397ef65fd8b38b24f69c0a03650f3c"
+          "sha256": "d1054122de6b7b66901316040b86fe21f0adfbcc33af94bf0bffdbb91bac9a79"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4393,6 +4572,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -4402,7 +4582,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "payments/models.py",
-          "sha256": "2f93c37283780afe7153c7e7b5d64ff75ff24c9cdb7a2021ffbfda3085bd5c33"
+          "sha256": "7cccdc26a1b3254f22283f77a03bcf2638b6d40d74d131fabf986730d46ae19e"
         },
         {
           "from": [
@@ -4414,6 +4594,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4436,6 +4617,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -4445,7 +4627,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "payments/testing.py",
-          "sha256": "d8ca85f33557f7774a1c076e26e63275ec0c408bb1177906300df09097af4300"
+          "sha256": "d157c192048aabdb20e2dad4bddf4185190ae968f649eeb406398e0d452b693d"
         },
         {
           "from": [
@@ -4463,7 +4645,7 @@
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -4473,7 +4655,7 @@
         }
       ],
       "output": {
-        "sha256": "8e41b89b19c0a79754506f49b29d7191627f599bf00e3e7bb67426793022f9c7"
+        "sha256": "7fbae6dcb43c73de78e778ca74e6a5cd4949acddfc101e541ff6cd3f4af29e35"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.1.0"
@@ -4620,6 +4802,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4636,11 +4819,12 @@
             "ir:operations.watchEvents"
           ],
           "path": "src/async_client.rs",
-          "sha256": "d5ecc03bd59243f67919b772d7c629533c746f5f7e6a66a3a838758ecefba51d"
+          "sha256": "6d79c6c040bd1fc8b7286f358fc3378551fc016c51a5bd30148456c677040bf3"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4658,7 +4842,7 @@
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "6b6d8bb5c11f7f6c2c00ec0e6016ed2947e4bfb349b3374bc083942131045378"
+          "sha256": "78790f30edd09b3a91963c9d5bdd05ffe91afcdf47854e15a0f3d26810628fe9"
         },
         {
           "from": [
@@ -4689,6 +4873,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -4711,6 +4896,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -4720,7 +4906,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/mock.rs",
-          "sha256": "d8d2d22ece44aa614279cde7ce71fc91d4401d367e9a004da332f6012f79378a"
+          "sha256": "4d16d817b136cbe4b8466bc3c95ebf66cc05bd5a2dbb06c3cb704f65bf28d9ea"
         },
         {
           "from": [
@@ -4732,6 +4918,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -4741,7 +4928,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/models.rs",
-          "sha256": "96c5b39725787f618bd736d4dc6a4e5855088e6afd4dc7d561458fbbb9724aa4"
+          "sha256": "3d8177808d5449c29f4b2fa011dfe8dbfa6c510adf1b4d692ec750feefddda36"
         },
         {
           "from": [
@@ -4877,7 +5064,7 @@
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
@@ -4887,7 +5074,7 @@
         }
       ],
       "output": {
-        "sha256": "bf4ad820d13e3a6006dc6d8b78146483382ab47fef6c079387b216df69d6311e"
+        "sha256": "987662a3976b017bb7350ccd99d5871eb64111a34fd376ccf942be61922b9a36"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"
@@ -4896,7 +5083,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "bbb4522715f9648359082ab118c9d3ff717929d4ce30971babf3f85a411dd19d",
+          "sha256": "1393af5d724a6a21a778e7de08541d14532296ee277244421a801d7d07eefc6f",
           "versions": ">=18"
         },
         {
@@ -4956,7 +5143,7 @@
         },
         {
           "id": "models.encode",
-          "sha256": "acd7b8baf297799a7963cf4b618bc94693711ba9711addf87a8da305d74c1117",
+          "sha256": "b82ecb58e0abef8f15414266320b166a1d1ecb9e19a33f2c01c58277c8ca73df",
           "versions": ">=18"
         },
         {
@@ -4991,7 +5178,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "e014de0bea28ff3f98ee6ef08ff1480d481eea5ae1664c9b5777e3ba5ed8088e",
+          "sha256": "85dad93b80ce9269ff89843ced6b9085a9627cb22ad3c5b7709f55f9b1ce4603",
           "versions": ">=18"
         },
         {
@@ -5017,7 +5204,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "b225b3afdc309e22e9cf675a3ecb14905042e4189d5cd2625f6dd92693359091"
+          "sha256": "ec840db8aa05789aad68bd243b16e8583769153f44dcb9edc65d8a1b54c2bffe"
         },
         {
           "from": [
@@ -5029,6 +5216,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -5046,11 +5234,12 @@
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "127785cab77be60157565bb94d47ec6c34c2e62b3d558e9ba992e623b7d080f4"
+          "sha256": "eebfa5e0f340c13560527c61170146c5983837608b10bf07d6e960ddd1c68127"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -5105,6 +5294,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -5114,14 +5304,14 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/models.ts",
-          "sha256": "cb8b99f789d4ae4b8f3263e6ad5ab80b90382e59ffad1a9a4b5b65aaeb061663"
+          "sha256": "c5b748cece8875e70641d7ccbf6779fb33b7588aa44d26cb1637bb9c74a9d9b7"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "34c915e944adfecf4bdfa2e6e06c3428b718c98874461224fd77c973ebeaca0d"
+          "sha256": "32322b5991e0d4b1345360c6f3a4c3a2a819a62d065ec2afe82916c8bc6e63d1"
         },
         {
           "from": [
@@ -5160,7 +5350,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.ts",
-          "sha256": "a6add6cebc826a29dbbe2f6dc1ff2bd47460cbd1a7ead7a95de236febba40014"
+          "sha256": "dce498c442a570477beb980a7407643c05a4be69c17442f508b7be7efabcad63"
         },
         {
           "from": [
@@ -5198,7 +5388,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "1cda7da6fa392f643b893346524f84b3f2fce5d5b034cfe07380c2ad5bca7963"
+          "sha256": "615b02ac0a2590eb6ed24b875c41fbbe1d52024c6233ea37283e91dde6f93622"
         },
         {
           "from": [
@@ -5226,6 +5416,7 @@
         {
           "from": [
             "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
             "ir:operations.createPayment",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
@@ -5248,6 +5439,7 @@
             "ir:types.EventPage",
             "ir:types.Export",
             "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
             "ir:types.NewPayment",
             "ir:types.Payment",
             "ir:types.PaymentEvent",
@@ -5257,7 +5449,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/testing.ts",
-          "sha256": "b70d2e87f3fcee1d7b75a88f68a723e30fc24acb4454779dbfb9bce8dba838e7"
+          "sha256": "97c29fe404cae299314b124d3435d4f11838c3465935d58e7c84316569648b56"
         },
         {
           "from": [
@@ -5268,17 +5460,17 @@
         }
       ],
       "ir": {
-        "sha256": "f812dd2d1873587ad45e090daca18975d32203602c30a85f8f5a2e3ef669618a"
+        "sha256": "153b90043972b51c1da34bd3b3d584414c4ee5d0d838a1cf9fc3c49777dbde90"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "df9cfcd7663ff2caf28c9b04e71702f555c7e52d2fecf05ea04a3da54f1148bc",
+          "sha256": "4841e164e9759ff974c60fa071fdcab77d074e3b5cd4906d64081df1414abe95",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "c4a91a36ccc65cfe32b4a6c5409ce2bc80407e1d6d8783af5d59e5985e913e17"
+        "sha256": "476411e8b20bda7da1997ad0dd740751cc36ecdbe17ec3e90d67def6a538b366"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

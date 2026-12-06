@@ -303,6 +303,23 @@
       "use": []
     },
     {
+      "body": {
+        "kind": "ref",
+        "name": "NewCustomer"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "createCustomer",
+      "params": [],
+      "path": "/customers",
+      "returns": {
+        "kind": "ref",
+        "name": "Customer"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
       "errors": [],
       "method": "GET",
       "name": "listCustomers",
@@ -687,6 +704,39 @@
               "kind": "primitive",
               "name": "string"
             }
+          },
+          {
+            "name": "replyTo",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "reply_to"
+          },
+          {
+            "name": "primaryMethod",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "PaymentMethod"
+            },
+            "wire": "primary_method"
+          },
+          {
+            "name": "cards",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Card"
+              },
+              "kind": "list"
+            },
+            "wire": "saved_cards"
           }
         ],
         "kind": "object"
@@ -715,7 +765,8 @@
             "type": {
               "kind": "primitive",
               "name": "bool"
-            }
+            },
+            "wire": "has_more"
           }
         ],
         "kind": "object"
@@ -802,6 +853,56 @@
               "kind": "primitive",
               "name": "datetime"
             }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "NewCustomer",
+      "type": {
+        "fields": [
+          {
+            "name": "email",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "replyTo",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "reply_to"
+          },
+          {
+            "name": "primaryMethod",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "PaymentMethod"
+            },
+            "wire": "primary_method"
+          },
+          {
+            "name": "cards",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Card"
+              },
+              "kind": "list"
+            },
+            "wire": "saved_cards"
           }
         ],
         "kind": "object"

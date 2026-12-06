@@ -60,18 +60,37 @@ function checkEnum(node: Record<string, unknown>, path: string, context: TypeCon
 }
 
 function checkObject(node: Record<string, unknown>, path: string, context: TypeContext): void {
-  checkFields(node["fields"], `${path}.fields`, context);
+  checkFields(node["fields"], `${path}.fields`, context, true);
+}
+
+/** Wire names: non-empty, and no two fields of a model share the JSON name they are sent under. */
+function checkWireNames(fields: readonly unknown[], path: string, report: Report): void {
+  // Only clashes that involve a wire name are reported here; plain duplicate names have their own message.
+  const seen = new Map<string, { readonly name: string; readonly renamed: boolean }>();
+  fields.forEach((field, index) => {
+    if (!isRecord(field) || !isNonEmptyString(field["name"])) return;
+    const fieldPath = `${path}[${index}]`;
+    if ("wire" in field && !isNonEmptyString(field["wire"])) report(`${fieldPath}.wire`, "must be a non-empty string");
+    const wire = isNonEmptyString(field["wire"]) ? field["wire"] : field["name"];
+    const renamed = "wire" in field;
+    const owner = seen.get(wire);
+    if (owner === undefined) seen.set(wire, { name: field["name"], renamed });
+    else if (renamed || owner.renamed) report(`${fieldPath}.${renamed ? "wire" : "name"}`, `JSON name ${wire} is already used by field ${owner.name}`);
+  });
 }
 
 /** Checks a list of fields (object fields or middleware config) at `path`. */
-export function checkFields(value: unknown, path: string, context: TypeContext): void {
+export function checkFields(value: unknown, path: string, context: TypeContext, model = false): void {
   const track = createDuplicateTracker("field", context.report);
-  listAt(value, path, context.report).forEach((field, index) => {
+  const fields = listAt(value, path, context.report);
+  if (model) checkWireNames(fields, path, context.report);
+  fields.forEach((field, index) => {
     const fieldPath = `${path}[${index}]`;
     if (!isRecord(field)) {
       context.report(fieldPath, "must be an object");
       return;
     }
+    if (!model && "wire" in field) context.report(`${fieldPath}.wire`, "only model fields have a wire name");
     if (isNonEmptyString(field["name"])) track(field["name"], `${fieldPath}.name`);
     else context.report(`${fieldPath}.name`, "must be a non-empty string");
     checkTypeNode(field["type"], `${fieldPath}.type`, context);

@@ -5,7 +5,8 @@ import { extract, get, model, page, poll, post, put, sdk, t, union } from "@sdkl
 import type { Ir } from "@sdkloom/ir";
 
 const Leaf = model("Leaf", { value: t.string() });
-const Other = model("Other", { size: t.int() });
+// The size is sent as size_px, so the union Shape holds a model with a renamed field.
+const Other = model("Other", { size: t.int({ wire: "size_px" }) });
 const Shape = union("Shape", "kind", { leaf: Leaf, other: Other });
 const Box = model(
   "Box",
@@ -17,6 +18,10 @@ const Box = model(
     obj: t.optional(t.string()),
     shape: t.nullable(Shape),
     shapes: t.optional(t.nullable(t.list(Shape))),
+    // Sent under other JSON names: a string, a union and a list of unions.
+    replyTo: t.optional(t.string({ wire: "reply_to" })),
+    chosen: t.optional(t.wire("chosen_shape", Shape)),
+    pickedShapes: t.optional(t.nullable(t.list(Shape, { wire: "picked_shapes" }))),
   },
   { doc: 'Ends with a quote: "' },
 );

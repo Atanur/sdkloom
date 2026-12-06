@@ -30,7 +30,10 @@ export interface MapType {
 }
 
 export interface Field {
+  /** The name in code, in every language's own casing. */
   readonly name: string;
+  /** The JSON name when it differs from `name` (`replyTo` in code, "reply_to" on the wire); see wireName(). */
+  readonly wire?: string;
   readonly type: TypeNode;
   readonly optional: boolean;
   readonly nullable: boolean;

@@ -1,7 +1,7 @@
 // C# names, literals, doc comments and the IR → C# type mapping, decoders, encoders and examples.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { wireName, type Field, type Ir, type NamedType, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 import { csharpString } from "@sdkloom/transpile";
 
 export const csharp = (): CodeWriter => createCodeWriter({ indent: "    " });
@@ -196,7 +196,7 @@ export function decode(ir: Ir, node: TypeNode, path: string, value: string, at: 
 /** Reads one model field from the object `json` at `path`. */
 export function fieldDecoder(ir: Ir, item: Field, path: string): string {
   const at = `types.${path}`;
-  const name = str(item.name);
+  const name = str(wireName(item));
   const value = isValueType(item.type);
   if (item.optional && item.nullable) return `Decode.Optional(json, ${name}, path, ${nullableDecoder(ir, item.type, at)})`;
   if (item.optional) return `Decode.${value ? "OptionalValue" : "OptionalRef"}(json, ${name}, path, ${decoder(ir, item.type, at)})`;

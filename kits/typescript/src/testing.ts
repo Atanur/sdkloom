@@ -128,19 +128,28 @@ export class OperationMock<R> {
   readonly #route: MockRoute;
   readonly #decode: Decoder<unknown> | undefined;
   readonly #events: boolean;
+  readonly #encode: ((value: never) => unknown) | undefined;
 
-  /** For an event stream, R is the list of events to send and decode checks each event's data. */
-  constructor(name: string, route: MockRoute, decode?: Decoder<unknown>, kind?: "events") {
+  /**
+   * For an event stream, R is the list of events to send and decode checks each event's data. `encode` turns the
+   * value (or each event's data) into the JSON the server sends, when fields are sent under other names.
+   */
+  constructor(name: string, route: MockRoute, decode?: Decoder<unknown>, kind?: "events", encode?: (value: never) => unknown) {
     this.#name = name;
     this.#route = route;
     this.#decode = decode;
     this.#events = kind === "events";
+    this.#encode = encode;
+  }
+
+  #wire(value: unknown): unknown {
+    return this.#encode === undefined ? value : this.#encode(value as never);
   }
 
   /** Answers with a success; the value is checked against the operation's response type first. */
   returns(value: R): this {
     if (this.#events) {
-      const events = value as readonly ServerSentEvent<unknown>[];
+      const events = (value as readonly ServerSentEvent<unknown>[]).map((event) => ({ ...event, data: this.#wire(event.data) }));
       const decode = this.#decode;
       if (decode !== undefined) events.forEach((event) => decode(JSON.parse(new TextDecoder().decode(encodeJson(event.data)) || "null") as unknown, "$"));
       this.#route.reply({ status: 200, body: new TextEncoder().encode(encodeEvents(events)), headers: [["content-type", "text/event-stream"]] });
@@ -150,8 +159,9 @@ export class OperationMock<R> {
       this.#route.reply({ status: 200, body: value });
       return this;
     }
-    if (this.#decode !== undefined) this.#decode(JSON.parse(new TextDecoder().decode(encodeJson(value)) || "null") as unknown, "$");
-    this.#route.reply({ status: 200, json: value });
+    const wire = this.#wire(value);
+    if (this.#decode !== undefined) this.#decode(JSON.parse(new TextDecoder().decode(encodeJson(wire)) || "null") as unknown, "$");
+    this.#route.reply({ status: 200, json: wire });
     return this;
   }
 
@@ -174,7 +184,7 @@ export class OperationMock<R> {
 
   /** A mock for the same operation that only answers requests matching `predicate`. */
   when(predicate: RequestPredicate): OperationMock<R> {
-    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode, this.#events ? "events" : undefined);
+    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode, this.#events ? "events" : undefined, this.#encode);
   }
 
   get calls(): readonly HttpRequest[] {

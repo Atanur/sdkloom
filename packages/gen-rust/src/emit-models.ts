@@ -1,7 +1,7 @@
 // src/models.rs: structs with extra fields, decoders and ToJson; unions as enums with an Unknown variant.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
 import { doc, modelFieldDecoder, modelFieldType, pascal, rust, snake, str, typeName } from "./names.ts";
 
 const RESERVED = new Set(["extra_fields"]);
@@ -36,9 +36,9 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
       fn.line(`Ok(${name} {`).indent((fields) => {
         node.fields.forEach((item) => {
           const read = item.optional ? "optional" : "required";
-          fields.line(`${snake(item.name)}: ${read}(value, ${str(item.name)}, path, ${modelFieldDecoder(ir, named.name, item, `types.${named.name}.${item.name}`)})?,`);
+          fields.line(`${snake(item.name)}: ${read}(value, ${str(wireName(item))}, path, ${modelFieldDecoder(ir, named.name, item, `types.${named.name}.${item.name}`)})?,`);
         });
-        fields.line(`extra_fields: extra(value, &[${node.fields.map((item) => str(item.name)).join(", ")}]),`);
+        fields.line(`extra_fields: extra(value, &[${node.fields.map((item) => str(wireName(item))).join(", ")}]),`);
       });
       fn.line("})");
     });
@@ -51,8 +51,8 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
       fn.line("let mut data = Json::Object(self.extra_fields.clone());");
       node.fields.forEach((item) => {
         const field = `self.${snake(item.name)}`;
-        if (item.optional) fn.line(`if let Some(value) = &${field} {`).indent((branch) => branch.line(`data.set(${str(item.name)}, value.to_json());`)).line("}");
-        else fn.line(`data.set(${str(item.name)}, ${field}.to_json());`);
+        if (item.optional) fn.line(`if let Some(value) = &${field} {`).indent((branch) => branch.line(`data.set(${str(wireName(item))}, value.to_json());`)).line("}");
+        else fn.line(`data.set(${str(wireName(item))}, ${field}.to_json());`);
       });
       fn.line("data");
     });

@@ -1,7 +1,7 @@
 // models.go and errors.go of the SDK package.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
 import { decoder, doc, encodeField, exported, fieldType, go, RUNTIME, str } from "./names.ts";
 
 const RESERVED = new Set(["ExtraFields", "ToJSON"]);
@@ -26,7 +26,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
   });
   writer.line("}").line();
 
-  const keys = node.fields.map((item) => str(item.name)).join(", ");
+  const keys = node.fields.map((item) => str(wireName(item))).join(", ");
   doc(writer, [`Decode${name} reads a ${name} from parsed JSON; path names it in errors, e.g. "$".`]);
   writer.line(`func Decode${name}(value any, path string) (${name}, error) {`).indent((fn) => {
     fn.line(`object, err := ${RUNTIME}.AsObject(value, path)`);
@@ -35,7 +35,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     node.fields.forEach((item) => {
       const base = decoder(ir, item.type, `types.${named.name}.${item.name}`);
       const decode = item.nullable ? `${RUNTIME}.Nullable(${base})` : base;
-      fn.line(`if result.${exported(item.name)}, err = ${RUNTIME}.${item.optional ? "Optional" : "Required"}(object, ${str(item.name)}, path, ${decode}); err != nil {`);
+      fn.line(`if result.${exported(item.name)}, err = ${RUNTIME}.${item.optional ? "Optional" : "Required"}(object, ${str(wireName(item))}, path, ${decode}); err != nil {`);
       fn.indent((branch) => branch.line(`return ${name}{}, err`)).line("}");
     });
     fn.line(`result.ExtraFields = ${RUNTIME}.Extra(object${keys === "" ? "" : `, ${keys}`})`);
@@ -50,9 +50,9 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     node.fields.forEach((item) => {
       const field = `m.${exported(item.name)}`;
       if (item.optional) {
-        fn.line(`if value, ok := ${field}.Get(); ok {`).indent((branch) => branch.line(`data[${str(item.name)}] = ${encodeField(ir, item, "value")}`)).line("}");
+        fn.line(`if value, ok := ${field}.Get(); ok {`).indent((branch) => branch.line(`data[${str(wireName(item))}] = ${encodeField(ir, item, "value")}`)).line("}");
       } else {
-        fn.line(`data[${str(item.name)}] = ${encodeField(ir, item, field)}`);
+        fn.line(`data[${str(wireName(item))}] = ${encodeField(ir, item, field)}`);
       }
     });
     fn.line("return data");

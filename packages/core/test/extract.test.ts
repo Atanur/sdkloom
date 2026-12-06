@@ -240,3 +240,30 @@ test("logic functions become IR entries with their inputs and result, and keep t
     /logic\[0\]\.input\[0\]: a logic input is a required int, number, string or bool/,
   );
 });
+
+test("a field's wire name comes from its options or from t.wire, and is only kept when it differs", () => {
+  const Mail = model("Mail", {
+    replyTo: t.optional(t.string({ wire: "reply_to" })),
+    method: t.wire("pay_method", PaymentMethod),
+    cards: t.optional(t.list(Card, { wire: "saved_cards" })),
+    same: t.string({ wire: "same" }),
+    plain: t.string(),
+  });
+  const def = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { send: post("/mail", { body: Mail }) } });
+  const mail = extract(def).ir.types.find((named) => named.name === "Mail");
+
+  assert.deepEqual(
+    mail?.type.kind === "object" ? mail.type.fields.map((item) => [item.name, item.wire]) : [],
+    [["replyTo", "reply_to"], ["method", "pay_method"], ["cards", "saved_cards"], ["same", undefined], ["plain", undefined]],
+  );
+});
+
+test("rejects wire names outside model fields, two wire names on one field and clashing JSON names", () => {
+  const ops = (body: ReturnType<typeof model>) => ({ send: post("/mail", { body }) });
+  const wrap = (operations: Record<string, ReturnType<typeof post>>) => sdk("A", { servers: { prod: "https://a.example.com" }, operations });
+
+  assert.throws(() => extract(wrap({ ping: get("/ping", { query: { q: t.string({ wire: "Q" }) } }) })), /operations\.ping\.query\.q: a wire name is only allowed on model fields/);
+  assert.throws(() => extract(wrap({ ping: get("/ping", { returns: t.wire("x", t.string()) }) })), /operations\.ping\.returns: a wire name is only allowed on model fields/);
+  assert.throws(() => extract(wrap(ops(model("Mail", { a: t.wire("x", t.string({ wire: "y" })) })))), /a field cannot have two wire names \(y and x\)/);
+  assert.throws(() => extract(wrap(ops(model("Mail", { a: t.string({ wire: "b" }), b: t.string() })))), /types\[0\]\.type\.fields\[1\]\.name: JSON name b is already used by field a/);
+});

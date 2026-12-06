@@ -2,7 +2,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Ir } from "@sdkloom/ir";
+import { pagedItems, type Ir } from "@sdkloom/ir";
 import { toJavaScript } from "@sdkloom/packager";
 import type { TargetBuild } from "./build.ts";
 import { spawnCommand } from "./runtimes.ts";
@@ -40,7 +40,10 @@ export function observeJavaScript(node: readonly string[], sdk: string, ir: Ir, 
     const hasArgs = operation !== undefined && (operation.params.length > 0 || operation.body !== undefined);
     const hook = scenario.webhook;
     const verify = hook === undefined ? undefined : `verify${hook.name.charAt(0).toUpperCase()}${hook.name.slice(1)}Webhook`;
-    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, events: operation?.events !== undefined, multipart: operation?.body?.kind === "primitive" && operation.body.name === "multipart", hasArgs, config: scenario.config ?? {}, answers: answersOf(scenario), ...(hook === undefined ? {} : { webhook: { ...hook, verify } }), ...(scenario.logic === undefined ? {} : { logic: scenario.logic }) };
+    // The types that tell the harness where models are, so it can encode and decode fields sent under other names.
+    const resultType = operation === undefined ? undefined : operation.events ?? (scenario.call.all === true && operation.paginate !== undefined ? pagedItems(ir, operation).item : operation.returns);
+    const payloadType = hook === undefined ? undefined : ir.webhooks?.find((candidate) => candidate.name === hook.name)?.payload;
+    return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, events: operation?.events !== undefined, resultType, bodyType: operation?.body, ...(hook === undefined ? {} : { payloadType }), multipart: operation?.body?.kind === "primitive" && operation.body.name === "multipart", hasArgs, config: scenario.config ?? {}, answers: answersOf(scenario), ...(hook === undefined ? {} : { webhook: { ...hook, verify, payloadType } }), ...(scenario.logic === undefined ? {} : { logic: scenario.logic }) };
   });
   const reported = JSON.parse(runHarness(node, { mode: "scenarios", sdk, client: `${ir.name}Client`, cases }, "scenarios")) as (Observation & { readonly id: string })[];
   return new Map(reported.map(({ id, ...observation }) => [id, observation]));

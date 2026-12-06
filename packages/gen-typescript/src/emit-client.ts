@@ -1,10 +1,10 @@
 // src/client.ts, src/errors.ts and src/middleware.ts.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
+import { pagedItems, wireTypes, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, bodyType, decoderExpr, operationResultType, resultType, textEvents, tsType } from "./types.ts";
+import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultType, textEvents, tsType } from "./types.ts";
 
 const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock"];
 
@@ -190,7 +190,7 @@ function emitArgs(writer: CodeWriter, operation: Operation): void {
     .line();
 }
 
-function emitSpec(writer: CodeWriter, operation: Operation): void {
+function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<string>): void {
   const result = operation.events === undefined ? bodyKind(operation.returns) : "events";
   writer
     .line(`const ${specName(operation)}: OperationSpec<${operationResultType(operation)}> = {`)
@@ -201,6 +201,8 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
       body.line(`params: [${operation.params.map((param) => `{ name: ${quote(param.name)}, in: ${quote(param.in)} }`).join(", ")}],`);
       const kind = bodyKind(operation.body);
       if (kind !== undefined) body.line(`body: ${quote(kind)},`);
+      const encode = kind === "json" && operation.body !== undefined ? encoderFn(operation.body, wired) : undefined;
+      if (encode !== undefined) body.line(`encode: ${encode},`);
       if (result !== undefined) body.line(`result: ${quote(result)},`);
       if (result === "json" && operation.returns !== undefined) body.line(`decode: ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)},`);
       if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decodeEvent: ${decoderExpr(operation.events, `operations.${operation.name}.events`)},`);
@@ -423,14 +425,15 @@ export function emitClient(ir: Ir, header: string, sdk: SdkIdentity): string {
   body.line("const DEFAULT_TIMEOUT_MS = 60_000;").line();
   emitOptions(body, ir);
   ir.operations.forEach((operation) => emitArgs(body, operation));
-  ir.operations.forEach((operation) => emitSpec(body, operation));
+  const wired = wireTypes(ir);
+  ir.operations.forEach((operation) => emitSpec(body, operation, wired));
   emitClass(body, ir, sdk);
   const text = body.toString();
 
   const writer = createCodeWriter().line(header).line();
   RUNTIME_IMPORTS.forEach(([from, values, types]) => importLine(writer, from, usedNames(text, values), usedNames(text, types)));
   const typeNames = ir.types.map((named) => named.name);
-  importLine(writer, "./models.ts", usedNames(text, typeNames.map((name) => `decode${name}`)), usedNames(text, typeNames));
+  importLine(writer, "./models.ts", usedNames(text, typeNames.flatMap((name) => [`decode${name}`, `encode${name}`])), usedNames(text, typeNames));
   const errorNames = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClassName(error.name))))].sort();
   importLine(writer, "./errors.ts", usedNames(text, errorNames), []);
   if (ir.middlewares.length > 0 && text.includes("middleware.")) writer.line('import * as middleware from "./middleware.ts";');

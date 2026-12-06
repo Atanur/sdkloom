@@ -1,7 +1,7 @@
 // <module>/models.py and <module>/errors.py.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
 import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
 
@@ -41,7 +41,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
       fn.line("obj = as_object(value, path)");
       fn.line("return cls(").indent((args) => {
         node.fields.forEach((item) =>
-          args.line(`${snake(item.name)}=field(obj, ${str(item.name)}, path, ${decoder(ir, item.type, `types.${named.name}.${item.name}`)}, optional=${item.optional ? "True" : "False"}, nullable=${item.nullable ? "True" : "False"}),`),
+          args.line(`${snake(item.name)}=field(obj, ${str(wireName(item))}, path, ${decoder(ir, item.type, `types.${named.name}.${item.name}`)}, optional=${item.optional ? "True" : "False"}, nullable=${item.nullable ? "True" : "False"}),`),
         );
         args.line(
           style.py27
@@ -58,13 +58,13 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
         const field = `self.${snake(item.name)}`;
         const encoded = encoder(ir, item.type, field);
         const value = encoded === field ? field : `None if ${field} is None else ${encoded}`;
-        if (item.optional) fn.line(`if self.${snake(item.name)} is not UNSET:`).indent((branch) => branch.line(`data[${str(item.name)}] = ${value}`));
-        else fn.line(`data[${str(item.name)}] = ${value}`);
+        if (item.optional) fn.line(`if self.${snake(item.name)} is not UNSET:`).indent((branch) => branch.line(`data[${str(wireName(item))}] = ${value}`));
+        else fn.line(`data[${str(wireName(item))}] = ${value}`);
       });
       fn.line("return data");
     });
   });
-  writer.line().line().line(`${keys} = frozenset([${node.fields.map((item) => str(item.name)).join(", ")}])`).line().line();
+  writer.line().line().line(`${keys} = frozenset([${node.fields.map((item) => str(wireName(item))).join(", ")}])`).line().line();
 }
 
 function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, style: PythonStyle): void {

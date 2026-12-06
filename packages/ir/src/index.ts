@@ -29,4 +29,4 @@ export type {
 } from "./ir.ts";
 export { apiSurface } from "./api-surface.ts";
 export { validateIr } from "./validate-ir.ts";
-export { pagedItems } from "./pages.ts";
+export { needsWire, pagedItems, wireName, wireTypes } from "./pages.ts";

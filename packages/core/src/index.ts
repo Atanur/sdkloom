@@ -27,6 +27,7 @@ export {
   union,
   type ByteStream,
   type Def,
+  type FieldMeta,
   type Fields,
   type Infer,
   type InferFields,

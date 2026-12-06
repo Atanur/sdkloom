@@ -43,7 +43,7 @@
             "email": "b@example.com"
           }
         ],
-        "hasMore": true
+        "has_more": true
       }
     },
     {
@@ -59,7 +59,7 @@
             "email": "d@example.com"
           }
         ],
-        "hasMore": true
+        "has_more": true
       }
     },
     {
@@ -71,7 +71,7 @@
             "email": "e@example.com"
           }
         ],
-        "hasMore": false
+        "has_more": false
       }
     }
   ],

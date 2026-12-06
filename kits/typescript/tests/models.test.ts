@@ -4,7 +4,7 @@
 // @requirement SDKL-JSON-004
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asArray, asBoolean, asDecimal, asEnum, asInteger, asMap, asNumber, asObject, asString, encodeJson, field } from "../src/models.ts";
+import { asArray, asBoolean, asDecimal, asEnum, asInteger, asMap, asNumber, asObject, asString, encodeArray, encodeJson, encodeMap, field } from "../src/models.ts";
 
 test("asObject keeps fields it does not know", () => {
   assert.deepEqual(asObject({ a: 1, extra: "x" }, "$"), { a: 1, extra: "x" });
@@ -68,4 +68,11 @@ test("encodeJson finds unknown union variants whatever the discriminator is call
 
 test("encodeJson drops undefined fields and returns UTF-8 bytes", () => {
   assert.equal(new TextDecoder().decode(encodeJson({ a: 1, b: undefined, c: "ş" })), '{"a":1,"c":"ş"}');
+});
+
+test("encodeArray and encodeMap encode every item and keep the map's keys", () => {
+  const shout = (text: string): string => text.toUpperCase();
+
+  assert.deepEqual(encodeArray(["a", "b"], shout), ["A", "B"]);
+  assert.deepEqual(encodeMap({ "reply_to": "x" }, shout), { "reply_to": "X" });
 });

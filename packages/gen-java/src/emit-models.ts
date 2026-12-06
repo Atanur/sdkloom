@@ -1,7 +1,7 @@
 // Models: one immutable class with a builder per object, one interface per union, one exception per named error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { wireName, type Field, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
 import { camel, decoder, encoder, java, javadoc, javaType, pascal, str } from "./names.ts";
 
 const RESERVED = new Set([
@@ -145,7 +145,7 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
   javadoc(writer, [named.doc ?? name, "", "Immutable. Fields the server adds later are kept in extraFields() and sent back unchanged."], tags);
   if (tags.length > 0) writer.line("@Deprecated");
   writer.line(`public final class ${name} implements ${["JsonValue", ...unions].join(", ")} {`).indent((body) => {
-    body.line(`private static final Set<String> KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.<String>asList(${node.fields.map((item) => str(item.name)).join(", ")})));`).line();
+    body.line(`private static final Set<String> KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.<String>asList(${node.fields.map((item) => str(wireName(item))).join(", ")})));`).line();
     fields.forEach((info) => {
       body.line(`private final ${info.type} ${info.name};`);
       if (info.field.optional) body.line(`private final boolean ${info.has};`);
@@ -192,10 +192,11 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
     body.line(`public static ${name} fromJson(Object value, String path) {`).indent((fn) => {
       fn.line("Map<String, Object> obj = Decode.object(value, path);").line("Builder builder = new Builder();");
       fields.forEach((info) => {
-        const call = `Decode.<${info.type}>required(obj, ${str(info.field.name)}, path, ${decoder(ir, info.field.type, info.path)}, ${info.field.nullable})`;
+        const wire = str(wireName(info.field));
+        const call = `Decode.<${info.type}>required(obj, ${wire}, path, ${decoder(ir, info.field.type, info.path)}, ${info.field.nullable})`;
         if (info.field.optional) {
           // Many servers send null for a field they leave out: null for an optional field that cannot be null is absent.
-          fn.line(`if (${info.field.nullable ? `obj.containsKey(${str(info.field.name)})` : `obj.get(${str(info.field.name)}) != null`}) {`).indent((branch) => branch.line(`builder.${info.name} = ${call};`).line(`builder.${info.has} = true;`)).line("}");
+          fn.line(`if (${info.field.nullable ? `obj.containsKey(${wire})` : `obj.get(${wire}) != null`}) {`).indent((branch) => branch.line(`builder.${info.name} = ${call};`).line(`builder.${info.has} = true;`)).line("}");
         } else {
           fn.line(`builder.${info.name} = ${call};`);
         }
@@ -211,8 +212,8 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
       fields.forEach((info) => {
         const field = `this.${info.name}`;
         const value = `${field} == null ? null : ${encoder(ir, info.field.type, field)}`;
-        if (info.field.optional) fn.line(`if (this.${info.has}) {`).indent((branch) => branch.line(`json$.put(${str(info.field.name)}, ${value});`)).line("}");
-        else fn.line(`json$.put(${str(info.field.name)}, ${value});`);
+        if (info.field.optional) fn.line(`if (this.${info.has}) {`).indent((branch) => branch.line(`json$.put(${str(wireName(info.field))}, ${value});`)).line("}");
+        else fn.line(`json$.put(${str(wireName(info.field))}, ${value});`);
       });
       fn.line("return json$;");
     });

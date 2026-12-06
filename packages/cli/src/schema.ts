@@ -1,7 +1,7 @@
 // Schema round-trip: deterministic samples for every model and union, decoded and re-encoded by each generated SDK.
 // A sample must come back unchanged in every language: unicode, long decimals, null, unknown fields and variants.
 
-import type { Field, Ir, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { wireName, type Field, type Ir, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 
 export interface SchemaSample {
   /** "Order", "PaymentMethod.card" or "PaymentMethod.unknown". */
@@ -58,10 +58,10 @@ function sampleOf(ir: Ir, node: TypeNode, path: string, stack: readonly string[]
 /** Every field present; nullable fields are null. Top-level samples also carry an unknown field. */
 function objectSample(ir: Ir, fields: readonly Field[], path: string, stack: readonly string[], extra: boolean): Record<string, unknown> {
   const entries = fields.flatMap((item): [string, unknown][] => {
-    if (item.nullable) return [[item.name, null]];
+    if (item.nullable) return [[wireName(item), null]];
     const recursive = item.type.kind === "ref" && stack.includes(item.type.name);
     if (recursive && item.optional) return [];
-    return [[item.name, sampleOf(ir, item.type, `${path}.${item.name}`, stack)]];
+    return [[wireName(item), sampleOf(ir, item.type, `${path}.${item.name}`, stack)]];
   });
   return { ...Object.fromEntries(entries), ...(extra ? EXTRA : {}) };
 }

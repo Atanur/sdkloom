@@ -39,18 +39,26 @@ interface Unwrapped {
   readonly def: Def;
   readonly optional: boolean;
   readonly nullable: boolean;
+  /** The JSON name set with t.wire() or a `wire` option, when it is not the field's own name. */
+  readonly wire?: string;
 }
 
 function unwrap(def: Def): Unwrapped {
   let current = def;
   let optional = false;
   let nullable = false;
-  while (current.kind === "optional" || current.kind === "nullable") {
+  let wire: string | undefined;
+  while (current.kind === "optional" || current.kind === "nullable" || current.kind === "wire") {
     if (current.kind === "optional") optional = true;
-    else nullable = true;
+    else if (current.kind === "nullable") nullable = true;
+    else if (wire !== undefined && wire !== current.wire) fail(`a field cannot have two wire names (${wire} and ${current.wire})`);
+    else wire = current.wire;
     current = current.inner;
   }
-  return { def: current, optional, nullable };
+  const own = current.kind === "primitive" || current.kind === "enum" || current.kind === "list" || current.kind === "map" ? current.wire : undefined;
+  if (wire !== undefined && own !== undefined && wire !== own) fail(`a field cannot have two wire names (${own} and ${wire})`);
+  wire = wire ?? own;
+  return { def: current, optional, nullable, ...(wire === undefined ? {} : { wire }) };
 }
 
 /** Docs on primitive, enum, list and map types describe the field; named types keep their own. */
@@ -94,12 +102,17 @@ export function extract(definition: SdkDef): Extraction {
       case "optional":
       case "nullable":
         return fail(`${path}: optional and nullable are only allowed on fields and parameters`);
+      case "wire":
+        return fail(`${path}: a wire name is only allowed on model fields`);
     }
   };
 
-  const toField = (name: string, def: Def, path: string): Field => {
+  /** A model field keeps its JSON name in `wire` when that is not its name; other fields cannot be renamed. */
+  const toField = (name: string, def: Def, path: string, renamable = false): Field => {
     const inner = unwrap(def);
-    return { name, type: toNode(inner.def, path), optional: inner.optional, nullable: inner.nullable, ...fieldMeta(inner.def) };
+    if (inner.wire !== undefined && !renamable) fail(`${path}: a wire name is only allowed on model fields`);
+    const wire = inner.wire === undefined || inner.wire === name ? {} : { wire: inner.wire };
+    return { name, type: toNode(inner.def, path), optional: inner.optional, nullable: inner.nullable, ...wire, ...fieldMeta(inner.def) };
   };
 
   const register = (def: ModelDef | UnionDef): TypeNode => {
@@ -109,7 +122,7 @@ export function extract(definition: SdkDef): Extraction {
       named.set(def.name, def);
       const type: TypeNode =
         def.kind === "model"
-          ? { kind: "object", fields: Object.entries(def.fields).map(([key, field]) => toField(key, field, `types.${def.name}.${key}`)) }
+          ? { kind: "object", fields: Object.entries(def.fields).map(([key, field]) => toField(key, field, `types.${def.name}.${key}`, true)) }
           : {
               kind: "union",
               discriminator: def.discriminator,
@@ -137,6 +150,7 @@ export function extract(definition: SdkDef): Extraction {
         const path = `operations.${operation}.${key}.${name}`;
         const inner = unwrap(type.def);
         if (inner.nullable) fail(`${path}: parameters cannot be nullable; use t.optional`);
+        if (inner.wire !== undefined) fail(`${path}: a wire name is only allowed on model fields`);
         const doc = fieldMeta(inner.def).doc;
         return { name, in: location, type: toNode(inner.def, path), optional: inner.optional, ...(doc === undefined ? {} : { doc }) };
       }),

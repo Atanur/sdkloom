@@ -48,11 +48,21 @@ const PaymentPage = model("PaymentPage", {
   nextCursor: t.optional(t.nullable(t.string({ doc: "Pass to listPayments to get the next page; null on the last page." }))),
 });
 
-const Customer = model("Customer", { id: t.string({ doc: "Customer id, e.g. cus_123." }), email: t.string() });
+// Callers write replyTo, primaryMethod and cards; the API sends reply_to, primary_method and saved_cards.
+const contact = {
+  email: t.string(),
+  replyTo: t.optional(t.string({ wire: "reply_to", doc: "Where replies to this customer's receipts go." })),
+  primaryMethod: t.optional(t.wire("primary_method", PaymentMethod)),
+  cards: t.optional(t.list(Card, { wire: "saved_cards" })),
+};
+
+const Customer = model("Customer", { id: t.string({ doc: "Customer id, e.g. cus_123." }), ...contact });
+
+const NewCustomer = model("NewCustomer", contact);
 
 const CustomerPage = model("CustomerPage", {
   data: t.list(Customer),
-  hasMore: t.bool({ doc: "True when another page follows; ask for it with after set to the last customer's id." }),
+  hasMore: t.bool({ wire: "has_more", doc: "True when another page follows; ask for it with after set to the last customer's id." }),
 });
 
 const NewPayment = model("NewPayment", {
@@ -138,6 +148,7 @@ export default sdk("Payments", {
       paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
       doc: "Lists account events, oldest first.",
     }),
+    createCustomer: post("/customers", { body: NewCustomer, returns: Customer, doc: "Creates a customer; fields such as replyTo are sent as reply_to." }),
     listCustomers: get("/customers", {
       query: { limit: t.optional(t.int({ doc: "At most this many customers per page." })), after: t.optional(t.string({ doc: "Start after the customer with this id." })) },
       returns: CustomerPage,

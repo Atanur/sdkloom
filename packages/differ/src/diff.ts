@@ -2,7 +2,7 @@
 // A change can break one language and not another: path parameters are positional in Python and Java but named in
 // TypeScript, and Java exposes optional fields as Optional<T>, so making one required changes its accessor type.
 
-import type { Field, Ir, NamedType, Operation, Pagination, Param, TypeNode } from "@sdkloom/ir";
+import { wireName, type Field, type Ir, type NamedType, type Operation, type Pagination, type Param, type TypeNode } from "@sdkloom/ir";
 
 export const LANGUAGES = ["typescript", "python", "java", "go", "rust", "csharp"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -259,6 +259,8 @@ class Differ {
         this.add("FIELD-TYPE-CHANGED", at, `${at} is now ${describe(after.type)} instead of ${describe(before.type)}`, all("major"));
       }
     }
+    // The JSON name is behaviour: requests would send, and responses would be read from, another key.
+    if (wireName(before) !== wireName(after)) this.add("FIELD-WIRE-CHANGED", at, `${at} is now sent as ${wireName(after)} instead of ${wireName(before)}`, all("major"));
     if (before.optional && !after.optional) {
       // Callers reading a response field gain a guarantee; Java's accessor changes from Optional<T> to T, Go's field
       // from sdkruntime.Opt[T] to T, Rust's from Option<T> to T and C#'s from T? to T.

@@ -273,3 +273,13 @@ test("logic functions: adding one is minor, removing it or changing its inputs o
   assert.deepEqual(rule(declared, ir(fee(t.number()))), ["LOGIC-SIGNATURE-CHANGED", "major", "logic function feeCents is now (amountCents: int, country: string) → number instead of (amountCents: int, country: string) → int"]);
   assert.equal(rule(declared, ir(fee(t.int(), false)))[0], "LOGIC-SIGNATURE-CHANGED");
 });
+
+test("a field sent under another JSON name is a breaking behaviour change", () => {
+  const mail = (wire?: string): SdkOptions => ({ ...BASE, operations: { ...operations, send: post("/mail", { body: model("Mail", { replyTo: t.string(wire === undefined ? {} : { wire }) }) }) } });
+  const found = diffApi(ir(mail()), ir(mail("reply_to"))).filter((change) => change.rule === "FIELD-WIRE-CHANGED");
+
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0]?.bump, { typescript: "major", python: "major", java: "major", go: "major", rust: "major", csharp: "major" });
+  assert.match(found[0]?.message ?? "", /now sent as reply_to instead of replyTo/);
+  assert.deepEqual(diffApi(ir(mail("reply_to")), ir(mail("reply_to"))), []);
+});

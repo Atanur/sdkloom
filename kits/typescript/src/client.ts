@@ -50,6 +50,8 @@ export interface OperationSpec<R> {
   readonly body?: BodyKind;
   readonly result?: ResultKind;
   readonly decode?: Decoder<R>;
+  /** Turns the body from the SDK's model into the JSON it is sent as (fields sent under other names); without it the body is sent as it is. */
+  readonly encode?: (value: never) => unknown;
   /** For an events result: reads each event's JSON data; without it the data stays text. */
   readonly decodeEvent?: Decoder<unknown>;
   readonly errors: Readonly<Record<number, ErrorFactory>>;
@@ -125,9 +127,9 @@ const BYTES_TYPE = "application/octet-stream";
 const FIRST_SUCCESS = 200;
 const LAST_SUCCESS = 299;
 
-async function encodeBody(kind: BodyKind | undefined, value: unknown): Promise<{ content: Uint8Array; type: string } | undefined> {
+async function encodeBody(kind: BodyKind | undefined, value: unknown, encode: OperationSpec<unknown>["encode"]): Promise<{ content: Uint8Array; type: string } | undefined> {
   if (kind === undefined || value === undefined) return undefined;
-  if (kind === "json") return { content: encodeJson(value), type: JSON_TYPE };
+  if (kind === "json") return { content: encodeJson(encode === undefined ? value : encode(value as never)), type: JSON_TYPE };
   if (kind === "multipart") return encodeMultipart(value as MultipartForm);
   return { content: await collectBytes(value as RequestBody), type: BYTES_TYPE };
 }
@@ -141,7 +143,7 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
     return value === undefined ? [] : [[param.name, String(value)]];
   });
 
-  const body = await encodeBody(spec.body, args["body"]);
+  const body = await encodeBody(spec.body, args["body"], spec.encode);
   const headers: [string, string][] = [
     ["accept", spec.result === "events" ? EVENTS_TYPE : spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE],
     ...(body === undefined ? [] : [["content-type", body.type] as [string, string]]),

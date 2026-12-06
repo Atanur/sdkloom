@@ -144,3 +144,21 @@ test("a nullable self-reference gets null in examples instead of recursing", () 
   assert.match(testing, /^\s+next: null,$/m);
   assert.doesNotMatch(testing, /next: examples\.Box\(\)/);
 });
+
+test("models with fields sent under other names get an encoder, and decode and request bodies use the wire names", () => {
+  const files = generateTypeScript({ ...input(), ir: edgeIr() }).files;
+  const models = files.get("src/models.ts") ?? "";
+  const client = files.get("src/client.ts") ?? "";
+
+  assert.match(models, /field\(object, "reply_to", path,[^\n]+as Box\["replyTo"\]/);
+  assert.match(models, /export function encodeBox\(value: Box\): JsonObject \{/);
+  assert.match(models, /\.\.\.omit\(\{ \.\.\.value \}, \["replyTo", "chosen", "pickedShapes"\]\),/);
+  assert.match(models, /\.\.\.\(value\["replyTo"\] === undefined \? \{\} : \{ reply_to: value\["replyTo"\] \}\),/);
+  assert.match(models, /chosen_shape: encodeShape\(value\["chosen"\]\)/);
+  assert.match(models, /export function encodeShape\(value: Shape\): unknown \{/);
+  assert.match(models, /case "other":\s+return \{ \.\.\.encodeOther\(value\), kind: "other" \};/);
+  assert.match(models, /\(items: [^)]*\) => encodeArray\(items, encodeShape\)/);
+  assert.match(client, /encode: encodeBox,/);
+  // Models without renamed fields keep being their JSON: no encoder.
+  assert.doesNotMatch(models, /function encodeLeaf/);
+});

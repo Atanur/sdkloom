@@ -75,6 +75,18 @@ test("when() answers only the requests it matches", async () => {
   assert.deepEqual(await (await transport.send(get("/orders/1"), {})).json(), { id: "normal" });
 });
 
+test("an operation mock with an encoder answers with the JSON the server sends, and when() keeps it", async () => {
+  const transport = new MockTransport();
+  const decodeWire = (value: unknown, path: string): { id: string } => ({ id: asString(asObject(value, path)["order_id"], `${path}.order_id`) });
+  const encode = (order: { id: string }): unknown => ({ order_id: order.id });
+  const mock = new OperationMock("getOrder", transport.route("GET", "/orders/{id}"), decodeWire, undefined, encode);
+  mock.returns({ id: "a" });
+  mock.when((request) => request.url.endsWith("/special")).returns({ id: "s" });
+
+  assert.deepEqual(await (await transport.send(get("/orders/1"), {})).json(), { order_id: "a" });
+  assert.deepEqual(await (await transport.send(get("/orders/special"), {})).json(), { order_id: "s" });
+});
+
 test("the fake clock moves only when slept or advanced", async () => {
   const clock = new FakeClock();
   assert.equal(clock.now(), 0);

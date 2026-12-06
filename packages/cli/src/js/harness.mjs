@@ -18,10 +18,30 @@ const sdk = await import(pathToFileURL(join(plan.sdk, "index.js")).href);
 const models = await import(pathToFileURL(join(plan.sdk, "models.js")).href);
 const { encodeJson } = await import(pathToFileURL(join(plan.sdk, "runtime", "models.js")).href);
 
-const wire = (value) => {
+/**
+ * A value of this type as the JSON it is sent as: models with fields sent under other names have an encode<Name>.
+ * Scenarios and schema samples are written in JSON, so `fromWire` is its inverse for the values a case passes in.
+ */
+const toWire = (value, node) => {
+  if (node === undefined || value === undefined || value === null) return value;
+  if (node.kind === "ref") return typeof models[`encode${node.name}`] === "function" ? models[`encode${node.name}`](value) : value;
+  if (node.kind === "list") return value.map((item) => toWire(item, node.item));
+  if (node.kind === "map") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toWire(item, node.value)]));
+  return value;
+};
+
+const fromWire = (value, node) => {
+  if (node === undefined || value === undefined || value === null) return value;
+  if (node.kind === "ref") return typeof models[`decode${node.name}`] === "function" ? models[`decode${node.name}`](value) : value;
+  if (node.kind === "list") return value.map((item) => fromWire(item, node.item));
+  if (node.kind === "map") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fromWire(item, node.value)]));
+  return value;
+};
+
+const wire = (value, node) => {
   if (value === undefined || value === null) return null;
   if (value instanceof Uint8Array) return new TextDecoder().decode(value);
-  return JSON.parse(new TextDecoder().decode(encodeJson(value)));
+  return JSON.parse(new TextDecoder().decode(encodeJson(toWire(value, node))));
 };
 
 const failure = (error) => (error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" });
@@ -35,7 +55,7 @@ function webhook(item) {
   const verify = sdk[hook.verify];
   if (typeof verify !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownWebhook", message: hook.verify } };
   try {
-    return { id: item.id, outcome: { ok: true, value: wire(verify(new TextEncoder().encode(hook.body), hook.headers, hook.secret, { nowSeconds: hook.now })) } };
+    return { id: item.id, outcome: { ok: true, value: wire(verify(new TextEncoder().encode(hook.body), hook.headers, hook.secret, { nowSeconds: hook.now }), hook.payloadType) } };
   } catch (error) {
     return { id: item.id, outcome: failure(error) };
   }
@@ -74,6 +94,7 @@ async function scenario(item) {
     const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
     let outcome;
     // A multipart body is described in the scenario as parts; files are sent as UTF-8 bytes.
+    if (item.bodyType !== undefined && item.args?.body !== undefined) item = { ...item, args: { ...item.args, body: fromWire(item.args.body, item.bodyType) } };
     if (item.multipart && item.args?.body !== undefined) {
       const parts = item.args.body.parts.map((part) => ({ ...part, value: part.filename === undefined ? part.value : new TextEncoder().encode(part.value) }));
       item = { ...item, args: { ...item.args, body: new sdk.MultipartForm(parts) } };
@@ -85,15 +106,15 @@ async function scenario(item) {
       if (item.events) {
         // Server-sent events: every event the stream delivers, with its data as JSON.
         const events = [];
-        for await (const event of item.hasArgs ? client[method](item.args) : client[method]()) events.push({ event: event.event, id: event.id, data: wire(event.data) });
+        for await (const event of item.hasArgs ? client[method](item.args) : client[method]()) events.push({ event: event.event, id: event.id, data: wire(event.data, item.resultType) });
         outcome = { ok: true, value: events };
       } else if (item.all) {
         const items = [];
-        for await (const entry of item.hasArgs ? client[method](item.args) : client[method]()) items.push(wire(entry));
+        for await (const entry of item.hasArgs ? client[method](item.args) : client[method]()) items.push(wire(entry, item.resultType));
         outcome = { ok: true, value: items };
       } else {
         const value = item.hasArgs ? await client[method](item.args) : await client[method]();
-        outcome = { ok: true, value: wire(value) };
+        outcome = { ok: true, value: wire(value, item.resultType) };
       }
     } catch (error) {
       outcome = failure(error);
@@ -109,7 +130,7 @@ function roundTrip(item) {
   const decode = models[`decode${item.type}`];
   if (decode === undefined) return { id: item.id, outcome: { ok: false, error: "MissingDecoder", message: `decode${item.type}` } };
   try {
-    return { id: item.id, outcome: { ok: true, value: wire(decode(item.value)) } };
+    return { id: item.id, outcome: { ok: true, value: wire(decode(item.value), { kind: "ref", name: item.type }) } };
   } catch (error) {
     return { id: item.id, outcome: failure(error) };
   }

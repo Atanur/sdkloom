@@ -1010,7 +1010,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "bbb4522715f9648359082ab118c9d3ff717929d4ce30971babf3f85a411dd19d",
+          "sha256": "1393af5d724a6a21a778e7de08541d14532296ee277244421a801d7d07eefc6f",
           "versions": ">=18"
         },
         {
@@ -1070,7 +1070,7 @@
         },
         {
           "id": "models.encode",
-          "sha256": "acd7b8baf297799a7963cf4b618bc94693711ba9711addf87a8da305d74c1117",
+          "sha256": "b82ecb58e0abef8f15414266320b166a1d1ecb9e19a33f2c01c58277c8ca73df",
           "versions": ">=18"
         },
         {
@@ -1105,7 +1105,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "e014de0bea28ff3f98ee6ef08ff1480d481eea5ae1664c9b5777e3ba5ed8088e",
+          "sha256": "85dad93b80ce9269ff89843ced6b9085a9627cb22ad3c5b7709f55f9b1ce4603",
           "versions": ">=18"
         },
         {
@@ -1188,7 +1188,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "34c915e944adfecf4bdfa2e6e06c3428b718c98874461224fd77c973ebeaca0d"
+          "sha256": "32322b5991e0d4b1345360c6f3a4c3a2a819a62d065ec2afe82916c8bc6e63d1"
         },
         {
           "from": [
@@ -1227,7 +1227,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.ts",
-          "sha256": "a6add6cebc826a29dbbe2f6dc1ff2bd47460cbd1a7ead7a95de236febba40014"
+          "sha256": "dce498c442a570477beb980a7407643c05a4be69c17442f508b7be7efabcad63"
         },
         {
           "from": [
@@ -1265,7 +1265,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "1cda7da6fa392f643b893346524f84b3f2fce5d5b034cfe07380c2ad5bca7963"
+          "sha256": "615b02ac0a2590eb6ed24b875c41fbbe1d52024c6233ea37283e91dde6f93622"
         },
         {
           "from": [
@@ -1308,12 +1308,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "df9cfcd7663ff2caf28c9b04e71702f555c7e52d2fecf05ea04a3da54f1148bc",
+          "sha256": "4841e164e9759ff974c60fa071fdcab77d074e3b5cd4906d64081df1414abe95",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "7c8a44cdde93e7a9ddbf846aa1a4f7c67b151eebc9918589a715beda56e5e808"
+        "sha256": "782e05ceba1f73343289e337c772deb7b4cffb65e6f6a3a3ccca6ab73226925f"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.1.0"

@@ -2,7 +2,7 @@
 // Unknown class and a static class that reads and writes it by its tag.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, ObjectType, UnionType } from "@sdkloom/ir";
+import { wireName, type Ir, type NamedType, type ObjectType, type UnionType } from "@sdkloom/ir";
 import { csharp, doc, fieldDecoder, fieldEncoder, fieldType, initializer, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 /** Members every model has; a field with one of these names would clash. */
@@ -50,14 +50,14 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
       fn.line("Decode.Object(json, path);");
       fn.line(`return new ${name}`).line("{").indent((fields) => {
         node.fields.forEach((item) => fields.line(`${propertyName(named.name, item.name)} = ${q(fieldDecoder(ir, item, `${named.name}.${item.name}`))},`));
-        fields.line(`ExtraFields = Decode.Extra(json${node.fields.map((item) => `, ${str(item.name)}`).join("")}),`);
+        fields.line(`ExtraFields = Decode.Extra(json${node.fields.map((item) => `, ${str(wireName(item))}`).join("")}),`);
       });
       fn.line("};");
     });
     body.line("}").line();
     doc(body, ["The JSON form; absent optional fields are left out."]);
     // Properties may be named like a model or union, so generated types are named with global:: in expressions.
-    const fields = node.fields.map((item) => `(${str(item.name)}, ${q(fieldEncoder(ir, item, "\u0000")).replaceAll("\u0000", propertyName(named.name, item.name))})`);
+    const fields = node.fields.map((item) => `(${str(wireName(item))}, ${q(fieldEncoder(ir, item, "\u0000")).replaceAll("\u0000", propertyName(named.name, item.name))})`);
     body.line(`public Json ToJson() => Encode.Object(ExtraFields${fields.map((field) => `, ${field}`).join("")});`);
   });
   writer.line("}").line();

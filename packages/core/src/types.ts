@@ -10,19 +10,24 @@ export interface Meta {
   readonly deprecated?: string;
 }
 
-export interface PrimitiveDef extends Meta {
+/** Options of a type used as a model field: `wire` is the field's JSON name when it differs from its name in code. */
+export interface FieldMeta extends Meta {
+  readonly wire?: string;
+}
+
+export interface PrimitiveDef extends FieldMeta {
   readonly kind: "primitive";
   readonly name: PrimitiveName;
 }
-export interface EnumDef extends Meta {
+export interface EnumDef extends FieldMeta {
   readonly kind: "enum";
   readonly values: readonly string[];
 }
-export interface ListDef extends Meta {
+export interface ListDef extends FieldMeta {
   readonly kind: "list";
   readonly item: Def;
 }
-export interface MapDef extends Meta {
+export interface MapDef extends FieldMeta {
   readonly kind: "map";
   readonly value: Def;
 }
@@ -46,7 +51,14 @@ export interface NullableDef {
   readonly inner: Def;
 }
 
-export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OptionalDef | NullableDef;
+/** A model field sent under another JSON name; unwrapped like optional and nullable, only allowed on model fields. */
+export interface WireDef {
+  readonly kind: "wire";
+  readonly wire: string;
+  readonly inner: Def;
+}
+
+export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OptionalDef | NullableDef | WireDef;
 
 /** A described type. `T` is the TypeScript type it stands for (used only for inference). */
 export interface Type<T> {
@@ -77,8 +89,12 @@ export function metaOf(options: Meta | undefined): Meta {
   };
 }
 
-function primitive<T>(name: PrimitiveName): (options?: Meta) => Type<T> {
-  return (options) => ({ def: { kind: "primitive", name, ...metaOf(options) } });
+export function fieldMetaOf(options: FieldMeta | undefined): FieldMeta {
+  return { ...metaOf(options), ...(options?.wire === undefined ? {} : { wire: options.wire }) };
+}
+
+function primitive<T>(name: PrimitiveName): (options?: FieldMeta) => Type<T> {
+  return (options) => ({ def: { kind: "primitive", name, ...fieldMetaOf(options) } });
 }
 
 export const t = {
@@ -96,14 +112,21 @@ export const t = {
   multipart: primitive<MultipartForm>("multipart"),
   /** A string that is never logged or emitted in plain text. */
   secret: primitive<string>("secret"),
-  enum<const V extends readonly string[]>(values: V, options?: Meta): Type<V[number]> {
-    return { def: { kind: "enum", values: [...values], ...metaOf(options) } };
+  enum<const V extends readonly string[]>(values: V, options?: FieldMeta): Type<V[number]> {
+    return { def: { kind: "enum", values: [...values], ...fieldMetaOf(options) } };
   },
-  list<T>(item: Type<T>, options?: Meta): Type<readonly T[]> {
-    return { def: { kind: "list", item: item.def, ...metaOf(options) } };
+  list<T>(item: Type<T>, options?: FieldMeta): Type<readonly T[]> {
+    return { def: { kind: "list", item: item.def, ...fieldMetaOf(options) } };
   },
-  map<T>(value: Type<T>, options?: Meta): Type<Readonly<Record<string, T>>> {
-    return { def: { kind: "map", value: value.def, ...metaOf(options) } };
+  map<T>(value: Type<T>, options?: FieldMeta): Type<Readonly<Record<string, T>>> {
+    return { def: { kind: "map", value: value.def, ...fieldMetaOf(options) } };
+  },
+  /**
+   * The model field is sent as `name` in JSON while keeping its own name in code (`replyTo` ↔ "reply_to"). For a string,
+   * number, enum, list or map field, `{ wire }` in its options does the same; this wraps any type, models and unions too.
+   */
+  wire<T>(name: string, inner: Type<T>): Type<T> {
+    return { def: { kind: "wire", wire: name, inner: inner.def } };
   },
   /** The field or parameter may be absent. */
   optional<T>(inner: Type<T>): Type<T | undefined> {
