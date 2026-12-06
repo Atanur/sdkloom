@@ -481,6 +481,7 @@ class Differ {
 
 function describePagination(paginate: Pagination): string {
   if (paginate.kind === "cursor") return `cursor ${paginate.next} → ${paginate.param} (items ${paginate.items})`;
+  if (paginate.kind === "after") return `last item's ${paginate.id} after ${paginate.more} → ${paginate.param} (items ${paginate.items})`;
   if (paginate.kind === "offset") return `offset ${paginate.param} (items ${paginate.items})`;
   return `Link header (items ${paginate.items ?? "the result"})`;
 }

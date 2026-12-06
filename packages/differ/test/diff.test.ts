@@ -183,6 +183,11 @@ test("pagination: adding the iterator is minor, removing it major, another items
   assert.deepEqual(rule(paged, plain), ["PAGINATION-REMOVED", "major"]);
   assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "pets", next: "after", param: "cursor" })))), ["PAGINATION-CHANGED", "minor"]);
   assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "others", next: "next", param: "cursor" })))), ["PAGINATION-CHANGED", "major"]);
+  const flagged = model("PetFlagPage", { pets: t.list(Pet), more: t.bool() });
+  const after = ir({ ...BASE, operations: { ...operations, listPets: get("/pets", { query: { after: t.optional(t.string()) }, returns: flagged, paginate: page.after({ items: "pets", more: "more", param: "after", id: "id" }) }) } });
+  const paginationRules = (before: Ir, now: Ir): string[] => diffApi(before, now).filter((change) => change.rule.startsWith("PAGINATION")).map((change) => change.rule);
+  assert.deepEqual(paginationRules(paged, after), ["PAGINATION-CHANGED"]);
+  assert.deepEqual(paginationRules(plain, after), ["PAGINATION-ADDED"]);
 });
 
 test("webhooks: adding one is minor, removing it or changing its payload major, another signature minor", async () => {

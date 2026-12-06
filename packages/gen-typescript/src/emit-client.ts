@@ -351,7 +351,13 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
       call.line(hasArgs(operation) ? "args," : "{},");
       call.line(hasArgs(operation) ? `(params: ${args}) => this.${operation.name}(params, options),` : `() => this.${operation.name}(options),`);
       call.line(`(page) => ${read("page", paginate.items)},`);
-      if (paginate.kind === "cursor") {
+      if (paginate.kind === "after") {
+        call.line("(params, page, items) => {").indent((fn) => {
+          fn.line(`if (!${read("page", paginate.more)} || items.length === 0) return undefined;`);
+          fn.line(`return { ...params, ${propertyKey(paginate.param)}: ${read("items[items.length - 1]", paginate.id)} };`);
+        });
+        call.line("},");
+      } else if (paginate.kind === "cursor") {
         call.line("(params, page) => {").indent((fn) => {
           fn.line(`const cursor = ${read("page", paginate.next)};`);
           fn.line(`return cursor === undefined || cursor === null || cursor === "" ? undefined : { ...params, ${propertyKey(paginate.param)}: cursor };`);

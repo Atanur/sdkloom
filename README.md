@@ -162,9 +162,10 @@ any executor can await. The standard library has no asynchronous HTTP, so each c
 (asyncio's executor; a `std::thread` in Rust) without blocking the event loop; the SDK still has no dependencies, and
 `sdkloom test` runs every scenario through both clients. The Python 2.7 variant has no async client.
 
-Lists page with `paginate: page.cursor({ items, next, param })`, `page.offset({ items, param, limit })` or
-`page.link({ items })` (the Link header's `rel="next"`, GitHub style; leave `items` out when the operation returns the
-list) on the operation; every SDK then also has `<operation>All`, an iterator over every item that fetches pages as it goes: `for await`
+Lists page with `paginate: page.cursor({ items, next, param })`, `page.after({ items, more, param, id })` (a bool
+field such as `has_more` says another page follows, and the last item's `id` is sent back as `param`: Stripe and Resend
+style), `page.offset({ items, param, limit })` or `page.link({ items })` (the Link header's `rel="next"`, GitHub style;
+leave `items` out when the operation returns the list) on the operation; every SDK then also has `<operation>All`, an iterator over every item that fetches pages as it goes: `for await`
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 

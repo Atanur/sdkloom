@@ -1,0 +1,102 @@
+{
+  "id": "0023-list-every-customer",
+  "name": "listCustomersAll sends the last item's id as after while hasMore is true and walks three pages",
+  "level": "MUST",
+  "requirements": [
+    "PAYMENTS-PAGINATION"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "listCustomers",
+    "args": {
+      "limit": 2
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/customers?limit=2"
+    },
+    {
+      "method": "GET",
+      "path": "/customers?limit=2&after=cus_2"
+    },
+    {
+      "method": "GET",
+      "path": "/customers?limit=2&after=cus_4"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "data": [
+          {
+            "id": "cus_1",
+            "email": "a@example.com"
+          },
+          {
+            "id": "cus_2",
+            "email": "b@example.com"
+          }
+        ],
+        "hasMore": true
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "data": [
+          {
+            "id": "cus_3",
+            "email": "c@example.com"
+          },
+          {
+            "id": "cus_4",
+            "email": "d@example.com"
+          }
+        ],
+        "hasMore": true
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "data": [
+          {
+            "id": "cus_5",
+            "email": "e@example.com"
+          }
+        ],
+        "hasMore": false
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "cus_1",
+        "email": "a@example.com"
+      },
+      {
+        "id": "cus_2",
+        "email": "b@example.com"
+      },
+      {
+        "id": "cus_3",
+        "email": "c@example.com"
+      },
+      {
+        "id": "cus_4",
+        "email": "d@example.com"
+      },
+      {
+        "id": "cus_5",
+        "email": "e@example.com"
+      }
+    ]
+  }
+}

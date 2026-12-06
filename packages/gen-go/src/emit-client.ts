@@ -256,7 +256,12 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     fn.line(`}, func(page ${pageType}) []${item} {`).indent((inner) => inner.line(`return page.${exported(itemsField ?? "")}`));
     fn.line(`}, func(current ${params}, page ${pageType}, items []${item}) (${params}, bool) {`).indent((inner) => {
       const param = `current.${exported(paginate.param)}`;
-      if (paginate.kind === "cursor") {
+      if (paginate.kind === "after") {
+        inner.line(`if !page.${exported(paginate.more)} || len(items) == 0 {`).indent((branch) => branch.line("return current, false"));
+        inner.line("}");
+        inner.line(`${param} = ${RUNTIME}.Some(items[len(items)-1].${exported(paginate.id)})`);
+        inner.line("return current, true");
+      } else if (paginate.kind === "cursor") {
         const next = fields.find((entry) => entry.name === paginate.next);
         if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
         inner.line('cursor := ""');

@@ -303,6 +303,45 @@
       "use": []
     },
     {
+      "errors": [],
+      "method": "GET",
+      "name": "listCustomers",
+      "paginate": {
+        "id": "id",
+        "items": "data",
+        "kind": "after",
+        "more": "hasMore",
+        "param": "after"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "after",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/customers",
+      "returns": {
+        "kind": "ref",
+        "name": "CustomerPage"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
       "body": {
         "kind": "ref",
         "name": "ExportRequest"
@@ -621,6 +660,61 @@
             "type": {
               "kind": "primitive",
               "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Customer",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "email",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "CustomerPage",
+      "type": {
+        "fields": [
+          {
+            "name": "data",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Customer"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "hasMore",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "bool"
             }
           }
         ],

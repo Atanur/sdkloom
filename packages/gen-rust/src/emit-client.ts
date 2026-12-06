@@ -234,7 +234,13 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   writer.line(`pub fn ${name}_all<'a>(${borrowed}) -> Pager<'a, ${rustType(item)}> {`).indent((fn) => {
     fn.line(`Pager::new(params.clone(), move |current: &${params}| self.${name}(${call.replace(/\bparams\b/, "current")}), |current: &${params}, page: ${resultType(operation)}| {`).indent((step) => {
       const param = snake(paginate.param);
-      if (paginate.kind === "cursor") {
+      if (paginate.kind === "after") {
+        step.line(`let next = match ${items}.last() {`).indent((arms) => {
+          arms.line(`Some(last) if page.${snake(paginate.more)} => Some(${params} { ${param}: Some(last.${snake(paginate.id)}.clone()), ..current.clone() }),`);
+          arms.line("_ => None,");
+        });
+        step.line("};");
+      } else if (paginate.kind === "cursor") {
         const next = fields.find((entry) => entry.name === paginate.next);
         if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
         const read = `page.${snake(paginate.next)}`;

@@ -357,6 +357,7 @@ function withPages(paginate: Loose, change: (ir: Loose) => void = () => {}): str
         fields: [
           { name: "data", type: { kind: "list", item: { kind: "ref", name: "Order" } }, optional: false, nullable: false },
           { name: "next", type: STRING, optional: true, nullable: true },
+          { name: "hasMore", type: { kind: "primitive", name: "bool" }, optional: false, nullable: false },
         ],
       },
     });
@@ -364,7 +365,7 @@ function withPages(paginate: Loose, change: (ir: Loose) => void = () => {}): str
       name: "listOrders",
       method: "GET",
       path: "/orders",
-      params: [optional("cursor", "string"), optional("offset", "int"), optional("limit", "int")],
+      params: [optional("cursor", "string"), optional("offset", "int"), optional("limit", "int"), optional("after", "string")],
       returns: { kind: "ref", name: "OrderPage" },
       errors: [],
       stability: "stable",
@@ -378,6 +379,7 @@ function withPages(paginate: Loose, change: (ir: Loose) => void = () => {}): str
 test("a paginated operation returns a page with a list of items and chains through an optional query parameter", () => {
   assert.deepEqual(withPages({ kind: "cursor", items: "data", next: "next", param: "cursor" }), []);
   assert.deepEqual(withPages({ kind: "offset", items: "data", param: "offset", limit: "limit" }), []);
+  assert.deepEqual(withPages({ kind: "after", items: "data", more: "hasMore", param: "after", id: "id" }), []);
   assert.deepEqual(withPages({ kind: "link", items: "data" }), []);
   assert.deepEqual(withPages({ kind: "link" }), ["operations[2].paginate: without items, a Link-header paginated operation must return a list"]);
   const at = (path: string, message: string): string => `operations[2].paginate${path}: ${message}`;
@@ -401,6 +403,22 @@ test("a paginated operation returns a page with a list of items and chains throu
       ir["operations"][2]["params"][0]["optional"] = false;
     }),
     [at(".param", "must be optional: the first page is fetched without it")],
+  );
+});
+
+test("pagination by after needs a bool more field, a string query parameter and an item model with a required string id", () => {
+  const at = (path: string, message: string): string => `operations[2].paginate${path}: ${message}`;
+  assert.deepEqual(withPages({ kind: "after", items: "data", more: "next", param: "offset", id: "amount" }), [
+    at(".id", "must name a required string field of the item model"),
+    at(".more", "must name a required bool field of the page"),
+    at(".param", "must name a string query parameter"),
+  ]);
+  assert.deepEqual(withPages({ kind: "after", items: "data", more: "hasMore", param: "after", id: "note" }), [at(".id", "must name a required string field of the item model")]);
+  assert.deepEqual(
+    withPages({ kind: "after", items: "data", more: "hasMore", param: "after", id: "id" }, (ir) => {
+      ir["types"][ir["types"].length - 1]["type"]["fields"][0]["type"]["item"] = STRING;
+    }),
+    [at(".items", "must be a list of models: the next page starts after the last item's id")],
   );
 });
 

@@ -287,7 +287,10 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     }
     fn.line().line("def next_params(params, page, items):").indent((inner) => {
       const param = str(snake(paginate.param));
-      if (paginate.kind === "cursor") {
+      if (paginate.kind === "after") {
+        inner.line(`if not page.${snake(paginate.more)} or not items:`).indent((branch) => branch.line("return None"));
+        inner.line(`return dict(params, **{${param}: items[-1].${snake(paginate.id)}})`);
+      } else if (paginate.kind === "cursor") {
         inner.line(`cursor = page.${snake(paginate.next)}`);
         inner.line(`if ${absent("cursor")} or cursor == "":`).indent((branch) => branch.line("return None"));
         inner.line(`return dict(params, **{${param}: cursor})`);

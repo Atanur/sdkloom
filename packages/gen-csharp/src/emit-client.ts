@@ -239,7 +239,12 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
       args.line(`page => page.${property(itemsField ?? "")},`);
       args.line("(current, page, items) =>").line("{").indent((fn) => {
         const param = `following.${pascal(paginate.param)}`;
-        if (paginate.kind === "cursor") {
+        if (paginate.kind === "after") {
+          const itemName = itemNode.kind === "ref" ? itemNode.name : "";
+          fn.line(`if (!page.${property(paginate.more)} || items.Count == 0)`).line("{").indent((branch) => branch.line(`return default(Maybe<${params}>);`)).line("}").line();
+          fn.line("var following = current.Copy();");
+          fn.line(`${param} = items[items.Count - 1].${propertyName(itemName, paginate.id)};`);
+        } else if (paginate.kind === "cursor") {
           const next = fields.find((entry) => entry.name === paginate.next);
           if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
           const read = `page.${property(paginate.next)}`;

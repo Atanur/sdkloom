@@ -48,6 +48,13 @@ const PaymentPage = model("PaymentPage", {
   nextCursor: t.optional(t.nullable(t.string({ doc: "Pass to listPayments to get the next page; null on the last page." }))),
 });
 
+const Customer = model("Customer", { id: t.string({ doc: "Customer id, e.g. cus_123." }), email: t.string() });
+
+const CustomerPage = model("CustomerPage", {
+  data: t.list(Customer),
+  hasMore: t.bool({ doc: "True when another page follows; ask for it with after set to the last customer's id." }),
+});
+
 const NewPayment = model("NewPayment", {
   amount: t.decimal(),
   currency: t.enum(CURRENCIES),
@@ -130,6 +137,12 @@ export default sdk("Payments", {
       returns: EventPage,
       paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
       doc: "Lists account events, oldest first.",
+    }),
+    listCustomers: get("/customers", {
+      query: { limit: t.optional(t.int({ doc: "At most this many customers per page." })), after: t.optional(t.string({ doc: "Start after the customer with this id." })) },
+      returns: CustomerPage,
+      paginate: page.after({ items: "data", more: "hasMore", param: "after", id: "id" }),
+      doc: "Lists customers; hasMore says whether another page follows, and the last id is the next after.",
     }),
     startExport: post("/exports", {
       since: "2026-12-01",

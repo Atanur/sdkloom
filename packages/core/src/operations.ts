@@ -20,7 +20,7 @@ export interface OperationSpec {
   readonly errors?: Readonly<Record<number, string | ErrorSpec>>;
   /** Middleware for this operation only, applied after the SDK-wide `use`. */
   readonly use?: readonly MiddlewareDef[];
-  /** The operation returns one page; SDKs also get an iterator over every item (see page.cursor, page.offset). */
+  /** The operation returns one page; SDKs also get an iterator over every item (see page.cursor, page.after, page.offset, page.link). */
   readonly paginate?: Pagination;
   /** The response is a stream of server-sent events whose data has this type; SDKs return an iterator over them. */
   readonly events?: Type<unknown>;
@@ -48,6 +48,8 @@ function operation(method: HttpMethod): (path: string, spec?: OperationSpec) => 
 export const page = {
   /** Each page names the next one: `next` is a field of the page, sent back as query parameter `param`. */
   cursor: (spec: { readonly items: string; readonly next: string; readonly param: string }): Pagination => ({ kind: "cursor", ...spec }),
+  /** A bool field `more` of the page says another page follows; it is fetched with query parameter `param` set to field `id` (default "id") of the last item. */
+  after: (spec: { readonly items: string; readonly more: string; readonly param: string; readonly id?: string }): Pagination => ({ kind: "after", ...spec, id: spec.id ?? "id" }),
   /** Query parameter `param` advances by the number of items; `limit` (a query parameter) ends on a short page. */
   offset: (spec: { readonly items: string; readonly param: string; readonly limit?: string }): Pagination => ({ kind: "offset", ...spec }),
   /** The response's Link header names the next page (rel="next"); `items` is the page's list field, or leave it out when the operation returns the list. */

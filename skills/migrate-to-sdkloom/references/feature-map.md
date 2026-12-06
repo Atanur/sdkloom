@@ -30,6 +30,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Multipart upload | `body: t.multipart()`; callers build a `MultipartForm` |
 | Server-sent events | `events: EventModel` (or `t.string()` to keep raw text) |
 | Cursor pagination | `paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" })` |
+| `has_more` pagination (last item's id is the cursor) | `paginate: page.after({ items: "data", more: "has_more", param: "after", id: "id" })` |
 | Offset pagination | `paginate: page.offset({ items: "events", param: "offset", limit: "limit" })` |
 | Link header pagination | `paginate: page.link({ items })`, or `page.link()` when the operation returns the list |
 | Start job, then poll until done | `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done: ["succeeded", "failed"] })` |
@@ -79,7 +80,5 @@ Each row: what you find in the existing SDK, and what to write in the definition
 - Extra methods on generated models.
 - A field whose SDK name differs from its JSON name (`replyTo` ↔ `reply_to`): the JSON name is used everywhere.
 - A field that is a string or a list of strings: declare the list, and note it as a change for callers.
-- Pagination by a `has_more` flag with the last item's id as the cursor (only a next-cursor field, offsets and Link
-  headers).
 - Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).
 - WebSockets.

@@ -91,11 +91,14 @@ export interface ErrorResponse {
 /**
  * How an operation's pages chain. cursor: each page names the next in its `next` field, sent back as query parameter
  * `param`; the last page has no cursor (absent, null or ""). offset: query parameter `param` advances by the number of
- * items; an empty page, or one shorter than query parameter `limit` when that is set, is the last.
+ * items; an empty page, or one shorter than query parameter `limit` when that is set, is the last. after: the page's
+ * bool field `more` says another page follows, which is fetched with query parameter `param` set to field `id` of the
+ * page's last item (Stripe style `has_more` and `starting_after`).
  */
 export type Pagination =
   | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string }
   | { readonly kind: "offset"; readonly items: string; readonly param: string; readonly limit?: string }
+  | { readonly kind: "after"; readonly items: string; readonly more: string; readonly param: string; readonly id: string }
   /** The response's Link header names the next page (rel="next"); items is the list field, or absent when the result is the list. */
   | { readonly kind: "link"; readonly items?: string };
 

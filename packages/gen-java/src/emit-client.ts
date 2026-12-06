@@ -209,6 +209,9 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
   const call = (args: string): string => `${camel(operation.name)}(${[full.args, args].filter((part) => part !== "").join(", ")})`;
   const next = (): string => {
     if (paginate.kind === "link") return "";
+    if (paginate.kind === "after") {
+      return `(${params} current, ${pageType} page, List<${item}> items) -> !page.${camel(paginate.more)}() || items.isEmpty() ? null : current.toBuilder().${camel(paginate.param)}(items.get(items.size() - 1).${camel(paginate.id)}()).build()`;
+    }
     if (paginate.kind === "cursor") {
       const nextField = fields.find((entry) => entry.name === paginate.next);
       const read = nextField?.optional === true ? `page.${camel(paginate.next)}().orElse(null)` : `page.${camel(paginate.next)}()`;

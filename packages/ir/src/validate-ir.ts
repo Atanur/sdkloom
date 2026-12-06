@@ -217,7 +217,7 @@ function checkPagination(operation: Record<string, unknown>, path: string, types
     report(at, "must be an object");
     return;
   }
-  checkOneOf(paginate["kind"], ["cursor", "offset", "link"], `${at}.kind`, report);
+  checkOneOf(paginate["kind"], ["cursor", "after", "offset", "link"], `${at}.kind`, report);
   const returns = operation["returns"];
   if (paginate["kind"] === "link" && !("items" in paginate)) {
     if (!isRecord(returns) || returns["kind"] !== "list") report(at, "without items, a Link-header paginated operation must return a list");
@@ -239,12 +239,31 @@ function checkPagination(operation: Record<string, unknown>, path: string, types
     if (!isPrimitive(field(paginate["next"]), "string")) report(`${at}.next`, "must name a string field of the page");
     if (!queryParam(paginate["param"], "string")) report(`${at}.param`, "must name a string query parameter");
   }
+  if (paginate["kind"] === "after") {
+    const more = field(paginate["more"]);
+    if (!isPrimitive(more, "bool") || more?.["optional"] === true || more?.["nullable"] === true) report(`${at}.more`, "must name a required bool field of the page");
+    if (!queryParam(paginate["param"], "string")) report(`${at}.param`, "must name a string query parameter");
+    checkAfterId(paginate, at, items, types, report);
+  }
   if (paginate["kind"] === "offset") {
     if (!queryParam(paginate["param"], "int")) report(`${at}.param`, "must name an int query parameter");
     if ("limit" in paginate && !queryParam(paginate["limit"], "int")) report(`${at}.limit`, "must name an int query parameter");
   }
   const chained = params.find((param) => param["name"] === paginate["param"]);
   if (chained !== undefined && chained["optional"] !== true) report(`${at}.param`, "must be optional: the first page is fetched without it");
+}
+
+/** after: the items are models, and `id` names a required string field of the item model (the next page's cursor). */
+function checkAfterId(paginate: Record<string, unknown>, at: string, items: Record<string, unknown> | undefined, types: unknown, report: Report): void {
+  const list = items?.["type"];
+  const item = isRecord(list) ? list["item"] : undefined;
+  const fields = isRecord(item) && item["kind"] === "ref" ? objectFields(types, item["name"]) : undefined;
+  if (fields === undefined) {
+    report(`${at}.items`, "must be a list of models: the next page starts after the last item's id");
+    return;
+  }
+  const id = fields.find((entry) => entry["name"] === paginate["id"]);
+  if (!isPrimitive(id, "string") || id?.["optional"] === true || id?.["nullable"] === true) report(`${at}.id`, "must name a required string field of the item model");
 }
 
 /** wait: poll names an operation that returns the same model and takes one path parameter, the id read from the result. */
