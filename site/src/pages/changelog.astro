@@ -1,0 +1,43 @@
+---
+// The repository's CHANGELOG.md, rendered at build time.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import InlineText from "@/components/InlineText.astro";
+import Related from "@/components/Related.astro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { blob } from "@/lib/site";
+import { loadChangelog } from "@/lib/changelog";
+import { breadcrumbs } from "@/lib/schema";
+
+const releases = loadChangelog();
+const latest = releases[0];
+---
+<Base title="Changelog: sdkloom releases" description={`What changed in each sdkloom release${latest ? `, latest ${latest.version}` : ""}. Rendered from the CHANGELOG.md in the repository.`} path="/changelog/" jsonLd={[breadcrumbs([["Home", "/"], ["Changelog", "/changelog/"]])]}>
+  <Section as="h1" kicker="Changelog" title="What changed in each release">
+    <Fragment slot="lede">Rendered from <a class="text-brand underline-offset-2 hover:underline" href={blob("CHANGELOG.md")}>CHANGELOG.md</a> in the repository. sdkloom is pre-release, so details can still change between versions.</Fragment>
+    <div class="max-w-3xl space-y-6">
+      {releases.map((release) => (
+        <Card id={release.id} className="scroll-mt-20">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-3 text-xl">
+              <a href={`#${release.id}`} class="hover:underline">{release.version}</a>
+              {release.date && <Badge variant="secondary"><time datetime={release.date}>{release.date}</time></Badge>}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-muted-foreground">
+            {release.blocks.map((block) => {
+              if (block.kind === "list") return <ul class="list-disc space-y-2 pl-5">{block.items.map((item) => <li><InlineText parts={item} /></li>)}</ul>;
+              if (block.kind === "heading") return <h3 class="pt-2 font-semibold text-foreground"><InlineText parts={block.inline} /></h3>;
+              if (block.kind === "code") return <CodeBlock code={block.text} lang="text" />;
+              return <p><InlineText parts={block.inline} /></p>;
+            })}
+          </CardContent>
+        </Card>
+      ))}
+      {releases.length === 0 && <p class="text-muted-foreground">No releases yet.</p>}
+    </div>
+    <div class="mt-10"><Related links={[["Compatibility", "/compatibility/"], ["Get started", "/start/"], ["CHANGELOG.md on GitHub", blob("CHANGELOG.md")]]} /></div>
+  </Section>
+</Base>

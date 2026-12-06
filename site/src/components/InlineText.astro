@@ -1,0 +1,12 @@
+---
+// Renders parsed inline markdown (text, code spans, bold, links) without set:html, so changelog text is always escaped.
+import type { Inline } from "@/lib/changelog";
+interface Props { readonly parts: readonly Inline[] }
+const { parts } = Astro.props;
+---
+{parts.map((part) => {
+  if (part.kind === "code") return <code class="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">{part.text}</code>;
+  if (part.kind === "strong") return <strong class="font-semibold text-foreground">{part.text}</strong>;
+  if (part.kind === "link") return <a class="text-brand underline-offset-2 hover:underline" href={part.href}>{part.text}</a>;
+  return part.text;
+})}

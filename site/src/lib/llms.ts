@@ -62,6 +62,7 @@ ${LANGUAGES.map((language) => `- [${language.name} SDK generator](${SITE_URL}/la
 - [How to build an SDK for your API](${SITE_URL}/how-to-build-an-sdk/): design, auth, errors, pagination, tests, versioning, publishing
 - [Generate an SDK from OpenAPI](${SITE_URL}/generate-sdk-from-openapi/): commands, and one guide per language: ${LANGUAGES.map((language) => `[${language.name}](${SITE_URL}/languages/${language.slug}/from-openapi/)`).join(", ")}
 - [Compatibility](${SITE_URL}/compatibility/): supported and tested runtime versions per language, opt-in variants, end-of-life policy, known gaps
+- [Changelog](${SITE_URL}/changelog/): what changed in each release
 - [Contributing](${blob("CONTRIBUTING.md")})
 - [Repository](${REPO})
 
