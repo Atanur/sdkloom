@@ -1,2 +1,3 @@
-# Tools that look for the conventional /sitemap.xml get the sitemap index that @astrojs/sitemap writes.
-/sitemap.xml /sitemap-index.xml 301
+# The sitemap used to be an index (sitemap-index.xml) and one part (sitemap-0.xml); it is now /sitemap.xml.
+/sitemap-index.xml /sitemap.xml 301
+/sitemap-0.xml /sitemap.xml 301

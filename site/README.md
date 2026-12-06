@@ -29,10 +29,13 @@ SDKLOOM_GOOGLE_SITE_VERIFICATION=<token> SDKLOOM_BING_SITE_VERIFICATION=<token> 
 ```
 
 A value may contain only letters, digits, `-` and `_`; anything else is ignored. After deploying, press "Verify" in
-the service, then submit `https://sdkloom.atanur.dev/sitemap-index.xml`.
+the service, then submit `https://sdkloom.atanur.dev/sitemap.xml`.
 
-## Sitemap dates
+## Sitemap
 
-`lastmod` in the sitemap is the git commit date of the files each page is built from (`src/lib/lastmod.mjs`), so the
-same commit always gives the same sitemap. Build from a full clone: a shallow clone has too little history for the
-dates to be right. Without git the build date is used.
+`/sitemap.xml` (`src/pages/sitemap.xml.ts`) is one urlset with every page, built the way sysbar builds its sitemap:
+the pages come from the files in `src/pages` (dynamic routes expand to the languages and locales they are built for),
+English first, then the translations. `lastmod` is the day the files a page is built from were last committed
+(`src/lib/lastmod.mjs`), or today while one of them has uncommitted changes, so the same commit gives the same sitemap.
+Build from a full clone: a shallow clone has too little history for the dates to be right. The old addresses
+`/sitemap-index.xml` and `/sitemap-0.xml` redirect to it (`public/_redirects`).

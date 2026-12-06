@@ -5,4 +5,4 @@ import { SITE_URL } from "@/lib/site";
 const AGENTS = ["*", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "PerplexityBot", "Google-Extended", "Applebot-Extended", "CCBot"];
 
 export const GET: APIRoute = () =>
-  new Response(`${AGENTS.map((agent) => `User-agent: ${agent}\nAllow: /\n`).join("\n")}\nSitemap: ${SITE_URL}/sitemap-index.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+  new Response(`${AGENTS.map((agent) => `User-agent: ${agent}\nAllow: /\n`).join("\n")}\nSitemap: ${SITE_URL}/sitemap.xml\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
