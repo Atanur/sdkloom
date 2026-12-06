@@ -319,7 +319,7 @@ const ASYNC_EDGE_CHECK = [
   "    first = await stream.__anext__()",
   "    await stream.aclose()",
   "    assert first.data == 'a'",
-  '    mock.list_shapes.returns({"shapes": [{"kind": "other", "size": 1}], "cursor": None})',
+  '    mock.list_shapes.returns({"shapes": [{"kind": "other", "size_px": 1}], "cursor": None})',
   "    items = [item async for item in client.list_shapes_all(limit=5)]",
   "    assert len(items) == 1 and items[0].size == 1, items",
   '    mock.get_box.returns(examples.Box(data=[], other="ready", path="p", value="v"))',
