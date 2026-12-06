@@ -2,7 +2,7 @@
   "measuredOn": "2026-12-06",
   "definitionLines": 235,
   "testLines": 111,
-  "generatedLines": 29976,
+  "generatedLines": 29993,
   "ratio": 128,
   "scenarios": 27,
   "columns": 18,
@@ -10,7 +10,7 @@
   "checks": 486,
   "lines": {
     "typescript": 3113,
-    "python": 3492,
+    "python": 3509,
     "java": 8119,
     "go": 5067,
     "rust": 5352,
@@ -715,7 +715,7 @@
     ],
     "verdict": "needs a major release (typescript minor, python minor, java major, go major, rust major, csharp major): 0.1.0 → 0.2.0"
   },
-  "sdkloomVersion": "0.1.0",
+  "sdkloomVersion": "0.2.0",
   "compatibility": {
     "typescript": {
       "range": ">=18",
