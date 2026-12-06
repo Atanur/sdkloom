@@ -1,0 +1,11 @@
+---
+// /tr/openapi/, /zh/openapi/, ...: OpenAPI in each translated language (English stays at /openapi/).
+import OpenapiPage from "@/components/pages/openapi.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<OpenapiPage locale={locale} />
