@@ -7,13 +7,21 @@
   </a>
 </p>
 
-**Write your API SDK once in TypeScript. Generate zero-dependency SDKs for TypeScript, Python, Java, Go, Rust and C#, and prove they behave the same.**
+<p align="center"><b>Write your API SDK once in TypeScript. Generate zero-dependency SDKs for TypeScript, Python, Java, Go, Rust and C#, and prove they behave the same.</b></p>
 
-[![npm](https://img.shields.io/npm/v/sdkloom.svg)](https://www.npmjs.com/package/sdkloom)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/website-sdkloom.atanur.dev-3d4fd6.svg)](https://sdkloom.atanur.dev)
-![Languages](https://img.shields.io/badge/SDKs-TypeScript%20%7C%20Python%20%7C%20Java%20%7C%20Go%20%7C%20Rust%20%7C%20C%23-555.svg)
-![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success.svg)
+<p align="center">
+  <a href="https://www.npmjs.com/package/sdkloom"><img alt="npm version" src="https://img.shields.io/npm/v/sdkloom.svg"></a>
+  <a href="https://www.npmjs.com/package/sdkloom"><img alt="npm downloads" src="https://img.shields.io/npm/dm/sdkloom.svg"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
+  <a href="https://sdkloom.atanur.dev"><img alt="Website" src="https://img.shields.io/badge/website-sdkloom.atanur.dev-3d4fd6.svg"></a>
+  <img alt="SDKs: TypeScript, Python, Java, Go, Rust, C#" src="https://img.shields.io/badge/SDKs-TypeScript%20%7C%20Python%20%7C%20Java%20%7C%20Go%20%7C%20Rust%20%7C%20C%23-555.svg">
+  <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-success.svg">
+</p>
+
+<p align="center">
+  <img alt="sdkloom test --container on examples/payments: 27 scenarios pass on 14 runtimes and the async clients, 486 checks, 0 failed" src=".github/assets/test-matrix.png" width="100%">
+  <br><sub>The real output of <code>sdkloom test --container</code> on <a href="examples/payments">examples/payments</a>: one scenario suite, every language, oldest and newest runtime, plus the opt-in async clients.</sub>
+</p>
 
 sdkloom is an open-source SDK generator (API client generator) for teams that ship SDKs in more than one language.
 You describe an HTTP API, its auth and its client-side logic once in TypeScript, or import an OpenAPI 3.0/3.1
