@@ -48,9 +48,10 @@ test("the npm tarball installs into node_modules and runs as plain JavaScript", 
   assert.equal(manifest.license, "Apache-2.0");
   writeFileSync(
     join(app, "main.mjs"),
-    'import { mockClient, examples } from "@acme/payments/testing";\nconst { client, mock } = mockClient();\nmock.countOrders.returns(3);\nconsole.log(await client.countOrders());\n',
+    'import { mockClient, examples } from "@acme/payments/testing";\nconst { client, mock } = mockClient();\nmock.countOrders.returns(3);\nconsole.log(String(await client.countOrders()));\n',
   );
-  const run = spawnSync(process.execPath, [join(app, "main.mjs")], { cwd: app, encoding: "utf8" });
+  // Colour settings of the terminal running the tests must not change what the app prints.
+  const run = spawnSync(process.execPath, [join(app, "main.mjs")], { cwd: app, encoding: "utf8", env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" } });
   assert.equal(`${run.stdout}${run.stderr}`.trim(), "3");
 });
 
