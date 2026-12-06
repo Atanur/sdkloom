@@ -158,6 +158,13 @@ be carried over exactly (recursive schemas, cookie parameters, HEAD operations, 
 printed as a warning. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios
 in all six languages.
 
+## Moving an existing SDK
+
+[skills/migrate-to-sdkloom](skills/migrate-to-sdkloom/SKILL.md) is an agent skill (it works as a checklist for people
+too) that moves an SDK you already ship into sdkloom: inventory, definition, behaviour, scenarios, a comparison of
+the old and new public API per language, and a release plan. What sdkloom cannot express yet is written up as an
+[SDK gap](.github/ISSUE_TEMPLATE/sdk-gap.md) issue, so it can be fixed for everyone.
+
 ## Development
 
 Requires Node.js 24+, Python 3.8+, a JDK 11+ (sources are compiled with `--release 11`, the Java 8 variant with
@@ -171,6 +178,10 @@ npm install
 npm run verify      # typecheck, tests + 80% coverage, kit/spec/conformance checks
 node packages/cli/src/main.ts help
 ```
+
+The website in [site/](site/) is built from `site/template.html` with `node scripts/build-site.ts`: it builds
+`examples/payments` and quotes its generated code and line counts, and turns the saved output of real `sdkloom test`
+and `sdkloom diff` runs (`site/data/`) into tables. `--check` fails when `site/index.html` is out of date.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

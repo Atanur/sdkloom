@@ -1,0 +1,78 @@
+# From an SDK feature to sdkloom
+
+Each row: what you find in the existing SDK, and what to write in the definition. Everything comes from
+`@sdkloom/core`. The full examples are [examples/payments](../../../examples/payments/sdk/index.ts) and
+[examples/openapi-shop](../../../examples/openapi-shop/sdk/index.ts).
+
+## Client and environments
+
+| Existing SDK | sdkloom |
+|---|---|
+| Client class with a base URL | `sdk("Payments", { servers: { production: "https://…", sandbox: "https://…" }, operations: {…} })` |
+| A client option (API key, region, max retries) | a middleware's `config: { apiKey: t.secret(), maxRetries: t.optional(t.int()) }`, read as `ctx.config.apiKey` |
+| Secret options that must not appear in logs | `t.secret()`: masked in events and recorded scenarios |
+| Dated API versions in a header | `apiVersions: { header: "x-version", values: ["2025-06-01", "2026-12-01"] }`; `since: "2026-12-01"` on newer operations |
+
+## Operations
+
+| Existing SDK | sdkloom |
+|---|---|
+| `GET /items/{id}` method | `getItem: get("/items/{id}", { path: { id: t.string() }, returns: Item })` |
+| POST/PUT/PATCH/DELETE | `post`, `put`, `patch`, `del` with `body: Model` |
+| Query parameters | `query: { limit: t.optional(t.int()) }` |
+| Header parameters | `headers: { "idempotency-key": t.optional(t.string()) }` |
+| A path value with slashes (`a/b/c.pdf`) | `"/files/{+key}"` |
+| Typed errors per status | `errors: { 404: "NotFound", 422: { name: "Invalid", type: Problem } }` |
+| Deprecated / beta methods | `deprecated: "Use refundPayment."`, `stability: "beta"` |
+| Per-operation middleware | `use: [myMiddleware]` on the operation |
+| Download returning bytes | `returns: t.bytes()` |
+| Streaming upload | `body: t.stream()` |
+| Multipart upload | `body: t.multipart()`; callers build a `MultipartForm` |
+| Server-sent events | `events: EventModel` (or `t.string()` to keep raw text) |
+| Cursor pagination | `paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" })` |
+| Offset pagination | `paginate: page.offset({ items: "events", param: "offset", limit: "limit" })` |
+| Link header pagination | `paginate: page.link({ items })`, or `page.link()` when the operation returns the list |
+| Start job, then poll until done | `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done: ["succeeded", "failed"] })` |
+
+## Models
+
+| Existing SDK | sdkloom |
+|---|---|
+| Class / interface / dataclass / record / struct | `model("Payment", { … }, { doc })` |
+| string, int, float, bool | `t.string()`, `t.int()`, `t.number()`, `t.bool()` |
+| Money as a decimal string | `t.decimal()` (never `t.number()` for money) |
+| Timestamps | `t.datetime()` (RFC 3339 text) |
+| Enum | `t.enum(["pending", "succeeded"])`; unknown values from the server are kept, not errors |
+| Field that may be missing | `t.optional(…)` |
+| Field that may be `null` | `t.nullable(…)`; both: `t.optional(t.nullable(…))` |
+| List / dictionary | `t.list(…)`, `t.map(…)` (string keys) |
+| Polymorphic type with a `type` field | `union("PaymentMethod", "type", { card: Card, bank_transfer: BankTransfer })` |
+| Inheritance (`Base` + subclasses) | copy the base fields into each model, or a union if there is a discriminator |
+| Unknown fields from newer servers | nothing to do: every SDK ignores them; `sdkloom contract` lists them |
+
+## Behaviour
+
+| Existing SDK | sdkloom |
+|---|---|
+| Bearer / API key / basic auth | `sdkloom recipe add bearer` (`apiKeyHeader`, `basic`) |
+| OAuth 2.0 client credentials | `sdkloom recipe add oauthClientCredentials` |
+| HMAC request signing | `sdkloom recipe add hmacSign` |
+| Retries with backoff | `sdkloom recipe add retry` |
+| Automatic idempotency keys | `sdkloom recipe add idempotencyKey` |
+| User-Agent | `sdkloom recipe add userAgent` |
+| Interceptor / hook that edits requests | `middleware("name", { config }, async (req, next, ctx) => …)` in the subset |
+| Logging / metrics hooks | `ctx.emit("event.name", { … })`; callers subscribe in every language |
+| Caching a token between calls | `ctx.state.get/set(key, value, { ttlMs })` |
+| Helper functions with business rules | `logic("feeCents", { input: {…}, returns: t.int() }, (input) => …)` in `logic: [...]` |
+| Webhook signature check | `webhooks: { name: webhook({ payload, signature: hmacSignature({ … }) }) }` |
+| Code that only one language can express | `custom/<language>/…` native middleware (log it as a gap) |
+
+## Not available yet (log these, then see gaps.md)
+
+- HEAD and OPTIONS operations, cookie parameters.
+- Recursive models (a model containing itself).
+- Unions without a discriminator field (`oneOf` by shape).
+- Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).
+- Extra methods on generated models.
+- WebSockets.
+- Transpiling tests to Go, Rust and C# (scenarios and native tests run there).

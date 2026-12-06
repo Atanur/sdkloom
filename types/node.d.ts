@@ -221,6 +221,8 @@ declare module "node:url" {
 
 interface ImportMeta {
   readonly dirname: string;
+  /** True when this module is the entry point of the process (Node.js 24.2+). */
+  readonly main: boolean;
   readonly url: string;
 }
 

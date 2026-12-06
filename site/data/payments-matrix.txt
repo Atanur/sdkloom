@@ -1,0 +1,44 @@
+# sdkloom test --container in examples/payments, 2026-12-06
+                                              typescript@18  typescript@24  python@3.8  python@3.15  python-py27@2.7  java@11  java@21  java-jdk8@8  go@1.18  go@1.26  rust@1.70  rust@1.99  csharp@8  csharp@10
+0001-create-payment                           ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0002-payment-not-found                        ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0003-list-payments                            ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0004-forward-compatible-payment               ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0005-dot-path-parameters                      ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0006-null-for-an-optional-field               ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0007-list-every-payment                       ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0008-list-every-event                         ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0009-webhook-verified                         ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0010-webhook-forged                           ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0011-webhook-stale                            ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0012-watch-events                             ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0013-reserved-path-parameter                  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0014-search-follows-link-headers              ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0015-wait-for-an-export                       ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0016-upload-a-document                        ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0017-pinned-api-version                       ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0018-operation-newer-than-the-pinned-version  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0019-logic-fee                                ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0020-logic-format                             ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0021-logic-throws                             ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+0022-logic-calls-logic                        ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+22 cases · 308 passed · 0 failed · 0 n/a · 0 not run
+schema round-trip
+                             typescript@18  typescript@24  python@3.8  python@3.15  python-py27@2.7  java@11  java@21  java-jdk8@8  go@1.18  go@1.26  rust@1.70  rust@1.99  csharp@8  csharp@10
+AccountEvent                 ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+BankTransfer                 ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+Card                         ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+EventPage                    ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+Export                       ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+ExportRequest                ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+NewPayment                   ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+Payment                      ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+PaymentEvent                 ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+PaymentMethod.card           ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+PaymentMethod.bank_transfer  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+PaymentMethod.unknown        ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+PaymentPage                  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+Problem                      ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+StoredDocument               ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
+15 cases · 210 passed · 0 failed · 0 n/a · 0 not run
+API coverage: 13/14 operations, 5/5 declared errors

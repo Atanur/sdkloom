@@ -47,3 +47,10 @@ Use `<type>: <description>` with one of: `feat`, `fix`, `refactor`, `docs`, `tes
 2. Find the primary source; record `@source`, a verbatim `@quote` and `@retrieved`.
 3. Write the block between `@block` and `@end` with `@summary`, `@versions`, `@tests` and `@requirement`.
 4. Run `npm run verify`.
+
+## Reporting a gap
+
+Moving a real SDK is the best test sdkloom gets. When something cannot be expressed, needs a native `custom/` file,
+or comes out different between languages, open an issue with the **SDK gap** template: the smallest definition that
+shows it, the command and output, and the workaround you used. [skills/migrate-to-sdkloom/references/gaps.md](skills/migrate-to-sdkloom/references/gaps.md)
+says where each kind of gap lives in the code. A fix is done when its scenario passes in every language.

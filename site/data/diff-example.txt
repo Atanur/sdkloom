@@ -1,0 +1,6 @@
+# sdkloom diff after three changes to the petstore template (an optional request field, a required response field, an optional query parameter)
+API changes since v0.1.0:
+  FIELD-ADDED              types.NewPet.age: field age was added (optional) [typescript minor, python minor, java minor, go minor, rust major, csharp minor]
+  FIELD-REQUIRED           types.Pet.tag: types.Pet.tag is now required [typescript minor, python minor, java major, go major, rust major, csharp major]
+  PARAM-ADDED              operations.getPet.params.expand: parameter expand was added (optional) [typescript minor, python minor, java minor, go major, rust major, csharp major]
+needs a major release (typescript minor, python minor, java major, go major, rust major, csharp major): 0.1.0 → 0.2.0
