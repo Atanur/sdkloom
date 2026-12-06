@@ -1,5 +1,5 @@
 ---
-// The hero animation, in four steps: the definition is typed, threads carry it to six languages, each SDK shows its
+// The hero animation (the scene only; the step labels are HeroSteps.astro), in four steps: the definition is typed, threads carry it to six languages, each SDK shows its
 // idiomatic call and size, and the same scenarios pass everywhere. Everything is server-rendered (crawlers and
 // reduced-motion readers see the final state); a small script plays the steps in a loop.
 import { LANGUAGES, measured } from "@/lib/site";
@@ -12,57 +12,44 @@ const CALLS: Record<string, string> = {
   rust: "client.get_payment(id)?",
   csharp: "await client.GetPaymentAsync(id)",
 };
-const STEPS = [
-  ["1 · Define once", "Describe the API in TypeScript", 2400],
-  ["2 · Weave", "One definition, six targets", 2000],
-  ["3 · Six SDKs", "Idiomatic, zero dependencies", 2600],
-  ["4 · Prove", "Same scenarios, every runtime", 3200],
-] as const;
 const nodes = LANGUAGES.map((language, index) => {
-  const y = 14 + index * 58;
+  const y = 2 + index * 56;
   const cy = y + 24;
-  return { language, index, y, cy, path: `M328 208 C 392 208, 396 ${cy}, 452 ${cy}`, call: CALLS[language.key] ?? "", lines: measured.lines[language.key] };
+  return { language, index, y, cy, path: `M272 166 C 318 166, 318 ${cy}, 352 ${cy}`, call: CALLS[language.key] ?? "", lines: measured.lines[language.key] };
 });
 ---
-<div class="hs on-1 on-2 on-3 on-4 overflow-hidden rounded-2xl border bg-card p-4 shadow-sm sm:p-5" data-hero-story>
-  <svg class="hs-scene" viewBox="0 0 720 420" role="img" aria-label={`One TypeScript definition becomes six SDKs; ${measured.checks} scenario checks pass on ${measured.columns} runtimes.`}>
-    <rect x="16" y="120" width="312" height="176" rx="12" class="hs-box" />
-    <text x="32" y="144" font-size="11.5" class="hs-mono hs-mu">sdk/index.ts</text>
-    <line x1="16" x2="328" y1="156" y2="156" class="hs-line" />
+<div class="hs on-1 on-2 on-3 on-4" data-hero-story>
+  <svg class="hs-scene" viewBox="0 0 600 392" role="img" aria-label={`One TypeScript definition becomes six SDKs; ${measured.checks} scenario checks pass on ${measured.columns} runtimes.`}>
+    <rect x="1" y="78" width="271" height="176" rx="12" class="hs-box" />
+    <text x="15" y="102" font-size="11.5" class="hs-mono hs-mu">sdk/index.ts</text>
+    <line x1="1" x2="272" y1="114" y2="114" class="hs-line" />
     <g class="hs-mono hs-code" font-size="11.5">
-      <text x="32" y="182" class="hs-fg" data-line="0"><tspan fill="var(--brand)">getPayment</tspan>: get("/payments/&#123;id&#125;", &#123;</text>
-      <text x="46" y="202" class="hs-fg" data-line="1">returns: <tspan fill="#2fa45a">Payment</tspan>,</text>
-      <text x="46" y="222" class="hs-fg" data-line="2">errors: &#123; 404: "PaymentNotFound" &#125;,</text>
-      <text x="32" y="242" class="hs-fg" data-line="3">&#125;)</text>
-      <rect class="hs-caret" x="32" y="172" width="7" height="13" />
+      <text x="15" y="140" class="hs-fg" data-line="0"><tspan fill="var(--brand)">getPayment</tspan>: get("/payments/&#123;id&#125;", &#123;</text>
+      <text x="29" y="160" class="hs-fg" data-line="1">returns: <tspan fill="#2fa45a">Payment</tspan>,</text>
+      <text x="29" y="180" class="hs-fg" data-line="2">errors: &#123; 404: "PaymentNotFound" &#125;,</text>
+      <text x="15" y="200" class="hs-fg" data-line="3">&#125;)</text>
+      <rect class="hs-caret" x="15" y="130" width="7" height="13" />
     </g>
-    <text x="32" y="278" font-size="11" class="hs-mu">1 definition · TypeScript</text>
+    <text x="15" y="236" font-size="11" class="hs-mu">1 definition · TypeScript</text>
     {nodes.map((node) => (
       <g style={`--i:${node.index}`}>
         <path class="hs-thread" d={node.path} stroke={node.language.color} />
         <circle class="hs-shuttle" r="4" fill={node.language.color} style={`offset-path:path('${node.path}')`} />
         <g class="hs-node">
-          <rect x="452" y={node.y} width="256" height="48" rx="10" class="hs-box" />
-          <circle cx="470" cy={node.y + 17} r="5" fill={node.language.color} />
-          <text x="482" y={node.y + 21} font-size="13" font-weight="650" class="hs-fg">{node.language.name}</text>
-          <text x="660" y={node.y + 21} font-size="10.5" text-anchor="end" class="hs-mono hs-mu hs-count" data-n={node.lines}>{node.lines.toLocaleString("en-US")} lines</text>
-          <text x="470" y={node.y + 38} font-size="10.5" class="hs-mono hs-snippet" fill={node.language.color}>{node.call}</text>
-          <g class="hs-check"><circle cx="690" cy={node.cy} r="10" fill="#2fa45a" /><path d={`M685 ${node.cy}l3.5 3.5 6-7`} fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></g>
+          <rect x="352" y={node.y} width="247" height="48" rx="10" class="hs-box" />
+          <circle cx="368" cy={node.y + 17} r="5" fill={node.language.color} />
+          <text x="380" y={node.y + 21} font-size="14" font-weight="650" class="hs-fg">{node.language.name}</text>
+          <text x="556" y={node.y + 21} font-size="10.5" text-anchor="end" class="hs-mono hs-mu hs-count" data-n={node.lines}>{node.lines.toLocaleString("en-US")} lines</text>
+          <text x="368" y={node.y + 38} font-size="10.5" class="hs-mono hs-snippet" fill={node.language.color}>{node.call}</text>
+          <g class="hs-check"><circle cx="580" cy={node.cy} r="9" fill="#2fa45a" /><path d={`M575.5 ${node.cy}l3.5 3.5 6-7`} fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></g>
         </g>
       </g>
     ))}
     <g class="hs-verdict">
-      <rect x="16" y="372" width="688" height="36" rx="10" fill="rgba(47,164,90,.14)" />
-      <text x="360" y="395" text-anchor="middle" font-size="13" font-weight="650" fill="#2fa45a">✓ {measured.scenarios} scenarios × {measured.columns} runtimes · {measured.checks} checks passed · same answers in every language</text>
+      <rect x="1" y="354" width="598" height="36" rx="10" fill="rgba(47,164,90,.14)" />
+      <text x="300" y="377" text-anchor="middle" font-size="12.5" font-weight="650" fill="#2fa45a">✓ {measured.scenarios} scenarios × {measured.columns} runtimes · {measured.checks} checks passed</text>
     </g>
   </svg>
-  <div class="hs-steps mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-    {STEPS.map(([title, text, ms], index) => (
-      <button type="button" class="hs-step" data-step={index + 1} style={`--d:${ms}ms`} data-ms={ms}>
-        <b>{title}</b>{text}<i class="hs-bar"></i>
-      </button>
-    ))}
-  </div>
 </div>
 
 <style is:global>
@@ -75,7 +62,7 @@ const nodes = LANGUAGES.map((language, index) => {
   .hs-caret { fill: var(--foreground); opacity: 0; }
   .hs.typing .hs-caret { opacity: .8; animation: hs-blink .9s steps(1) infinite; }
   @keyframes hs-blink { 50% { opacity: 0; } }
-  .hs-thread { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 220; stroke-dashoffset: 220; transition: stroke-dashoffset .9s ease-in-out; transition-delay: calc(var(--i) * .12s); }
+  .hs-thread { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 160; stroke-dashoffset: 160; transition: stroke-dashoffset .9s ease-in-out; transition-delay: calc(var(--i) * .12s); }
   .hs.on-2 .hs-thread { stroke-dashoffset: 0; }
   .hs-shuttle { opacity: 0; }
   .hs.on-2.playing .hs-shuttle { animation: hs-travel .9s ease-in-out forwards; animation-delay: calc(var(--i) * .12s); }
@@ -103,7 +90,9 @@ const nodes = LANGUAGES.map((language, index) => {
   // Plays the four steps in a loop; clicking a step jumps to it. Readers who prefer less motion keep the final state.
   for (const root of document.querySelectorAll<HTMLElement>("[data-hero-story]")) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
-    const steps = [...root.querySelectorAll<HTMLButtonElement>(".hs-step")];
+    // The step labels sit in one row at the bottom of the hero (HeroSteps.astro); they may be hidden on small screens.
+    const steps = [...document.querySelectorAll<HTMLButtonElement>("[data-hero-steps] .hs-step")];
+    const durations = [2400, 2000, 2600, 3200];
     const lines = [...root.querySelectorAll<SVGTextElement>("[data-line]")];
     const full = lines.map((line) => [...line.childNodes].map((node) => ({ text: node.textContent ?? "", fill: node instanceof Element ? node.getAttribute("fill") : null })));
     const caret = root.querySelector<SVGRectElement>(".hs-caret");
@@ -115,8 +104,8 @@ const nodes = LANGUAGES.map((language, index) => {
     const group = root.querySelector<SVGGElement>(".hs-code");
     for (let size = 11.5, tries = 0; group && tries < 12; tries += 1) {
       const widest = Math.max(...lines.map((line) => { const box = line.getBBox(); return box.x + box.width; }));
-      if (widest <= 316) break;
-      size = Math.max(8, ((size * 284) / (widest - 32)) * 0.98);
+      if (widest <= 260) break;
+      size = Math.max(8, ((size * 245) / (widest - 15)) * 0.98);
       group.setAttribute("font-size", size.toFixed(2));
     }
 
@@ -184,7 +173,7 @@ const nodes = LANGUAGES.map((language, index) => {
       else if (step === 0) { window.clearTimeout(typing); lines.forEach((_, index) => render(index, 0)); }
       else { window.clearTimeout(typing); root.classList.remove("typing"); lines.forEach((_, index) => render(index, 999)); }
       if (step === 3) countUp();
-      const wait = step === 0 ? 500 : Number(steps[step - 1]?.dataset["ms"] ?? 2000);
+      const wait = step === 0 ? 500 : (durations[step - 1] ?? 2000);
       timer = window.setTimeout(() => go(step === 0 ? 1 : step < 4 ? step + 1 : 0), wait);
     };
     steps.forEach((button) => button.addEventListener("click", () => go(Number(button.dataset["step"]))));

@@ -1,0 +1,16 @@
+---
+// The four steps of the hero animation as one row at the bottom of the hero; HeroStory.astro drives them.
+const STEPS = [
+  ["1 · Define once", "Describe the API in TypeScript", 2400],
+  ["2 · Weave", "One definition, six targets", 2000],
+  ["3 · Six SDKs", "Idiomatic, zero dependencies", 2600],
+  ["4 · Prove", "Same scenarios, every runtime", 3200],
+] as const;
+---
+<div class="grid grid-cols-4 gap-2" data-hero-steps>
+  {STEPS.map(([title, text, ms], index) => (
+    <button type="button" class="hs-step" data-step={index + 1} style={`--d:${ms}ms`}>
+      <b>{title}</b>{text}<i class="hs-bar"></i>
+    </button>
+  ))}
+</div>
