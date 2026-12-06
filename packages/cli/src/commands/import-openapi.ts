@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { importOpenApi, OpenApiError } from "@sdkloom/openapi";
 import type { Io } from "../io.ts";
+import { DEFINITION } from "../templates.ts";
 
 const DEFAULT_OUT = join("sdk", "index.ts");
 
@@ -13,7 +14,9 @@ export function importOpenApiCommand(file: string | undefined, out: string | und
     return 2;
   }
   const target = resolve(io.cwd, out ?? DEFAULT_OUT);
-  if (existsSync(target)) {
+  // The sample `sdkloom init` wrote is replaced; anything else is the author's and is kept.
+  const sample = existsSync(target) && readFileSync(target, "utf8") === DEFINITION;
+  if (existsSync(target) && !sample) {
     io.err(`${out ?? DEFAULT_OUT} already exists; not overwriting it (pass --out to write elsewhere)`);
     return 1;
   }
@@ -27,8 +30,8 @@ export function importOpenApiCommand(file: string | undefined, out: string | und
   try {
     const { source, warnings } = importOpenApi(document);
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, source, { flag: "wx" });
-    io.out(`wrote ${out ?? DEFAULT_OUT}`);
+    writeFileSync(target, source, { flag: sample ? "w" : "wx" });
+    io.out(sample ? `wrote ${out ?? DEFAULT_OUT} (replaced the sample from sdkloom init)` : `wrote ${out ?? DEFAULT_OUT}`);
     warnings.forEach((warning) => io.out(`  warning: ${warning}`));
     io.out("Next: review the definition, then sdkloom build.");
     return 0;

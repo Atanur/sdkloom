@@ -38,7 +38,7 @@ const faq = [
   { q: "Is sdkloom production-ready?", a: "It is pre-release. It is tested on its own examples across all six languages and 14 runtime versions, and its known gaps are listed openly, but OpenAPI Generator has far more years in production." },
 ];
 const steps = [
-  { title: "Start from your OpenAPI document", text: "Create a project with the languages you ship, then import the document. The import never overwrites a file, so delete the sample definition `init` wrote.", code: `${run} init --targets python,go --empty\nrm sdk/index.ts\n${run} import openapi openapi.json`, file: "terminal" },
+  { title: "Start from your OpenAPI document", text: "Create a project with the languages you ship, then import the document. The import replaces the sample definition `init` wrote, and never a definition you edited.", code: `${run} init --targets python,go --empty\n${run} import openapi openapi.json`, file: "terminal" },
   { title: "Read the warnings", text: "Anything the import cannot carry over exactly is printed: recursive schemas, cookie parameters, HEAD operations and a few unions.", code: `warning: listProducts: cookie parameter session is not supported; left out`, file: "example output" },
   { title: "Build and test every language", text: "`build` writes generated/<language>/ and `test` runs the scenarios on each tested runtime version.", code: `${run} build\n${run} test`, file: "terminal" },
   { title: "Compare with the SDK you ship today", text: "Point `compare` at your current SDK to see which public methods are missing, renamed or new.", code: `${run} compare python ../old-sdk-py`, file: "terminal" },

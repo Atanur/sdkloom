@@ -56,7 +56,8 @@ function configFor(targets: readonly InitTarget[]): string {
   ].join("\n");
 }
 
-const DEFINITION = [
+/** The sample definition `sdkloom init` writes; `import openapi` may replace it while it is unchanged. */
+export const DEFINITION = [
   'import { get, middleware, model, post, sdk, t } from "@sdkloom/core";',
   "",
   'const Pet = model("Pet", { id: t.string({ doc: "Pet id." }), name: t.string(), tag: t.optional(t.string()) }, { doc: "A pet." });',

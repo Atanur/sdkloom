@@ -231,6 +231,21 @@ test("import openapi writes sdk/index.ts with warnings, and refuses to overwrite
     rmSync(root, { recursive: true, force: true });
   }
 
+  // After `sdkloom init`, sdk/index.ts is the untouched sample: import replaces it; an edited one is kept.
+  const fresh = mkdtempSync(join(tmpdir(), "sdkloom-cli-"));
+  try {
+    writeFileSync(join(fresh, "api.json"), api);
+    const io = { cwd: fresh, out: () => {}, err: () => {} };
+    assert.equal(await run(["init", "--empty"], io), 0);
+    assert.equal(await run(["import", "openapi", "api.json"], io), 0);
+    assert.match(readFileSync(join(fresh, "sdk", "index.ts"), "utf8"), /export default sdk\("Pets"/);
+    writeFileSync(join(fresh, "sdk", "index.ts"), "// my own definition\n");
+    assert.equal(await run(["import", "openapi", "api.json"], io), 1);
+    assert.equal(readFileSync(join(fresh, "sdk", "index.ts"), "utf8"), "// my own definition\n");
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
+  }
+
   assert.equal((await runIn({}, ["import", "openapi"])).code, 2);
   const yaml = await runIn({ "api.yaml": "openapi: 3.1.0" }, ["import", "openapi", "api.yaml"]);
   assert.equal(yaml.code, 1);

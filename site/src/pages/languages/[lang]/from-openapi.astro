@@ -23,7 +23,7 @@ const run = ON_NPM ? "npx sdkloom" : "sdkloom";
 const path = `/languages/${language.slug}/from-openapi/`;
 const steps = [
   { title: `Create a project with the ${language.name} target`, text: "`--empty` skips the sample scenario and test. Then edit the placeholder package name in sdkloom.config.ts.", code: `${run} init --targets ${language.slug} --empty`, file: "terminal" },
-  { title: "Import your OpenAPI document", text: "OpenAPI 3.0 or 3.1 in JSON. The import never overwrites a file, so delete the sample definition `init` wrote. Read the warnings it prints.", code: `rm sdk/index.ts\n${run} import openapi openapi.json`, file: "terminal" },
+  { title: "Import your OpenAPI document", text: "OpenAPI 3.0 or 3.1 in JSON. It replaces the sample definition `init` wrote (never one you edited). Read the warnings it prints.", code: `${run} import openapi openapi.json`, file: "terminal" },
   { title: `Build the ${language.name} SDK`, text: `The SDK is written to generated/${language.key}/ and uses only the ${language.name} standard library; HTTP goes through ${language.http}.`, code: `${run} build`, file: "terminal" },
   { title: "Test and package", text: `Scenarios run on every tested ${language.name} version. The dry run builds the ${language.registry} package with an SBOM.`, code: `${run} test\n${run} publish --dry-run`, file: "terminal" },
 ];

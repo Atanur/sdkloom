@@ -14,7 +14,7 @@ import { breadcrumbs, faqPage } from "@/lib/schema";
 const run = ON_NPM ? "npx sdkloom" : "sdkloom";
 const steps = [
   { title: "Create a project with the languages you want", text: "`--empty` skips the sample scenario and test. Edit the placeholder package names in sdkloom.config.ts.", code: `${run} init --targets typescript,python,java,go,rust,csharp --empty`, file: "terminal" },
-  { title: "Import the OpenAPI document", text: "OpenAPI 3.0 or 3.1 in JSON. The import never overwrites a file, so delete the sample definition `init` wrote first. Warnings list what could not be carried over.", code: `rm sdk/index.ts\n${run} import openapi openapi.json`, file: "terminal" },
+  { title: "Import the OpenAPI document", text: "OpenAPI 3.0 or 3.1 in JSON. It replaces the sample definition `init` wrote, and never one you edited. Warnings list what could not be carried over.", code: `${run} import openapi openapi.json`, file: "terminal" },
   { title: "Build the SDKs", text: "One SDK per target in generated/<language>/, each using only its language's standard library.", code: `${run} build`, file: "terminal" },
   { title: "Test them", text: "The same scenarios run against every SDK on its oldest and newest supported runtime. `--container` runs missing runtimes in Docker.", code: `${run} test\n${run} test --container`, file: "terminal" },
   { title: "Check it against the real API", text: "Calls every read operation through the generated TypeScript SDK and reports answers that do not decode and fields the definition does not declare.", code: `${run} contract --base-url https://staging.example.com/v1`, file: "terminal" },
