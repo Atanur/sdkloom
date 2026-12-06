@@ -3,9 +3,9 @@
 
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { profilesOf } from "../packages/cli/src/build.ts";
+import { containerRoot } from "../packages/cli/src/containers.ts";
 import { listFiles } from "../packages/cli/src/io.ts";
 import { className, compileJava, javaSources, runJava } from "../packages/cli/src/java.ts";
 import { included, type KitProfile } from "../packages/cli/src/profiles.ts";
@@ -54,7 +54,7 @@ function pythonKit(): boolean {
 function javaLine(label: string, profile: KitProfile): boolean {
   const tests = join(KITS, "java", "tests");
   const sources = join(KITS, "java", "src");
-  const classes = mkdtempSync(join(tmpdir(), "sdkloom-java-kit-"));
+  const classes = mkdtempSync(join(containerRoot(), "sdkloom-java-kit-"));
   try {
     const files = [...javaSources(sources), ...javaSources(tests)].filter((path) => included(profile, path));
     const compiled = compileJava(files, classes, [], profile.strategies["release"]);
@@ -82,7 +82,7 @@ function javaKit(): boolean {
 
 /** The Go kit's tests sit next to its sources in a throwaway module, run with go test -race where the platform has it. */
 function goKit(): boolean {
-  const module = mkdtempSync(join(tmpdir(), "sdkloom-go-kit-"));
+  const module = mkdtempSync(join(containerRoot(), "sdkloom-go-kit-"));
   try {
     const dir = join(module, "sdkruntime");
     mkdirSync(dir, { recursive: true });
@@ -108,7 +108,7 @@ function goKit(): boolean {
 
 /** The Rust kit is the runtime module of a throwaway crate; its tests are that crate's integration tests. */
 function rustKit(): boolean {
-  const crate = mkdtempSync(join(tmpdir(), "sdkloom-rust-kit-"));
+  const crate = mkdtempSync(join(containerRoot(), "sdkloom-rust-kit-"));
   try {
     mkdirSync(join(crate, "src", "runtime"), { recursive: true });
     mkdirSync(join(crate, "tests"), { recursive: true });
@@ -137,7 +137,7 @@ const NO_NUGET = '<?xml version="1.0" encoding="utf-8"?><configuration><packageS
 
 /** The C# kit is a netstandard2.1 library (C# 8, warnings as errors); its tests are a console app on each .NET SDK. */
 function csharpKit(): boolean {
-  const dir = mkdtempSync(join(tmpdir(), "sdkloom-csharp-kit-"));
+  const dir = mkdtempSync(join(containerRoot(), "sdkloom-csharp-kit-"));
   const env = { ...process.env, DOTNET_NOLOGO: "1", DOTNET_CLI_TELEMETRY_OPTOUT: "1", DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1" };
   const strict = "<LangVersion>8.0</LangVersion><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors><EnableDefaultCompileItems>false</EnableDefaultCompileItems>";
   try {

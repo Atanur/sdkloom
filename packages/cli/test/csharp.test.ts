@@ -138,7 +138,7 @@ test("publish pushes the package with the NuGet API", async () => {
   const address = server.address();
   const base = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
   const saved = { ...env };
-  Object.assign(env, { SDKLOOM_NUGET_URL: `${base}/api/v2/package`, NUGET_API_KEY: "nuget-secret" });
+  Object.assign(env, { SDKLOOM_ALLOW_INSECURE_REGISTRY: "1", SDKLOOM_NUGET_URL: `${base}/api/v2/package`, NUGET_API_KEY: "nuget-secret" });
   try {
     const result = await sdkloom("publish", "--yes");
 

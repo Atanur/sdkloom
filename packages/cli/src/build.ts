@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { canonicalJson, createFileTree, verifyLock, type FileTree } from "@sdkloom/codegen";
 import { extract } from "@sdkloom/core";
 import { apiSurface, type Ir } from "@sdkloom/ir";
-import { listFiles } from "./io.ts";
+import { listFiles, containedPath } from "./io.ts";
 import { API_FILE, LOCK_FILE, type TargetBuild } from "./kits.ts";
 import { LANGUAGE_MODULES } from "./languages/index.ts";
 import { ProjectError, type Project } from "./project.ts";
@@ -55,9 +55,9 @@ function write(path: string, text: string): void {
 /** Replaces every output directory and writes the lock and API surface next to the config. */
 export function writeBuild(root: string, result: BuildResult): void {
   for (const target of result.targets) {
-    const outDir = join(root, target.outDir);
+    const outDir = containedPath(root, target.outDir, `${target.name} outDir`);
     rmSync(outDir, { recursive: true, force: true });
-    target.files.forEach((text, path) => write(join(outDir, path), text));
+    target.files.forEach((text, path) => write(containedPath(outDir, path, `${target.name} file`), text));
   }
   write(join(root, LOCK_FILE), result.lock);
   write(join(root, API_FILE), result.api);
@@ -86,7 +86,7 @@ export function checkBuild(root: string, result: BuildResult): string[] {
   compare(API_FILE, result.api);
 
   for (const target of result.targets) {
-    const outDir = join(root, target.outDir);
+    const outDir = containedPath(root, target.outDir, `${target.name} outDir`);
     if (existsSync(outDir)) verifyLock(target.lockFile, readTree(outDir)).forEach((message) => issues.push(`${target.outDir}: ${message}`));
   }
   return issues;

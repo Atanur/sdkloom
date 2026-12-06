@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild } from "../build.ts";
+import { readConfig } from "../config-input.ts";
 import { listFiles, type Io } from "../io.ts";
 import { loadProject } from "../project.ts";
 import { messageOf } from "./build.ts";
@@ -36,6 +37,7 @@ export interface RecordOptions {
   readonly operation: string | undefined;
   readonly args: string | undefined;
   readonly config: string | undefined;
+  readonly configFile: string | undefined;
   readonly baseUrl: string | undefined;
 }
 
@@ -103,7 +105,7 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
     const operation = result.ir.operations.find((candidate) => candidate.name === options.operation);
     if (operation === undefined) throw new Error(`name an operation to record: ${result.ir.operations.map((candidate) => candidate.name).join(", ")}`);
     const args = parseJson(options.args, "--args");
-    const config = parseJson(options.config, "--config");
+    const config = readConfig(io.cwd, options.config, options.configFile);
     writeBuild(io.cwd, result);
 
     const sdk = (await import(`${pathToFileURL(join(io.cwd, typescript.outDir, "src", "index.ts")).href}?record=${Date.now()}`)) as Record<string, unknown>;

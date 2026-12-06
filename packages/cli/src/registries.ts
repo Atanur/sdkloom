@@ -2,7 +2,7 @@
 // overridden (SDKLOOM_NPM_REGISTRY, SDKLOOM_PYPI_URL, SDKLOOM_MAVEN_CENTRAL_URL,
 // SDKLOOM_CRATES_URL, SDKLOOM_NUGET_URL) for private registries and tests.
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Artifact } from "@sdkloom/packager";
 
 export interface Upload {
@@ -22,6 +22,37 @@ const DEFAULTS = {
   nuget: "https://www.nuget.org/api/v2/package",
 };
 
+function isLoopback(host: string): boolean {
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1";
+}
+
+/**
+ * A registry URL from an environment variable or a default. Publishing sends a token, so HTTPS is required; a local
+ * test server may use HTTP only when SDKLOOM_ALLOW_INSECURE_REGISTRY=1 says so explicitly.
+ */
+export function registryUrl(value: string, what: string, fallback: string): string {
+  let url: URL;
+  try {
+    url = new URL(value === "" ? fallback : value);
+  } catch {
+    throw new Error(`${what} is not a valid URL: ${value}`);
+  }
+  if (url.protocol === "http:" && isLoopback(url.hostname) && process.env["SDKLOOM_ALLOW_INSECURE_REGISTRY"] === "1") return url.toString().replace(/\/+$/, "");
+  if (url.protocol !== "https:") throw new Error(`${what} must use HTTPS (SDKLOOM_ALLOW_INSECURE_REGISTRY=1 allows localhost HTTP for tests)`);
+  return url.toString().replace(/\/+$/, "");
+}
+
+/** A fresh multipart boundary; a fixed one would let file contents collide with the framing. */
+function boundary(): string {
+  return `----sdkloom-${randomUUID().replaceAll("-", "")}`;
+}
+
+/** A Content-Disposition quoted-string value: backslash and quote escaped, CR/LF refused. */
+function quoted(value: string): string {
+  if (/[\r\n\0]/.test(value)) throw new Error(`invalid multipart field value: ${JSON.stringify(value)}`);
+  return value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+}
+
 function base64(bytes: Uint8Array): string {
   let binary = "";
   bytes.forEach((byte) => (binary += String.fromCharCode(byte)));
@@ -38,8 +69,8 @@ async function check(response: { readonly status: number; arrayBuffer(): Promise
 function multipart(fields: readonly (readonly [string, string])[], file: { readonly field: string; readonly name: string; readonly bytes: Uint8Array }, boundary: string): Uint8Array {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
-  for (const [name, value] of fields) parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`));
-  parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${file.field}"; filename="${file.name}"\r\nContent-Type: application/octet-stream\r\n\r\n`), file.bytes, encoder.encode(`\r\n--${boundary}--\r\n`));
+  for (const [name, value] of fields) parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${quoted(name)}"\r\n\r\n${value}\r\n`));
+  parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${quoted(file.field)}"; filename="${quoted(file.name)}"\r\nContent-Type: application/octet-stream\r\n\r\n`), file.bytes, encoder.encode(`\r\n--${boundary}--\r\n`));
   const result = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   let offset = 0;
   parts.forEach((part) => {
@@ -49,10 +80,8 @@ function multipart(fields: readonly (readonly [string, string])[], file: { reado
   return result;
 }
 
-const BOUNDARY = "----sdkloom-upload-boundary";
-
 export function npmUpload(artifact: Artifact, manifest: { readonly name: string; readonly version: string; readonly [key: string]: unknown }): Upload {
-  const registry = (process.env["SDKLOOM_NPM_REGISTRY"] ?? DEFAULTS.npm).replace(/\/$/, "");
+  const registry = registryUrl(process.env["SDKLOOM_NPM_REGISTRY"] ?? "", "SDKLOOM_NPM_REGISTRY", DEFAULTS.npm);
   const escaped = manifest.name.replace("/", "%2f");
   return {
     language: "typescript",
@@ -79,6 +108,7 @@ export function npmUpload(artifact: Artifact, manifest: { readonly name: string;
       };
       const response = await fetch(`${registry}/${escaped}`, {
         method: "PUT",
+        redirect: "error",
         headers: [["authorization", `Bearer ${token}`], ["content-type", "application/json"]],
         body: new TextEncoder().encode(JSON.stringify(document)),
       });
@@ -89,7 +119,7 @@ export function npmUpload(artifact: Artifact, manifest: { readonly name: string;
 }
 
 export function pypiUpload(artifact: Artifact, name: string, version: string, pythonTag: "py2" | "py3" = "py3"): Upload {
-  const url = process.env["SDKLOOM_PYPI_URL"] ?? DEFAULTS.pypi;
+  const url = registryUrl(process.env["SDKLOOM_PYPI_URL"] ?? "", "SDKLOOM_PYPI_URL", DEFAULTS.pypi);
   return {
     language: "python",
     registry: url,
@@ -105,10 +135,12 @@ export function pypiUpload(artifact: Artifact, name: string, version: string, py
         ["pyversion", pythonTag],
         ["sha256_digest", createHash("sha256").update(artifact.bytes).digest("hex")],
       ];
+      const formBoundary = boundary();
       const response = await fetch(url, {
         method: "POST",
-        headers: [["authorization", `Basic ${btoa(`__token__:${token}`)}`], ["content-type", `multipart/form-data; boundary=${BOUNDARY}`]],
-        body: multipart(fields, { field: "content", name: artifact.fileName, bytes: artifact.bytes }, BOUNDARY),
+        redirect: "error",
+        headers: [["authorization", `Basic ${btoa(`__token__:${token}`)}`], ["content-type", `multipart/form-data; boundary=${formBoundary}`]],
+        body: multipart(fields, { field: "content", name: artifact.fileName, bytes: artifact.bytes }, formBoundary),
       });
       await check(response, `PyPI upload of ${artifact.fileName}`);
       return `https://pypi.org/project/${name}/${version}/`;
@@ -117,16 +149,18 @@ export function pypiUpload(artifact: Artifact, name: string, version: string, py
 }
 
 export function centralUpload(artifact: Artifact, coordinates: string): Upload {
-  const url = (process.env["SDKLOOM_MAVEN_CENTRAL_URL"] ?? DEFAULTS.central).replace(/\/$/, "");
+  const url = registryUrl(process.env["SDKLOOM_MAVEN_CENTRAL_URL"] ?? "", "SDKLOOM_MAVEN_CENTRAL_URL", DEFAULTS.central);
   return {
     language: "java",
     registry: url,
     tokenVariable: "MAVEN_CENTRAL_TOKEN",
     send: async (token) => {
+      const formBoundary = boundary();
       const response = await fetch(`${url}/api/v1/publisher/upload?publishingType=USER_MANAGED&name=${encodeURIComponent(coordinates)}`, {
         method: "POST",
-        headers: [["authorization", `Bearer ${token}`], ["content-type", `multipart/form-data; boundary=${BOUNDARY}`]],
-        body: multipart([], { field: "bundle", name: artifact.fileName, bytes: artifact.bytes }, BOUNDARY),
+        redirect: "error",
+        headers: [["authorization", `Bearer ${token}`], ["content-type", `multipart/form-data; boundary=${formBoundary}`]],
+        body: multipart([], { field: "bundle", name: artifact.fileName, bytes: artifact.bytes }, formBoundary),
       });
       const deployment = await check(response, `Maven Central upload of ${coordinates}`);
       return `deployment ${deployment.trim()} (publish it at ${url}/publishing/deployments)`;
@@ -177,7 +211,7 @@ export function cratePublishBody(metadata: CrateMetadata, crate: Uint8Array): Ui
 }
 
 export function cratesUpload(artifact: Artifact, metadata: CrateMetadata): Upload {
-  const url = (process.env["SDKLOOM_CRATES_URL"] ?? DEFAULTS.crates).replace(/\/$/, "");
+  const url = registryUrl(process.env["SDKLOOM_CRATES_URL"] ?? "", "SDKLOOM_CRATES_URL", DEFAULTS.crates);
   return {
     language: "rust",
     registry: url,
@@ -185,6 +219,7 @@ export function cratesUpload(artifact: Artifact, metadata: CrateMetadata): Uploa
     send: async (token) => {
       const response = await fetch(`${url}/api/v1/crates/new`, {
         method: "PUT",
+        redirect: "error",
         headers: [["authorization", token], ["content-type", "application/octet-stream"]],
         body: cratePublishBody(metadata, artifact.bytes),
       });
@@ -196,16 +231,18 @@ export function cratesUpload(artifact: Artifact, metadata: CrateMetadata): Uploa
 
 /** NuGet's push API: PUT the .nupkg as multipart/form-data with the API key in X-NuGet-ApiKey. */
 export function nugetUpload(artifact: Artifact, id: string, version: string): Upload {
-  const url = process.env["SDKLOOM_NUGET_URL"] ?? DEFAULTS.nuget;
+  const url = registryUrl(process.env["SDKLOOM_NUGET_URL"] ?? "", "SDKLOOM_NUGET_URL", DEFAULTS.nuget);
   return {
     language: "csharp",
     registry: url,
     tokenVariable: "NUGET_API_KEY",
     send: async (token) => {
+      const formBoundary = boundary();
       const response = await fetch(url, {
         method: "PUT",
-        headers: [["X-NuGet-ApiKey", token], ["content-type", `multipart/form-data; boundary=${BOUNDARY}`]],
-        body: multipart([], { field: "package", name: artifact.fileName, bytes: artifact.bytes }, BOUNDARY),
+        redirect: "error",
+        headers: [["X-NuGet-ApiKey", token], ["content-type", `multipart/form-data; boundary=${formBoundary}`]],
+        body: multipart([], { field: "package", name: artifact.fileName, bytes: artifact.bytes }, formBoundary),
       });
       await check(response, `NuGet push of ${id} ${version}`);
       return url === DEFAULTS.nuget ? `https://www.nuget.org/packages/${id}/${version}` : `${id} ${version} on ${url}`;

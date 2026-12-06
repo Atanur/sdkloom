@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { kindOfVariant, wireName, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import { buildInMemory, writeBuild } from "../build.ts";
+import { readConfig } from "../config-input.ts";
 import type { Io } from "../io.ts";
 import { loadProject } from "../project.ts";
 import { messageOf } from "./build.ts";
@@ -15,6 +16,8 @@ export interface ContractOptions {
   readonly args: string | undefined;
   /** Client settings, as JSON (credentials for the staging API). */
   readonly config: string | undefined;
+  /** Client settings in a file (or "-" for standard input), keeping credentials out of shell history. */
+  readonly configFile: string | undefined;
   readonly baseUrl: string | undefined;
 }
 
@@ -147,7 +150,7 @@ export async function contractCommand(io: Io, options: ContractOptions): Promise
     const typescript = result.targets.find((target) => target.language === "typescript");
     if (typescript === undefined) throw new Error("sdkloom contract calls the API through the TypeScript SDK; add targets.typescript");
     const allArgs = jsonObject(options.args, "--args");
-    const config = jsonObject(options.config, "--config");
+    const config = readConfig(io.cwd, options.config, options.configFile);
     writeBuild(io.cwd, result);
 
     const sdk = (await import(`${pathToFileURL(join(io.cwd, typescript.outDir, "src", "index.ts")).href}?contract=${Date.now()}`)) as Record<string, unknown>;

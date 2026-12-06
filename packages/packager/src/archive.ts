@@ -8,6 +8,17 @@ const BLOCK = 512;
 const TAR_MTIME = 499162500;
 const encoder = new TextEncoder();
 
+/**
+ * Refuses an entry that would leave the directory an archive is extracted into: an absolute path, a `..` or `.`
+ * segment, a backslash (a separator on Windows) or an empty name.
+ */
+export function safeArchivePath(path: string): string {
+  const segments = path.split("/");
+  const unsafe = path === "" || path.startsWith("/") || path.includes("\\") || path.includes("\0") || segments.some((segment) => segment === "" || segment === "." || segment === "..");
+  if (unsafe) throw new Error(`unsafe archive path: ${JSON.stringify(path)}`);
+  return path;
+}
+
 function octal(value: number, length: number): string {
   return value.toString(8).padStart(length - 1, "0");
 }
@@ -66,7 +77,7 @@ function sorted(files: ReadonlyMap<string, Uint8Array>): [string, Uint8Array][] 
 export function tarGz(files: ReadonlyMap<string, Uint8Array>): Uint8Array {
   const parts: Uint8Array[] = [];
   for (const [path, content] of sorted(files)) {
-    parts.push(tarHeader(path, content.length), content, new Uint8Array((BLOCK - (content.length % BLOCK)) % BLOCK));
+    parts.push(tarHeader(safeArchivePath(path), content.length), content, new Uint8Array((BLOCK - (content.length % BLOCK)) % BLOCK));
   }
   parts.push(new Uint8Array(BLOCK * 2));
   return gzipSync(concat(parts), { level: 9 });
@@ -91,7 +102,7 @@ export function zip(files: ReadonlyMap<string, Uint8Array>): Uint8Array {
   const central: Uint8Array[] = [];
   let offset = 0;
   for (const [path, content] of sorted(files)) {
-    const name = encoder.encode(path);
+    const name = encoder.encode(safeArchivePath(path));
     const compressed = deflateRawSync(content, { level: 9 });
     const crc = crc32(content) >>> 0;
     const common = [u16(UTF8_FLAG), u16(8), u16(DOS_TIME), u16(DOS_DATE), u32(crc), u32(compressed.length), u32(content.length), u16(name.length), u16(0)];

@@ -82,6 +82,7 @@ declare module "node:fs" {
   }
   export function existsSync(path: string): boolean;
   export function readFileSync(path: string, encoding: "utf8"): string;
+  export function readFileSync(fd: number, encoding: "utf8"): string;
   export function readFileSync(path: string): Uint8Array;
   export function copyFileSync(source: string, destination: string): void;
   export function realpathSync(path: string): string;
@@ -184,6 +185,7 @@ interface FetchInit {
   readonly headers?: [string, string][];
   readonly body?: Uint8Array;
   readonly signal?: AbortSignal;
+  readonly redirect?: "error" | "follow" | "manual";
 }
 interface ReadableStreamReadResult {
   readonly done: boolean;
@@ -254,6 +256,8 @@ declare const process: {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly execPath: string;
   readonly versions: { readonly node: string };
+  readonly getuid?: () => number;
+  readonly getgid?: () => number;
   emitWarning: (...args: unknown[]) => void;
   cwd(): string;
 };

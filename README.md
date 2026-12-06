@@ -115,8 +115,8 @@ sdkloom build --check  # fails if anything was edited by hand or is out of date
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
-sdkloom record getPet --args '{"id":"p1"}' --config '{"apiKey":"…"}'   # one real call saved as a scenario, secrets masked
-sdkloom contract --base-url https://staging.example.com/v1 --config '{"apiKey":"…"}' --args '{"getPet":{"id":"p1"}}'
+sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
+sdkloom contract --base-url https://staging.example.com/v1 --config-file - --args '{"getPet":{"id":"p1"}}'  # settings from stdin
                        # every read operation against a real API: answers must fit the definition; extra fields are listed
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document

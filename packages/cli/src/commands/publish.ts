@@ -4,10 +4,10 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { cycloneDx, type PackageMetadata } from "@sdkloom/packager";
 import { buildInMemory, SDKLOOM_VERSION, writeBuild } from "../build.ts";
-import { plural, type Io } from "../io.ts";
+import { plural, containedPath, type Io } from "../io.ts";
 import { languageModule } from "../languages/index.ts";
 import { loadProject } from "../project.ts";
 import { messageOf, reportBuilt } from "./build.ts";
@@ -29,7 +29,9 @@ export async function publishCommand(io: Io, dryRun: boolean, yes: boolean): Pro
     const metadata: PackageMetadata = { ...(result.ir.doc === undefined ? {} : { description: result.ir.doc }), ...(project.config.publish ?? {}) };
     const packaged = result.targets.map((target) => languageModule(target.language).pack(project, target, metadata, join(workspace, target.name)));
     for (const item of packaged) {
-      const dir = join(io.cwd, DIST, item.target.name);
+      const dist = containedPath(io.cwd, DIST, "dist directory");
+      const dir = containedPath(dist, item.target.name, `${item.target.name} package directory`);
+      if (item.artifact.fileName !== basename(item.artifact.fileName) || item.artifact.fileName === "." || item.artifact.fileName === "..") throw new Error(`package file name escapes its directory: ${item.artifact.fileName}`);
       rmSync(dir, { recursive: true, force: true });
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, item.artifact.fileName), item.artifact.bytes);

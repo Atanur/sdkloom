@@ -87,7 +87,7 @@ test("uploads use each registry's API", async () => {
   const address = server.address();
   const base = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}`;
   const saved = { ...env };
-  Object.assign(env, { SDKLOOM_NPM_REGISTRY: `${base}/npm`, SDKLOOM_PYPI_URL: `${base}/pypi/`, NPM_TOKEN: "npm-secret", PYPI_TOKEN: "pypi-secret" });
+  Object.assign(env, { SDKLOOM_ALLOW_INSECURE_REGISTRY: "1", SDKLOOM_NPM_REGISTRY: `${base}/npm`, SDKLOOM_PYPI_URL: `${base}/pypi/`, NPM_TOKEN: "npm-secret", PYPI_TOKEN: "pypi-secret" });
   try {
     const result = await sdkloom("publish", "--yes");
 

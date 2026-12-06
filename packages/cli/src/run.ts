@@ -40,9 +40,10 @@ const USAGE = [
   "                                               missing, renamed and new methods; --strict exits 1 if the old SDK has any missing",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
   "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
-  "  record <operation> [--args <json>] [--config <json>] [--base-url <url>]",
-  "                                               Call the real API once and save the answer as a scenario",
-  "  contract --base-url <url> [--args <json>] [--config <json>]",
+  "  record <operation> [--args <json>] [--config <json>] [--config-file <file>] [--base-url <url>]",
+  "                                               Call the real API once and save the answer as a scenario;",
+  "                                               --config-file keeps credentials out of shell history, \"-\" reads stdin",
+  "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>]",
   "                                               Call every read operation of a real API and check its answers fit the definition",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  import openapi <file.json> [--out <file>]    Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document",
@@ -68,7 +69,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -104,13 +105,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
     case "contract": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
-      return contractCommand(io, { args: text("args"), config: text("config"), baseUrl: text("base-url") });
+      return contractCommand(io, { args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url") });
     }
     case "compare":
       return compareCommand(subcommand, target, parsed.values["strict"] === true, io);
     case "record": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
-      return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), baseUrl: text("base-url") });
+      return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url") });
     }
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);

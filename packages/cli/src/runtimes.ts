@@ -39,8 +39,13 @@ export function runtimesFor(language: Language, target: string, profile: KitProf
     if (options.container === undefined) return { language, target, label, command: undefined, hint };
     if (!containersAvailable()) return { language, target, label, command: undefined, hint: `${hint} (no container engine answered)` };
     const image = spec.image(version);
-    if (options.container.pull !== false && !ensureImage(image)) return { language, target, label, command: undefined, hint: `${hint} (could not pull ${image})` };
-    return { language, target, label, command: containerCommand(language, version, options.container.projectRoot), hint: "", image };
+    let reference = image;
+    if (options.container.pull !== false) {
+      const digest = ensureImage(image);
+      if (digest === undefined) return { language, target, label, command: undefined, hint: `${hint} (could not pull ${image}, or it has no repository digest)` };
+      reference = digest;
+    }
+    return { language, target, label, command: containerCommand(language, version, options.container.projectRoot, reference), hint: "", image };
   });
 }
 

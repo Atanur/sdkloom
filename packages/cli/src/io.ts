@@ -1,7 +1,7 @@
 // File-system and output helpers shared by CLI commands.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export interface Io {
   /** Directory relative paths are resolved against. */
@@ -15,6 +15,18 @@ export type JsonResult = { readonly ok: true; readonly value: unknown } | { read
 /** Turns an OS path into the "/"-separated form used in all CLI output. */
 export function toPosix(path: string): string {
   return path.split(sep).join("/");
+}
+
+/**
+ * `path` under `root`, refusing absolute paths, `.`/`..` escapes and NUL bytes. A target's output directory or file
+ * name comes from a config or a generated tree; neither may write outside the project.
+ */
+export function containedPath(root: string, path: string, what: string): string {
+  if (path === "" || path.includes("\0")) throw new Error(`${what} is empty or contains a NUL byte`);
+  const full = resolve(root, path);
+  const inside = relative(root, full);
+  if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) throw new Error(`${what} escapes ${root}: ${path}`);
+  return full;
 }
 
 export function readJson(path: string, display: string): JsonResult {

@@ -61,7 +61,8 @@ Go, cargo, dotnet). Treat a project you did not write like any other code you ru
   in the definition when you give none;
 - `sdkloom kit sources --verify` fetches the documentation pages that kit blocks cite;
 - `sdkloom test --container` uses a local container engine (Docker), which pulls an official language image from its
-  registry when it is not present.
+  registry when it is not present. The container runs that image by digest, with `--network=none`, as the invoking user
+  where the platform has one, and mounts only the project, sdkloom's own files and this run's temporary directory.
 
 `sdkloom serve` and the test harnesses listen only on `127.0.0.1`. `sdkloom import openapi` reads a local file and
 fetches nothing. `sdkloom test` runs offline: Go with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared.

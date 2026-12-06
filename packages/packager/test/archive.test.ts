@@ -39,3 +39,10 @@ test("zip archives are deterministic and readable by Python's zipfile", () => {
 test("a name that does not fit a tar header fails clearly", () => {
   assert.throws(() => tarGz(new Map([[`${"x".repeat(160)}/${"y".repeat(101)}`, new Uint8Array()]])), /path is too long for a tar archive/);
 });
+
+test("archive entries cannot escape the directory they are extracted into", () => {
+  for (const path of ["../evil", "package/../../evil", "/etc/passwd", "package/./x", "package\\evil", "", "package//x"]) {
+    assert.throws(() => tarGz(new Map([[path, text("x")]])), /unsafe archive path/, path);
+    assert.throws(() => zip(new Map([[path, text("x")]])), /unsafe archive path/, path);
+  }
+});

@@ -1,11 +1,11 @@
 // sdkloom test — builds, runs every scenario against every target, then runs the author's tests per language.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderMatrix, type Outcome } from "@sdkloom/conformance";
 import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
+import { containerRoot } from "../containers.ts";
 import { apiCoverage, renderCoverage, type TestSource } from "../coverage.ts";
 import { listFiles, type Io } from "../io.ts";
 import { LANGUAGE_MODULES, languageModule } from "../languages/index.ts";
@@ -18,7 +18,7 @@ import { schemaSamples, type SchemaSample } from "../schema.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 
 function workspace(): Workspace & { readonly dispose: () => void } {
-  const dir = mkdtempSync(join(tmpdir(), "sdkloom-test-"));
+  const dir = mkdtempSync(join(containerRoot(), "sdkloom-test-"));
   const results = new Map<string, unknown>();
   return {
     path: (name) => join(dir, name),
