@@ -174,6 +174,8 @@ export async function measure(): Promise<string> {
     ratio: Math.round(generatedLines / definitionLines),
     scenarios: scenarioFiles.length,
     columns: matrix.columns.length,
+    /** Runtime versions; the other columns run the same runtimes through an opt-in async client ("python@3.8+async"). */
+    runtimes: matrix.columns.filter((column) => !column.includes("+")).length,
     checks: Number(matrix.summary.match(/(\d+) passed/)?.[1] ?? "0"),
     lines,
     code: {

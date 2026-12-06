@@ -77,7 +77,7 @@ const pains = [
       {[
         [measured.definitionLines.toLocaleString("en-US"), "lines of definition, middleware and logic"],
         [measured.generatedLines.toLocaleString("en-US"), "lines of SDK code generated across six languages"],
-        [measured.checks.toLocaleString("en-US"), `checks per test run: ${measured.scenarios} scenarios × ${measured.columns} runtimes`],
+        [measured.checks.toLocaleString("en-US"), `checks per test run: ${measured.scenarios} scenarios × ${measured.columns} columns (${measured.runtimes} runtimes, plus the async clients)`],
         ["0", "third-party dependencies, in sdkloom and in every SDK"],
       ].map(([value, label]) => (
         <Card size="sm" className="gap-1">
@@ -129,8 +129,8 @@ const pains = [
     </ol>
   </Section>
 
-  <Section id="proof" kicker="Proof" title={`Same answers on ${measured.columns} runtimes`} muted>
-    <Fragment slot="lede">The payments example's scenarios, run on the oldest and newest version of every language, plus the Python 2.7 and Java 8 packages. A failure in any cell fails the run.</Fragment>
+  <Section id="proof" kicker="Proof" title={`Same answers on ${measured.runtimes} runtimes`} muted>
+    <Fragment slot="lede">The payments example's scenarios, run on the oldest and newest version of every language, plus the Python 2.7 and Java 8 packages; the "+async" columns run the same scenarios through the opt-in async Python and Rust clients. A failure in any cell fails the run.</Fragment>
     <TestMatrix />
   </Section>
 

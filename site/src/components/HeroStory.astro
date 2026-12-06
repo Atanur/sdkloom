@@ -19,7 +19,7 @@ const nodes = LANGUAGES.map((language, index) => {
 });
 ---
 <div class="hs on-1 on-2 on-3 on-4" data-hero-story>
-  <svg class="hs-scene" viewBox="0 0 600 392" role="img" aria-label={`One TypeScript definition becomes six SDKs; ${measured.checks} scenario checks pass on ${measured.columns} runtimes.`}>
+  <svg class="hs-scene" viewBox="0 0 600 392" role="img" aria-label={`One TypeScript definition becomes six SDKs; ${measured.checks} scenario checks pass on ${measured.runtimes} runtimes and through the async clients.`}>
     <rect x="1" y="78" width="271" height="176" rx="12" class="hs-box" />
     <text x="15" y="102" font-size="11.5" class="hs-mono hs-mu">sdk/index.ts</text>
     <line x1="1" x2="272" y1="114" y2="114" class="hs-line" />
@@ -47,7 +47,7 @@ const nodes = LANGUAGES.map((language, index) => {
     ))}
     <g class="hs-verdict">
       <rect x="1" y="354" width="598" height="36" rx="10" fill="rgba(47,164,90,.14)" />
-      <text x="300" y="377" text-anchor="middle" font-size="12.5" font-weight="650" fill="#2fa45a">✓ {measured.scenarios} scenarios × {measured.columns} runtimes · {measured.checks} checks passed</text>
+      <text x="300" y="377" text-anchor="middle" font-size="12.5" font-weight="650" fill="#2fa45a">✓ {measured.scenarios} scenarios · {measured.runtimes} runtimes + async · {measured.checks} checks passed</text>
     </g>
   </svg>
 </div>

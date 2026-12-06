@@ -1,22 +1,23 @@
 {
   "measuredOn": "2026-12-06",
-  "definitionLines": 209,
+  "definitionLines": 235,
   "testLines": 111,
-  "generatedLines": 26593,
-  "ratio": 127,
-  "scenarios": 22,
-  "columns": 14,
-  "checks": 308,
+  "generatedLines": 29976,
+  "ratio": 128,
+  "scenarios": 27,
+  "columns": 18,
+  "runtimes": 14,
+  "checks": 486,
   "lines": {
-    "typescript": 2844,
-    "python": 2899,
-    "java": 7052,
-    "go": 4684,
-    "rust": 4570,
-    "csharp": 4544
+    "typescript": 3113,
+    "python": 3492,
+    "java": 8119,
+    "go": 5067,
+    "rust": 5352,
+    "csharp": 4833
   },
   "code": {
-    "definition": "import { get, middleware, model, sdk, t } from \"@sdkloom/core\";\n\nconst Payment = model(\n  \"Payment\",\n  {\n    id: t.string({ doc: \"Payment id, e.g. pay_123.\" }),\n    amount: t.decimal({ doc: \"Amount in the currency's main unit, e.g. 10.50.\" }),\n    currency: t.enum(CURRENCIES),\n    status: t.enum([\"pending\", \"succeeded\", \"failed\", \"refunded\"]),\n    method: PaymentMethod,\n    description: t.optional(t.nullable(t.string({ doc: \"Free text shown on the receipt.\" }))),\n    metadata: t.optional(t.map(t.string())),\n    createdAt: t.datetime(),\n  },\n  { doc: \"A payment.\" },\n);\n\nconst bearer = middleware(\"bearer\", { config: { apiKey: t.secret({ doc: \"Secret API key.\" }) } }, async (req, next, ctx) =>\n  next(req.withHeader(\"authorization\", `Bearer ${ctx.config.apiKey}`)),\n);\n\nexport default sdk(\"Payments\", {\n  servers: { production: \"https://api.payments.example.com/v1\", sandbox: \"…\" },\n  use: [timing, bearer, retry],\n  operations: {\n    getPayment: get(\"/payments/{id}\", { path: id, returns: Payment, errors: { 404: \"PaymentNotFound\" }, doc: \"Returns one payment.\" }),\n    // … 13 more operations, webhooks and logic functions\n  },\n});",
+    "definition": "import { get, middleware, model, sdk, t } from \"@sdkloom/core\";\n\nconst Payment = model(\n  \"Payment\",\n  {\n    id: t.string({ doc: \"Payment id, e.g. pay_123.\" }),\n    amount: t.decimal({ doc: \"Amount in the currency's main unit, e.g. 10.50.\" }),\n    currency: t.enum(CURRENCIES),\n    status: t.enum([\"pending\", \"succeeded\", \"failed\", \"refunded\"]),\n    method: PaymentMethod,\n    description: t.optional(t.nullable(t.string({ doc: \"Free text shown on the receipt.\" }))),\n    metadata: t.optional(t.map(t.string())),\n    createdAt: t.datetime(),\n  },\n  { doc: \"A payment.\" },\n);\n\nconst bearer = middleware(\"bearer\", { config: { apiKey: t.secret({ doc: \"Secret API key.\" }) } }, async (req, next, ctx) =>\n  next(req.withHeader(\"authorization\", `Bearer ${ctx.config.apiKey}`)),\n);\n\nexport default sdk(\"Payments\", {\n  servers: { production: \"https://api.payments.example.com/v1\", sandbox: \"…\" },\n  use: [timing, bearer, retry],\n  operations: {\n    getPayment: get(\"/payments/{id}\", { path: id, returns: Payment, errors: { 404: \"PaymentNotFound\" }, doc: \"Returns one payment.\" }),\n    // … 15 more operations, webhooks and logic functions\n  },\n});",
     "scenario": "{\n  \"id\": \"0002-payment-not-found\",\n  \"name\": \"getPayment turns a 404 into PaymentNotFound\",\n  \"level\": \"MUST\",\n  \"requirements\": [\"PAYMENTS-ERRORS\"],\n  \"config\": { \"apiKey\": \"sk_test\" },\n  \"call\": { \"op\": \"getPayment\", \"args\": { \"id\": \"pay/unknown\" } },\n  \"expectRequest\": { \"method\": \"GET\", \"path\": \"/payments/pay%2Funknown\" },\n  \"respond\": { \"status\": 404, \"json\": { \"code\": \"not_found\", \"message\": \"No such payment.\" } },\n  \"expect\": { \"error\": \"PaymentNotFound\" }\n}",
     "typescript": "/**\n * Returns one payment.\n *\n * HTTP: GET /payments/{id}\n * @throws {PaymentNotFoundError} 404\n * @throws {ApiError} for any other non-2xx response\n */\nasync getPayment(args: GetPaymentArgs, options?: CallOptions): Promise<Payment> {\n  return (await this.raw.getPayment(args, options)).data;\n}",
     "python": "def get_payment(self, id: str, *, options: Optional[CallOptions] = None) -> Payment:\n    \"\"\"Returns one payment.\n\n    HTTP: GET /payments/{id}\n    Raises PaymentNotFoundError for HTTP 404.\n    Raises ApiError for any other non-2xx response.\n    \"\"\"\n    return self.raw.get_payment(id, options=options).data",
@@ -30,7 +31,9 @@
       "typescript@18",
       "typescript@24",
       "python@3.8",
+      "python@3.8+async",
       "python@3.15",
+      "python@3.15+async",
       "python-py27@2.7",
       "java@11",
       "java@21",
@@ -38,7 +41,9 @@
       "go@1.18",
       "go@1.26",
       "rust@1.70",
+      "rust@1.70+async",
       "rust@1.99",
+      "rust@1.99+async",
       "csharp@8",
       "csharp@10"
     ],
@@ -46,6 +51,10 @@
       {
         "name": "0001-create-payment",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -78,12 +87,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0003-list-payments",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -116,12 +133,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0005-dot-path-parameters",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -154,12 +179,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0007-list-every-payment",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -192,12 +225,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0009-webhook-verified",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -230,12 +271,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0011-webhook-stale",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -268,12 +317,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0013-reserved-path-parameter",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -306,12 +363,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0015-wait-for-an-export",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -344,12 +409,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0017-pinned-api-version",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -382,12 +455,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0019-logic-fee",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -420,12 +501,20 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       },
       {
         "name": "0021-logic-throws",
         "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓",
           "✓",
           "✓",
@@ -458,13 +547,132 @@
           "✓",
           "✓",
           "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓"
+        ]
+      },
+      {
+        "name": "0023-list-every-customer",
+        "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓"
+        ]
+      },
+      {
+        "name": "0024-renamed-fields",
+        "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓"
+        ]
+      },
+      {
+        "name": "0025-field-sent-as-a-list-received-as-a-string",
+        "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓"
+        ]
+      },
+      {
+        "name": "0026-field-sent-as-a-string-received-as-a-list",
+        "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓"
+        ]
+      },
+      {
+        "name": "0027-field-of-the-wrong-kind",
+        "cells": [
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
+          "✓",
           "✓"
         ]
       }
     ],
-    "summary": "22 cases · 308 passed · 0 failed · 0 n/a · 0 not run",
-    "roundTrip": "15 cases · 210 passed · 0 failed · 0 n/a · 0 not run",
-    "coverage": "API coverage: 13/14 operations, 5/5 declared errors"
+    "summary": "27 cases · 486 passed · 0 failed · 0 n/a · 0 not run",
+    "roundTrip": "20 cases · 280 passed · 0 failed · 0 n/a · 0 not run",
+    "coverage": "API coverage: 15/16 operations, 5/5 declared errors"
   },
   "diff": {
     "changes": [

@@ -13,7 +13,7 @@ export function llmsTxt(): string {
 
 > ${SUMMARY}
 
-sdkloom is pre-release, Apache-2.0, and needs Node.js 24. It is a command-line tool that runs locally; there is no account or hosted service. Measured on its payments example: ${measured.definitionLines} lines of definition generate ${measured.generatedLines.toLocaleString("en-US")} lines of SDK code across six languages, and ${measured.checks} scenario checks pass on ${measured.columns} runtime versions.
+sdkloom is pre-release, Apache-2.0, and needs Node.js 24. It is a command-line tool that runs locally; there is no account or hosted service. Measured on its payments example: ${measured.definitionLines} lines of definition generate ${measured.generatedLines.toLocaleString("en-US")} lines of SDK code across six languages, and ${measured.checks} scenario checks pass on ${measured.runtimes} runtime versions and through the opt-in async Python and Rust clients.
 
 ## Install
 
