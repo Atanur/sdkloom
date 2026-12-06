@@ -1,4 +1,11 @@
-# sdkloom
+<p align="center">
+  <a href="https://sdkloom.atanur.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://sdkloom.atanur.dev/brand/wordmark-animated-dark.svg">
+      <img alt="sdkloom" src="https://sdkloom.atanur.dev/brand/wordmark-animated-light.svg" height="64">
+    </picture>
+  </a>
+</p>
 
 **Write your API SDK once in TypeScript. Generate zero-dependency SDKs for TypeScript, Python, Java, Go, Rust and C#, and prove they behave the same.**
 

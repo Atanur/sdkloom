@@ -1,7 +1,7 @@
 ---
 import Base from "@/layouts/Base.astro";
 import Section from "@/components/Section.astro";
-import Loom from "@/components/Loom.astro";
+import HeroStory from "@/components/HeroStory.astro";
 import CodeBlock from "@/components/CodeBlock.astro";
 import TestMatrix from "@/components/TestMatrix.astro";
 import DiffTable from "@/components/DiffTable.astro";
@@ -31,7 +31,7 @@ const pains = [
 <Base title="sdkloom: one definition, SDKs in six languages, proven identical" description={TAGLINE} path="/" jsonLd={[software, sourceCode, website, faqPage()]}>
   <section class="relative overflow-hidden border-b">
     <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_80%_-10%,var(--brand-soft),transparent)]"></div>
-    <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-16 pb-14 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+    <div class="mx-auto grid max-w-6xl items-end gap-10 px-4 pt-16 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-20">
       <div class="min-w-0">
         <Badge variant="outline" className="mb-5 gap-1.5 bg-background/60">Open source · Apache-2.0 · zero dependencies</Badge>
         <h1 class="text-4xl leading-[1.04] font-semibold tracking-tight text-balance sm:text-6xl">Write your SDK once. Ship six. <span class="text-brand">Prove they agree.</span></h1>
@@ -40,9 +40,11 @@ const pains = [
           <LinkButton size="lg" href="/start/">Get started →</LinkButton>
           <LinkButton size="lg" variant="outline" href="/migrate/">Bring your SDK</LinkButton>
         </div>
-        <div class="mt-8 max-w-xl"><CodeTabs client:visible tabs={install} caption={ON_NPM ? "Node.js 24 or later. Generated SDKs need nothing but their own language." : "Node.js 24 or later; npm packages come with the first release."} /></div>
       </div>
-      <div class="hidden min-w-0 sm:block"><Loom /></div>
+      <div class="min-w-0"><CodeTabs client:visible tabs={install} caption={ON_NPM ? "Node.js 24 or later. Generated SDKs need nothing but their own language." : "Node.js 24 or later; npm packages come with the first release."} /></div>
+    </div>
+    <div class="mx-auto max-w-6xl px-4 pt-10 pb-8 sm:px-6">
+      <div class="mx-auto hidden max-w-4xl sm:block"><HeroStory /></div>
       <div class="grid grid-cols-2 gap-2 sm:hidden" aria-label="Lines generated per language">
         {LANGUAGES.map((language) => (
           <a href={`/languages/${language.slug}/`} class="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
