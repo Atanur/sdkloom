@@ -71,6 +71,8 @@ export interface ClientRuntime {
   readonly state: State;
   readonly listeners: readonly EventListener[];
   readonly timeoutMs?: number;
+  /** Origins (scheme://host[:port]) a Link pagination URL may leave the base URL for; same-origin is always allowed. */
+  readonly allowedPaginationOrigins?: readonly string[];
   /** Shown to middleware as ctx.sdk; empty name and version when not given. */
   readonly sdk?: SdkInfo;
   /** The API version this client is pinned to, the header that carries it and every version, oldest first. */
@@ -110,6 +112,7 @@ export interface CallOptions {
 /** A URL from the API (a Link header, say) resolved against the base URL. */
 export function resolveUrl(base: string, url: string): string {
   if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith("//")) return `${base.replace(/^(https?:).*$/i, "$1")}${url}`;
   if (url.startsWith("/")) return `${base.replace(/^(https?:\/\/[^/]+).*$/i, "$1")}${url}`;
   return `${base.replace(/\/+$/, "")}/${url}`;
 }

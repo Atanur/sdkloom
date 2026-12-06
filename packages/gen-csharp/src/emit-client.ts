@@ -223,7 +223,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     writer.line(`public IAsyncEnumerable<${item}> ${name}(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")}) =>`).indent((body) => {
       body.line("Pages.Iterate(").indent((args) => {
         args.line('"",');
-        args.line(`(url, token) => Raw.${methodName(operation)}(${[...call, 'url.Length == 0 ? null : new CallOptions { Url = url }', "token"].join(", ")}),`);
+        args.line(`(url, token) => Raw.${methodName(operation)}(${[...call, 'url.Length == 0 ? null : new CallOptions { Url = Links.ResolvePage(_runtime.BaseUrl, url, _runtime.AllowedPaginationOrigins) }', "token"].join(", ")}),`);
         args.line(`(${raw} page) => page.Data${itemsField === undefined ? "" : `.${property(itemsField)}`},`);
         args.line(`(url, page, items) => Links.Next(page.Response.Header("link")) is string next ? new Maybe<string>(next) : default,`);
         args.line("cancellationToken);");
@@ -290,6 +290,7 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     option(["Replaces the server's URL, e.g. for a proxy or a test server."], "public string? BaseUrl { get; set; }");
     option(["Sends requests; one shared HttpClient (no redirects) when null. Wrap your own HttpClient in HttpClientTransport to change proxies or TLS."], "public ITransport? Transport { get; set; }");
     option(["Limits each call; Client.DefaultTimeoutMs when null."], "public long? TimeoutMs { get; set; }");
+    option(["Extra origins (scheme://host[:port]) a Link pagination URL may leave BaseUrl for. Same-origin is always allowed."], "public IReadOnlyList<string> AllowedPaginationOrigins { get; set; } = Array.Empty<string>();");
     option(["Runs after the SDK's own middleware, in order."], "public IReadOnlyList<MiddlewareEntry> Middleware { get; set; } = Array.Empty<MiddlewareEntry>();");
     option(["Receives every event middleware emits."], "public EventListener? OnEvent { get; set; }");
     doc(body, ["Measures time and waits; the system clock when null."]);
@@ -310,6 +311,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
   doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it."]);
   writer.line("public sealed class Client").line("{").indent((body) => {
     body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();").line();
+    body.line("private readonly ClientRuntime _runtime;").line();
     doc(body, ["The API's servers by name."]);
     body.line(`public static readonly IReadOnlyDictionary<string, string> Servers = new Dictionary<string, string> { ${ir.servers.map((server) => `[${str(server.name)}] = ${str(server.url)}`).join(", ")} };`).line();
     doc(body, ["Used when Options.Server is null."]);
@@ -332,12 +334,13 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         args.line("settings.OnEvent == null ? Array.Empty<EventListener>() : new[] { settings.OnEvent },");
         args.line("settings.TimeoutMs ?? DefaultTimeoutMs,");
         const versions = ir.apiVersions;
-        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"));`);
+        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"), null, settings.AllowedPaginationOrigins);`);
         else {
           args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"),`);
-          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }));`);
+          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }), settings.AllowedPaginationOrigins);`);
         }
       });
+      fn.line("_runtime = runtime;");
       fn.line("Raw = new RawClient(runtime);");
     });
     body.line("}").line();

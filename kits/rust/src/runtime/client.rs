@@ -94,6 +94,8 @@ pub struct Runtime {
     pub user_middleware: Vec<MiddlewareEntry>,
     pub listeners: Vec<EventListener>,
     pub timeout_ms: Option<i64>,
+    /// Extra origins (scheme://host[:port]) a Link pagination URL may leave base_url for; same-origin is always allowed.
+    pub allowed_pagination_origins: Vec<String>,
     pub sdk: SdkInfo,
     /// The API version the client is pinned to, or None when the API has none.
     pub api_version: Option<ApiVersion>,

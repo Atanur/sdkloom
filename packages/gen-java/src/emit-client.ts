@@ -10,7 +10,7 @@ export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
 }
 
-const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock", "proxy", "sslContext", "build"];
+const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock", "proxy", "sslContext", "allowPaginationOrigin", "build"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -237,7 +237,7 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
       const at = (url: string): string => `raw.${camel(operation.name)}At(${[full.args, namedParams(operation).length > 0 ? "params" : "", url].filter((part) => part !== "").join(", ")})`;
       fn.line("return Pages.iterate(").indent((args) => {
         args.line("java.util.Optional.<String>empty(),");
-        args.line(`(java.util.Optional<String> url) -> ${at("url.orElse(null)")},`);
+        args.line(`(java.util.Optional<String> url) -> ${at("url.map(runtime::pageUrl).orElse(null)")},`);
         args.line(`(${raw} page) -> page.data()${itemsField === undefined ? "" : `.${camel(itemsField)}()`},`);
         args.line(`(java.util.Optional<String> url, ${raw} page, List<${item}> items) -> {`).indent((inner) => {
           inner.line('String next = Links.next(page.response().header("link"));');
@@ -278,7 +278,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     body.line("private String server = DEFAULT_SERVER;");
     body.line("private String baseUrl;").line("private Transport transport;").line("private Long timeoutMs = DEFAULT_TIMEOUT_MS;");
     body.line("private final List<MiddlewareEntry> middleware = new ArrayList<>();").line("private final List<EventListener> listeners = new ArrayList<>();");
-    body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;");
+    body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;").line("private final List<String> allowedPaginationOrigins = new ArrayList<>();");
     const versions = ir.apiVersions;
     if (versions !== undefined) {
       if (config.some((item) => camel(item.name) === "apiVersion")) throw new Error("a middleware config field apiVersion collides with the apiVersion client option of apiVersions");
@@ -301,6 +301,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     setter("clock", "Clock", "The clock middleware uses to measure and wait; defaults to the system clock.", "this.clock = value;");
     setter("proxy", "ProxySelector", "Routes requests through a proxy (default transport only).", "this.proxy = value;");
     setter("sslContext", "SSLContext", "The TLS context, e.g. for a private CA (default transport only).", "this.sslContext = value;");
+    setter("allowPaginationOrigin", "String", "Adds an origin (scheme://host[:port]) a Link pagination URL may leave the base URL for. Same-origin is always allowed.", "this.allowedPaginationOrigins.add(value);");
     if (versions !== undefined) setter("apiVersion", "String", `The API version to use, sent as ${versions.header}: ${versions.values.join(", ")}. Defaults to ${versions.values.at(-1) ?? ""}, the newest.`, "this.apiVersion = value;");
     body.line();
     javadoc(body, [`Creates the client; throws IllegalStateException when required configuration is missing.`]);
@@ -350,8 +351,8 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
       registry.forEach((name) => fn.line(`registry.put(${str(name)}, ${entryFor(ir, name, native)});`));
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
       const versions = ir.apiVersions;
-      const version = versions === undefined ? "" : `, new ClientRuntime.ApiVersion(${str(versions.header)}, builder.apiVersion, Arrays.asList(${versions.values.map(str).join(", ")}))`;
-      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version});`);
+      const version = versions === undefined ? ", null" : `, new ClientRuntime.ApiVersion(${str(versions.header)}, builder.apiVersion, Arrays.asList(${versions.values.map(str).join(", ")}))`;
+      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version}, builder.allowedPaginationOrigins);`);
     });
     body.line("}");
     body.line();

@@ -73,4 +73,17 @@ test("nextLink reads rel=next from a Link header, quoted or not, among several r
   assert.equal(resolveUrl("https://a.test/v1/", "/v1/x?page=2"), "https://a.test/v1/x?page=2");
   assert.equal(resolveUrl("https://a.test/v1", "x?page=2"), "https://a.test/v1/x?page=2");
   assert.equal(resolveUrl("https://a.test/v1", "https://b.test/y"), "https://b.test/y");
+  assert.equal(resolveUrl("https://a.test/v1", "//b.test/y"), "https://b.test/y");
+});
+
+test("resolvePageUrl refuses another origin or a scheme change unless it is allow-listed", async () => {
+  const { resolvePageUrl } = await import("../src/pagination.ts");
+
+  assert.equal(resolvePageUrl("https://a.test/v1", "/v2?page=2"), "https://a.test/v2?page=2");
+  assert.equal(resolvePageUrl("https://a.test/v1", "https://a.test/v2?page=2"), "https://a.test/v2?page=2");
+  assert.equal(resolvePageUrl("https://a.test:443/v1", "https://a.test:443/v2"), "https://a.test:443/v2");
+  assert.equal(resolvePageUrl("https://a.test", "https://b.test/y", ["https://b.test"]), "https://b.test/y");
+  assert.throws(() => resolvePageUrl("https://a.test", "https://b.test/y"), /is on https:\/\/b\.test;/);
+  assert.throws(() => resolvePageUrl("https://a.test", "http://a.test/y"), /is on http:\/\/a\.test;/);
+  assert.throws(() => resolvePageUrl("https://a.test", "mailto:someone@example.com"), /not an absolute http\(s\) URL/);
 });

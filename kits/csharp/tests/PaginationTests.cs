@@ -88,6 +88,18 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("https://a.test/v1/x?page=2", Links.Resolve("https://a.test/v1/", "/v1/x?page=2"));
             Check.Equal("https://a.test/v1/x?page=2", Links.Resolve("https://a.test/v1", "x?page=2"));
             Check.Equal("https://b.test/y", Links.Resolve("https://a.test/v1", "https://b.test/y"));
+            Check.Equal("https://b.test/y", Links.Resolve("https://a.test/v1", "//b.test/y"));
+        }
+
+        public static void ResolvePageRefusesAnotherOriginOrASchemeChangeUnlessAllowed()
+        {
+            Check.Equal("https://a.test/v2?page=2", Links.ResolvePage("https://a.test/v1", "/v2?page=2", Array.Empty<string>()));
+            Check.Equal("https://a.test/v2?page=2", Links.ResolvePage("https://a.test/v1", "https://a.test/v2?page=2", Array.Empty<string>()));
+            Check.Equal("https://a.test:443/v2", Links.ResolvePage("https://a.test:443/v1", "https://a.test:443/v2", Array.Empty<string>()));
+            Check.Equal("https://b.test/y", Links.ResolvePage("https://a.test", "https://b.test/y", new[] { "https://b.test" }));
+            Check.Throws<SdkArgumentException>(() => Links.ResolvePage("https://a.test", "https://b.test/y", Array.Empty<string>()));
+            Check.Throws<SdkArgumentException>(() => Links.ResolvePage("https://a.test", "http://a.test/y", Array.Empty<string>()));
+            Check.Throws<SdkArgumentException>(() => Links.ResolvePage("https://a.test", "mailto:someone@example.com", Array.Empty<string>()));
         }
     }
 }

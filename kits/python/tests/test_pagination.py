@@ -64,6 +64,22 @@ class NextLinkTest(unittest.TestCase):
         self.assertEqual(resolve_url("https://a.test/v1/", "/v1/x?page=2"), "https://a.test/v1/x?page=2")
         self.assertEqual(resolve_url("https://a.test/v1", "x?page=2"), "https://a.test/v1/x?page=2")
         self.assertEqual(resolve_url("https://a.test/v1", "https://b.test/y"), "https://b.test/y")
+        self.assertEqual(resolve_url("https://a.test/v1", "//b.test/y"), "https://b.test/y")
+
+    def test_resolve_page_url_refuses_another_origin_or_a_scheme_change_unless_allowed(self):
+        from sdkloom_runtime.http import ArgumentError
+        from sdkloom_runtime.pagination import resolve_page_url
+
+        self.assertEqual(resolve_page_url("https://a.test/v1", "/v2?page=2"), "https://a.test/v2?page=2")
+        self.assertEqual(resolve_page_url("https://a.test/v1", "https://a.test/v2?page=2"), "https://a.test/v2?page=2")
+        self.assertEqual(resolve_page_url("https://a.test:443/v1", "https://a.test:443/v2"), "https://a.test:443/v2")
+        self.assertEqual(resolve_page_url("https://a.test", "https://b.test/y", ["https://b.test"]), "https://b.test/y")
+        with self.assertRaisesRegex(ArgumentError, r"is on https://b\.test;"):
+            resolve_page_url("https://a.test", "https://b.test/y")
+        with self.assertRaisesRegex(ArgumentError, r"is on http://a\.test;"):
+            resolve_page_url("https://a.test", "http://a.test/y")
+        with self.assertRaisesRegex(ArgumentError, r"not an absolute http\(s\) URL"):
+            resolve_page_url("https://a.test", "mailto:someone@example.com")
 
 
 if __name__ == "__main__":

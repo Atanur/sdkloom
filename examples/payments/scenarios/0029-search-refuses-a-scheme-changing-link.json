@@ -1,0 +1,34 @@
+{
+  "id": "0029-search-refuses-a-scheme-changing-link",
+  "name": "searchPaymentsAll refuses a Link that changes the scheme from the base URL",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "searchPayments",
+    "args": {
+      "q": "coffee beans"
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/payments/search?q=coffee+beans"
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "headers": {
+      "link": "<https://127.0.0.1/steal>; rel=\"next\""
+    },
+    "json": []
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

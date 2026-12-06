@@ -6,7 +6,7 @@ import { rustName } from "@sdkloom/transpile";
 import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "middleware", "on_event", "clock", "proxy"];
+export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "clock", "proxy"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -219,7 +219,11 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     writer.line(`pub fn ${name}_all<'a>(${borrowed}) -> Pager<'a, ${rustType(item)}> {`).indent((fn) => {
       const args = ["&options", ...(call === "" ? [] : [call])].join(", ");
       fn.line("Pager::new(None, move |url: &Option<String>| {").indent((inner) => {
-        inner.line("let options = CallOptions { url: url.clone(), ..CallOptions::default() };");
+        inner.line("let target = match url {").indent((arms) => {
+          arms.line("Some(target) => Some(resolve_page_url(&self.runtime.base_url, target, &self.runtime.allowed_pagination_origins)?),");
+          arms.line("None => None,");
+        }).line("};");
+        inner.line("let options = CallOptions { url: target, ..CallOptions::default() };");
         inner.line(`self.raw().${name}(${args})`);
       });
       fn.line(`}, |_url: &Option<String>, page: RawResult<${resultType(operation)}>| {`).indent((inner) => {
@@ -284,6 +288,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub transport: Option<Arc<dyn Transport>>,");
     doc(body, ["Limits each call; DEFAULT_TIMEOUT_MS when None."]);
     body.line("pub timeout_ms: Option<i64>,");
+    doc(body, ["Extra origins (scheme://host[:port]) a Link pagination URL may leave base_url for; same-origin is always allowed."]);
+    body.line("pub allowed_pagination_origins: Vec<String>,");
     doc(body, ["Runs after the SDK's own middleware, in order."]);
     body.line("pub middleware: Vec<MiddlewareEntry>,");
     doc(body, ["Receives every event middleware emits."]);
@@ -332,6 +338,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         fields.line("user_middleware: options.middleware.clone(),");
         fields.line("listeners: options.on_event.clone().into_iter().collect(),");
         fields.line("timeout_ms: Some(options.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),");
+        fields.line("allowed_pagination_origins: options.allowed_pagination_origins.clone(),");
         fields.line(`sdk: SdkInfo { name: ${str(sdk.name)}.to_string(), version: ${str(sdk.version)}.to_string(), language: "rust".to_string() },`);
         const versions = ir.apiVersions;
         fields.line(
@@ -370,7 +377,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
   writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
-  writer.line("use crate::runtime::pagination::next_link;");
+  writer.line("use crate::runtime::pagination::{next_link, resolve_page_url};");
   writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
 

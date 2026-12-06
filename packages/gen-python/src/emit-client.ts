@@ -20,7 +20,7 @@ function asyncDef(style: PythonStyle, name: string, params: readonly Param[], re
   return `async ${def(style, name, params, returns)}`;
 }
 
-const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "middleware", "on_event", "clock", "proxy", "ssl_context"];
+const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "clock", "proxy", "ssl_context"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -131,6 +131,7 @@ function clientSettings(ir: Ir): Param[] {
     ["base_url", "Optional[str]", "None"],
     ["transport", "Optional[Transport]", "None"],
     ["timeout_ms", "int", "DEFAULT_TIMEOUT_MS"],
+    ["allowed_pagination_origins", "Sequence[str]", "()"],
     ["middleware", "Sequence[MiddlewareEntry]", "()"],
     ["on_event", "Optional[EventListener]", "None"],
     ["clock", "Any", "None"],
@@ -216,6 +217,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
         args.line("user_middleware=tuple(middleware),");
         args.line("listeners=(on_event,) if on_event else (),");
         args.line("timeout_ms=timeout_ms,");
+        args.line("allowed_pagination_origins=tuple(allowed_pagination_origins),");
         args.line(`sdk=SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "python"),`);
         const versions = ir.apiVersions;
         if (versions !== undefined) args.line(`api_version=ApiVersion(${str(versions.header)}, api_version or ${str(versions.values.at(-1) ?? "")}, (${versions.values.map((value) => `${str(value)}, `).join("")})),`);
@@ -279,8 +281,10 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
         inner.line(`return self.raw.${name}(**dict(first, options=settings if state.get("url") is None else replace(settings, url=state["url"])))`);
       });
       fn.line().line("def next_params(state, page, items):").indent((inner) => {
-        inner.line('url = next_link(page.response.header("link"))');
-        inner.line('return None if url is None else {"url": url}');
+        inner.line("target = next_link(page.response.header(\"link\"))");
+        inner.line("if target is None:").indent((branch) => branch.line("return None"));
+        inner.line('base = options.base_url if options is not None and options.base_url else self.raw._runtime.base_url');
+        inner.line("return {\"url\": resolve_page_url(base, target, self.raw._runtime.allowed_pagination_origins)}");
       });
       fn.line().line(`return ${walk}({}, fetch, lambda page: ${field === undefined ? "page.data" : `page.data.${snake(field)}`}, next_params)`);
       return;
@@ -332,7 +336,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.compat import replace  # noqa: F401");
-  writer.line("from ._runtime.pagination import next_link, paginate  # noqa: F401");
+  writer.line("from ._runtime.pagination import next_link, paginate, resolve_page_url  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
   writer.line("from ._runtime.wait import WaitTimeoutError, wait_until  # noqa: F401");
   if (asynchronous) writer.line("from ._runtime.aio import call_async, iterate_blocking, paginate_async, wait_until_async  # noqa: F401");

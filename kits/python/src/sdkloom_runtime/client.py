@@ -71,7 +71,7 @@ class OperationSpec(Record):
 class ClientRuntime(Record):
     """Everything a client shares between calls."""
 
-    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "sdk", "api_version")
+    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "allowed_pagination_origins", "sdk", "api_version")
     _defaults = {
         "clock": factory(SystemClock),
         "state": None,
@@ -80,6 +80,7 @@ class ClientRuntime(Record):
         "user_middleware": (),
         "listeners": (),
         "timeout_ms": None,
+        "allowed_pagination_origins": (),
         "sdk": UNKNOWN_SDK,
         "api_version": None,
     }
@@ -112,9 +113,11 @@ class CallOptions(Record):
 
 def resolve_url(base, url):
     # type: (str, str) -> str
-    """A URL from the API resolved against the base URL: absolute as is, "/path" on the base's origin, else after it."""
+    """A URL from the API resolved against the base URL: absolute as is, "//host/path" on the base's scheme, "/path" on its origin, else after it."""
     if re.match(r"(?i)^https?://", url):
         return url
+    if url.startswith("//"):
+        return re.sub(r"(?i)^(https?):.*$", r"\1:", base) + url
     if url.startswith("/"):
         return re.sub(r"(?i)^(https?://[^/]+).*$", r"\1", base) + url
     return base.rstrip("/") + "/" + url

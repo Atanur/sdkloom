@@ -1,5 +1,8 @@
 // sdkloom TypeScript kit: iterating over every item of a paginated operation.
 
+import { ArgumentError } from "./http.ts";
+import { resolveUrl } from "./client.ts";
+
 // @block       pagination.iterate
 // @summary     Walks the pages of a paginated operation lazily: fetches a page, yields its items, asks for the next call's parameters (undefined ends), so callers write one for await loop.
 // @versions    >=18
@@ -25,12 +28,14 @@ export async function* paginate<P, R, T>(first: P, fetch: (params: P) => Promise
 // @end
 
 // @block       pagination.link
-// @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next".
+// @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL, refusing an origin other than the base's unless allow-listed.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8288#section-3
 // @quote       [1] "The Link header field provides a means for serialising one or more links into HTTP headers."
 // @quote       [1] "The rel parameter can, however, contain multiple link relation types."
 // @quote       [1] "MUST be compared character by character in a case-insensitive fashion."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/API/URL/origin
+// @quote       [2] "For URLs using the ftp:, http:, https:, ws:, and wss: schemes, the protocol followed by //, followed by the host. Same as host, the port is only included if it's not the default for the protocol."
 // @retrieved   2026-12-06
 // @tests       tests/pagination.test.ts
 // @requirement SDKL-PAGE-001
@@ -50,5 +55,36 @@ export function nextLink(header: string | undefined): string | undefined {
     }
   }
   return undefined;
+}
+
+/** A URL's origin (scheme://host[:port], default port omitted), or undefined when it is not an absolute http(s) URL. */
+export function httpOrigin(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The next page's URL, resolved against the base URL. A URL on another origin, or one that changes the scheme, is
+ * refused with an ArgumentError unless its origin is in allowedOrigins: a Link header from a proxy or a compromised
+ * server must not carry the request's credentials anywhere else.
+ */
+export function resolvePageUrl(base: string, target: string, allowedOrigins: readonly string[] = []): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target) && !/^https?:/i.test(target)) {
+    throw new ArgumentError(`pagination URL ${JSON.stringify(target)} is not an absolute http(s) URL`);
+  }
+  const resolved = resolveUrl(base, target);
+  const origin = httpOrigin(resolved);
+  if (origin === undefined) throw new ArgumentError(`pagination URL ${JSON.stringify(target)} is not an absolute http(s) URL`);
+  const baseOrigin = httpOrigin(base);
+  if (baseOrigin === undefined) throw new ArgumentError(`base URL ${JSON.stringify(base)} is not an absolute http(s) URL`);
+  if (origin !== baseOrigin && !allowedOrigins.some((entry) => httpOrigin(entry) === origin)) {
+    throw new ArgumentError(`pagination URL ${resolved} is on ${origin}; add ${origin} to allowedPaginationOrigins to follow it`);
+  }
+  return resolved;
 }
 // @end

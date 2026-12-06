@@ -6,7 +6,7 @@ import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultType, textEvents, tsType } from "./types.ts";
 
-const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock"];
+const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "clock"];
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -158,6 +158,8 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
       body.line("readonly transport?: Transport;");
       docComment(body, ["Per-request timeout in milliseconds. Defaults to 60000."]);
       body.line("readonly timeoutMs?: number;");
+      docComment(body, ["Extra origins (scheme://host[:port]) a Link pagination URL may leave the base URL for. Same-origin is always allowed."]);
+      body.line("readonly allowedPaginationOrigins?: readonly string[];");
       docComment(body, ["Your own middleware, run after the SDK's middleware and before the transport."]);
       body.line("readonly middleware?: readonly MiddlewareEntry[];");
       docComment(body, ["Receives events emitted by middleware. A listener that throws never breaks a call."]);
@@ -262,6 +264,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
     body.line(`readonly raw: ${ir.name}Raw;`).line();
     const waits = ir.operations.some((operation) => operation.wait !== undefined);
     if (waits) body.line("readonly #clock: Clock;").line();
+    if (ir.operations.some((operation) => operation.paginate?.kind === "link")) body.line("readonly #runtime: ClientRuntime;").line();
     body.line(`constructor(options: ${ir.name}Options) {`).indent((ctor) => {
       if (ir.operations.length === 0) {
         ctor.line("this.raw = {};");
@@ -280,6 +283,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         runtime.line("state: createState(clock),");
         runtime.line("listeners: options.onEvent === undefined ? [] : [options.onEvent],");
         runtime.line("timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,");
+        runtime.line("allowedPaginationOrigins: options.allowedPaginationOrigins ?? [],");
         runtime.line(`sdk: { name: ${quote(sdk.name)}, version: ${quote(sdk.version)}, language: "typescript" },`);
         const versions = ir.apiVersions;
         if (versions !== undefined) {
@@ -287,6 +291,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         }
       });
       ctor.line("};");
+      if (ir.operations.some((operation) => operation.paginate?.kind === "link")) ctor.line("this.#runtime = runtime;");
       ctor.line("this.raw = {").indent((raw) =>
         ir.operations.forEach((operation) =>
           raw.line(
@@ -342,7 +347,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
         inner.line(`(page) => ${field === undefined ? "page.data" : read("page.data", field)},`);
         inner.line('(_state, page) => {').indent((fn) => {
           fn.line('const url = nextLink(page.response.header("link"));');
-          fn.line("return url === undefined ? undefined : { url };");
+          fn.line("return url === undefined ? undefined : { url: resolvePageUrl(options?.baseUrl ?? this.#runtime.baseUrl, url, this.#runtime.allowedPaginationOrigins ?? []) };");
         });
         inner.line("},");
       });
@@ -404,7 +409,7 @@ const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly s
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
-  ["./runtime/pagination.ts", ["nextLink", "paginate"], []],
+  ["./runtime/pagination.ts", ["nextLink", "paginate", "resolvePageUrl"], []],
   ["./runtime/sse.ts", [], ["ServerSentEvent"]],
   ["./runtime/wait.ts", ["waitUntil"], []],
   ["./runtime/multipart.ts", [], ["MultipartForm"]],

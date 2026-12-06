@@ -50,12 +50,14 @@ namespace Sdkloom.Runtime
     // @end
 
     // @block       pagination.link
-    // @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL.
+    // @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL, refusing an origin other than the base's unless allow-listed.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc8288#section-3
     // @quote       [1] "The Link header field provides a means for serialising one or more links into HTTP headers."
     // @quote       [1] "The rel parameter can, however, contain multiple link relation types."
     // @quote       [1] "MUST be compared character by character in a case-insensitive fashion."
+    // @source      [2] https://developer.mozilla.org/en-US/docs/Web/API/URL/origin
+    // @quote       [2] "For URLs using the ftp:, http:, https:, ws:, and wss: schemes, the protocol followed by //, followed by the host. Same as host, the port is only included if it's not the default for the protocol."
     // @retrieved   2026-12-06
     // @tests       tests/PaginationTests.cs
     // @requirement SDKL-PAGE-001
@@ -64,6 +66,7 @@ namespace Sdkloom.Runtime
     public static class Links
     {
         private static readonly System.Text.RegularExpressions.Regex LinkValue = new System.Text.RegularExpressions.Regex("<([^>]*)>([^,]*)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        private static readonly System.Text.RegularExpressions.Regex Scheme = new System.Text.RegularExpressions.Regex("^[A-Za-z][A-Za-z0-9+.-]*:", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         /// <summary>The URL of the link with relation type "next" in a Link header, or null.</summary>
         public static string? Next(string? header)
@@ -99,12 +102,18 @@ namespace Sdkloom.Runtime
             return null;
         }
 
-        /// <summary>A URL from the API resolved against the base URL: absolute as is, "/path" on the base's origin, else after it.</summary>
+        /// <summary>A URL from the API resolved against the base URL: absolute as is, "//host/path" on the base's scheme, "/path" on the base's origin, else after it.</summary>
         public static string Resolve(string baseUrl, string url)
         {
             if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
                 return url;
+            }
+
+            if (url.StartsWith("//", StringComparison.Ordinal))
+            {
+                var colon = baseUrl.IndexOf(":", StringComparison.Ordinal);
+                return (colon < 0 ? baseUrl : baseUrl.Substring(0, colon)) + ":" + url;
             }
 
             if (url.StartsWith("/", StringComparison.Ordinal))
@@ -115,6 +124,67 @@ namespace Sdkloom.Runtime
             }
 
             return baseUrl.TrimEnd('/') + "/" + url;
+        }
+
+        /// <summary>A URL's origin (scheme://host[:port], default port omitted), or null when it is not an absolute http(s) URL.</summary>
+        public static string? HttpOrigin(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                return null;
+            }
+
+            var host = uri.Host.ToLowerInvariant();
+            if (host.Contains(":") && !host.StartsWith("[", StringComparison.Ordinal))
+            {
+                host = "[" + host + "]";
+            }
+
+            return uri.Scheme.ToLowerInvariant() + "://" + host + (uri.IsDefaultPort ? "" : ":" + uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// The next page's URL resolved against the base URL. A URL on another origin, or one that changes the scheme, is
+        /// refused with an SdkArgumentException unless its origin is in allowedOrigins: a Link header from a proxy or a
+        /// compromised server must not carry the request's credentials anywhere else.
+        /// </summary>
+        public static string ResolvePage(string baseUrl, string url, IReadOnlyList<string>? allowedOrigins)
+        {
+            if (Scheme.IsMatch(url) && !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new SdkArgumentException("pagination URL \"" + url + "\" is not an absolute http(s) URL");
+            }
+
+            var resolved = Resolve(baseUrl, url);
+            var origin = HttpOrigin(resolved);
+            if (origin == null)
+            {
+                throw new SdkArgumentException("pagination URL \"" + url + "\" is not an absolute http(s) URL");
+            }
+
+            var baseOrigin = HttpOrigin(baseUrl);
+            if (baseOrigin == null)
+            {
+                throw new SdkArgumentException("base URL \"" + baseUrl + "\" is not an absolute http(s) URL");
+            }
+
+            if (!string.Equals(origin, baseOrigin, StringComparison.Ordinal))
+            {
+                if (allowedOrigins != null)
+                {
+                    foreach (var allowed in allowedOrigins)
+                    {
+                        if (string.Equals(origin, HttpOrigin(allowed), StringComparison.Ordinal))
+                        {
+                            return resolved;
+                        }
+                    }
+                }
+
+                throw new SdkArgumentException("pagination URL " + resolved + " is on " + origin + "; add " + origin + " to AllowedPaginationOrigins to follow it");
+            }
+
+            return resolved;
         }
     }
 

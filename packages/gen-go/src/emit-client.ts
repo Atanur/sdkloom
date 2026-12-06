@@ -238,7 +238,11 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     writer.line(`func (c *Client) ${name}All(${declaration}) *${RUNTIME}.Pager[${item}] {`).indent((fn) => {
       fn.line(`return ${RUNTIME}.NewPager(ctx, "", func(ctx context.Context, url string) (${raw}, error) {`).indent((inner) => {
         inner.line("options := opts");
-        inner.line('if url != "" {').indent((branch) => branch.line(`options = append(append([]${RUNTIME}.CallOption{}, opts...), ${RUNTIME}.WithURL(url))`)).line("}");
+        inner.line('if url != "" {').indent((branch) => {
+          branch.line(`resolved, err := ${RUNTIME}.ResolvePageURL(c.runtime.BaseURL, url, c.runtime.AllowedPaginationOrigins)`);
+          branch.line("if err != nil {").indent((problem) => problem.line(`return ${raw}{}, err`)).line("}");
+          branch.line(`options = append(append([]${RUNTIME}.CallOption{}, opts...), ${RUNTIME}.WithURL(resolved))`);
+        }).line("}");
         inner.line(`return c.Raw().${name}(${call.replace("opts...", "options...")})`);
       });
       fn.line(`}, func(page ${raw}) []${item} {`).indent((inner) => inner.line(`return page.Data${itemsField === undefined ? "" : `.${exported(itemsField)}`}`));
@@ -302,6 +306,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line(`Transport ${RUNTIME}.Transport`);
     doc(body, ["TimeoutMs limits each call; DefaultTimeoutMs when unset."]);
     body.line(`TimeoutMs ${RUNTIME}.Opt[int64]`);
+    doc(body, ["AllowedPaginationOrigins lists extra origins (scheme://host[:port]) a Link pagination URL may leave BaseURL for; same-origin is always allowed."]);
+    body.line("AllowedPaginationOrigins []string");
     doc(body, ["Middleware runs after the SDK's own, in order."]);
     body.line(`Middleware []${RUNTIME}.MiddlewareEntry`);
     doc(body, ["OnEvent receives every event middleware emits."]);
@@ -364,6 +370,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fields.line("UserMiddleware: options.Middleware,");
       fields.line("Listeners: listeners,");
       fields.line("TimeoutMs: timeout,");
+      fields.line("AllowedPaginationOrigins: options.AllowedPaginationOrigins,");
       fields.line(`SDK: ${RUNTIME}.SdkInfo{Name: ${str(sdk.name)}, Version: ${str(sdk.version)}, Language: "go"},`);
       const versions = ir.apiVersions;
       if (versions !== undefined) fields.line(`APIVersion: &${RUNTIME}.APIVersion{Header: ${str(versions.header)}, Value: apiVersion, Values: []string{${versions.values.map(str).join(", ")}}},`);

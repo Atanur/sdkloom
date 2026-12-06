@@ -4,7 +4,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "7d670454dc6c161ebd47f5f60f303934f058d370d770cde40a8d8773a240e290",
+          "sha256": "d5a55a84292175106aadc818eeb869a8dbe2d79e6c05e38616302346a00fd06c",
           "versions": ">=3"
         },
         {
@@ -69,7 +69,7 @@
         },
         {
           "id": "pagination.link",
-          "sha256": "329f59bb585d80d436a75e458ea6ef367f6b2e5ab257e61034213a483672ae47",
+          "sha256": "b8040cda5357fdd63487e64fa3744ddce4970b9a937edb3a628beead78124d1a",
           "versions": ">=3"
         },
         {
@@ -116,7 +116,7 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "953597b13f83b2a6330e396589e61f6e511c23444de63bd997b2bb8a87f981c0"
+          "sha256": "a0c6ddfa83973b3d73d591707872c1cdcb0771318dbaeda4211febe41ad7afc6"
         },
         {
           "from": [
@@ -170,7 +170,7 @@
             "block:client.call"
           ],
           "path": "Runtime/Client.cs",
-          "sha256": "315b83b30b36360d5add57a38d7eab1a0673cede8069eaedbbc1578a9ba93d6e"
+          "sha256": "8bbb7e7cfbc8c7a864005d14256f829f0f2335393f86f5154c3b19438fa02971"
         },
         {
           "from": [
@@ -230,7 +230,7 @@
             "block:pagination.link"
           ],
           "path": "Runtime/Pagination.cs",
-          "sha256": "16efd09b4b6d92a43488eeb6f4bccccbacbe2b321bc8fe244b1237dff3f767e2"
+          "sha256": "975a6410cf23e20c13ff7406d23463dea135300a524af595c019764da1dd6cfc"
         },
         {
           "from": [
@@ -297,12 +297,12 @@
       "kits": [
         {
           "name": "csharp",
-          "sha256": "e89c386f0af5eb46c385968fd9f51af996475cbf4d1e0cd0c0c1ae31d47a9481",
+          "sha256": "08bda7506d3d60416c80c27699c5dde05341ee24f1a688d9acf0cc02f0a6ac3c",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "53af49b9290b06cff17ee0f8374f106c71a074ee8a6b548256f07c2dec5eb192"
+        "sha256": "dde164cf69367b29003d79041dc707a99af8f341c396cceb5dc27ac7986dea5f"
       },
       "profile": "csharp@>=3",
       "sdkloom": "0.2.0"
@@ -311,7 +311,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "d71a5657d6162874edfc3c657979e8a1c695f247ac492c9c7aa3feddc6710a4a",
+          "sha256": "390cce9b6aea5b208da3b09910df70cb9b8c7358e5fe52b6333a44ebe67a5bb4",
           "versions": ">=1.18"
         },
         {
@@ -381,7 +381,7 @@
         },
         {
           "id": "pagination.link",
-          "sha256": "b673ac0c72cec69636cf3ddd97856d08016c3b23af86fd05781443a02e3a540b",
+          "sha256": "27a50980ad05330fe8dfd913b0ea16460f9322cde7fbe31007033022628f8fcd",
           "versions": ">=1.18"
         },
         {
@@ -436,7 +436,7 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "6780e9297c605b74f6209f5515e2f832d4097bee08b8066cfe331d6753e1351c"
+          "sha256": "b9c8febbcf72e9ef0982c6f2c7ceacb8333e1e2b2527cf4312e745e4f29f9c4a"
         },
         {
           "from": [
@@ -482,7 +482,7 @@
             "block:client.call"
           ],
           "path": "sdkruntime/client.go",
-          "sha256": "39b652412278dd03d1f8163401175362bb33be73f5ccaa980426b269694edcb3"
+          "sha256": "7ec0d75cd036e9dc8ec8d988dc1b208e9ec64d65afa5c4917c5331a02228cd48"
         },
         {
           "from": [
@@ -537,7 +537,7 @@
             "block:pagination.link"
           ],
           "path": "sdkruntime/pagination.go",
-          "sha256": "ad08b464e330d9ca6e904bbcc9890b3a3dad482ac76d3208a6f5abd4aace8d3c"
+          "sha256": "4f44b2b55ce22e48f71fa5df43f9b75f3f1c6a4cfa5a04ada4ca997471354cd7"
         },
         {
           "from": [
@@ -604,12 +604,12 @@
       "kits": [
         {
           "name": "go",
-          "sha256": "07a9af5446613d6da8c74c2dad8c726e326ba68e6e21a3c5098aadb4f74776e9",
+          "sha256": "3a3ee0b9f2fdd7e70fb8cb150770a68131766aa74dff75957b5c759596c29ccf",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "55d17ca84ab6eb3ab50c4fb102bd2c8aba22dd48f1d50a3b9614e6bbdae5abbb"
+        "sha256": "139c89c34ad853f91c1a67613e979c3ebdf93d90cd6469df32cdbc48695926b5"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -618,7 +618,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "aa69d6ff20b848d3a251a1c69daae731f673e5e11867f555561cda4e63b443ac",
+          "sha256": "da2c2302374502e6af92ed5bf012211056ba8eeebaec462d52499dedf4b64549",
           "versions": ">=8"
         },
         {
@@ -753,7 +753,7 @@
         },
         {
           "id": "pagination.link",
-          "sha256": "a40687aec55f78b750747f85459931aa00e69865eea30fee040edbf97437d7da",
+          "sha256": "b25f2356869e5e9eec1c6929bb736d7d559a9db2b419b85fc96172f64d9d2dba",
           "versions": ">=8"
         },
         {
@@ -1076,7 +1076,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/shop/ShopClient.java",
-          "sha256": "a426b745f9f3c11ac7ed3856a7660e9455a227be7bea2b1476e73a07008812c9"
+          "sha256": "df66bdd52dddb6bf18d6ed9d3dab113de6ef81606678f07b9327354096f4b67b"
         },
         {
           "from": [
@@ -1146,7 +1146,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/shop/runtime/ClientRuntime.java",
-          "sha256": "b9a71ee77befa347e9435531bb1fcb6a90d25bf46d7b813c11820a3a2431ed57"
+          "sha256": "cc1bd51427c0b6ed53003414c3bc395f68311b534d172ec17cce588c5d7b70d7"
         },
         {
           "from": [
@@ -1272,7 +1272,7 @@
             "block:pagination.link"
           ],
           "path": "src/main/java/com/example/shop/runtime/Links.java",
-          "sha256": "412a0009010a391f8c6a5f6419a154c01147fe67ae37766b34ba6dcd9e4126f5"
+          "sha256": "c72629a1fc3c9a4bbfc1d540d51547f4d32b63159b54f013e70bd85b242f4e00"
         },
         {
           "from": [
@@ -1483,12 +1483,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "d52b25c28ec3546b60d79c5c583a27ef37c327ed06ad881adb31012e1623866c",
+          "sha256": "9644b828176b1ee5f7d262a689b1ebc0be90e9bc3a750796ef73b47e5b42be11",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "ae87f15659ad058ad111218c4fa6b57317348a555c90b02062b2dd910ebf4c41"
+        "sha256": "d3f0fed8f564915495e8aa069e8eea5ac632e9bd6be8a1c53480a752f851b61d"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -1497,7 +1497,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "0fa1d81f1275df586f0ec4f0dc12b40e9c615a02473c843ef91eda69e14e0b28",
+          "sha256": "77f7677bff5ae98f4704cb9b2d0d8efb402682a5228b32b77d83b15aa9571872",
           "versions": ">=2.7"
         },
         {
@@ -1572,7 +1572,7 @@
         },
         {
           "id": "pagination.link",
-          "sha256": "8ee8904c6b8b2834708d585944cf65b4a35be4410f2361f28b30da645b4fb5a3",
+          "sha256": "b55b3df6f2dec0b2193e96d8cf3627fbf26ac4065a8efcd37e122e070d249714",
           "versions": ">=2.7"
         },
         {
@@ -1644,7 +1644,7 @@
             "block:client.call"
           ],
           "path": "shop/_runtime/client.py",
-          "sha256": "b1d9464c5d3653a7d0381cb0306c31f3af5532b05c4d4ffbee48fb5f01a835eb"
+          "sha256": "61c42dac7ba05de170089412450e2b521c321425cce9f94b2e57bc80e6cbd961"
         },
         {
           "from": [
@@ -1706,7 +1706,7 @@
             "block:pagination.link"
           ],
           "path": "shop/_runtime/pagination.py",
-          "sha256": "d4771d7ab13b914f97ec0414dc2f30f90c3f3bd67a71723400cdb8061067b335"
+          "sha256": "e7176c087c1f4fd16504ba4f8c8244fa6921f58abec73b403581715cb36e2db5"
         },
         {
           "from": [
@@ -1764,7 +1764,7 @@
             "ir:servers"
           ],
           "path": "shop/client.py",
-          "sha256": "9f860310ca69ffa67463605633dc778db8edce1b44ad6fef6d6689dbbb67a7ad"
+          "sha256": "5e3a686177175424625fe95baea5f0f4aa63bc624630c99bfb0bd876c071e96f"
         },
         {
           "from": [
@@ -1833,12 +1833,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "cdbcdb81ddec683f284ae3ccb6c32c99b4f7545a513559ce7e74102b91db00bb",
+          "sha256": "abc4a42406b9899a540ace57990d57ac1486dc0b9b93892a9283175d50b2a41e",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "5526e9db0fb75b8a0966f8d2659521df5738c2fab74eca8d855ffb2f98ee3e43"
+        "sha256": "66af282b4fd67ada7409b1ad1ee4b77b77ef4af7ac894abbd8bcf2f9456be28a"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -1847,7 +1847,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "3f381a67c8c3e51346e4afc979d7b3d5ec0d41c0eafbd7cec30e1fc446a771c6",
+          "sha256": "f75e9237beffbdd74b496565aedcbe64002151e767df81efb08b4159df6f3fc3",
           "versions": ">=1.70"
         },
         {
@@ -1922,7 +1922,7 @@
         },
         {
           "id": "pagination.link",
-          "sha256": "ac13a232d4e325f36f1243274c03bbe8cad2dc67a55b6221eea223c138633c7b",
+          "sha256": "3da87e83344fcefbc08c17d035a8ac3b80366c5aa16295ee67e233618d5be099",
           "versions": ">=1.70"
         },
         {
@@ -1984,7 +1984,7 @@
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "180651bda8b10975913425694bea0d4d7888380baf9eadcdc898b037b59ec307"
+          "sha256": "087d798fdf81d93d03c3fadc2143237ce0f26636933bdf782305060ee50a57a3"
         },
         {
           "from": [
@@ -2038,7 +2038,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.rs",
-          "sha256": "cefa8061973dfaea6debb2fab3b47b2e55e26c89b3b0301ea82f9b0fd97e34c2"
+          "sha256": "ae9317f2325c26c332b3930f40e866cbf8d51f96bb1b9c4b809e8bc83aa28300"
         },
         {
           "from": [
@@ -2111,7 +2111,7 @@
             "block:pagination.link"
           ],
           "path": "src/runtime/pagination.rs",
-          "sha256": "0f81b3254fed81a44419b1f35f2e38caa0f3ed0fe21b0148114c26992baa11bb"
+          "sha256": "597c6599d0e5fa75b784667e8cd1268408b8f64df5e2da7dd0f3900926cc114d"
         },
         {
           "from": [
@@ -2157,12 +2157,12 @@
       "kits": [
         {
           "name": "rust",
-          "sha256": "c5c7ea15ebdfcea7e93671bb5859217b337f077feb814c7fbd1f925d5e5aed89",
+          "sha256": "c97fd8a767233ff4e538de1ebbe3daa5d811761fd9a1cd8a8a95aad1bf6c2495",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "84efee6c585e8a88c155348839d3376d0730ca89d7689f75128eb662e55f6276"
+        "sha256": "a2ebe139f6253531877baa1d6c376c482bd265de408f1d39caa49c181d76cf99"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -2171,7 +2171,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "1393af5d724a6a21a778e7de08541d14532296ee277244421a801d7d07eefc6f",
+          "sha256": "9ed24c8246654c4eef13cfe94f21075a9281a31f499ba46370eebd84392612f6",
           "versions": ">=18"
         },
         {
@@ -2241,7 +2241,7 @@
         },
         {
           "id": "pagination.link",
-          "sha256": "4525f24e95c3083193830ec1cef0a9aa48da3a7733b140fd0740ab6c2a7b6c1f",
+          "sha256": "31dd8c8bdebfc5a72462b9c67d5ba0a5d94fc11e2a9d2ef488f7d6e88e4a74c7",
           "versions": ">=18"
         },
         {
@@ -2313,7 +2313,7 @@
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "0fec17c04cb602b70cf45078483469bca5cfdb8d726c17bdc17055d455afb2a5"
+          "sha256": "0612e6c876e3b160bc00a97614771f2079b51b6128d037b9ff7d3536d5a47026"
         },
         {
           "from": [
@@ -2359,7 +2359,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "71b496c232644f4bdfad674c5274639044bfe859fcba8e934d6a3a840f40db52"
+          "sha256": "f1af276b80116a7561b24c3c2da6ae47a1cfe91fdfc7c3535f0a69ce937770db"
         },
         {
           "from": [
@@ -2413,7 +2413,7 @@
             "block:pagination.link"
           ],
           "path": "src/runtime/pagination.ts",
-          "sha256": "3e4890f4e800dc1bbbc5c3ae1adcfeb01858404704e708a0b627ce22f6f1bf22"
+          "sha256": "e1c7d91f88d0abc3c495c4f681738d77843cfa48cf1f7130103c2d4bace635f8"
         },
         {
           "from": [
@@ -2489,12 +2489,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "d58522d8b940a06f985fe43bb6ea1a2e109a17256c3d9f171ef0d48dff33dc18",
+          "sha256": "44ebaa91f64be2e2356b8b62fec92d920c9fab453c0fac2e69c3d7fe439b472d",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "fffe0c6079c54a0c03bd62a9b37900de11a226c555d67e3dfb588c7b86ffe1e9"
+        "sha256": "8c7d597e581c5d6e96243f357b6ac807c5afc293b166166ff129670c7c5fada8"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

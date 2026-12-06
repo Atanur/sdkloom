@@ -115,6 +115,8 @@ type Runtime struct {
 	UserMiddleware []MiddlewareEntry
 	Listeners      []EventListener
 	TimeoutMs      Opt[int64]
+	// AllowedPaginationOrigins lists extra origins (scheme://host[:port]) a Link pagination URL may leave BaseURL for.
+	AllowedPaginationOrigins []string
 	SDK            SdkInfo
 	// APIVersion is the API version the client is pinned to, or nil when the API has none.
 	APIVersion *APIVersion

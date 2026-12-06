@@ -58,4 +58,17 @@ fn next_link_reads_rel_next_and_resolve_url_joins_relative_links() {
     assert_eq!(resolve_url("https://a.test/v1/", "/v1/x?page=2"), "https://a.test/v1/x?page=2");
     assert_eq!(resolve_url("https://a.test/v1", "x?page=2"), "https://a.test/v1/x?page=2");
     assert_eq!(resolve_url("https://a.test/v1", "https://b.test/y"), "https://b.test/y");
+    assert_eq!(resolve_url("https://a.test/v1", "//b.test/y"), "https://b.test/y");
+}
+
+#[test]
+fn resolve_page_url_refuses_another_origin_or_a_scheme_change_unless_allowed() {
+    use sdkruntime::runtime::pagination::resolve_page_url;
+    assert_eq!(resolve_page_url("https://a.test/v1", "/v2?page=2", &[]).unwrap(), "https://a.test/v2?page=2");
+    assert_eq!(resolve_page_url("https://a.test/v1", "https://a.test/v2?page=2", &[]).unwrap(), "https://a.test/v2?page=2");
+    assert_eq!(resolve_page_url("https://a.test:443/v1", "https://a.test:443/v2", &[]).unwrap(), "https://a.test:443/v2");
+    assert_eq!(resolve_page_url("https://a.test", "https://b.test/y", &["https://b.test".to_string()]).unwrap(), "https://b.test/y");
+    assert!(resolve_page_url("https://a.test", "https://b.test/y", &[]).is_err());
+    assert!(resolve_page_url("https://a.test", "http://a.test/y", &[]).is_err());
+    assert!(resolve_page_url("https://a.test", "mailto:someone@example.com", &[]).is_err());
 }

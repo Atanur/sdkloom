@@ -37,6 +37,7 @@ public final class ClientRuntime {
     private final List<MiddlewareEntry> userMiddleware;
     private final Emitter emitter;
     private final Long timeoutMs;
+    private final List<String> allowedPaginationOrigins;
     private final SdkInfo sdk;
     private final ApiVersion apiVersion;
 
@@ -76,6 +77,11 @@ public final class ClientRuntime {
 
     public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
             List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion) {
+        this(baseUrl, transport, clock, middleware, registry, userMiddleware, listeners, timeoutMs, sdk, apiVersion, Collections.<String>emptyList());
+    }
+
+    public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
+            List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion, List<String> allowedPaginationOrigins) {
         this.apiVersion = apiVersion;
         this.sdk = sdk;
         this.baseUrl = baseUrl;
@@ -87,6 +93,12 @@ public final class ClientRuntime {
         this.userMiddleware = Collections.unmodifiableList(new ArrayList<>(userMiddleware));
         this.emitter = new Emitter(listeners);
         this.timeoutMs = timeoutMs;
+        this.allowedPaginationOrigins = Collections.unmodifiableList(new ArrayList<>(allowedPaginationOrigins));
+    }
+
+    /** The next page's URL, resolved against the base URL and refused when it leaves the allowed origins. */
+    public String pageUrl(String target) {
+        return Links.resolvePage(baseUrl, target, allowedPaginationOrigins);
     }
 
     private static boolean present(Object value) {

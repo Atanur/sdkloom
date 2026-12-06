@@ -1,0 +1,34 @@
+{
+  "id": "0028-search-refuses-another-origin-link",
+  "name": "searchPaymentsAll refuses a Link to another origin before sending credentials there",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "searchPayments",
+    "args": {
+      "q": "coffee beans"
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/payments/search?q=coffee+beans"
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "headers": {
+      "link": "<https://evil.example/steal>; rel=\"next\""
+    },
+    "json": []
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

@@ -130,7 +130,7 @@ namespace Sdkloom.Runtime
     /// <summary>Everything a client shares between calls. Thread-safe.</summary>
     public sealed class ClientRuntime
     {
-        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null)
+        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null)
         {
             ApiVersion = apiVersion;
             BaseUrl = baseUrl;
@@ -143,6 +143,7 @@ namespace Sdkloom.Runtime
             Listeners = listeners;
             TimeoutMs = timeoutMs;
             Sdk = sdk;
+            AllowedPaginationOrigins = allowedPaginationOrigins ?? Array.Empty<string>();
         }
 
         public string BaseUrl { get; }
@@ -162,6 +163,9 @@ namespace Sdkloom.Runtime
         public IReadOnlyList<EventListener> Listeners { get; }
 
         public long? TimeoutMs { get; }
+
+        /// <summary>Extra origins (scheme://host[:port]) a Link pagination URL may leave BaseUrl for; same-origin is always allowed.</summary>
+        public IReadOnlyList<string> AllowedPaginationOrigins { get; }
 
         public SdkInfo Sdk { get; }
 

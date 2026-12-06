@@ -67,12 +67,14 @@ impl<'a, T> Iterator for Pager<'a, T> {
 // @end
 
 // @block       pagination.link
-// @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL.
+// @summary     Finds the next page's URL in a Link header (RFC 8288): splits link-values at commas outside <...>, reads the rel parameter (quoted or not, several relation types allowed, compared case-insensitively) and returns the target of rel="next"; resolves it against the base URL, refusing an origin other than the base's unless allow-listed.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8288#section-3
 // @quote       [1] "The Link header field provides a means for serialising one or more links into HTTP headers."
 // @quote       [1] "The rel parameter can, however, contain multiple link relation types."
 // @quote       [1] "MUST be compared character by character in a case-insensitive fashion."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/API/URL/origin
+// @quote       [2] "For URLs using the ftp:, http:, https:, ws:, and wss: schemes, the protocol followed by //, followed by the host. Same as host, the port is only included if it's not the default for the protocol."
 // @retrieved   2026-12-06
 // @tests       tests/pagination.rs
 // @requirement SDKL-PAGE-001
@@ -100,11 +102,16 @@ pub fn next_link(header: Option<&str>) -> Option<String> {
     None
 }
 
-/// A URL from the API resolved against the base URL: absolute as is, "/path" on the base's origin, else after it.
+/// A URL from the API resolved against the base URL: absolute as is, "//host/path" on the base's scheme, "/path" on
+/// the base's origin, else after it.
 pub fn resolve_url(base: &str, url: &str) -> String {
     let lower = url.to_ascii_lowercase();
     if lower.starts_with("http://") || lower.starts_with("https://") {
         return url.to_string();
+    }
+    if url.starts_with("//") {
+        let scheme = base.split("://").next().unwrap_or("https");
+        return format!("{}:{}", scheme, url);
     }
     if url.starts_with('/') {
         let scheme_end = base.find("://").map(|at| at + 3).unwrap_or(0);
@@ -112,6 +119,67 @@ pub fn resolve_url(base: &str, url: &str) -> String {
         return format!("{}{}", &base[..origin_end], url);
     }
     format!("{}/{}", base.trim_end_matches('/'), url)
+}
+
+/// Whether a URI reference starts with a scheme (`name:`), as RFC 3986 section 4.2 defines it.
+fn has_scheme(url: &str) -> bool {
+    let Some(colon) = url.find(':') else { return false };
+    let scheme = &url[..colon];
+    !scheme.is_empty()
+        && scheme.as_bytes()[0].is_ascii_alphabetic()
+        && scheme.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+}
+
+/// A URL's origin (scheme://host[:port], default port omitted), or None when it is not an absolute http(s) URL.
+pub fn http_origin(url: &str) -> Option<String> {    let lower = url.to_ascii_lowercase();
+    let (scheme, rest) = if let Some(rest) = lower.strip_prefix("http://") {
+        ("http", rest)
+    } else if let Some(rest) = lower.strip_prefix("https://") {
+        ("https", rest)
+    } else {
+        return None;
+    };
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() {
+        return None;
+    }
+    let host_port = authority.rsplit('@').next()?;
+    let (host, port) = if let Some(after) = host_port.strip_prefix('[') {
+        let close = after.find(']')?;
+        (format!("[{}]", &after[..close]), after[close + 1..].strip_prefix(':').unwrap_or(""))
+    } else if let Some((host, port)) = host_port.rsplit_once(':') {
+        if port.chars().all(|c| c.is_ascii_digit()) {
+            (host.to_string(), port)
+        } else {
+            (host_port.to_string(), "")
+        }
+    } else {
+        (host_port.to_string(), "")
+    };
+    let default = (scheme == "http" && port == "80") || (scheme == "https" && port == "443");
+    Some(if port.is_empty() || default { format!("{}://{}", scheme, host) } else { format!("{}://{}:{}", scheme, host, port) })
+}
+
+/**
+ * The next page's URL resolved against the base URL. A URL on another origin, or one that changes the scheme, is
+ * refused with an argument error unless its origin is in allowed_origins: a Link header from a proxy or a compromised
+ * server must not carry the request's credentials anywhere else.
+ */
+pub fn resolve_page_url(base: &str, target: &str, allowed_origins: &[String]) -> Result<String, Error> {
+    let lower = target.to_ascii_lowercase();
+    if has_scheme(target) && !lower.starts_with("http://") && !lower.starts_with("https://") {
+        return Err(Error::Argument(format!("pagination URL {:?} is not an absolute http(s) URL", target)));
+    }
+    let resolved = resolve_url(base, target);
+    let origin = http_origin(&resolved).ok_or_else(|| Error::Argument(format!("pagination URL {:?} is not an absolute http(s) URL", target)))?;
+    let base_origin = http_origin(base).ok_or_else(|| Error::Argument(format!("base URL {:?} is not an absolute http(s) URL", base)))?;
+    if origin != base_origin && !allowed_origins.iter().any(|allowed| http_origin(allowed).as_deref() == Some(origin.as_str())) {
+        return Err(Error::Argument(format!(
+            "pagination URL {} is on {}; add {} to allowed_pagination_origins to follow it",
+            resolved, origin, origin
+        )));
+    }
+    Ok(resolved)
 }
 
 // @end
