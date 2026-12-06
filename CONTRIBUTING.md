@@ -99,6 +99,7 @@ says where each kind of gap lives in the code. A fix is done when its scenario p
 
 ## Releasing sdkloom
 
+What a release number promises (breaking changes, deprecation, security fixes) is in [SUPPORT.md](SUPPORT.md#versions-and-support).
 Releases are made by hand, from a maintainer's machine, with one command:
 
 ```sh

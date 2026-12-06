@@ -45,7 +45,7 @@ Website: **[sdkloom.atanur.dev](https://sdkloom.atanur.dev)** · per-language pa
 [OpenAPI](https://sdkloom.atanur.dev/openapi/) ·
 [compared with other generators](https://sdkloom.atanur.dev/compare/)
 
-**Support:** questions in [GitHub Discussions](https://github.com/Atanur/sdkloom/discussions); supported runtimes, end-of-life policy and where to report problems in [SUPPORT.md](SUPPORT.md).
+**Support:** questions in [GitHub Discussions](https://github.com/Atanur/sdkloom/discussions); supported runtimes, end-of-life policy, versioning and where to report problems in [SUPPORT.md](SUPPORT.md).
 
 **Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (.NET Core 3.0+ / .NET 5+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
 
