@@ -103,9 +103,19 @@ middleware, operations and webhooks however they are spelled (`feeCents`, `fee_c
 
 ## Tests (v0)
 
-TypeScript tests in `tests/*.test.ts` are transpiled to Python (`unittest`) and Java (the kit's `@Test` runner) when
-`sdkloom test` runs. Each `test(…)` is translated on its own: a test that uses something outside these rules is
-skipped for Python and Java with the rule and line, and still runs in TypeScript. Type annotations are ignored.
+TypeScript tests in `tests/*.test.ts` are transpiled to all six languages when `sdkloom test` runs: Python
+(`unittest`), Java (the kit's `@Test` runner), Go (`go test`), Rust (an integration test of a crate, `cargo test`) and
+C# (public static methods of a `*Tests` class, run by the kit's own minimal runner); TypeScript runs them as written.
+Each `test(…)` is translated on its own: a test that uses something outside these rules is skipped for that language
+with the rule and line, and still runs in the others. Type annotations are ignored. The generated tests use each
+language's standard library only.
+
+Go, Rust and C# are statically typed, so a few things are stricter there. A model value is built from JSON with the SDK's
+own decoder, so a value that does not fit its declared type (`"x"` where an int is expected, a field the model lacks)
+is a skipped test, never a weaker one; `a ?? b` is supported on strings and header reads only; an event stream or a
+multipart body cannot be read; `assert.match` in Rust is limited to literal text with `^` and `$`, because the standard
+library has no regular expressions. Errors are matched by class where the language has one (`errors.As` in Go, the
+declared error's name in Rust, the exception type in C#).
 
 **SL-S001** A test file imports only `test` from `node:test`, `assert` from `node:assert/strict` and names from the
 generated SDK (`…/index.ts`, `…/testing.ts`). At the top level it has `test("name", async () => { … })` calls and

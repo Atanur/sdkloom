@@ -205,10 +205,10 @@ middleware exactly as written in one language, put a native version in `custom/p
 `custom/java/Middlewares.java`, `custom/go/middleware.go`, `custom/rust/middleware.rs` or `custom/csharp/Middleware.cs`;
 it replaces the transpiled one.
 
-Tests are written once too. `tests/*.test.ts` run in TypeScript and are transpiled to Python `unittest` and to Java
-when `sdkloom test` runs (Go, Rust and C# run the scenarios and schema round-trips; transpiling tests to them comes
-later); a test that uses something outside the test subset runs in TypeScript only, and the output says which rule it
-breaks. Native tests run as well: `tests/python/test_*.py`, `tests/java/**/*Test.java`, `tests/go/*_test.go`,
+Tests are written once too. `tests/*.test.ts` run in TypeScript and are transpiled to Python `unittest`, Java, Go
+(`go test`), Rust (an integration test, `cargo test`) and C# (the kit's minimal runner) when `sdkloom test` runs, on every
+runtime version you support; a test that uses something outside the test subset is skipped for that language, and the
+output says which rule it breaks. Native tests run as well: `tests/python/test_*.py`, `tests/java/**/*Test.java`, `tests/go/*_test.go`,
 `tests/rust/*.rs` (integration tests) and `tests/csharp/*.cs` (public static methods of `*Tests` classes). `testMiddleware()`
 from `@sdkloom/core` tests one middleware on its own.
 

@@ -82,4 +82,3 @@ Each row: what you find in the existing SDK, and what to write in the definition
   headers).
 - Async methods in Python and Rust (TypeScript and C# are async, Java and Go synchronous, as each language prefers).
 - WebSockets.
-- Transpiling tests to Go, Rust and C# (scenarios and native tests run there).

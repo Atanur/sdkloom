@@ -139,9 +139,9 @@ work around the generator.
    not declare are kept in the decoded result, so put them in `equals`. A scenario is the same for every language:
    it cannot expect a value that differs per language, such as a User-Agent with the language in it.
 2. Port the old SDK's unit tests to `tests/*.test.ts` with `mockClient()` from
-   `../generated/typescript/src/testing.ts`; they are transpiled to Python and Java. A test that uses something outside
-   the test subset ([spec/subset.md](../../spec/subset.md#tests-v0)) still runs in TypeScript and is skipped for Python
-   and Java with the rule and line. Tests that only make sense in one language go to `tests/<language>/` as native tests.
+   `../generated/typescript/src/testing.ts`; they are transpiled to Python, Java, Go, Rust and C#. A test that uses something
+   outside the test subset ([spec/subset.md](../../spec/subset.md#tests-v0)) still runs in TypeScript and is skipped for
+   the language that cannot express it, with the rule and line. Tests that only make sense in one language go to `tests/<language>/` as native tests.
 3. Run `sdkloom test` (add `--container` for runtime versions missing on the machine).
 4. Against a staging API: `sdkloom contract --base-url https://staging… --config … --args …` checks every read
    operation's real answers fit the definition and lists fields the definition lacks.
