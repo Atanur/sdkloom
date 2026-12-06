@@ -150,6 +150,18 @@ export const LANGUAGES: readonly Language[] = [
   },
 ];
 
+/** A webmaster-tool verification token from the environment, or undefined when unset or not a plain token (letters, digits, - and _). */
+const verificationToken = (name: string): string | undefined => {
+  const value = process.env[name]?.trim();
+  return value !== undefined && /^[\w-]+$/.test(value) ? value : undefined;
+};
+
+/** Search Console / Bing Webmaster Tools ownership tokens, set at deploy time; the meta tags are left out when unset. */
+export const VERIFICATION = {
+  google: verificationToken("SDKLOOM_GOOGLE_SITE_VERIFICATION"),
+  bing: verificationToken("SDKLOOM_BING_SITE_VERIFICATION"),
+} as const;
+
 /** Whether the site shows the npm install commands (sdkloom and @sdkloom/core are on npm since 0.1.0); SDKLOOM_ON_NPM=0 shows the clone instead. */
 export const ON_NPM = process.env["SDKLOOM_ON_NPM"] !== "0";
 

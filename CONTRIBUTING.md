@@ -31,6 +31,12 @@ npm run verify
 
 `npm run verify` is the single gate (there is no CI service). It runs, in order: type checking, tests with an 80% coverage threshold, `sdkloom kit check` on the example kit, `sdkloom spec check` and `sdkloom conformance check`.
 
+## Website
+
+The site in `site/` has its own README: build commands, the optional Search Console and Bing verification tags
+(`SDKLOOM_GOOGLE_SITE_VERIFICATION`, `SDKLOOM_BING_SITE_VERIFICATION`, set when deploying) and how sitemap dates are
+derived: see [site/README.md](site/README.md).
+
 ## Layout
 
 ```
