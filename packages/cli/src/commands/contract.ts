@@ -19,6 +19,8 @@ export interface ContractOptions {
   /** Client settings in a file (or "-" for standard input), keeping credentials out of shell history. */
   readonly configFile: string | undefined;
   readonly baseUrl: string | undefined;
+  /** Fail when any read operation was skipped (for CI): by default skipped operations only count when nothing was checked. */
+  readonly strict?: boolean;
 }
 
 interface Exchange {
@@ -140,6 +142,7 @@ function report(io: Io, results: readonly ContractResult[]): void {
   }
   const count = (status: ContractResult["status"]): number => results.filter((result) => result.status === status).length;
   io.out(`contract: ${count("ok")} match, ${count("differs")} differ, ${count("failed")} failed, ${count("skipped")} skipped`);
+  io.out(`contract: checked ${results.length - count("skipped")} of ${results.length} read operations`);
 }
 
 export async function contractCommand(io: Io, options: ContractOptions): Promise<number> {
@@ -181,6 +184,11 @@ export async function contractCommand(io: Io, options: ContractOptions): Promise
     // Nothing checked is not a pass: every operation was skipped, or there is none to read.
     if (!results.some((entry) => entry.status === "ok")) {
       io.err("no read operation was checked; pass --args for the operations that need them");
+      return 1;
+    }
+    const skipped = results.filter((entry) => entry.status === "skipped").map((entry) => entry.operation);
+    if (options.strict === true && skipped.length > 0) {
+      io.err(`--strict: ${skipped.length} read operation${skipped.length === 1 ? " was" : "s were"} not checked: ${skipped.join(", ")}; pass --args for them`);
       return 1;
     }
     return results.some((entry) => entry.status === "differs" || entry.status === "failed") ? 1 : 0;
