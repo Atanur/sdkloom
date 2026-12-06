@@ -11,7 +11,7 @@ import Related from "@/components/Related.astro";
 import CodeBlock from "@/components/CodeBlock.astro";
 import LinkButton from "@/components/LinkButton.astro";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LANGUAGES, ON_NPM } from "@/lib/site";
+import { LANGUAGES, ON_NPM, measured } from "@/lib/site";
 import { breadcrumbs, faqPage } from "@/lib/schema";
 import { inlineParts } from "@/lib/inline";
 import { type Locale, fmt, localizedPath } from "@/i18n";
@@ -20,7 +20,10 @@ import type { Messages } from "@/i18n/pages/openapi-generator-alternative/en";
 
 interface Props { readonly locale: Locale }
 const { locale } = Astro.props;
-const m = getPage<Messages>("openapi-generator-alternative", locale);
+const raw = getPage<Messages>("openapi-generator-alternative", locale);
+// The release and the number of tested runtimes come from the measured data, so they cannot go stale.
+const facts = { version: measured.sdkloomVersion, runtimes: measured.runtimes };
+const m = { ...raw, rows: raw.rows.map((row) => row.map((cell) => fmt(cell, facts))), faq: raw.faq.map((item) => ({ q: item.q, a: fmt(item.a, facts) })) };
 const path = localizedPath(locale, "/openapi-generator-alternative/");
 const run = ON_NPM ? "npx sdkloom" : "sdkloom";
 // Code and file label per step; the step titles and texts are translated.

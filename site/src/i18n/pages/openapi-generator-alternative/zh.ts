@@ -22,7 +22,7 @@ export const messages: Messages = {
     ["生成的 SDK 的依赖", "通常每种语言需要一个 HTTP 或 JSON 库", "无：每个 SDK 只使用其语言的标准库"],
     ["破坏性变更检测", "通常基于规范，如果有的话", "`sdkloom diff` 按语言评定每一处变更并选定版本号升级"],
     ["较旧的运行时", "取决于生成器和模板", "测试最旧和最新版本；可选的 Python 2.7 和 Java 8 包"],
-    ["成熟度", "历史悠久、社区庞大的项目", "预发布版本（0.1.0）"],
+    ["成熟度", "历史悠久、社区庞大的项目", "预发布版本（{version}）"],
   ],
   differsTitle: "sdkloom 的不同之处",
   differs: [
@@ -54,7 +54,7 @@ export const messages: Messages = {
     { q: "我可以从 OpenAPI Generator 迁移到 sdkloom 吗？", a: "无需改动任何东西就可以先试试：`sdkloom import openapi openapi.json` 会根据同一份文档写出初版定义，`sdkloom compare <language> <path>` 会列出你现有 SDK 的公开方法中，生成的 SDK 缺失、重命名或新增的那些。migrate-to-sdkloom skill 会带你走完整个迁移过程。" },
     { q: "sdkloom 能读取 YAML 格式的 OpenAPI 文档吗？", a: "暂时不能。导入器读取 JSON，因此请先把 YAML 转换为 JSON。Swagger 2.0 也需要先转换为 OpenAPI 3.x。" },
     { q: "我还需要保留 OpenAPI 文档吗？", a: "可以保留，用于文档和其他工具。导入只是一个起点：之后你编辑的定义是 sdk/index.ts，它可以描述 OpenAPI 无法表达的内容，例如中间件、逻辑函数、分页辅助函数、webhook 验证和长时间运行的操作。" },
-    { q: "sdkloom 可以用于生产环境吗？", a: "它处于预发布阶段。它在自带的示例上经过了六种语言和 14 个运行时版本的测试，已知的不足也公开列出，但 OpenAPI Generator 在生产环境中的年头要长得多。" },
+    { q: "sdkloom 可以用于生产环境吗？", a: "它处于预发布阶段。它在自带的示例上经过了六种语言和 {runtimes} 个运行时版本的测试，已知的不足也公开列出，但 OpenAPI Generator 在生产环境中的年头要长得多。" },
   ],
   generateIn: "生成 SDK：",
   fromOpenapi: "从 OpenAPI 生成 {name}",

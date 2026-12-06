@@ -22,7 +22,7 @@ export const messages: Messages = {
     ["Dependencias del SDK generado", "Normalmente una biblioteca HTTP o JSON por lenguaje", "Ninguna: cada SDK usa solo la biblioteca estándar de su lenguaje"],
     ["Detección de cambios incompatibles", "Normalmente sobre la especificación, si es que existe", "`sdkloom diff` califica cada cambio por lenguaje y elige el incremento de versión"],
     ["Entornos de ejecución antiguos", "Depende del generador y de la plantilla", "Se prueban el más antiguo y el más reciente; paquetes opcionales para Python 2.7 y Java 8"],
-    ["Madurez", "Un proyecto consolidado desde hace tiempo y con una gran comunidad", "Versión preliminar (0.1.0)"],
+    ["Madurez", "Un proyecto consolidado desde hace tiempo y con una gran comunidad", "Versión preliminar ({version})"],
   ],
   differsTitle: "En qué se diferencia sdkloom",
   differs: [
@@ -54,7 +54,7 @@ export const messages: Messages = {
     { q: "¿Puedo migrar de OpenAPI Generator a sdkloom?", a: "Puedes probarlo sin cambiar nada: `sdkloom import openapi openapi.json` escribe una primera definición a partir del mismo documento, y `sdkloom compare <language> <path>` enumera los métodos públicos de tu SDK actual que al generado le faltan, cambia de nombre o añade. La skill migrate-to-sdkloom te guía por toda la migración." },
     { q: "¿sdkloom lee documentos OpenAPI en YAML?", a: "Todavía no. El importador lee JSON, así que convierte antes el YAML a JSON. Swagger 2.0 también hay que convertirlo a OpenAPI 3.x." },
     { q: "¿Me quedo con el documento OpenAPI?", a: "Puedes, para la documentación y para otras herramientas. La importación es un punto de partida: después, la definición que editas es sdk/index.ts, y puede describir cosas que OpenAPI no puede, como middleware, funciones de lógica, ayudantes de paginación, verificación de webhooks y operaciones de larga duración." },
-    { q: "¿Está sdkloom listo para producción?", a: "Es una versión preliminar. Está probado con sus propios ejemplos en los seis lenguajes y 14 versiones de entornos de ejecución, y sus carencias conocidas se enumeran abiertamente, pero OpenAPI Generator lleva muchos más años en producción." },
+    { q: "¿Está sdkloom listo para producción?", a: "Es una versión preliminar. Está probado con sus propios ejemplos en los seis lenguajes y {runtimes} versiones de entornos de ejecución, y sus carencias conocidas se enumeran abiertamente, pero OpenAPI Generator lleva muchos más años en producción." },
   ],
   generateIn: "Generar un SDK en",
   fromOpenapi: "{name} desde OpenAPI",

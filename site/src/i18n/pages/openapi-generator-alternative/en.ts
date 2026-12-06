@@ -25,7 +25,7 @@ export const messages = {
     ["Dependencies of the generated SDK", "Typically an HTTP or JSON library per language", "None: each SDK uses only its language's standard library"],
     ["Breaking-change detection", "Typically on the spec, if at all", "`sdkloom diff` rates every change per language and picks the version bump"],
     ["Older runtimes", "Depends on the generator and template", "Oldest and newest tested; opt-in Python 2.7 and Java 8 packages"],
-    ["Maturity", "A long-established project with a large community", "Pre-release (0.1.0)"],
+    ["Maturity", "A long-established project with a large community", "Pre-release ({version})"],
   ],
   differsTitle: "Where sdkloom differs",
   differs: [
@@ -57,7 +57,7 @@ export const messages = {
     { q: "Can I migrate from OpenAPI Generator to sdkloom?", a: "You can try it without changing anything: `sdkloom import openapi openapi.json` writes a first definition from the same document, and `sdkloom compare <language> <path>` lists the public methods of your existing SDK that the generated one is missing, renames or adds. The migrate-to-sdkloom skill walks through the whole move." },
     { q: "Does sdkloom read YAML OpenAPI documents?", a: "Not yet. The importer reads JSON, so convert YAML to JSON first. Swagger 2.0 needs converting to OpenAPI 3.x as well." },
     { q: "Do I keep the OpenAPI document?", a: "You can, for documentation and for other tools. The import is a starting point: afterwards sdk/index.ts is the definition you edit, and it can describe things OpenAPI cannot, such as middleware, logic functions, pagination helpers, webhook verification and long-running operations." },
-    { q: "Is sdkloom production-ready?", a: "It is pre-release. It is tested on its own examples across all six languages and 14 runtime versions, and its known gaps are listed openly, but OpenAPI Generator has far more years in production." },
+    { q: "Is sdkloom production-ready?", a: "It is pre-release. It is tested on its own examples across all six languages and {runtimes} runtime versions, and its known gaps are listed openly, but OpenAPI Generator has far more years in production." },
   ],
   generateIn: "Generate an SDK in",
   /** {name} is a language name (TypeScript, Python, ...). */

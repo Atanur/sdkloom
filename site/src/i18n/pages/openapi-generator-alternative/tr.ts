@@ -22,7 +22,7 @@ export const messages: Messages = {
     ["Üretilen SDK'nın bağımlılıkları", "Genellikle dil başına bir HTTP veya JSON kütüphanesi", "Yok: her SDK yalnızca kendi dilinin standart kütüphanesini kullanır"],
     ["Kırıcı değişiklik tespiti", "Genellikle spesifikasyon üzerinde, varsa", "`sdkloom diff` her değişikliği dil bazında derecelendirir ve sürüm artışını seçer"],
     ["Eski çalışma zamanları", "Üretece ve şablona bağlıdır", "En eski ve en yeni sürüm test edilir; isteğe bağlı Python 2.7 ve Java 8 paketleri"],
-    ["Olgunluk", "Büyük bir topluluğu olan, köklü bir proje", "Ön sürüm (0.1.0)"],
+    ["Olgunluk", "Büyük bir topluluğu olan, köklü bir proje", "Ön sürüm ({version})"],
   ],
   differsTitle: "sdkloom'un farkı",
   differs: [
@@ -54,7 +54,7 @@ export const messages: Messages = {
     { q: "OpenAPI Generator'dan sdkloom'a geçebilir miyim?", a: "Hiçbir şeyi değiştirmeden deneyebilirsiniz: `sdkloom import openapi openapi.json` aynı belgeden ilk tanımı yazar, `sdkloom compare <language> <path>` ise mevcut SDK'nızın herkese açık metotlarından üretilen SDK'da eksik olanları, adı değişenleri veya eklenenleri listeler. migrate-to-sdkloom skill'i geçişin tamamını adım adım anlatır." },
     { q: "sdkloom YAML OpenAPI belgelerini okur mu?", a: "Henüz değil. İçe aktarıcı JSON okur; önce YAML'ı JSON'a çevirin. Swagger 2.0 da OpenAPI 3.x'e dönüştürülmelidir." },
     { q: "OpenAPI belgesini saklamaya devam edebilir miyim?", a: "Edebilirsiniz; dokümantasyon ve diğer araçlar için. İçe aktarma bir başlangıç noktasıdır: sonrasında düzenlediğiniz tanım sdk/index.ts olur ve OpenAPI'nin anlatamadığı şeyleri tanımlayabilir; örneğin ara katmanlar (middleware), mantık fonksiyonları, sayfalama yardımcıları, webhook doğrulaması ve uzun süren işlemler." },
-    { q: "sdkloom üretime hazır mı?", a: "Ön sürümdür. Kendi örnekleri üzerinde altı dilde ve 14 çalışma zamanı sürümünde test edilir, bilinen eksikleri açıkça listelenir; ancak OpenAPI Generator'ın üretimde geçirdiği yıllar çok daha fazladır." },
+    { q: "sdkloom üretime hazır mı?", a: "Ön sürümdür. Kendi örnekleri üzerinde altı dilde ve {runtimes} çalışma zamanı sürümünde test edilir, bilinen eksikleri açıkça listelenir; ancak OpenAPI Generator'ın üretimde geçirdiği yıllar çok daha fazladır." },
   ],
   generateIn: "Şu dilde SDK üretin:",
   fromOpenapi: "OpenAPI'den {name}",
