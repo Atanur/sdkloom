@@ -59,12 +59,13 @@ If an OpenAPI 3.0/3.1 JSON document exists, find it too; it saves most of step 2
 Create the project next to (not inside) the old SDK, in a git repository (step 6 compares against git tags):
 
 ```sh
-mkdir my-sdk && cd my-sdk && git init && sdkloom init
-rm scenarios/*.json tests/*.test.ts   # the sample's scenario and test
+mkdir my-sdk && cd my-sdk && git init
+sdkloom init --targets typescript,python,java,go,rust,csharp --empty   # list only the languages you ship
 ```
 
-`sdkloom init` writes a petstore sample with only the TypeScript target. Replace `sdk/index.ts`, and list every
-language you ship in `sdkloom.config.ts`, with the old package coordinates:
+`--targets` writes `sdkloom.config.ts` with exactly those languages, placeholder package names and a `publish` block;
+`--empty` leaves out the sample's scenario and test (it still writes a petstore `sdk/index.ts`: replace it). Then edit
+`sdkloom.config.ts`: put the old package coordinates in place of the placeholders and fill in `publish`, for example:
 
 ```ts
 export default defineConfig({

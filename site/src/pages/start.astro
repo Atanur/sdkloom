@@ -35,7 +35,7 @@ const faq = [
     </div>
   </Section>
   <Section title="2. Add the languages you ship">
-    <Fragment slot="lede">List every target in sdkloom.config.ts. Each language page shows the generated code and the runtimes it is tested on.</Fragment>
+    <Fragment slot="lede">List every target in sdkloom.config.ts, or let <code>sdkloom init --targets typescript,python,java,go,rust,csharp</code> write them with placeholder names (add <code>--empty</code> to skip the sample scenario and test). Each language page shows the generated code and the runtimes it is tested on.</Fragment>
     <div class="grid gap-4 lg:grid-cols-2">
       <CodeBlock lang="ts" title="sdkloom.config.ts" code={`import { defineConfig } from "@sdkloom/core";\n\nexport default defineConfig({\n  name: "petstore",\n  version: "0.1.0",\n  source: "sdk/index.ts",\n  targets: {\n${LANGUAGES.map((language) => `    ${language.config.replace("acme-payments", "petstore-sdk").replace("@acme/payments", "@acme/petstore").replace("com.acme.payments", "com.acme.petstore").replace("github.com/acme/payments-go", "github.com/acme/petstore-go").replace("Acme.Payments", "Acme.Petstore").replace('module: "payments"', 'module: "petstore"')},`).join("\n")}\n  },\n});`} />
       <div class="grid gap-4 sm:grid-cols-2">{LANGUAGES.map((language) => (

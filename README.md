@@ -90,6 +90,8 @@ export default defineConfig({
 ```
 
 ```sh
+sdkloom init --targets typescript,python,java,go,rust,csharp   # config with those targets, placeholder package names and a publish block
+sdkloom init --targets go,rust --empty   # --empty: definition and config only, no sample scenario or test
 sdkloom build          # generated/<language>/ + sdkloom.lock.json + api.json
 sdkloom build --check  # fails if anything was edited by hand or is out of date
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
