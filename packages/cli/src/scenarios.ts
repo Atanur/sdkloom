@@ -16,7 +16,10 @@ export interface FormPart {
 
 export interface ExpectedRequest {
   readonly method: string;
+  /** The request target. With `query`, the path alone (no query string); without it, the whole target including any query string. */
   readonly path: string;
+  /** The query parameters, compared with the request's parsed query string independently of `path`. */
+  readonly query?: Readonly<Record<string, string>>;
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
   /** The parts of a multipart/form-data body, in order (the boundary is random, so the parts are compared). */
@@ -144,6 +147,20 @@ export function sameJson(a: unknown, b: unknown): boolean {
   return canonicalJson(a) === canonicalJson(b);
 }
 
+/** The query string of a request target as a name/value map; a name sent twice keeps every value, joined by a comma. */
+function queryOf(url: string): Record<string, string> {
+  const query: Record<string, string> = {};
+  const index = url.indexOf("?");
+  if (index < 0) return query;
+  for (const [name, value] of new URLSearchParams(url.slice(index + 1))) query[name] = name in query ? `${query[name]},${value}` : value;
+  return query;
+}
+
+function queryProblems(expected: Readonly<Record<string, string>>, received: string): string[] {
+  const actual = queryOf(received);
+  return sameJson(actual, expected) ? [] : [`expected query ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
+}
+
 function requestProblems(expected: ExpectedRequest | undefined, received: Received | undefined, label = ""): string[] {
   if (expected === undefined) return [];
   if (received === undefined) return [`${label}no request reached the server`];
@@ -152,7 +169,14 @@ function requestProblems(expected: ExpectedRequest | undefined, received: Receiv
   const form = expected.multipart === undefined ? undefined : parseMultipart(received.body, Array.isArray(contentType) ? contentType[0] : (contentType as string | undefined));
   return [
     ...(received.method === expected.method ? [] : [`expected a ${expected.method} request, got ${received.method}`]),
-    ...(received.url === expected.path ? [] : [`expected path ${expected.path}, got ${received.url}`]),
+    ...(expected.query === undefined
+      ? received.url === expected.path
+        ? []
+        : [`expected path ${expected.path}, got ${received.url}`]
+      : [
+          ...(received.url.split("?")[0] === expected.path ? [] : [`expected path ${expected.path}, got ${received.url.split("?")[0]}`]),
+          ...queryProblems(expected.query, received.url),
+        ]),
     ...Object.entries(expected.headers ?? {})
       .filter(([name, value]) => received.headers[name.toLowerCase()] !== value)
       .map(([name, value]) => `expected header ${name}: ${value}, got ${String(received.headers[name.toLowerCase()])}`),
