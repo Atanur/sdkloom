@@ -215,7 +215,7 @@ const GO = { language: "go", module: "example.com/payments", packageName: "payme
 test("translates tests to Go: decoders over JSON, errors.As, one test per function", () => {
   const out = translateTests(ir, parseTestFile("tests/orders.test.ts", SOURCE), GO);
 
-  assert.equal(out.path, "transpiled_test.go");
+  assert.equal(out.path, "orders/transpiled_test.go");
   assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "lists map to plain arrays"]);
   assert.match(out.code, /^package transpiled$/m);
   assert.match(out.code, /func TestGetOrderReturnsTheOrderAndSendsTheKey\(t \*testing\.T\) \{\n\tdefer recoverTo\(t\)/);
@@ -279,7 +279,7 @@ const RUST = { language: "rust", crate: "acme_payments" } as const;
 test("translates tests to Rust: from_json decoders, Params structs and an Error to inspect", () => {
   const out = translateTests(ir, parseTestFile("tests/orders.test.ts", SOURCE), RUST);
 
-  assert.equal(out.path, "tests/transpiled.rs");
+  assert.equal(out.path, "tests/orders_transpiled.rs");
   assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "lists map to plain arrays"]);
   assert.match(out.code, /^use acme_payments::mock::\{examples, mock_client\};$/m);
   assert.match(out.code, /fn test_get_order_returns_the_order_and_sends_the_key\(\) \{\n    let \(client, mock\) = mock_client\(Options \{ api_key: "secret"\.to_string\(\), \.\.Default::default\(\) \}\);/);
@@ -322,4 +322,39 @@ test("m", async () => {
   assert.match(run("/^https:\\/\\/api\\.example\\.com\\/orders$/").code, /assert_text\(.*"https:\/\/api\.example\.com\/orders", true, true, false\)/);
   assert.match(run("/orders\\?x=1/").code, /"orders\?x=1", false, false, false/);
   for (const pattern of ["/o.ders/", "/orders+/", "/(a|b)/", "/[a-z]/", "/\\d/"]) assert.match(run(pattern).skipped[0]?.reason ?? "", /SL-S004 the regular expression .* is not supported in rust tests/);
+});
+
+const CSHARP = { language: "csharp", namespace: "Acme.Payments" } as const;
+
+test("translates tests to C#: a *Tests class of async methods, FromJson decoders and Params classes", () => {
+  const out = translateTests(ir, parseTestFile("tests/orders.test.ts", SOURCE), CSHARP);
+
+  assert.equal(out.path, "OrdersTranspiledTests.cs");
+  assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "lists map to plain arrays"]);
+  assert.match(out.code, /^public static class OrdersTranspiledTests$/m);
+  assert.match(out.code, /public static async Task TestGetOrderReturnsTheOrderAndSendsTheKey\(\)/);
+  assert.match(out.code, /var \(client, mock\) = MockClient\.Create\(new Options \{ ApiKey = "secret" \}\);/);
+  assert.match(out.code, /mock\.GetOrder\.Returns\(OrdersSupport\.Decoded\(Order\.FromJson, OrdersSupport\.Spread\(OrdersSupport\.Plain\(Examples\.Order\(\)\), OrdersSupport\.Parse\(/);
+  assert.match(out.code, /var found = \(await client\.GetOrderAsync\("o 1", new GetOrderParams \{ Expand = OrdersSupport\.Decoded\(\(Func<Json, string, IReadOnlyList<string>>\)\(\(v, p\) => Decode\.List\(v, p, Decode\.String\)\), OrdersSupport\.Parse\("\[\\"a\\"\]"\)\) \}\)\);/);
+  assert.match(out.code, /OrdersSupport\.AssertJson\(OrdersSupport\.Plain\(found\.Id\), OrdersSupport\.Parse\("\\"o1\\""\), false\);/);
+  assert.match(out.code, /OrdersSupport\.Plain\(mock\.GetOrder\.Calls\(\)\.Count\)/);
+  assert.match(out.code, /mock\.Events\(\)\.Select\(@event => OrdersSupport\.Plain\(@event\.Name\)\)\.ToList\(\)/);
+  assert.deepEqual(out.skipped.map((item) => item.name), ["errors, raw results and decoding", "loops are not transpiled"]);
+});
+
+test("C#: rejections are typed by exception class, a block checks the exception it got", () => {
+  const out = translateTests(ir, parseTestFile("tests/typed.test.ts", TYPED_SOURCE), CSHARP);
+
+  assert.deepEqual(out.skipped.map((item) => item.reason.replace(/^.*?: /, "").replace(/ \(see.*$/, "")), typedSkips("csharp").slice(0, 2));
+  assert.match(out.code, /await TypedSupport\.Rejects<NotFoundException>\(\(\) => client\.GetOrderAsync\("x", new GetOrderParams \{  \}\)\);/);
+  assert.match(out.code, /var error = await TypedSupport\.Rejects<InvalidException>\(\(\) => client\.CreateOrderAsync\(TypedSupport\.Decoded\(NewOrder\.FromJson, /);
+  assert.match(out.code, /TypedSupport\.AssertJson\(TypedSupport\.Plain\(\(\(ApiException\)error\)\.Status\), TypedSupport\.Parse\("422"\), false\);/);
+  assert.match(out.code, /var error = await TypedSupport\.Rejects<ApiException>\(\(\) => client\.Raw\.CountOrdersAsync\(\)\);/);
+  assert.match(out.code, /TypedSupport\.Throws<DecodeException>\(\(\) => mock\.GetOrder\.Returns\(TypedSupport\.Decoded\(Order\.FromJson, TypedSupport\.Parse\("\\"x\\""\)\)\)\);/);
+  assert.match(out.code, /mock\.DownloadReceipt\.ReturnsBytes\(new byte\[\] \{ 37, 80 \}\);/);
+  assert.match(out.code, /mock\.UploadReceipt\.ReturnsNothing\(\);/);
+  assert.match(out.code, /await client\.UploadReceiptAsync\("o1", System\.Text\.Encoding\.UTF8\.GetBytes\("pdf"\), new UploadReceiptParams \{ XRequestId = "r1" \}\);/);
+  assert.match(out.code, /TypedSupport\.Plain\(Order\.ToJson\(order\.Method\)\)|TypedSupport\.Plain\(PaymentMethod\.ToJson\(order\.Method\)\)/);
+  assert.match(out.code, /TypedSupport\.AssertBytes\(\(await client\.DownloadReceiptAsync\("o1"\)\), new byte\[\] \{ 37, 80 \}, false\);/);
+  assert.match(out.code, /TypedSupport\.AssertMatch\(TypedSupport\.At\(mock\.GetOrder\.Calls\(\), 0\)\.Url, "[^"]*orders[^"]*o1\$", true\);/);
 });

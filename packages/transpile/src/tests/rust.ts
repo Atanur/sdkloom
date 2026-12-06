@@ -241,7 +241,7 @@ export function rustDialect(target: RustTarget): Dialect {
   };
   return {
     language: "rust",
-    path: () => "tests/transpiled.rs",
+    path: (base) => `tests/${words(base).join("_").toLowerCase() || "tests"}_transpiled.rs`,
     local,
     string: str,
     int: (text) => (/^-?\d+$/.test(text) ? `${text}_i64` : `(${text} as i64)`),

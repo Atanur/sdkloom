@@ -385,7 +385,7 @@ export function goDialect(target: GoTarget): Dialect {
   const className = (cls: ErrorClass): string => errorType(cls);
   return {
     language: "go",
-    path: () => "transpiled_test.go",
+    path: (base) => `${words(base).join("_").toLowerCase() || "tests"}/transpiled_test.go`,
     local,
     string: str,
     int: (text) => `int64(${text})`,

@@ -3,6 +3,7 @@
 import type { Ir, NamedType, Operation, TypeNode } from "@sdkloom/ir";
 import { TranspileError } from "../errors.ts";
 import type { TestFile, TExpr, TStmt } from "./ast.ts";
+import { csharpDialect, type CSharpTarget } from "./csharp.ts";
 import { goDialect, type GoTarget } from "./go.ts";
 import { rustDialect, type RustTarget } from "./rust.ts";
 import { conjuncts, Literals, tsErrorClass } from "./literals.ts";
@@ -12,7 +13,8 @@ export type TestTarget =
   | { readonly language: "python"; readonly module: string }
   | { readonly language: "java"; readonly javaPackage: string }
   | ({ readonly language: "go" } & GoTarget)
-  | ({ readonly language: "rust" } & RustTarget);
+  | ({ readonly language: "rust" } & RustTarget)
+  | ({ readonly language: "csharp" } & CSharpTarget);
 
 export interface TranslatedTests {
   /** File name relative to the output directory, e.g. "test_payments.py" or "transpiled/PaymentsTsTest.java". */
@@ -697,6 +699,7 @@ function methodName(name: string, taken: Set<string>, python: boolean): string {
 export function translateTests(ir: Ir, file: TestFile, target: TestTarget): TranslatedTests {
   if (target.language === "go") return translateTyped(ir, file, goDialect(target));
   if (target.language === "rust") return translateTyped(ir, file, rustDialect(target));
+  if (target.language === "csharp") return translateTyped(ir, file, csharpDialect(ir, target, file.file.replace(/^.*\//, "").replace(/\.test\.ts$/, "").replace(/\.ts$/, "")));
   const translator = new Translator(ir, file, target);
   const python = target.language === "python";
   const base = file.file.replace(/^.*\//, "").replace(/\.test\.ts$/, "").replace(/\.ts$/, "");

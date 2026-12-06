@@ -10,6 +10,7 @@ import { nugetPackage, purl } from "@sdkloom/packager";
 import { listFiles, toPosix } from "../io.ts";
 import { CSHARP_MIDDLEWARE_FILE, loadKit, lockOf, profilesOf, SDKLOOM_VERSION, type TargetBuild } from "../kits.ts";
 import { printOutput } from "../packaging.ts";
+import { translateAll } from "../transpiled-tests.ts";
 import { nugetUpload } from "../registries.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { resolveToolchain } from "../toolchains.ts";
@@ -141,19 +142,13 @@ public static class SdkloomTestRunner
 }
 `;
 
-function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {
-  const { root, dir, target, ws, io } = suite;
-  const testDir = join(root, dir, CSHARP_TESTS);
-  const tests = listFiles(testDir).filter((path) => path.endsWith(".cs"));
-  if (tests.length === 0) {
-    io.out(`no C# tests in ${toPosix(join(dir, CSHARP_TESTS))}/`);
-    return true;
-  }
-  const sources = new Map([["SdkloomTestRunner.cs", TEST_RUNNER], ...tests.map((path): [string, string] => [join("tests", path), readFileSync(join(testDir, path), "utf8")])]);
+/** Builds a test project from sources and runs its tests on every runtime; `title` names the run in the output. */
+function runTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[], title: string, directory: string, sources: ReadonlyMap<string, string>): boolean {
+  const { target, ws, io } = suite;
   return runtimes
     .map((runtime) => {
-      io.out(`C# tests on ${runtime.label}`);
-      const project = consumer(ws.path(`csharp-tests-${runtime.label}`), versionOf(runtime), sdkCopy(ws, target), sources);
+      io.out(`${title} on ${runtime.label}`);
+      const project = consumer(ws.path(`${directory}-${runtime.label}`), versionOf(runtime), sdkCopy(ws, target), sources);
       const built = build(runtime, project);
       if (built.status !== 0) {
         printOutput(`${built.stdout}${built.stderr}`, io.out);
@@ -164,6 +159,27 @@ function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[])
       return run.status === 0;
     })
     .every(Boolean);
+}
+
+function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {
+  const { root, dir, io } = suite;
+  const testDir = join(root, dir, CSHARP_TESTS);
+  const tests = listFiles(testDir).filter((path) => path.endsWith(".cs"));
+  if (tests.length === 0) {
+    io.out(`no C# tests in ${toPosix(join(dir, CSHARP_TESTS))}/`);
+    return true;
+  }
+  const sources = new Map([["SdkloomTestRunner.cs", TEST_RUNNER], ...tests.map((path): [string, string] => [join("tests", path), readFileSync(join(testDir, path), "utf8")])]);
+  return runTests(suite, runtimes, "C# tests", "csharp-tests", sources);
+}
+
+/** tests/*.test.ts translated to C#: a project of its own, with the same runner as the native tests. */
+function transpiledTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {
+  const { root, dir, ir, target, io } = suite;
+  const results = translateAll(root, dir, ir, target, { language: "csharp", namespace: target.module ?? "" }, io);
+  if (results.length === 0) return true;
+  const sources = new Map([["SdkloomTestRunner.cs", TEST_RUNNER], ...results.map((result): [string, string] => [join("tests", result.path), result.code])]);
+  return runTests(suite, runtimes, "transpiled tests", "csharp-transpiled", sources);
 }
 
 /**
@@ -258,10 +274,7 @@ export const csharpLanguage: LanguageModule = {
 
   authorTests: (suite) => {
     const native = nativeTests(suite, installed(suite.runtimes));
-    if (listFiles(join(suite.root, suite.dir)).some((path) => path.endsWith(".test.ts") && !path.includes("/"))) {
-      suite.io.out(`${suite.dir}/*.test.ts → csharp: not transpiled yet; C# runs the scenarios, schema round-trips and ${toPosix(join(suite.dir, CSHARP_TESTS))}/`);
-    }
-    return native;
+    return transpiledTests(suite, installed(suite.runtimes)) && native;
   },
   testFile: /(^|\/)csharp\/.*\.cs$/,
 
