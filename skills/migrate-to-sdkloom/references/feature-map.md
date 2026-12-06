@@ -49,6 +49,8 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Polymorphic type with a `type` field | `union("PaymentMethod", "type", { card: Card, bank_transfer: BankTransfer })` |
 | Inheritance (`Base` + subclasses) | copy the base fields into each model, or a union if there is a discriminator |
 | Unknown fields from newer servers | nothing to do: every SDK ignores them; `sdkloom contract` lists them |
+| A model used both in requests and responses, with fields the server fills | one model; fields the client never sends are `t.optional(…)` |
+| Operation that returns no content (204) | leave out `returns` |
 
 ## Behaviour
 
@@ -74,5 +76,10 @@ Each row: what you find in the existing SDK, and what to write in the definition
 - Unions without a discriminator field (`oneOf` by shape).
 - Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).
 - Extra methods on generated models.
+- A field whose SDK name differs from its JSON name (`replyTo` ↔ `reply_to`): the JSON name is used everywhere.
+- A field that is a string or a list of strings: declare the list, and note it as a change for callers.
+- Pagination by a `has_more` flag with the last item's id as the cursor (only a next-cursor field, offsets and Link
+  headers).
+- Async methods in Python and Rust (TypeScript and C# are async, Java and Go synchronous, as each language prefers).
 - WebSockets.
 - Transpiling tests to Go, Rust and C# (scenarios and native tests run there).

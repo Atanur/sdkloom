@@ -15,11 +15,14 @@ review the migration, and its last section becomes the list of gaps to report to
 
 ## 0. Get sdkloom
 
-sdkloom is not on npm yet. Clone it once and call the command by its path (Node.js 24+, nothing to install):
+sdkloom is not on npm yet. Clone it once and put a small `sdkloom` script on the PATH (Node.js 24+, nothing to
+install). Use a script, not a shell alias: agents run commands in non-interactive shells, where aliases are not set.
 
 ```sh
 git clone https://github.com/Atanur/sdkloom ~/sdkloom
-alias sdkloom="node ~/sdkloom/packages/cli/src/main.ts"
+mkdir -p ~/.local/bin
+printf '#!/bin/sh\nexec node "$HOME/sdkloom/packages/cli/src/main.ts" "$@"\n' > ~/.local/bin/sdkloom
+chmod +x ~/.local/bin/sdkloom   # make sure ~/.local/bin is on PATH
 sdkloom help
 ```
 
@@ -50,8 +53,34 @@ If an OpenAPI 3.0/3.1 JSON document exists, find it too; it saves most of step 2
 
 ## 2. Write the definition
 
-Create the project next to (not inside) the old SDK: `mkdir my-sdk && cd my-sdk && sdkloom init`, then replace the
-sample.
+Create the project next to (not inside) the old SDK, in a git repository (step 6 compares against git tags):
+
+```sh
+mkdir my-sdk && cd my-sdk && git init && sdkloom init
+rm scenarios/*.json tests/*.test.ts   # the sample's scenario and test
+```
+
+`sdkloom init` writes a petstore sample with only the TypeScript target. Replace `sdk/index.ts`, and list every
+language you ship in `sdkloom.config.ts`, with the old package coordinates:
+
+```ts
+export default defineConfig({
+  name: "acme",
+  version: "2.4.0",                       // the old SDK's version; step 6 picks the next one
+  source: "sdk/index.ts",
+  targets: {
+    typescript: { package: "@acme/sdk" },
+    python: { package: "acme", module: "acme" },
+    java: { package: "com.acme.sdk", groupId: "com.acme", artifactId: "acme-java" },  // set both: they are not derived
+    go: { module: "github.com/acme/acme-go/v2" },   // keep a /vN suffix if the old module has one
+    rust: { crate: "acme" },
+    csharp: { package: "Acme" },
+  },
+  publish: { license: "MIT", homepage: "https://acme.dev", repository: "https://github.com/acme/sdk", authors: ["Acme"] },
+});
+```
+
+Then write the definition:
 
 - **With OpenAPI:** `sdkloom import openapi openapi.json --out sdk/index.ts`. Read every warning it prints; each one
   is a row in the migration log (fix it by hand, or record it as a gap).
@@ -60,7 +89,8 @@ sample.
   language.
 
 Keep the public names users already call: operation names become method names (`getPayment` → `get_payment`,
-`GetPayment`), model names become class names. Put the old package names in `sdkloom.config.ts` so the new packages
+`GetPayment`), model names become class names. Field names are also the JSON names on the wire (sdkloom has no
+separate wire name yet), so a TypeScript SDK that exposed `replyTo` for `reply_to` changes for its users: log it. Put the old package names in `sdkloom.config.ts` so the new packages
 replace the old ones in place. Keep `version` at the old version; step 6 decides the next one.
 
 **Check:** `sdkloom build` succeeds. Errors name a rule (`SL-T…`, `SL-L…`) or an IR check; fix the definition, do not
@@ -69,7 +99,9 @@ work around the generator.
 ## 3. Move custom behaviour
 
 - Auth, retries, idempotency, user agent, API version: start from a recipe (`sdkloom recipe list`, `sdkloom recipe
-  add retry`). A recipe is copied into `sdk/recipes/` as your source; edit it freely.
+  add retry`). A recipe is copied into `sdk/recipes/` as your source; edit it freely. Its `config` field names become
+  client options in every SDK, so rename them to what the old SDK called them (a recipe's `token` → your `apiKey`),
+  and change the `userAgent` recipe's product name if the old SDKs sent a different one.
 - Anything else that touches requests: a `middleware()` in TypeScript, inside the subset in
   [spec/subset.md](../../spec/subset.md). The build stops with the rule and line when something is outside it.
 - Pure business rules (fees, labels, checks): `logic()` functions, exported by every SDK.
@@ -83,9 +115,29 @@ work around the generator.
 
 1. Turn each important behaviour of the old SDK into a scenario (`scenarios/NNNN-name.json`): the call, the request
    that must go out, the response, the result or error. `sdkloom record <operation> --args … --config …` makes one from
-   a real sandbox call (secrets masked).
-2. Port the old SDK's unit tests to `tests/*.test.ts` with `mockClient()`; they are transpiled to Python and Java.
-   Tests that only make sense in one language go to `tests/<language>/` as native tests.
+   a real sandbox call (secrets masked). The format, by example ([examples/payments/scenarios](../../examples/payments/scenarios)):
+
+   ```json
+   {
+     "id": "0002-payment-not-found",
+     "name": "getPayment turns a 404 into PaymentNotFound",
+     "level": "MUST",
+     "config": { "apiKey": "sk_test" },
+     "call": { "op": "getPayment", "args": { "id": "pay/unknown" } },
+     "expectRequest": { "method": "GET", "path": "/payments/pay%2Funknown?expand=true" },
+     "respond": { "status": 404, "json": { "code": "not_found" } },
+     "expect": { "error": "PaymentNotFound" }
+   }
+   ```
+
+   `expect` is `{ "equals": <decoded result> }` or `{ "error": "<ErrorName>" }`; an operation without `returns` gives
+   `"equals": null`. The query string is part of `expectRequest.path`. Fields the server sends that the definition does
+   not declare are kept in the decoded result, so put them in `equals`. A scenario is the same for every language:
+   it cannot expect a value that differs per language, such as a User-Agent with the language in it.
+2. Port the old SDK's unit tests to `tests/*.test.ts` with `mockClient()` from
+   `../generated/typescript/src/testing.ts`; they are transpiled to Python and Java. A test that uses something outside
+   the test subset ([spec/subset.md](../../spec/subset.md#tests-v0)) still runs in TypeScript and is skipped for Python
+   and Java with the rule and line. Tests that only make sense in one language go to `tests/<language>/` as native tests.
 3. Run `sdkloom test` (add `--container` for runtime versions missing on the machine).
 4. Against a staging API: `sdkloom contract --base-url https://staging… --config … --args …` checks every read
    operation's real answers fit the definition and lists fields the definition lacks.
@@ -95,7 +147,7 @@ work around the generator.
 ## 5. Compare with the old SDK
 
 For each language, list the public API of the old package and the generated one (method names, parameters and
-their order, model fields, error classes). Every difference goes into the log under "breaking for users" or "new".
+their order, model fields, error classes). There is no tool for this yet; `api.json` describes the generated side. Every difference goes into the log under "breaking for users" or "new".
 Common ones: positional parameter order in Python and Java, `Optional` accessors in Java, error class names,
 pagination helpers that now exist (`listPaymentsAll`).
 
@@ -103,7 +155,9 @@ pagination helpers that now exist (`listPaymentsAll`).
 
 ## 6. Release plan
 
-- Commit `sdkloom.lock.json`; `sdkloom build --check` keeps hand edits out of `generated/`.
+- Commit the project, including `sdkloom.lock.json` and `api.json`, and tag it with the old version (`git tag
+  v2.4.0`): `sdkloom diff` compares against the last tag's `api.json`. `sdkloom build --check` keeps hand edits out of
+  `generated/`.
 - `sdkloom diff` and `sdkloom version` pick the next version per the changes found in step 5 and write
   `migrations/<version>.md` for users; paste the step 5 list into it.
 - `sdkloom verify`, then `sdkloom publish --dry-run`, and compare the packages with the old ones (names, files,

@@ -1,0 +1,13 @@
+<div class="case">
+  <div class="kicker" style="margin-bottom:6px">Case study</div>
+  <h3>Resend's six official SDKs, moved with the skill</h3>
+  <p style="color:var(--muted);margin:0">Resend ships hand-written SDKs for Node, Python, Go, Java, Rust and .NET (MIT). An agent followed the skill on nine operations (sending, reading, listing, updating and cancelling emails; creating, listing, updating and deleting API keys), with no OpenAPI document to start from. Resend was not involved; this is our own test on their public code.</p>
+  <dl>
+    <dt>Definition written</dt><dd>129 lines + 18 lines of recipes, no native code</dd>
+    <dt>Original code for these parts</dt><dd>1,038 (Node) to 5,373 (Java) lines per language</dd>
+    <dt>Scenarios</dt><dd>14 × 12 runtimes: 168 passed, 0 failed</dd>
+    <dt>Schema round-trips</dt><dd>15 models × 12 runtimes: 180 passed</dd>
+    <dt>Gaps found</dt><dd>9: three bugs, fixed in sdkloom the same day; six missing features now listed in the guide</dd>
+  </dl>
+  <p class="note" style="margin:14px 0 0">The original line counts are the files that hold these operations, which also contain a few operations that were not moved. Not yet expressible, and written down as changes for users: <code>replyTo</code> becomes <code>reply_to</code> in Node (no separate wire names yet), <code>to</code> takes only a list, and the Python SDK's async methods have no counterpart.</p>
+</div>
