@@ -18,7 +18,7 @@ Thank you for helping. sdkloom's goal is to give SDK authors the best possible e
   sdkloom cannot do yet.
 - Move an SDK you know with [skills/migrate-to-sdkloom](skills/migrate-to-sdkloom/SKILL.md) and report what breaks.
 
-Coding agents: see [AGENTS.md](AGENTS.md).
+Coding agents: see [AGENTS.md](AGENTS.md). Questions, and what is supported: [SUPPORT.md](SUPPORT.md).
 
 ## Setup
 
