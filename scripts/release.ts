@@ -49,11 +49,14 @@ const SECTIONS: readonly (readonly [string, string])[] = [
   ["perf", "Performance"],
 ];
 
-/** A CHANGELOG section from conventional commit subjects; release commits are left out, other types go under "Other". */
+/**
+ * A CHANGELOG section from conventional commit subjects. The changelog is for people who use sdkloom: release commits
+ * and the website's own commits (scope "site") are left out; other types go under "Other".
+ */
 export function changelogSection(version: string, date: string, subjects: readonly string[]): string {
   const groups = new Map<string, string[]>();
   for (const subject of subjects) {
-    if (/^chore: release v/.test(subject)) continue;
+    if (/^chore: release v/.test(subject) || /^\w+\(site\)!?:/.test(subject)) continue;
     const match = /^(\w+)(?:\([^)]*\))?!?:\s*(.+)$/.exec(subject);
     const type = match?.[1] ?? "";
     const title = SECTIONS.find(([key]) => key === type)?.[1] ?? "Other";

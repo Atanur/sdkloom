@@ -52,3 +52,13 @@ test("the version constant is rewritten in place", () => {
   assert.equal(withVersion('// x\nexport const SDKLOOM_VERSION = "0.1.0";\n', "0.2.0"), '// x\nexport const SDKLOOM_VERSION = "0.2.0";\n');
   assert.throws(() => withVersion("nothing here", "0.2.0"), /not found/);
 });
+
+test("the changelog is for users of sdkloom: website commits are left out", () => {
+  const section = changelogSection("0.2.0", "2026-12-07", [
+    "feat(site): one /sitemap.xml with each page's last-changed day",
+    "fix(site): braces in the case study were read as an expression",
+    "docs(site): measured numbers after the new scenarios",
+    "feat: t.oneOf for fields of one of several JSON kinds",
+  ]);
+  assert.equal(section, "## 0.2.0 (2026-12-07)\n\n### Features\n\n- t.oneOf for fields of one of several JSON kinds\n");
+});
