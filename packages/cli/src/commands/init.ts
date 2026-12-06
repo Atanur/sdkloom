@@ -17,21 +17,32 @@ export function initCommand(io: Io, targets?: string): number {
     return 1;
   }
 
-  // The requested targets are only echoed for now; writing them into the config is #6.
-  const requestedTargets = targets ? targets.split(",") : undefined;
+  // پردازش تارگت‌های درخواستی
+  let targetConfig = 'targets: { typescript: { package: "petstore-sdk" } },';
+  if (targets) {
+    const requested = targets.split(",").map((t) => t.trim());
+    const targetLines = requested.map((t) => `    ${t}: { package: "petstore-sdk-${t}" }`).join(",\n");
+    targetConfig = `targets: {\n${targetLines}\n  },`;
+    io.out(`Configuring targets: ${requested.join(", ")}`);
+  }
 
   for (const [path, text] of TEMPLATE_FILES) {
     mkdirSync(dirname(join(io.cwd, path)), { recursive: true });
-    writeFileSync(join(io.cwd, path), text);
+    
+    // اگر فایل کانفیگ است، محتوای آن را با تارگت‌های سفارشی جایگزین می‌کنیم
+    let fileContent = text;
+    if (path === "sdkloom.config.ts") {
+      fileContent = text.replace(
+        'targets: { typescript: { package: "petstore-sdk" } },',
+        targetConfig
+      );
+    }
+    
+    writeFileSync(join(io.cwd, path), fileContent);
   }
   
   io.out("created a petstore SDK project:");
   TEMPLATE_FILES.forEach(([path]) => io.out(`  ${path}`));
-  
-  if (requestedTargets) {
-    io.out(`targets requested: ${requestedTargets.join(", ")}`);
-  }
-  
   io.out("next: sdkloom build, then sdkloom test");
   return 0;
 }
