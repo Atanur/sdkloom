@@ -2,7 +2,7 @@
 // A change can break one language and not another: path parameters are positional in Python and Java but named in
 // TypeScript, and Java exposes optional fields as Optional<T>, so making one required changes its accessor type.
 
-import { wireName, type Field, type Ir, type NamedType, type Operation, type Pagination, type Param, type TypeNode } from "@sdkloom/ir";
+import { wireName, type Field, type Ir, type NamedType, type Operation, type Pagination, type Param, type Stability, type TypeNode } from "@sdkloom/ir";
 
 export const LANGUAGES = ["typescript", "python", "java", "go", "rust", "csharp"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -19,6 +19,8 @@ export interface Change {
 
 const all = (bump: Bump): Record<Language, Bump> => ({ typescript: bump, python: bump, java: bump, go: bump, rust: bump, csharp: bump });
 const RANK: Readonly<Record<Bump, number>> = { patch: 0, minor: 1, major: 2 };
+/** A stability level is a promise: a lower one withdraws it. */
+const PROMISE: Readonly<Record<Stability, number>> = { experimental: 0, beta: 1, stable: 2 };
 
 /** The bump a set of changes needs: in one language, or the largest across all of them (lockstep versioning). */
 /** The release a set of changes needs, in one language or the strongest over several (all of them by default). */
@@ -125,14 +127,33 @@ class Differ {
   }
 
   run(): Change[] {
+    this.name();
     this.servers();
     this.middlewares();
+    this.middlewareList("use", this.before.use, this.after.use, "every operation");
     this.types();
     this.operations();
     this.webhooks();
     this.logic();
     this.apiVersions();
     return this.changes;
+  }
+
+  /** The SDK's name is the generated client's name in every language. */
+  private name(): void {
+    if (this.before.name !== this.after.name) this.add("NAME-CHANGED", "name", `the SDK is now called ${this.after.name} instead of ${this.before.name}`, all("major"));
+  }
+
+  /** The middleware of a scope (the SDK or one operation), in the order they run. */
+  private middlewareList(path: string, before: readonly string[], after: readonly string[], scope: string): void {
+    before.forEach((name) => {
+      if (!after.includes(name)) this.add("MIDDLEWARE-REMOVED", `${path}.${name}`, `middleware ${name} is no longer applied to ${scope}`, all("major"));
+    });
+    after.forEach((name) => {
+      if (!before.includes(name)) this.add("MIDDLEWARE-ADDED", `${path}.${name}`, `middleware ${name} is now applied to ${scope}`, all("minor"));
+    });
+    const kept = after.filter((name) => before.includes(name));
+    if (kept.length > 0 && kept.join("\n") !== before.join("\n")) this.add("MIDDLEWARE-REORDERED", path, `the middleware of ${scope} runs in another order`, all("minor"));
   }
 
   private servers(): void {
@@ -225,7 +246,7 @@ class Differ {
         this.add(noun === "field" ? "FIELD-REMOVED" : "CONFIG-REMOVED", at, `${noun} ${name} was removed`, all("major"));
         return;
       }
-      this.fieldChange(at, field, next, request, response, noun);
+      this.fieldChange(at, field, next, request, response);
     });
     // Python models are dataclasses: required fields first, then optional ones, and callers may construct them
     // positionally. A new field placed before an existing one, or a changed order, moves positional arguments.
@@ -248,18 +269,8 @@ class Differ {
     }
   }
 
-  private fieldChange(at: string, before: Field, after: Field, request: boolean, response: boolean, noun: string): void {
-    if (!same(before.type, after.type)) {
-      const enums = before.type.kind === "enum" && after.type.kind === "enum" ? { old: before.type.values, now: after.type.values } : undefined;
-      if (enums !== undefined) {
-        const removed = enums.old.filter((value) => !enums.now.includes(value));
-        const added = enums.now.filter((value) => !enums.old.includes(value));
-        if (removed.length > 0) this.add("ENUM-VALUE-REMOVED", at, `${removed.join(", ")} can no longer be used for ${noun} ${at}`, all(request ? "major" : "minor"));
-        if (added.length > 0) this.add("ENUM-VALUE-ADDED", at, `${added.join(", ")} added to ${at}`, all("minor"));
-      } else {
-        this.add("FIELD-TYPE-CHANGED", at, `${at} is now ${describe(after.type)} instead of ${describe(before.type)}`, all("major"));
-      }
-    }
+  private fieldChange(at: string, before: Field, after: Field, request: boolean, response: boolean): void {
+    this.typeChanged("FIELD-TYPE-CHANGED", at, before.type, after.type, request, response, (old, now) => `${at} is now ${describe(now)} instead of ${describe(old)}`);
     // The JSON name is behaviour: requests would send, and responses would be read from, another key.
     if (wireName(before) !== wireName(after)) this.add("FIELD-WIRE-CHANGED", at, `${at} is now sent as ${wireName(after)} instead of ${wireName(before)}`, all("major"));
     if (before.optional && !after.optional) {
@@ -299,8 +310,20 @@ class Differ {
 
   /** A new version is something more to pin; a removed one breaks clients pinned to it. */
   private apiVersions(): void {
-    const old = this.before.apiVersions?.values ?? [];
-    const now = this.after.apiVersions?.values ?? [];
+    const before = this.before.apiVersions;
+    const after = this.after.apiVersions;
+    if (before === undefined && after !== undefined) {
+      this.add("API-VERSIONS-ADDED", "apiVersions", `clients can now pin an API version, sent in the ${after.header} header`, all("minor"));
+      return;
+    }
+    if (before !== undefined && after === undefined) {
+      this.add("API-VERSIONS-REMOVED", "apiVersions", `clients can no longer pin an API version`, all("major"));
+      return;
+    }
+    if (before === undefined || after === undefined) return;
+    if (before.header !== after.header) this.add("API-VERSION-HEADER-CHANGED", "apiVersions.header", `the API version is now sent in the ${after.header} header instead of ${before.header}`, all("minor"));
+    const old = before.values;
+    const now = after.values;
     now.filter((value) => !old.includes(value)).forEach((value) => this.add("API-VERSION-ADDED", "apiVersions", `API version ${value} was added${value === now.at(-1) ? " and is the new default" : ""}`, all("minor")));
     old.filter((value) => !now.includes(value)).forEach((value) => this.add("API-VERSION-REMOVED", "apiVersions", `API version ${value} was removed`, all("major")));
   }
@@ -315,9 +338,9 @@ class Differ {
         this.add("WEBHOOK-REMOVED", path, `webhook ${name} was removed, with its verify function`, all("major"));
         return;
       }
-      if (!same(hook.payload, next.payload)) this.add("WEBHOOK-PAYLOAD-CHANGED", `${path}.payload`, `webhook ${name} now reads ${describe(next.payload)} instead of ${describe(hook.payload)}`, all("major"));
+      this.typeChanged("WEBHOOK-PAYLOAD-CHANGED", `${path}.payload`, hook.payload, next.payload, false, true, (old, now) => `webhook ${name} now reads ${describe(now)} instead of ${describe(old)}`);
       // The API signs differently: the SDK must follow, and webhooks signed the old way stop verifying.
-      if (!same(hook.signature, next.signature)) this.add("WEBHOOK-SIGNATURE-CHANGED", `${path}.signature`, `webhook ${name} is now verified differently (header ${next.signature.header}, signed ${next.signature.signed})`, all("minor"));
+      if (!same(hook.signature, next.signature)) this.add("WEBHOOK-SIGNATURE-CHANGED", `${path}.signature`, `webhook ${name} is now verified differently (header ${next.signature.header}, signed ${next.signature.signed}); webhooks signed the old way stop verifying`, all("major"));
     });
     now.forEach((_, name) => {
       if (!old.has(name)) this.add("WEBHOOK-ADDED", `webhooks.${name}`, `webhook ${name} was added, with a function that verifies it`, all("minor"));
@@ -351,6 +374,8 @@ class Differ {
       this.add("ENDPOINT-CHANGED", path, `${before.name} now calls ${after.method} ${after.path} instead of ${before.method} ${before.path}`, all("minor"));
     }
     if (after.deprecated !== undefined && before.deprecated === undefined) this.add("OPERATION-DEPRECATED", path, `${before.name} is deprecated: ${after.deprecated}`, all("minor"));
+    if (before.stability !== after.stability) this.add("STABILITY-CHANGED", `${path}.stability`, `${before.name} is now ${after.stability} instead of ${before.stability}`, all(PROMISE[after.stability] < PROMISE[before.stability] ? "major" : "minor"));
+    this.middlewareList(`${path}.use`, before.use, after.use, before.name);
     this.pathParams(path, before, after);
     this.namedParams(path, before.params.filter((param) => param.in !== "path"), after.params.filter((param) => param.in !== "path"));
     this.body(path, before.body, after.body);
@@ -369,7 +394,9 @@ class Differ {
       const next = newErrors.get(status);
       if (next === undefined) this.add("ERROR-REMOVED", `${path}.errors.${status}`, `${error.name} (HTTP ${status}) is no longer raised by ${before.name}`, all("major"));
       else if (next.name !== error.name) this.add("ERROR-RENAMED", `${path}.errors.${status}`, `HTTP ${status} raises ${next.name} instead of ${error.name}`, all("major"));
-      else if (!same(error.type, next.type)) this.add("ERROR-BODY-CHANGED", `${path}.errors.${status}`, `the body of ${error.name} changed`, all("major"));
+      else if (error.type !== undefined && next.type !== undefined) {
+        this.typeChanged("ERROR-BODY-CHANGED", `${path}.errors.${status}`, error.type, next.type, false, true, () => `the body of ${error.name} changed`);
+      } else if (!same(error.type, next.type)) this.add("ERROR-BODY-CHANGED", `${path}.errors.${status}`, `the body of ${error.name} changed`, all("major"));
     });
     newErrors.forEach((error, status) => {
       if (!oldErrors.has(status)) this.add("ERROR-ADDED", `${path}.errors.${status}`, `${before.name} raises ${error.name} for HTTP ${status}`, all("minor"));
@@ -406,8 +433,8 @@ class Differ {
   }
 
   private paramType(path: string, before: Param, after: Param | undefined): void {
-    if (after !== undefined && !same(before.type, after.type)) {
-      this.add("PARAM-TYPE-CHANGED", `${path}.params.${before.name}`, `parameter ${before.name} is now ${describe(after.type)} instead of ${describe(before.type)}`, all("major"));
+    if (after !== undefined) {
+      this.typeChanged("PARAM-TYPE-CHANGED", `${path}.params.${before.name}`, before.type, after.type, true, false, (old, now) => `parameter ${before.name} is now ${describe(now)} instead of ${describe(old)}`);
     }
   }
 
@@ -427,7 +454,9 @@ class Differ {
       if (param.in !== next.in) this.add("PARAM-MOVED", at, `parameter ${name} is now sent in the ${next.in} instead of the ${param.in}`, all("minor"));
     });
     // The first query or header parameter gives the Go, Rust and C# methods a new params argument: callers break.
-    const firstNamed = old.size === 0 ? { go: "major" as const, rust: "major" as const, csharp: "major" as const } : {};
+    // The first adds a params argument to the Go, Rust and C# methods. Rust callers build that params struct with a
+    // struct literal that names every field, so any new parameter breaks them.
+    const firstNamed = old.size === 0 ? { go: "major" as const, rust: "major" as const, csharp: "major" as const } : { rust: "major" as const };
     now.forEach((param, name) => {
       if (!old.has(name)) this.add("PARAM-ADDED", `${path}.params.${name}`, `parameter ${name} was added${param.optional ? " (optional)" : ""}`, { ...all(param.optional ? "minor" : "major"), ...firstNamed });
     });
@@ -448,8 +477,8 @@ class Differ {
   private body(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
     if (before === undefined && after !== undefined) this.add("BODY-ADDED", `${path}.body`, "the operation now takes a body", all("major"));
     else if (before !== undefined && after === undefined) this.add("BODY-REMOVED", `${path}.body`, "the operation no longer takes a body", all("major"));
-    else if (before !== undefined && after !== undefined && !same(before, after)) {
-      this.add("BODY-CHANGED", `${path}.body`, `the body is now ${describe(after)} instead of ${describe(before)}`, all("major"));
+    else if (before !== undefined && after !== undefined) {
+      this.typeChanged("BODY-CHANGED", `${path}.body`, before, after, true, false, (old, now) => `the body is now ${describe(now)} instead of ${describe(old)}`);
     }
   }
 
@@ -466,8 +495,8 @@ class Differ {
   private events(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {
     if (before === undefined && after !== undefined) this.add("EVENTS-ADDED", `${path}.events`, `the operation now streams ${describe(after)} events`, all("major"));
     else if (before !== undefined && after === undefined) this.add("EVENTS-REMOVED", `${path}.events`, "the operation no longer streams events", all("major"));
-    else if (before !== undefined && after !== undefined && !same(before, after)) {
-      this.add("EVENTS-CHANGED", `${path}.events`, `the operation streams ${describe(after)} events instead of ${describe(before)}`, all("major"));
+    else if (before !== undefined && after !== undefined) {
+      this.typeChanged("EVENTS-CHANGED", `${path}.events`, before, after, false, true, (old, now) => `the operation streams ${describe(now)} events instead of ${describe(old)}`);
     }
   }
 
@@ -476,9 +505,33 @@ class Differ {
     // TypeScript and Python callers that ignored the result keep working.
     if (before === undefined && after !== undefined) this.add("RETURNS-ADDED", `${path}.returns`, `the operation now returns ${describe(after)}`, { typescript: "minor", python: "minor", java: "major", go: "major", rust: "major", csharp: "major" });
     else if (before !== undefined && after === undefined) this.add("RETURNS-REMOVED", `${path}.returns`, "the operation no longer returns a value", all("major"));
-    else if (before !== undefined && after !== undefined && !same(before, after)) {
-      this.add("RETURNS-CHANGED", `${path}.returns`, `the operation returns ${describe(after)} instead of ${describe(before)}`, all("major"));
+    else if (before !== undefined && after !== undefined) {
+      this.typeChanged("RETURNS-CHANGED", `${path}.returns`, before, after, false, true, (old, now) => `the operation returns ${describe(now)} instead of ${describe(old)}`);
     }
+  }
+
+  /**
+   * Two types in the same position, when they differ. What callers send is a request position and what they read a
+   * response position. A list's items, a map's values and an inline object's fields are compared where they are, so
+   * an enum value that appears inside a list is reported as an enum change, not as a different type.
+   */
+  private typeChanged(rule: string, at: string, before: TypeNode, after: TypeNode, request: boolean, response: boolean, describeChange: (before: TypeNode, after: TypeNode) => string): void {
+    if (same(before, after)) return;
+    if (before.kind === "list" && after.kind === "list") return this.typeChanged(rule, `${at}[]`, before.item, after.item, request, response, describeChange);
+    if (before.kind === "map" && after.kind === "map") return this.typeChanged(rule, `${at}{}`, before.value, after.value, request, response, describeChange);
+    if (before.kind === "enum" && after.kind === "enum") {
+      const removed = before.values.filter((value) => !after.values.includes(value));
+      const added = after.values.filter((value) => !before.values.includes(value));
+      if (removed.length > 0) this.add("ENUM-VALUE-REMOVED", at, `${removed.join(", ")} can no longer be used for ${at}`, all(request ? "major" : "minor"));
+      if (added.length > 0) this.add("ENUM-VALUE-ADDED", at, `${added.join(", ")} added to ${at}`, all("minor"));
+      return;
+    }
+    if (before.kind === "object" && after.kind === "object") {
+      const count = this.changes.length;
+      this.fields(at, before.fields, after.fields, request, response, "field");
+      if (this.changes.length > count) return;
+    }
+    this.add(rule, at, describeChange(before, after), all("major"));
   }
 }
 

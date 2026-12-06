@@ -1,17 +1,20 @@
-// sdkloom diff [--against <ref>] — API changes since a release, classified per language, with the version they need.
+// sdkloom diff [--against <ref> | --baseline <file>] — API changes since a release, classified per language, with the
+// version they need. For CI: --fail-on <bump> exits 1, --json and --sarif print the same changes for tools.
 
-import { bumpOf, diffApi, diffSupport, LANGUAGES, nextVersion, type Change, type Language } from "@sdkloom/differ";
+import { bumpOf, diffApi, diffSupport, LANGUAGES, nextVersion, type Bump, type Change, type Language } from "@sdkloom/differ";
 import type { Ir } from "@sdkloom/ir";
 import { API_FILE, buildInMemory, LOCK_FILE } from "../build.ts";
+import { bumpsOf, diffReport, sarifLog, type Format } from "./diff-report.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { gitHasRef, gitListFiles, gitShow } from "../git.ts";
-import type { Io } from "../io.ts";
+import { readJson, toPosix, type Io } from "../io.ts";
 import { loadProject, type Project } from "../project.ts";
 import { messageOf } from "./build.ts";
 
 export interface Comparison {
   readonly project: Project;
+  /** The git ref or api.json file the SDK was compared with. */
   readonly ref: string;
   readonly before: Ir;
   readonly after: Ir;
@@ -19,6 +22,20 @@ export interface Comparison {
   /** The SDK's target languages: a change that only breaks a language the SDK does not have needs no major release. */
   readonly languages: readonly Language[];
 }
+
+export interface DiffOptions {
+  /** A git ref whose api.json is the released API. Default: the tag of the current version, else HEAD. */
+  readonly against?: string;
+  /** An api.json file to compare with, instead of a git ref. */
+  readonly baseline?: string;
+  /** Also run the baseline's scenarios and tests against the SDK built now. Needs a git ref. */
+  readonly behavior?: boolean;
+  /** Exit 1 when the changes need this release or a larger one. */
+  readonly failOn?: Bump;
+  readonly format?: Format;
+}
+
+const RANK: Readonly<Record<Bump, number>> = { patch: 0, minor: 1, major: 2 };
 
 /** The release to compare with: the tag of the current version (v1.2.3) if it exists, else HEAD. */
 export function baselineRef(root: string, version: string, against: string | undefined): string {
@@ -35,23 +52,37 @@ function supportOf(lockText: string | undefined): Partial<Record<Language, strin
   );
 }
 
-export async function compare(root: string, against: string | undefined): Promise<Comparison> {
+export async function compare(root: string, against: string | undefined, baseline?: string): Promise<Comparison> {
   const project = await loadProject(root);
   const build = buildInMemory(project);
   const after = build.ir;
-  const ref = baselineRef(root, project.config.version, against);
-  const text = gitShow(root, ref, API_FILE);
-  if (text === undefined) throw new Error(`no ${API_FILE} at ${ref}; build and commit it first, or pass --against <ref>`);
-  const before = JSON.parse(text) as Ir;
-  const support = diffSupport(supportOf(gitShow(root, ref, LOCK_FILE)), supportOf(build.lock));
+  // A baseline file comes on its own: without the released lock there are no supported ranges to compare.
+  const ref = baseline === undefined ? baselineRef(root, project.config.version, against) : toPosix(baseline);
+  const releasedLock = baseline === undefined ? gitShow(root, ref, LOCK_FILE) : undefined;
+  const support = diffSupport(supportOf(releasedLock), supportOf(build.lock));
+  const before = baseline === undefined ? releasedApi(root, ref) : savedApi(root, baseline);
   const languages = LANGUAGES.filter((language) => project.config.targets[language] !== undefined);
   return { project, ref, before, after, changes: [...diffApi(before, after), ...support], languages };
 }
 
-function bumps(change: Change, languages: readonly Language[]): string {
-  const values = [...new Set(languages.map((language) => change.bump[language]))];
-  if (values.length === 1) return values[0] ?? "patch";
-  return languages.map((language) => `${language} ${change.bump[language]}`).join(", ");
+/** The api.json of a git ref. */
+function releasedApi(root: string, ref: string): Ir {
+  const text = gitShow(root, ref, API_FILE);
+  if (text === undefined) throw new Error(`no ${API_FILE} at ${ref}; build and commit it first, or pass --against <ref>`);
+  return apiOf(JSON.parse(text) as unknown, ref);
+}
+
+/** The api.json of a file: a baseline that is not in this repository's history, such as a downloaded build artifact. */
+function savedApi(root: string, path: string): Ir {
+  const result = readJson(resolve(root, path), toPosix(path));
+  if (!result.ok) throw new Error(result.message);
+  return apiOf(result.value, toPosix(path));
+}
+
+function apiOf(value: unknown, ref: string): Ir {
+  const candidate = value as Partial<Ir> | null;
+  if (typeof candidate !== "object" || candidate === null || candidate.irVersion !== 0 || !Array.isArray(candidate.operations)) throw new Error(`${ref} is not an ${API_FILE} file`);
+  return candidate as Ir;
 }
 
 export function reportChanges(comparison: Comparison, io: Io): void {
@@ -60,7 +91,7 @@ export function reportChanges(comparison: Comparison, io: Io): void {
     io.out(`no API changes since ${ref}`);
   } else {
     io.out(`API changes since ${ref}:`);
-    changes.forEach((change) => io.out(`  ${change.rule.padEnd(24)} ${change.path}: ${change.message} [${bumps(change, languages)}]`));
+    changes.forEach((change) => io.out(`  ${change.rule.padEnd(24)} ${change.path}: ${change.message} [${bumpsOf(change, languages)}]`));
   }
   const bump = bumpOf(changes, languages);
   const perLanguage = languages.map((language) => `${language} ${bumpOf(changes, language)}`).join(", ");
@@ -100,12 +131,23 @@ async function behavior(comparison: Comparison, io: Io): Promise<boolean> {
   }
 }
 
-export async function diffCommand(io: Io, against: string | undefined, checkBehavior = false): Promise<number> {
+export async function diffCommand(io: Io, options: DiffOptions): Promise<number> {
   try {
-    const comparison = await compare(io.cwd, against);
-    reportChanges(comparison, io);
-    if (checkBehavior && !(await behavior(comparison, io))) return 1;
-    return 0;
+    if (options.behavior === true && options.baseline !== undefined) throw new Error("--behavior needs --against <ref>: a baseline file comes without scenarios or tests");
+    const comparison = await compare(io.cwd, options.against, options.baseline);
+    // Progress and test output would break a JSON or SARIF document, so they go to stderr there.
+    const progress: Io = options.format === undefined ? io : { ...io, out: io.err };
+    const passed = options.behavior === true ? await behavior(comparison, progress) : undefined;
+    const report = diffReport(comparison, passed);
+    if (options.format === "json") io.out(JSON.stringify(report, null, 2));
+    else if (options.format === "sarif") io.out(sarifLog(report.changes, comparison.languages));
+    else reportChanges(comparison, io);
+    // Without a change no release is needed, whatever --fail-on asks for.
+    if (options.failOn !== undefined && report.changes.length > 0 && RANK[report.bump] >= RANK[options.failOn]) {
+      io.err(`the API changes need a ${report.bump} release; --fail-on ${options.failOn}`);
+      return 1;
+    }
+    return passed === false ? 1 : 0;
   } catch (error: unknown) {
     io.err(messageOf(error));
     return 1;

@@ -126,6 +126,8 @@ Releasing:
 
 ```sh
 sdkloom diff [--behavior]  # API changes since the last tag, per language, and the version they need
+sdkloom diff --fail-on major --json   # CI gate: exit 1 on a breaking change, print the report for scripts (--sarif for code scanners)
+sdkloom diff --baseline dist/api.json # compare with an api.json file instead of a git ref
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
 sdkloom verify             # build --check, tests, version check, packaging — everything before a release
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
@@ -137,6 +139,11 @@ not TypeScript (named); making a response field required breaks Java (its access
 optional field added to a request model breaks Rust (struct literals name every field); an operation's first query
 parameter breaks compiled C# callers. `sdkloom diff` reports each change per language, and a release only needs the
 bump of the languages the SDK has. Go modules are published by pushing the tag, so `publish` says what to push.
+
+In CI, `sdkloom diff --fail-on <major|minor|patch>` exits 1 when the changes need that release or a larger one (a
+failed `--behavior` check counts as breaking). `--json` prints the baseline, the needed bump per language and every
+change as one document; `--sarif` prints the same changes as a SARIF 2.1.0 log. Progress goes to stderr, so stdout
+is only the report.
 
 `sdkloom test` runs every scenario on the versions each kit lists (oldest and newest for most; C# is tested with .NET 8
 and 10), using the toolchains it finds on the machine: interpreters, JDKs, `~/sdk/go1.18*`, rustup toolchains, the SDKs

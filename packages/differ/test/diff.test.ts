@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { del, extract, get, middleware, model, post, sdk, t, union, type SdkOptions } from "@sdkloom/core";
+import { del, extract, get, hmacSignature, middleware, model, post, sdk, t, union, webhook, type MiddlewareDef, type SdkOptions } from "@sdkloom/core";
 import type { Ir } from "@sdkloom/ir";
 import { bumpOf, diffApi, nextVersion, type Change } from "../src/index.ts";
 
@@ -72,12 +72,12 @@ test("an optional field added to a request model is major in Rust only: struct l
   assert.deepEqual(added.bump, { typescript: "minor", python: "minor", java: "minor", go: "minor", rust: "major", csharp: "minor" });
 });
 
-test("an operation's first query parameter adds a params argument in Go, Rust and C#, so it is major there", () => {
+test("an operation's first query parameter adds a params argument in Go, Rust and C#, so it is major there; a later one only in Rust", () => {
   const first = only(ir({ ...BASE, operations: { ...operations, deletePet: del("/pets/{id}", { path: { id: t.string() }, query: { hard: t.optional(t.bool()) } }) } }));
   const second = only(ir({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()), fields: t.optional(t.string()) }, returns: Pet, errors: { 404: "NotFound" } }) } }));
 
   assert.deepEqual([first.rule, first.bump.go, first.bump.rust, first.bump.csharp, first.bump.java, first.bump.typescript], ["PARAM-ADDED", "major", "major", "major", "minor", "minor"]);
-  assert.deepEqual([second.rule, second.bump.go, second.bump.rust, second.bump.csharp], ["PARAM-ADDED", "minor", "minor", "minor"]);
+  assert.deepEqual([second.rule, second.bump.go, second.bump.rust, second.bump.csharp], ["PARAM-ADDED", "minor", "major", "minor"]);
 });
 
 test("a required field in a request model is major, in a response-only model minor", () => {
@@ -205,7 +205,7 @@ test("webhooks: adding one is minor, removing it or changing its payload major, 
   assert.deepEqual(rule(plain, hooked), ["WEBHOOK-ADDED", "minor"]);
   assert.deepEqual(rule(hooked, plain), ["WEBHOOK-REMOVED", "major"]);
   assert.deepEqual(rule(hooked, ir(hooks(model("Other", { id: t.string() })))), ["WEBHOOK-PAYLOAD-CHANGED", "major"]);
-  assert.deepEqual(rule(hooked, ir(hooks(Pet, hmacSignature({ header: "x-signature-256", encoding: "hex", signed: "{body}", secret: "text" })))), ["WEBHOOK-SIGNATURE-CHANGED", "minor"]);
+  assert.deepEqual(rule(hooked, ir(hooks(Pet, hmacSignature({ header: "x-signature-256", encoding: "hex", signed: "{body}", secret: "text" })))), ["WEBHOOK-SIGNATURE-CHANGED", "major"]);
 });
 
 test("event streams: adding, removing or changing the events of an operation is major", () => {
@@ -295,4 +295,82 @@ test("a field that becomes a oneOf is a type change, and its variants are walked
   const widened = ir(mail(t.oneOf(t.string(), t.list(t.string()), t.map(t.string()))));
   const changes = diffApi(after, widened).filter((change) => change.path.startsWith("types.StringOrAddrList") || change.rule === "TYPE-REMOVED");
   assert.ok(changes.every((change) => change.bump.go === "major"), JSON.stringify(changes));
+});
+
+test("renaming the SDK, changing the API version header and adding or removing API versions are reported", () => {
+  const versions = (header: string): SdkOptions => ({ ...BASE, apiVersions: { header, values: ["1"] } });
+  const rules = (before: Ir, after: Ir): [string, string, string][] => diffApi(before, after).map((change) => [change.rule, change.path, change.bump.typescript]);
+
+  assert.deepEqual(rules(ir(BASE), { ...ir(BASE), name: "Other" }), [["NAME-CHANGED", "name", "major"]]);
+  assert.deepEqual(rules(ir(versions("api-version")), ir(versions("x-api-version"))), [["API-VERSION-HEADER-CHANGED", "apiVersions.header", "minor"]]);
+  assert.deepEqual(rules(ir(BASE), ir(versions("api-version"))), [["API-VERSIONS-ADDED", "apiVersions", "minor"]]);
+  assert.deepEqual(rules(ir(versions("api-version")), ir(BASE)), [["API-VERSIONS-REMOVED", "apiVersions", "major"]]);
+  assert.deepEqual(rules(ir(versions("api-version")), ir(versions("api-version"))), []);
+});
+
+test("middleware added to or removed from the SDK-wide list or from one operation is a change", () => {
+  const local = middleware("local", {}, async (req, next) => next(req));
+  type List = readonly MiddlewareDef[];
+  const scoped = (op: List, global: List = [bearer]): SdkOptions => ({ ...BASE, use: global, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, returns: Pet, use: op }) } });
+  const rules = (before: Ir, after: Ir): string[] => diffApi(before, after).filter((change) => change.rule.startsWith("MIDDLEWARE")).map((change) => `${change.rule} ${change.path}`);
+
+  assert.deepEqual(rules(ir(BASE), ir({ ...BASE, use: [] })), ["MIDDLEWARE-REMOVED use.bearer"]);
+  assert.deepEqual(rules(ir({ ...BASE, use: [] }), ir(BASE)), ["MIDDLEWARE-ADDED use.bearer"]);
+  assert.deepEqual(rules(ir({ ...BASE, use: [bearer] }), ir({ ...BASE, use: [bearer, local] })), ["MIDDLEWARE-ADDED use.local"]);
+  assert.deepEqual(rules(ir({ ...BASE, use: [bearer, local] }), ir({ ...BASE, use: [local, bearer] })), ["MIDDLEWARE-REORDERED use"]);
+  assert.deepEqual(rules(ir(scoped([bearer])), ir(scoped([bearer, local]))), ["MIDDLEWARE-ADDED operations.getPet.use.local"]);
+  assert.deepEqual(rules(ir(scoped([bearer])), ir(scoped([]))), ["MIDDLEWARE-REMOVED operations.getPet.use.bearer"]);
+  assert.deepEqual(rules(ir(scoped([bearer])), ir(scoped([bearer]))), []);
+  const middlewareBump = (before: Ir, after: Ir): string | undefined => diffApi(before, after).find((change) => change.rule.startsWith("MIDDLEWARE"))?.bump.rust;
+  assert.equal(middlewareBump(ir(BASE), ir({ ...BASE, use: [] })), "major");
+  assert.equal(middlewareBump(ir({ ...BASE, use: [] }), ir(BASE)), "minor");
+});
+
+test("an operation that loses its stability promise is major; a better one is minor", () => {
+  const stability = (level: "stable" | "beta" | "experimental"): SdkOptions => ({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, returns: Pet, stability: level }) } });
+
+  assert.deepEqual(diffApi(ir(stability("stable")), ir(stability("beta"))).map((change) => [change.rule, change.bump.go]), [["STABILITY-CHANGED", "major"]]);
+  assert.deepEqual(diffApi(ir(stability("beta")), ir(stability("stable"))).map((change) => [change.rule, change.bump.go]), [["STABILITY-CHANGED", "minor"]]);
+  assert.deepEqual(diffApi(ir(stability("experimental")), ir(stability("beta"))).map((change) => [change.rule, change.bump.go]), [["STABILITY-CHANGED", "minor"]]);
+  assert.deepEqual(diffApi(ir(stability("beta")), ir(stability("beta"))), []);
+});
+
+test("a new query or header parameter breaks Rust callers, which build the params struct with every field", () => {
+  const added = only(ir({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()), fields: t.optional(t.string()) }, returns: Pet, errors: { 404: "NotFound" } }) } }));
+
+  assert.equal(added.rule, "PARAM-ADDED");
+  assert.equal(added.bump.rust, "major");
+});
+
+test("a webhook that is signed differently breaks verification", () => {
+  const hooked = (header: string): SdkOptions => ({ ...BASE, webhooks: { petEvents: webhook({ payload: Pet, signature: hmacSignature({ header, encoding: "hex", signed: "{body}", secret: "text" }) }) } });
+  const found = diffApi(ir(hooked("a")), ir(hooked("b"))).filter((change) => change.rule === "WEBHOOK-SIGNATURE-CHANGED");
+
+  assert.deepEqual(found.map((change) => change.bump.rust), ["major"]);
+});
+
+test("an enum value added or removed inside a list, map, parameter, body, result or error is an enum change, not a type change", () => {
+  const list = (values: readonly string[]): SdkOptions => withPet({ id: t.string(), name: t.string(), tags: t.list(t.enum(values)) });
+  const nested = diffApi(ir(list(["a", "b"])), ir(list(["a", "b", "c"])));
+  assert.deepEqual(nested.map((change) => [change.rule, change.path, change.bump.rust]), [["ENUM-VALUE-ADDED", "types.Pet.tags[]", "minor"]]);
+  assert.deepEqual(diffApi(ir(list(["a", "b", "c"])), ir(list(["a", "b"]))).map((change) => change.rule), ["ENUM-VALUE-REMOVED"]);
+
+  const labels = (values: readonly string[]): SdkOptions => withPet({ id: t.string(), name: t.string(), labels: t.map(t.enum(values)) });
+  assert.deepEqual(diffApi(ir(labels(["a"])), ir(labels(["a", "b"]))).map((change) => change.path), ["types.Pet.labels{}"]);
+
+  const param = (values: readonly string[]): SdkOptions => ({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.enum(values) }, returns: Pet }) } });
+  assert.deepEqual(diffApi(ir(param(["a"])), ir(param(["a", "b"]))).map((change) => [change.rule, change.path]), [["ENUM-VALUE-ADDED", "operations.getPet.params.expand"]]);
+
+  const body = (values: readonly string[]): SdkOptions => ({ ...BASE, operations: { ...operations, createPet: post("/pets", { body: t.list(t.enum(values)), returns: Pet }) } });
+  assert.deepEqual(diffApi(ir(body(["a"])), ir(body(["a", "b"]))).map((change) => [change.rule, change.path]), [["ENUM-VALUE-ADDED", "operations.createPet.body[]"]]);
+
+  const result = (values: readonly string[]): SdkOptions => ({ ...BASE, operations: { ...operations, listPets: get("/pets", { returns: t.list(t.enum(values)) }) } });
+  assert.deepEqual(diffApi(ir(result(["a"])), ir(result(["a", "b"]))).map((change) => [change.rule, change.path]), [["ENUM-VALUE-ADDED", "operations.listPets.returns[]"]]);
+
+  const failed = (values: readonly string[]): SdkOptions => ({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, returns: Pet, errors: { 404: { name: "NotFound", type: t.list(t.enum(values)) } } }) } });
+  const errorChange = diffApi(ir(failed(["a"])), ir(failed(["a", "b"])))[0];
+  assert.deepEqual([errorChange?.rule, errorChange?.path], ["ENUM-VALUE-ADDED", "operations.getPet.errors.404[]"]);
+
+  // A list of another type is still a type change.
+  assert.deepEqual(diffApi(ir(list(["a"])), ir(withPet({ id: t.string(), name: t.string(), tags: t.list(t.string()) }))).map((change) => change.rule), ["FIELD-TYPE-CHANGED"]);
 });
