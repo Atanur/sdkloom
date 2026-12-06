@@ -60,3 +60,9 @@ then the footer and nav link to the translated page without the "EN" marker, eve
 sitemap lists `/<locale>/<path>/` with its own `lastmod`, and `scripts/check-localized.ts` checks the new pages for
 English words. Pass `alternates={alternatesFor("/<path>/")}` and `locale` to `Base`, as `components/pages/openapi.astro`
 does. Code, commands, identifiers and numbers are not translated; numbers come from `data/measured.json`.
+
+Links to other pages: use `linkTo(locale, "/path/")` from `@/i18n/pages`, which goes to the translated page when it
+exists and to the English one otherwise. Home and Get started are translated through `src/i18n/<locale>.ts`, not this
+registry, so link to them with `localizedPath(locale, "/start/")`. The "Step N" label of `components/Steps.astro` takes
+a `label` prop. Numbers and versions that change (the sdkloom version, the count of tested runtimes) are placeholders
+filled from `data/measured.json`, never typed into a message.
