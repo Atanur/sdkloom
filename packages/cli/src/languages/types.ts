@@ -53,6 +53,8 @@ export interface ColumnContext {
   readonly ir: Ir;
   readonly ws: Workspace;
   readonly io: Io;
+  /** "async": run the scenarios through the target's async client instead of the blocking one. */
+  readonly mode?: "async";
 }
 
 /** The author's tests of one target, on every runtime version of that target. */

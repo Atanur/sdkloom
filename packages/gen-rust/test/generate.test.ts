@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { extract } from "@sdkloom/core";
 import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
 import { definition } from "../../gen-typescript/test/fixture.ts";
-import { emitHarness, generateRust, libraryName, type RustInput } from "../src/index.ts";
+import { emitHarness, generateRust, kitFor, libraryName, type RustInput } from "../src/index.ts";
 
 const KIT_DIR = join(import.meta.dirname, "..", "..", "..", "kits", "rust");
 
@@ -170,6 +170,98 @@ if (TOOLCHAINS.length > 0) {
       ["src/main.rs", emitHarness(ir, "acme_payments")],
     ]));
     const built = cargo("stable", join(dir, "harness"), ["build"]);
+    assert.equal(built.status, 0, built.output);
+  });
+}
+
+test("without async the crate has no async client and its runtime module list is the original", () => {
+  const files = generateRust(input()).files;
+
+  assert.ok(!files.has("src/async_client.rs"));
+  assert.ok(!files.has("src/runtime/aio.rs"));
+  assert.doesNotMatch(files.get("src/runtime/mod.rs") ?? "", /aio|opt-in/);
+  assert.doesNotMatch(files.get("src/lib.rs") ?? "", /async_client|AsyncClient/);
+  assert.doesNotMatch(files.get("src/mock.rs") ?? "", /async_mock_client/);
+  assert.deepEqual(kitFor(input().kit, false).files.map((file) => file.path), input().kit.files.map((file) => file.path).filter((path) => path !== "aio.rs"));
+});
+
+test("async: true adds the async client, its runtime blocks and an async mock, and says it uses threads", () => {
+  const files = generateRust({ ...input(), async: true }).files;
+  const client = files.get("src/async_client.rs") ?? "";
+
+  assert.match(files.get("src/runtime/mod.rs") ?? "", /pub mod aio;/);
+  assert.match(files.get("src/lib.rs") ?? "", /pub use async_client::AsyncClient;/);
+  assert.match(files.get("src/mock.rs") ?? "", /pub fn async_mock_client\(/);
+  assert.match(client, /pub fn get_order\(&self, id: &str, params: &GetOrderParams\) -> Blocking<Result<Order, Error>>/);
+  assert.match(client, /thread of its own/);
+  assert.match(files.get("Cargo.toml") ?? "", /\[dependencies\]\n$/);
+  assert.deepEqual([...generateRust({ ...input(), async: true }).files], [...generateRust({ ...input(), async: true }).files]);
+});
+
+const ASYNC_PROGRAM = `use acme_payments::mock::{async_mock_client, examples};
+use acme_payments::{GetOrderParams, Options};
+use std::future::Future;
+use std::pin::pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+
+struct Unpark(std::thread::Thread);
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+fn block_on<F: Future>(future: F) -> F::Output {
+    let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+    let mut context = Context::from_waker(&waker);
+    let mut future = pin!(future);
+    loop {
+        if let Poll::Ready(value) = future.as_mut().poll(&mut context) {
+            return value;
+        }
+        std::thread::park();
+    }
+}
+
+fn main() {
+    let (client, mock) = async_mock_client(Options::default());
+    let mut order = examples::order();
+    order.id = "o1".to_string();
+    mock.get_order.returns(order);
+    let got = block_on(client.get_order("o1", &GetOrderParams::default())).unwrap();
+    assert_eq!(got.id, "o1");
+    assert_eq!(mock.get_order.calls().len(), 1);
+    println!("ok");
+}
+`;
+
+for (const toolchain of TOOLCHAINS) {
+  test(`the async client compiles without warnings and answers from the async mock (Rust ${toolchain})`, () => {
+    const dir = join(root, `async-${toolchain}`);
+    write(join(dir, "sdk"), generateRust({ ...input(), async: true }).files);
+    write(join(dir, "app"), new Map([
+      ["Cargo.toml", '[package]\nname = "app"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nacme-payments = { path = "../sdk" }\n'],
+      ["src/main.rs", ASYNC_PROGRAM],
+    ]));
+
+    const run = cargo(toolchain, join(dir, "app"), ["run"]);
+
+    assert.equal(run.status, 0, run.output);
+    assert.equal(run.stdout.trim(), "ok");
+  });
+}
+
+if (TOOLCHAINS.length > 0) {
+  test("the edge fixture's async client (pagination, wait, events) and async harness compile without warnings", () => {
+    const ir = edgeIr();
+    const dir = join(root, "edge-async");
+    write(join(dir, "sdk"), generateRust({ ...input(), ir, middlewareSources: new Map(), async: true }).files);
+    write(join(dir, "harness"), new Map([
+      ["Cargo.toml", '[package]\nname = "harness"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nacme-payments = { path = "../sdk" }\n'],
+      ["src/main.rs", emitHarness(ir, "acme_payments", { async: true })],
+    ]));
+    const built = cargo("1.70", join(dir, "harness"), ["build"]);
     assert.equal(built.status, 0, built.output);
   });
 }

@@ -8,7 +8,7 @@ import { configFields, kindOf, paramsType } from "./emit-client.ts";
 import { decoder, fieldDecoder, pathParamName, rust, snake, str, typeName } from "./names.ts";
 import { webhookFunction } from "./emit-webhooks.ts";
 
-function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string): void {
+function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string, asynchronous: boolean): void {
   writer.line(`${str(operation.name)} => {`).indent((body) => {
     const call: string[] = [];
     operation.params
@@ -47,24 +47,42 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string)
       });
       call.push("&params");
     }
+    const name = snake(operation.name);
+    const args = call.join(", ");
+    // The async client returns futures and streams; the harness drives them with block_on.
+    const run = (expression: string): string => (asynchronous ? `block_on(${expression})` : expression);
     if (operation.paginate !== undefined) {
       // all: the operation's iterator over every page.
       body.line("if all {").indent((branch) => {
-        branch.line(`let items: Result<Vec<_>, Error> = client.${snake(operation.name)}_all(${call.join(", ")}).collect();`);
+        if (asynchronous) {
+          branch.line(`let mut stream = client.${name}_all(${args});`);
+          branch.line("let mut items = Vec::new();");
+          branch.line("while let Some(item) = block_on(stream.next()) {").indent((each) => each.line("items.push(item?.to_json());")).line("}");
+          branch.line("return Ok(Json::Array(items));");
+          return;
+        }
+        branch.line(`let items: Result<Vec<_>, Error> = client.${name}_all(${args}).collect();`);
         branch.line("return Ok(Json::Array(items?.iter().map(|item| item.to_json()).collect()));");
       });
       body.line("}");
     }
-    const invoke = `client.${snake(operation.name)}(${call.join(", ")})?`;
+    const invoke = `${run(`client.${name}(${args})`)}?`;
     if (operation.wait !== undefined) {
       // wait: <name>_and_wait polls until the work is done.
-      body.line("if wait {").indent((branch) => branch.line(`return Ok(client.${snake(operation.name)}_and_wait(${call.join(", ")})?.to_json());`));
+      body.line("if wait {").indent((branch) => branch.line(`return Ok(${run(`client.${name}_and_wait(${args})`)}?.to_json());`));
       body.line("}");
     }
     const result = kindOf(operation.returns);
-    if (operation.events !== undefined) {
+    const entry = 'Json::object(vec![("event", Json::String(event.event)), ("id", Json::String(event.id)), ("data", event.data.to_json())])';
+    if (operation.events !== undefined && asynchronous) {
       // Server-sent events: every event the stream delivers, with its data as JSON.
-      body.line(`let events: Result<Vec<Json>, Error> = ${invoke}.map(|event| event.map(|event| Json::object(vec![("event", Json::String(event.event)), ("id", Json::String(event.id)), ("data", event.data.to_json())]))).collect();`);
+      body.line(`let mut stream = client.${name}(${args});`);
+      body.line("let mut events = Vec::new();");
+      body.line("while let Some(event) = block_on(stream.next()) {").indent((each) => each.line("let event = event?;").line(`events.push(${entry});`)).line("}");
+      body.line("Ok(Json::Array(events))");
+    } else if (operation.events !== undefined) {
+      // Server-sent events: every event the stream delivers, with its data as JSON.
+      body.line(`let events: Result<Vec<Json>, Error> = ${invoke}.map(|event| event.map(|event| ${entry})).collect();`);
       body.line("Ok(Json::Array(events?))");
     } else if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
     else if (result !== "json") body.line(`Ok(Json::String(String::from_utf8_lossy(&${invoke}).into_owned()))`);
@@ -146,12 +164,44 @@ fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>)
 }
 `;
 
-export function emitHarness(ir: Ir, lib: string): string {
+/** An executor in a few lines, for driving the async client without a runtime: parks the thread until it is woken. */
+const BLOCK_ON = `
+struct Unpark(std::thread::Thread);
+
+impl std::task::Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    let waker = std::task::Waker::from(Arc::new(Unpark(std::thread::current())));
+    let mut context = std::task::Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    loop {
+        if let std::task::Poll::Ready(value) = future.as_mut().poll(&mut context) {
+            return value;
+        }
+        std::thread::park();
+    }
+}
+`;
+
+export interface HarnessOptions {
+  /** The SDK has an AsyncClient: scenarios whose plan says "async": true run through it. */
+  readonly async?: boolean;
+}
+
+export function emitHarness(ir: Ir, lib: string, options: HarnessOptions = {}): string {
   const writer = rust().line("// Generated by sdkloom for `sdkloom test`; not part of the SDK.").line("#![allow(unused_imports, unused_variables, unused_mut, deprecated)]").line();
   writer.line(`use ${lib}::*;`).line(`use ${lib}::runtime::models::*;`).line(`use ${lib}::runtime::{DecodeError, Error, Json, ToJson};`);
   writer.line("use std::io::{BufRead, BufReader, Read, Write};").line("use std::net::TcpListener;").line("use std::sync::atomic::{AtomicBool, Ordering};").line("use std::sync::{Arc, Mutex};");
   SERVER.trim().split("\n").forEach((line) => writer.line(line));
   writer.line();
+  if (options.async === true) {
+    BLOCK_ON.trim().split("\n").forEach((line) => writer.line(line));
+    writer.line();
+  }
 
   writer.line("fn arg<T>(args: &Json, name: &str, decode: impl Fn(&Json, &str) -> Result<T, DecodeError>) -> Result<T, Error> {").indent((fn) => {
     fn.line('decode(args.get(name).unwrap_or(&Json::Null), &format!("$.args.{}", name)).map_err(|error| Error::thrown(format!("HarnessError: {}: {}", error.path, error.message)))');
@@ -169,14 +219,17 @@ export function emitHarness(ir: Ir, lib: string): string {
   });
   writer.line("}").line();
 
-  writer.line(`fn call(client: &${lib}::Client, op: &str, args: Json, all: bool, wait: bool) -> Result<Json, Error> {`).indent((fn) => {
-    fn.line("match op {").indent((arms) => {
-      ir.operations.forEach((operation) => emitCall(arms, ir, operation, lib));
-      arms.line('_ => Err(Error::thrown(format!("UnknownOperation: {}", op))),');
+  const calls = options.async === true ? [false, true] : [false];
+  calls.forEach((asynchronous) => {
+    writer.line(`fn ${asynchronous ? "call_async" : "call"}(client: &${lib}::${asynchronous ? "AsyncClient" : "Client"}, op: &str, args: Json, all: bool, wait: bool) -> Result<Json, Error> {`).indent((fn) => {
+      fn.line("match op {").indent((arms) => {
+        ir.operations.forEach((operation) => emitCall(arms, ir, operation, lib, asynchronous));
+        arms.line('_ => Err(Error::thrown(format!("UnknownOperation: {}", op))),');
+      });
+      fn.line("}");
     });
-    fn.line("}");
+    writer.line("}").line();
   });
-  writer.line("}").line();
 
   writer.line("fn round_trip(name: &str, value: &Json) -> Result<Json, Error> {").indent((fn) => {
     fn.line("match name {").indent((arms) => {
@@ -246,8 +299,21 @@ export function emitHarness(ir: Ir, lib: string): string {
     fn.line('let result = options(plan.get("config").unwrap_or(&Json::Object(vec![]))).and_then(|mut settings| {').indent((inner) => {
       inner.line("settings.base_url = Some(base);");
       inner.line("settings.timeout_ms = Some(5000);");
+      const invocation = (function_: string): string => `${function_}(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])), all, wait)`;
+      if (options.async === true) {
+        inner.line('if plan.get("async").and_then(Json::as_bool).unwrap_or(false) {').indent((branch) => {
+          branch.line(`let client = ${lib}::AsyncClient::new(settings)?;`);
+          branch.line(invocation("call_async"));
+        });
+        inner.line("} else {").indent((branch) => {
+          branch.line(`let client = ${lib}::Client::new(settings)?;`);
+          branch.line(invocation("call"));
+        });
+        inner.line("}");
+        return;
+      }
       inner.line(`let client = ${lib}::Client::new(settings)?;`);
-      inner.line('call(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])), all, wait)');
+      inner.line(invocation("call"));
     });
     fn.line("});");
     fn.line("stop.store(true, Ordering::Relaxed);");

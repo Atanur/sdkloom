@@ -59,6 +59,8 @@ export interface TargetBuild {
   readonly outDir: string;
   readonly files: FileTree;
   readonly lockFile: LockFile;
+  /** The target also has an async client, so every scenario runs through it too (sdkloom test shows a column for it). */
+  readonly async?: boolean;
   /** The import name: the Python module or the Java package. */
   readonly module?: string;
 }

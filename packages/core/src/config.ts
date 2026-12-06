@@ -16,10 +16,18 @@ export interface PythonTarget {
   readonly outDir?: string;
   /** Extra packages for Python versions below the default range, keyed by the kit's variant name (`sdkloom variants python`). */
   readonly variants?: Readonly<Record<string, PythonVariant>>;
+  /**
+   * Also generate an async client (`Async<Name>Client`, `async def` methods, `async for` iteration) in the default
+   * package. Standard library only: asyncio runs the blocking client on worker threads. Off by default. Variants for
+   * Python 2.7 have no async client; the option does not carry over to variants.
+   */
+  readonly async?: boolean;
 }
 
-/** A variant has the same API and version as the default package, under its own name. */
+/** A variant has the same API and version as the default package (except the async client), under its own name. */
 export interface PythonVariant {
+  /** Not available: a variant below Python 3.8 cannot have an async client; setting it to true is an error. */
+  readonly async?: false;
   /** Distribution name. Defaults to "<package>-<variant>". */
   readonly package?: string;
   /** Defaults to "<outDir>-<variant>". */
@@ -61,6 +69,11 @@ export interface RustTarget {
   readonly crate: string;
   /** Output directory relative to the config file. Defaults to "generated/rust". */
   readonly outDir?: string;
+  /**
+   * Also generate `AsyncClient`: futures any executor can await. Standard library only, so each call runs the blocking
+   * client on a thread of its own (std has no executor or async I/O). Off by default.
+   */
+  readonly async?: boolean;
 }
 
 export interface GoTarget {

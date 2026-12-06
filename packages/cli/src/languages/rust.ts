@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { emitHarness, generateRust, libraryName, type RustKit } from "@sdkloom/gen-rust";
+import { emitHarness, generateRust, kitFor, libraryName, type RustKit } from "@sdkloom/gen-rust";
 import { purl, rustCrate } from "@sdkloom/packager";
 import { listFiles, toPosix } from "../io.ts";
 import { loadKit, lockOf, profilesOf, RUST_MIDDLEWARE_FILE, SDKLOOM_VERSION, type TargetBuild } from "../kits.ts";
@@ -56,7 +56,7 @@ function cargo(runtime: InstalledRuntime, args: readonly string[], manifest: str
 function harness(column: ColumnContext): string {
   const { root, target, runtime, ir, ws } = column;
   return ws.once(`rust:${runtime.label}`, () => {
-    const manifest = consumer(ws.path(`rust-harness-${runtime.label}`), "sdkloom-harness", root, target, emitHarness(ir, libraryName(target.packageName)));
+    const manifest = consumer(ws.path(`rust-harness-${runtime.label}`), "sdkloom-harness", root, target, emitHarness(ir, libraryName(target.packageName), { async: target.async === true }));
     const built = cargo(runtime, ["build"], manifest);
     if (built.status !== 0) throw new Error(`the generated Rust SDK does not build with ${runtime.label}:\n${`${built.stdout}${built.stderr}`.trim()}`);
     return manifest;
@@ -137,7 +137,8 @@ export const rustLanguage: LanguageModule = {
   build: ({ project, ir, middlewareSources, logicSources }) => {
     const target = project.config.targets.rust;
     if (target === undefined) return [];
-    const kit = loadRustKit();
+    const asynchronous = target.async === true;
+    const kit = kitFor(loadRustKit(), asynchronous);
     const middlewarePath = join(project.root, RUST_MIDDLEWARE_FILE);
     const output = generateRust({
       ir,
@@ -145,6 +146,7 @@ export const rustLanguage: LanguageModule = {
       logicSources,
       kit,
       crateName: target.crate,
+      async: asynchronous,
       version: project.config.version,
       sdkloomVersion: SDKLOOM_VERSION,
       source: project.config.source,
@@ -159,13 +161,14 @@ export const rustLanguage: LanguageModule = {
       outDir: target.outDir ?? "generated/rust",
       files: output.files,
       lockFile: lockOf("rust", ir, kit, output),
+      ...(asynchronous ? { async: true } : {}),
       module: libraryName(target.crate),
     };
     return [built];
   },
 
   observe: (column, scenarios) => {
-    const cases = scenarios.map(harnessCase);
+    const cases = scenarios.map((scenario) => (column.mode === "async" ? { ...harnessCase(scenario), async: true } : harnessCase(scenario)));
     const reported = runHarness(column, { mode: "scenarios", cases }) as (Observation & { readonly id: string })[];
     return new Map(reported.map(({ id, ...observation }) => [id, observation]));
   },

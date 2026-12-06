@@ -44,3 +44,6 @@ A long-running operation also has a method that starts the work and then calls t
 
 ### SDKL-VERSION-001 (MUST) — status: stable
 An SDK whose API has versions lets a client pin one (the newest by default) and sends it in the API's version header on every request. Calling an operation that only exists from a newer version than the pinned one, or pinning a version the SDK does not know, fails with an ArgumentError before any request is sent.
+
+### SDKL-ASYNC-001 (MAY) — status: stable
+A Python or Rust target may opt in to an async client (`async: true` in its config) next to the synchronous one. It needs no third-party package and no particular runtime: it runs the blocking call, with the same middleware, on a worker thread and completes without blocking the caller's event loop or executor. A call returns the same result or error as the synchronous call; paginated and event-stream operations are iterated asynchronously and still fetch and read only as the consumer asks; waiting uses the client's clock. Nothing starts before the call is awaited or iterated, and dropping or cancelling it does not stop work already started.

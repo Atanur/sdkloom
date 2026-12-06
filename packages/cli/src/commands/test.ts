@@ -11,7 +11,7 @@ import { listFiles, type Io } from "../io.ts";
 import { LANGUAGE_MODULES, languageModule } from "../languages/index.ts";
 import type { ColumnContext, Workspace } from "../languages/types.ts";
 import { loadProject } from "../project.ts";
-import { judge, loadScenarios, sameJson, type CallOutcome, type LoadedScenario } from "../scenarios.ts";
+import { judge, loadScenarios, observationDifferences, sameJson, type CallOutcome, type LoadedScenario, type Observation } from "../scenarios.ts";
 import { portabilityReport } from "../portability.ts";
 import { installed, runtimesFor, type InstalledRuntime, type Runtime, type RuntimeOptions } from "../runtimes.ts";
 import { schemaSamples, type SchemaSample } from "../schema.ts";
@@ -34,6 +34,8 @@ function workspace(): Workspace & { readonly dispose: () => void } {
 interface Column {
   readonly target: TargetBuild;
   readonly runtime: InstalledRuntime;
+  /** "async": the scenarios go through the target's async client. */
+  readonly mode?: "async";
 }
 
 function columnsOf(targets: readonly TargetBuild[], options: RuntimeOptions): { columns: Column[]; runtimes: Runtime[] } {
@@ -43,7 +45,17 @@ function columnsOf(targets: readonly TargetBuild[], options: RuntimeOptions): { 
 }
 
 function context(root: string, column: Column, ir: Ir, ws: Workspace, io: Io): ColumnContext {
-  return { root, target: column.target, runtime: column.runtime, ir, ws, io };
+  return { root, target: column.target, runtime: column.runtime, ir, ws, io, ...(column.mode === undefined ? {} : { mode: column.mode }) };
+}
+
+/** The matrix column of a runtime version, or of its async client: "python@3.8 async". */
+function labelOf(runtime: { readonly label: string }, mode?: "async"): string {
+  return mode === undefined ? runtime.label : `${runtime.label} async`;
+}
+
+/** A target with an async client runs the scenarios twice: through the blocking client, then through the async one. */
+function withModes(columns: readonly Column[]): Column[] {
+  return columns.flatMap((column) => (column.target.async === true ? [column, { ...column, mode: "async" as const }] : [column]));
 }
 
 /** Runs one column, turning a harness that cannot start (an interpreter too old, say) into a problem for that column. */
@@ -51,7 +63,7 @@ function attempt<T>(column: Column, problems: string[], run: () => Map<string, T
   try {
     return run();
   } catch (error: unknown) {
-    problems.push(`${column.runtime.label}: ${messageOf(error)}`);
+    problems.push(`${labelOf(column.runtime, column.mode)}: ${messageOf(error)}`);
     return new Map();
   }
 }
@@ -69,22 +81,29 @@ function runScenarios(root: string, loaded: readonly LoadedScenario[], all: read
   const valid = loaded.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
   const results = new Map<string, Outcome>();
   const problems: string[] = [];
+  const everyColumn = withModes(columns);
+  const label = (column: Column): string => labelOf(column.runtime, column.mode);
   for (const entry of loaded.filter((item) => item.issues.length > 0)) {
     entry.issues.forEach((issue) => problems.push(`${entry.id}: ${issue}`));
-    columns.forEach((column) => results.set(`${column.runtime.label}:${entry.id}`, "fail"));
+    everyColumn.forEach((column) => results.set(`${label(column)}:${entry.id}`, "fail"));
   }
-  for (const column of columns) {
+  const blocking = new Map<string, ReadonlyMap<string, Observation>>();
+  for (const column of everyColumn) {
     const observations = attempt(column, problems, () => languageModule(column.target.language).observe(context(root, column, ir, ws, io), valid));
+    if (column.mode === undefined) blocking.set(label(column), observations);
     for (const scenario of valid) {
       const observation = observations.get(scenario.id);
-      const found = observation === undefined ? ["the harness reported nothing"] : judge(scenario, observation);
-      found.forEach((problem) => problems.push(`${column.runtime.label} ${scenario.id}: ${problem}`));
-      results.set(`${column.runtime.label}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
+      const before = column.mode === undefined ? undefined : blocking.get(labelOf(column.runtime))?.get(scenario.id);
+      // An async run must also match the blocking run of the same scenario, not only the scenario's expectations.
+      const found = observation === undefined ? ["the harness reported nothing"] : [...judge(scenario, observation), ...(before === undefined ? [] : observationDifferences(before, observation))];
+      found.forEach((problem) => problems.push(`${label(column)} ${scenario.id}: ${problem}`));
+      results.set(`${label(column)}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
     }
   }
   problems.forEach((line) => io.out(line));
-  printMatrix(loaded, all.map((runtime) => runtime.label), results, io);
-  return columns.every((column) => loaded.every((entry) => results.get(`${column.runtime.label}:${entry.id}`) === "pass"));
+  const asyncTargets = new Set(columns.filter((column) => column.target.async === true).map((column) => column.target.name));
+  printMatrix(loaded, all.flatMap((runtime) => (asyncTargets.has(runtime.target) ? [labelOf(runtime), labelOf(runtime, "async")] : [labelOf(runtime)])), results, io);
+  return everyColumn.every((column) => loaded.every((entry) => results.get(`${label(column)}:${entry.id}`) === "pass"));
 }
 
 function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {

@@ -4155,6 +4155,16 @@
     "rust": {
       "blocks": [
         {
+          "id": "aio.blocking",
+          "sha256": "7f34ddb6e359aa400e3c53cae576045305fff45dbd2863c6f4e264528325bd0b",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "aio.stream",
+          "sha256": "e9c4f2ea33d058dd9d8db95de370b135f65622d16b6f8e5f901059c37d93bda7",
+          "versions": ">=1.70"
+        },
+        {
           "id": "client.call",
           "sha256": "3f381a67c8c3e51346e4afc979d7b3d5ec0d41c0eafbd7cec30e1fc446a771c6",
           "versions": ">=1.70"
@@ -4279,7 +4289,27 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "4c3a92928361265ff08614d86e572966f79e0ead5c5dde2f213800961833653e"
+          "sha256": "e5a35807bee7cee9cd2f03a2ce09284211b8a2233b2ed4380bc86dfa1799b754"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents"
+          ],
+          "path": "src/async_client.rs",
+          "sha256": "be24799b2abcdb0a2540c204f035b38022a7b2de3cd2dd9b2e6cbf35d6e40bdf"
         },
         {
           "from": [
@@ -4307,7 +4337,7 @@
             "ir"
           ],
           "path": "src/lib.rs",
-          "sha256": "89048c5657835b19bf64d786901c77216bb94c1e8c89c5340b6114d633966d12"
+          "sha256": "4462d54b166afbe0f2130be98f52b38325d92f295349c163ef97a386b57af181"
         },
         {
           "from": [
@@ -4359,7 +4389,7 @@
             "ir:types.StoredDocument"
           ],
           "path": "src/mock.rs",
-          "sha256": "2a59846d192c836041c72115025eacfc90d2b799073f83dfc8be907602f5e6bb"
+          "sha256": "cd424ba13a2aa1ed7d0a859c3a7ce13c45d6355739b0cbe85d014131c3d8eb94"
         },
         {
           "from": [
@@ -4379,6 +4409,14 @@
           ],
           "path": "src/models.rs",
           "sha256": "262501eee89baecd7a8996f8a92f3c919eccd95bc870476ffc813ad221368ff0"
+        },
+        {
+          "from": [
+            "block:aio.blocking",
+            "block:aio.stream"
+          ],
+          "path": "src/runtime/aio.rs",
+          "sha256": "3cc1f3177a168909a52c78d41ff5087278b44278e7c8c3602e54689a45ebf7b0"
         },
         {
           "from": [
@@ -4435,7 +4473,7 @@
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "9d09450132636820521449389dee05ab3f0bff2b727d56351f46dcc70ef63d28"
+          "sha256": "6f495883db4766be1cac57c09dfe5aeae6b9a0a5e282878e7ff4c8dbcdeb6b4d"
         },
         {
           "from": [
@@ -4511,12 +4549,12 @@
       "kits": [
         {
           "name": "rust",
-          "sha256": "70e26db14fd5ee548c0097f3565d9c88ac598ea2d735cd59e94780ea2785bfeb",
+          "sha256": "1a6e89ba334943569700fdddf89a9c3ec049bb1b0b30f529409cdbec55b55389",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "14e141909e3ac375a54da0f47c084fe3597327fba8dccba00cd57e91ff279449"
+        "sha256": "6cfb2384926b210b3872e6cfa2d60ca946c564e59e44890913ac75cd25fd456c"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.1.0"

@@ -54,15 +54,24 @@ function argument(node: TypeNode): string {
   return type === "String" ? "&str" : type;
 }
 
-export function signature(operation: Operation): { declaration: string; call: string } {
+/** One argument of an operation's method: its name and declared type (a borrowed type starts with &). */
+export interface Argument {
+  readonly name: string;
+  readonly type: string;
+}
+
+export function argumentsOf(operation: Operation): Argument[] {
   const path = operation.params.filter((param) => param.in === "path");
-  const parts = [
-    ...path.map((param) => `${pathParamName(param.name)}: ${argument(param.type)}`),
-    ...(operation.body === undefined ? [] : [`body: ${kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : "&[u8]"}`]),
-    ...(named(operation).length === 0 ? [] : [`params: &${paramsType(operation)}`]),
+  return [
+    ...path.map((param) => ({ name: pathParamName(param.name), type: argument(param.type) })),
+    ...(operation.body === undefined ? [] : [{ name: "body", type: kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : "&[u8]" }]),
+    ...(named(operation).length === 0 ? [] : [{ name: "params", type: `&${paramsType(operation)}` }]),
   ];
-  const call = [...path.map((param) => pathParamName(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...(named(operation).length === 0 ? [] : ["params"])];
-  return { declaration: ["&self", ...parts].join(", "), call: call.join(", ") };
+}
+
+export function signature(operation: Operation): { declaration: string; call: string } {
+  const all = argumentsOf(operation);
+  return { declaration: ["&self", ...all.map((item) => `${item.name}: ${item.type}`)].join(", "), call: all.map((item) => item.name).join(", ") };
 }
 
 function specName(operation: Operation): string {

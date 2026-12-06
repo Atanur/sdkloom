@@ -1,5 +1,6 @@
 //! sdkloom Rust kit: the runtime vendored into every generated Rust SDK. Standard library only.
 
+pub mod aio; // opt-in: async
 pub mod client;
 pub mod context;
 pub mod crypto;
@@ -16,6 +17,7 @@ pub mod transport;
 pub mod wait;
 pub mod webhooks;
 
+pub use aio::{AsyncStream, Blocking}; // opt-in: async
 pub use client::{call, entry, ApiVersion, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
 pub use context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock};
 pub use errors::{ApiError, DecodeError, Error, ErrorFactory, TransportError};

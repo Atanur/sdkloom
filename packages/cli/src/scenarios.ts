@@ -181,3 +181,33 @@ export function judge(scenario: Scenario, observation: Observation): string[] {
     ...resultProblems(scenario.expect, observation.outcome),
   ];
 }
+
+function requestsOf(observation: Observation): readonly Received[] {
+  return observation.requests ?? (observation.received === undefined ? [] : [observation.received]);
+}
+
+function contentTypeOf(received: Received): string | undefined {
+  const value = received.headers["content-type"];
+  return Array.isArray(value) ? value[0] : (value as string | undefined);
+}
+
+/** A request body as comparable data: a multipart body by its parts (its boundary is random), anything else as text. */
+function bodyOf(received: Received): unknown {
+  return parseMultipart(received.body, contentTypeOf(received)) ?? received.body;
+}
+
+/** How an async run differs from the blocking one of the same scenario: the outcome and every request (method, URL, body). */
+export function observationDifferences(blocking: Observation, asynchronous: Observation): string[] {
+  const before = requestsOf(blocking);
+  const after = requestsOf(asynchronous);
+  return [
+    ...(sameJson(blocking.outcome, asynchronous.outcome) ? [] : [`the async outcome ${JSON.stringify(asynchronous.outcome)} differs from the blocking ${JSON.stringify(blocking.outcome)}`]),
+    ...(before.length === after.length ? [] : [`the async client sent ${after.length} requests, the blocking one ${before.length}`]),
+    ...before.flatMap((request, index) => {
+      const other = after[index];
+      if (other === undefined) return [];
+      const same = request.method === other.method && request.url === other.url && sameJson(bodyOf(request), bodyOf(other));
+      return same ? [] : [`async request ${index + 1} (${other.method} ${other.url}) differs from the blocking one (${request.method} ${request.url})`];
+    }),
+  ];
+}
