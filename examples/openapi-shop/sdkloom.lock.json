@@ -1602,7 +1602,7 @@
         },
         {
           "id": "transport.urllib",
-          "sha256": "27ae4f77a613d60f1d016f07e726ca472b181c998a3dde0946c194fed0eeb6a2",
+          "sha256": "67e93f742dae869ec160fd7a8e9cbbbb6fe93dc7506a369743430909821b1a2d",
           "versions": ">=2.7"
         },
         {
@@ -1736,7 +1736,7 @@
             "block:transport.urllib"
           ],
           "path": "shop/_runtime/transport.py",
-          "sha256": "c3746a15547248ea5753c4d1f86b241f6c263543a2d946ef39bb47fbce291002"
+          "sha256": "b369b0f17b5acfa624282128782f8f89c53b1f63fea27dfb90cefd6c26ee81c1"
         },
         {
           "from": [
@@ -1833,12 +1833,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "804799c68b2c09b8a6a9c420aaa6d1e834be009fb7cc3d8cd5a142c1cdbe323c",
+          "sha256": "8183d0ca3175267b1694f0d1ddbf02cc6fb3e3d32a41c9e8577c7c93c52db7d9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "b23c98cc8008fd8c4f2de173babf15ab64e2953d61aa23aa2b3459bdbc3f20f9"
+        "sha256": "b9c1d9e83fe2227588cecc02a2da2178bf8af8317463c66adb27095af6aa4a4b"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.1.0"

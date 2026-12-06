@@ -70,7 +70,9 @@ class TransportTests(unittest.TestCase):
         cls.server.server_close()
 
     def test_stream_hands_over_a_successful_body_as_it_arrives_and_still_reads_an_error_body(self):
-        response = UrllibTransport()(HttpRequest("GET", self.base + "/events"), SendOptions(timeout_ms=30000, stream=True))
+        # The server holds the rest of the body back for 30 seconds. A transport that hands the body over as it arrives
+        # gives the first line at once; one that waits for the whole body times out here, every time.
+        response = UrllibTransport()(HttpRequest("GET", self.base + "/events"), SendOptions(timeout_ms=5000, stream=True))
         chunks = response.chunks()
         first = next(chunks)
         RELEASE.set()
@@ -80,6 +82,7 @@ class TransportTests(unittest.TestCase):
         # Python 3 hands over what has arrived; Python 2.7 reads line by line.
         self.assertEqual((response.status, response.body), (200, b""))
         self.assertTrue(first.startswith(b"data: one\n"))
+        self.assertTrue(len(first) < len(b"data: one\n\ndata: two\n\n"), first)
         self.assertEqual(first + rest, b"data: one\n\ndata: two\n\n")
         self.assertEqual((missing.status, missing.json()), (404, {"message": "no"}))
 

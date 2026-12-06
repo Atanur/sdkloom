@@ -96,6 +96,24 @@ class UrllibTransport(object):
             raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
 
 
+def _line(response):
+    # type: (object) -> bytes
+    """One line of a streamed body on Python 2.7. urllib2's file object reads through HTTPResponse.read(8192), which
+    waits for 8192 bytes or the end of the body, so readline() would hand nothing over until the stream is closed.
+    HTTPResponse.read(1) returns as soon as a byte arrives: read bytes from it until the line ends."""
+    source = getattr(getattr(response, "fp", None), "_sock", None)
+    if source is None or not hasattr(source, "read"):  # pragma: no cover - not the urllib2 response of Python 2.7
+        return response.readline()  # type: ignore[attr-defined]
+    line = b""
+    while True:
+        byte = source.read(1)
+        if not byte:
+            return line
+        line += byte
+        if byte == b"\n":
+            return line
+
+
 def _chunks(response):
     # type: (object) -> Iterator[bytes]
     """The body as it arrives. read1 returns what is there instead of waiting for a full buffer; Python 2.7 reads lines."""
@@ -103,7 +121,7 @@ def _chunks(response):
     try:
         while True:
             try:
-                chunk = read(8192) if read is not None else response.readline()
+                chunk = read(8192) if read is not None else _line(response)
             except (HTTPException, socket.error, IOError, OSError) as error:
                 raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
             if not chunk:
