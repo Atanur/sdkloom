@@ -1,0 +1,2 @@
+# Tools that look for the conventional /sitemap.xml get the sitemap index that @astrojs/sitemap writes.
+/sitemap.xml /sitemap-index.xml 301
