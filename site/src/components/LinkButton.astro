@@ -1,0 +1,15 @@
+---
+// A link that looks like the shadcn Button. Astro passes children to React components as HTML, so Button's asChild
+// cannot wrap an <a> from a .astro page; the same classes are applied here instead.
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  readonly href: string;
+  readonly variant?: "default" | "outline" | "secondary" | "ghost" | "link";
+  readonly size?: "default" | "sm" | "lg";
+  readonly class?: string;
+}
+const { href, variant = "default", size = "default", class: className } = Astro.props;
+---
+<a href={href} class={cn(buttonVariants({ variant, size }), className)}><slot /></a>

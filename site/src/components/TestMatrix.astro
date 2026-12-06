@@ -1,0 +1,38 @@
+---
+// The saved output of `sdkloom test --container` on examples/payments, as a table.
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { measured } from "@/lib/site";
+
+const SHORT: Record<string, string> = { typescript: "TS", python: "Python", "python-py27": "py27 pkg", java: "Java", "java-jdk8": "jdk8 pkg", go: "Go", rust: "Rust", csharp: "C#" };
+const { matrix } = measured;
+---
+<div class="overflow-hidden rounded-xl border bg-card">
+  <Table className="text-xs">
+    <TableHeader>
+      <TableRow>
+        <TableHead className="sticky left-0 bg-card">Scenario</TableHead>
+        {matrix.columns.map((column) => {
+          const [language = "", version = ""] = column.split("@");
+          return <TableHead className="px-1.5 text-center leading-tight" title={column}><span class="block font-semibold text-foreground">{SHORT[language] ?? language}</span>{version}</TableHead>;
+        })}
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {matrix.rows.map((row) => (
+        <TableRow>
+          <TableCell className="sticky left-0 bg-card font-mono">{row.name}</TableCell>
+          {row.cells.map((cell) => (
+            <TableCell className="px-1.5 text-center">
+              {cell === "✓" ? <span class="inline-grid size-5 place-items-center rounded bg-good-soft font-bold text-good" aria-label="passed">✓</span> : <span class="inline-grid size-5 place-items-center rounded bg-bad-soft font-bold text-bad">{cell}</span>}
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </TableBody>
+  </Table>
+  <div class="flex flex-wrap gap-x-6 gap-y-1 border-t px-4 py-3 text-sm">
+    <span>Scenarios: <b class="text-good">{matrix.summary}</b></span>
+    {matrix.roundTrip && <span>Schema round-trips: <b class="text-good">{matrix.roundTrip}</b></span>}
+    {matrix.coverage && <span class="text-muted-foreground">{matrix.coverage}</span>}
+  </div>
+</div>

@@ -1,0 +1,10 @@
+---
+import { highlight, type Lang } from "@/lib/highlight";
+interface Props { readonly code: string; readonly lang: Lang; readonly title?: string }
+const { code, lang, title } = Astro.props;
+const html = await highlight(code, lang);
+---
+<figure class="min-w-0 overflow-hidden rounded-xl border bg-muted/40">
+  {title && <figcaption class="border-b px-4 py-2 font-mono text-xs text-muted-foreground">{title}</figcaption>}
+  <div class="code-block" set:html={html} />
+</figure>

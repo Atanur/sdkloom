@@ -1,0 +1,14 @@
+{
+  "name": "sdkloom",
+  "description": "sdkloom's skills for SDK authors: move an existing API SDK into sdkloom and report what it is missing.",
+  "owner": {
+    "name": "sdkloom contributors"
+  },
+  "plugins": [
+    {
+      "name": "sdkloom",
+      "source": "./",
+      "description": "Move an existing API SDK into sdkloom (one TypeScript definition, SDKs in six languages) and report what sdkloom is missing."
+    }
+  ]
+}

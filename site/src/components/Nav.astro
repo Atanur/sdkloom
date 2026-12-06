@@ -1,0 +1,32 @@
+---
+import Logo from "@/components/Logo.astro";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import LinkButton from "@/components/LinkButton.astro";
+import { REPO } from "@/lib/site";
+
+interface Props { readonly path: string }
+const { path } = Astro.props;
+const links = [
+  { href: "/#how", label: "How it works" },
+  { href: "/languages/", label: "Languages" },
+  { href: "/openapi/", label: "OpenAPI" },
+  { href: "/migrate/", label: "Migrate" },
+  { href: "/compare/", label: "Compare" },
+];
+---
+<header class="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+  <nav class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6" aria-label="Main">
+    <a href="/" class="flex items-center gap-2 font-semibold tracking-tight">
+      <Logo size={24} /> sdkloom
+    </a>
+    <div class="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
+      {links.map((link) => (
+        <a href={link.href} class:list={["transition-colors hover:text-foreground", path.startsWith(link.href) && link.href !== "/#how" && "text-foreground"]}>{link.label}</a>
+      ))}
+    </div>
+    <div class="ml-auto flex items-center gap-1">
+      <LinkButton variant="outline" size="sm" href={REPO}>GitHub</LinkButton>
+      <ThemeToggle client:load />
+    </div>
+  </nav>
+</header>

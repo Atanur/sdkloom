@@ -1,0 +1,10 @@
+---
+// The mark: warp and weft threads.
+interface Props { readonly size?: number }
+const { size = 24 } = Astro.props;
+---
+<svg width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
+  <rect x="1" y="1" width="24" height="24" rx="7" class="fill-brand" />
+  <path d="M6 8h14M6 13h14M6 18h14" class="stroke-brand-foreground" stroke-width="2" stroke-linecap="round" opacity=".55" />
+  <path d="M9 5.5v15M13 5.5v15M17 5.5v15" class="stroke-brand-foreground" stroke-width="2" stroke-linecap="round" />
+</svg>

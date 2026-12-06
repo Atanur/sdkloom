@@ -1,0 +1,37 @@
+---
+import Logo from "@/components/Logo.astro";
+import { LANGUAGES, REPO, blob, measured } from "@/lib/site";
+---
+<footer class="border-t">
+  <div class="mx-auto grid max-w-6xl gap-10 px-4 py-12 text-sm sm:px-6 md:grid-cols-4">
+    <div class="space-y-3">
+      <a href="/" class="flex items-center gap-2 font-semibold"><Logo size={22} /> sdkloom</a>
+      <p class="text-muted-foreground">Open-source SDK generator for TypeScript, Python, Java, Go, Rust and C#. Apache-2.0.</p>
+    </div>
+    <div>
+      <p class="mb-3 font-medium">SDK generators</p>
+      <ul class="space-y-2 text-muted-foreground">
+        {LANGUAGES.map((language) => <li><a class="hover:text-foreground" href={`/languages/${language.slug}/`}>{language.name} SDK generator</a></li>)}
+      </ul>
+    </div>
+    <div>
+      <p class="mb-3 font-medium">Guides</p>
+      <ul class="space-y-2 text-muted-foreground">
+        <li><a class="hover:text-foreground" href="/openapi/">OpenAPI to SDKs</a></li>
+        <li><a class="hover:text-foreground" href="/migrate/">Migrate an existing SDK</a></li>
+        <li><a class="hover:text-foreground" href="/compare/">Compare SDK generators</a></li>
+        <li><a class="hover:text-foreground" href="/llms.txt">llms.txt</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="mb-3 font-medium">Project</p>
+      <ul class="space-y-2 text-muted-foreground">
+        <li><a class="hover:text-foreground" href={REPO}>GitHub</a></li>
+        <li><a class="hover:text-foreground" href={blob("CONTRIBUTING.md")}>Contributing</a></li>
+        <li><a class="hover:text-foreground" href={blob("SECURITY.md")}>Security</a></li>
+        <li><a class="hover:text-foreground" href={blob("spec/subset.md")}>Middleware subset</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="mx-auto max-w-6xl px-4 pb-10 text-xs text-muted-foreground sm:px-6">Numbers on this site were measured from the repository on {measured.measuredOn}.</div>
+</footer>

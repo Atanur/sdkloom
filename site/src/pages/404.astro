@@ -1,0 +1,11 @@
+---
+import Base from "@/layouts/Base.astro";
+import LinkButton from "@/components/LinkButton.astro";
+---
+<Base title="Page not found" description="This page does not exist." path="/404/">
+  <section class="mx-auto max-w-xl px-4 py-28 text-center">
+    <p class="font-mono text-sm text-muted-foreground">404</p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-tight">This page does not exist</h1>
+    <div class="mt-8 flex justify-center gap-3"><LinkButton href="/">Home</LinkButton><LinkButton variant="outline" href="/languages/">Languages</LinkButton></div>
+  </section>
+</Base>

@@ -1,0 +1,97 @@
+---
+// One page per language: what the generated SDK looks like, where it runs, how it is tested and packaged.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import Faq from "@/components/Faq.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, measured, REPO, type Language } from "@/lib/site";
+import { SHIKI_LANG } from "@/lib/highlight";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+
+export function getStaticPaths() {
+  return LANGUAGES.map((language) => ({ params: { lang: language.slug }, props: { language } }));
+}
+
+const { language } = Astro.props as { language: Language };
+const others = LANGUAGES.filter((other) => other.key !== language.key);
+const columns = measured.matrix.columns.filter((column) => language.matrixKeys.includes(column.split("@")[0] ?? ""));
+const index = measured.matrix.columns.map((column, position) => [column, position] as const);
+const passed = measured.matrix.rows.reduce((total, row) => total + index.filter(([column]) => columns.includes(column)).filter(([, position]) => row.cells[position] === "✓").length, 0);
+const config = `import { defineConfig } from "@sdkloom/core";
+
+export default defineConfig({
+  name: "payments",
+  version: "1.0.0",
+  source: "sdk/index.ts",
+  targets: {
+    ${language.config},
+  },
+});`;
+const faq = [
+  { q: `How do I generate a ${language.name} SDK for my API?`, a: `Describe the API in sdk/index.ts with @sdkloom/core (or run \`sdkloom import openapi openapi.json\` to start from an OpenAPI 3.0/3.1 document), add \`${language.config}\` to the targets in sdkloom.config.ts, and run \`sdkloom build\`. The ${language.name} SDK is written to generated/${language.key}/ and \`sdkloom test\` checks it against your scenarios.` },
+  { q: `Does the generated ${language.name} SDK have dependencies?`, a: `No. It uses only the ${language.name} standard library; HTTP goes through ${language.http}.` },
+  { q: `Which ${language.name} versions does the SDK support?`, a: language.runtimes },
+  { q: `Can I add custom logic to the ${language.name} SDK?`, a: `Yes, without editing generated code. Middleware (auth, retries, signing) and logic functions are written once in TypeScript and transpiled to ${language.name}; for behaviour that only one language can express, a native file in custom/${language.key}/ replaces the transpiled middleware.` },
+  { q: `How is the ${language.name} SDK published?`, a: `\`sdkloom publish --dry-run\` builds the package for ${language.registry} with a CycloneDX SBOM; \`sdkloom publish --yes\` uploads it.` },
+];
+---
+<Base title={`${language.name} SDK generator`} description={`Generate an idiomatic, zero-dependency ${language.name} SDK for your HTTP API from a TypeScript definition or an OpenAPI document. ${language.runtimes}`} path={`/languages/${language.slug}/`} jsonLd={[breadcrumbs([["Home", "/"], ["Languages", "/languages/"], [language.name, `/languages/${language.slug}/`]]), faqPage(faq)]}>
+  <section class="border-b">
+    <div class="mx-auto max-w-6xl px-4 pt-14 pb-12 sm:px-6">
+      <nav class="mb-4 text-sm text-muted-foreground" aria-label="Breadcrumb"><a class="hover:text-foreground" href="/languages/">Languages</a> / {language.name}</nav>
+      <h1 class="flex flex-wrap items-center gap-3 text-4xl font-semibold tracking-tight sm:text-5xl"><span class="size-4 rounded-full" style={`background:${language.color}`}></span>{language.name} SDK generator</h1>
+      <p class="mt-4 max-w-3xl text-lg text-muted-foreground">sdkloom generates an idiomatic {language.name} SDK for your HTTP API from one TypeScript definition, alongside SDKs for {others.map((other) => other.name).join(", ")}. The {language.name} SDK uses only the standard library and is tested with the same scenarios as the others.</p>
+      <div class="mt-6 flex flex-wrap gap-2">
+        <Badge variant="secondary">{language.registry}</Badge>
+        <Badge variant="secondary">HTTP: {language.http}</Badge>
+        <Badge variant="secondary">0 dependencies</Badge>
+        <Badge variant="secondary">{columns.join(" · ")}</Badge>
+      </div>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <LinkButton size="lg" href="/#how">How sdkloom works</LinkButton>
+        <LinkButton size="lg" variant="outline" href={REPO}>GitHub</LinkButton>
+      </div>
+    </div>
+  </section>
+
+  <Section title={`Generated ${language.name} code`} kicker="Real output">
+    <Fragment slot="lede">The getPayment method from the payments example, exactly as sdkloom wrote it. Docs come from the definition; errors are typed.</Fragment>
+    <CodeBlock code={(measured.code as Record<string, string>)[language.key] ?? ""} lang={SHIKI_LANG[language.key] ?? "text"} title={`generated/${language.key} · getPayment`} />
+  </Section>
+
+  <Section title={`What the ${language.name} SDK gives your users`} muted>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader><CardTitle>Idiomatic {language.name}</CardTitle></CardHeader>
+        <CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{language.idioms.map((idiom) => <li>{idiom}</li>)}</ul></CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Runtimes and tests</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-muted-foreground">
+          <p>{language.runtimes}</p>
+          <p>{language.tests}</p>
+          <p>In the payments example: <b class="text-foreground">{passed} of {measured.scenarios * columns.length}</b> scenario checks passed on {columns.join(", ")}.</p>
+        </CardContent>
+      </Card>
+    </div>
+  </Section>
+
+  <Section title="Add the target">
+    <Fragment slot="lede">One line in sdkloom.config.ts. The same definition keeps generating the other languages you list.</Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CodeBlock code={config} lang="ts" title="sdkloom.config.ts" />
+      <CodeBlock code={`sdkloom build          # generated/${language.key}/\nsdkloom test           # scenarios on every tested ${language.name} version\nsdkloom publish --dry-run   # ${language.registry} package + SBOM in dist/`} lang="sh" title="terminal" />
+    </div>
+  </Section>
+
+  <Section title={`${language.name} SDK questions`} muted>
+    <Faq items={faq} />
+    <div class="mt-10">
+      <p class="mb-3 text-sm font-medium">Other languages</p>
+      <div class="flex flex-wrap gap-2">{others.map((other) => <LinkButton variant="outline" size="sm" href={`/languages/${other.slug}/`}>{other.name} SDK generator</LinkButton>)}</div>
+    </div>
+  </Section>
+</Base>

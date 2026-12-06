@@ -1,0 +1,180 @@
+---
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Loom from "@/components/Loom.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import TestMatrix from "@/components/TestMatrix.astro";
+import DiffTable from "@/components/DiffTable.astro";
+import Faq from "@/components/Faq.astro";
+import CaseStudy from "@/components/CaseStudy.astro";
+import { CodeTabs } from "@/components/CodeTabs";
+import { WorkMatrix } from "@/components/WorkMatrix";
+import { CostCalculator } from "@/components/CostCalculator";
+import LinkButton from "@/components/LinkButton.astro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FAQ, LANGUAGES, REPO, TAGLINE, measured, tree } from "@/lib/site";
+import { highlight, SHIKI_LANG } from "@/lib/highlight";
+import { faqPage, software, sourceCode, website } from "@/lib/schema";
+
+const tabs = await Promise.all(
+  LANGUAGES.map(async (language) => ({ value: language.key, label: language.name, color: language.color, html: await highlight((measured.code as Record<string, string>)[language.key] ?? "", SHIKI_LANG[language.key] ?? "text") })),
+);
+const max = Math.max(...Object.values(measured.lines));
+const pains = [
+  { pain: "A fix lands in one language", story: "A retry bug is fixed in Python. Java and Go still have it; nobody notices until a customer does.", fix: "Middleware is written once in a checked subset of TypeScript and transpiled. A differential test runs it in all six languages and requires identical results." },
+  { pain: "Users find the breaking changes", story: "Making a field required is harmless in TypeScript and breaks every Java caller. Reviews miss it.", fix: "sdkloom diff rates every change per language and picks the version: major where it breaks, minor where it does not." },
+  { pain: "Old runtimes get dropped quietly", story: "Someone uses a newer standard-library call; the SDK stops working on Python 3.8 or Java 8.", fix: "Each scenario runs on the oldest and newest supported version, plus opt-in packages for Python 2.7 and Java 8." },
+];
+---
+<Base title="sdkloom: one definition, SDKs in six languages, proven identical" description={TAGLINE} path="/" jsonLd={[software, sourceCode, website, faqPage()]}>
+  <section class="relative overflow-hidden border-b">
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_80%_-10%,var(--brand-soft),transparent)]"></div>
+    <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-16 pb-14 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-24">
+      <div class="min-w-0">
+        <Badge variant="outline" className="mb-5 gap-1.5 bg-background/60">Open source · Apache-2.0 · zero dependencies</Badge>
+        <h1 class="text-4xl leading-[1.04] font-semibold tracking-tight text-balance sm:text-6xl">Write your SDK once. Ship six. <span class="text-brand">Prove they agree.</span></h1>
+        <p class="mt-5 max-w-xl text-lg text-muted-foreground">Describe your API, auth and client logic in TypeScript. sdkloom generates idiomatic SDKs for TypeScript, Python, Java, Go, Rust and C#, then runs the same tests against every one of them, on every runtime version you support.</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <LinkButton size="lg" href="/migrate/">Bring your SDK →</LinkButton>
+          <LinkButton size="lg" variant="outline" href="#how">See how it works</LinkButton>
+        </div>
+        <pre class="mt-8 w-fit max-w-full overflow-x-auto rounded-lg border bg-muted/50 px-4 py-3 font-mono text-sm"><span class="text-muted-foreground">$</span> sdkloom import openapi openapi.json <span class="text-muted-foreground"># or write sdk/index.ts</span>
+<span class="text-muted-foreground">$</span> sdkloom build && sdkloom test</pre>
+      </div>
+      <div class="min-w-0"><Loom /></div>
+    </div>
+    <div class="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pb-14 sm:px-6 md:grid-cols-4">
+      {[
+        [measured.definitionLines.toLocaleString("en-US"), "lines of definition, middleware and logic"],
+        [measured.generatedLines.toLocaleString("en-US"), "lines of SDK code generated across six languages"],
+        [measured.checks.toLocaleString("en-US"), `checks per test run: ${measured.scenarios} scenarios × ${measured.columns} runtimes`],
+        ["0", "third-party dependencies, in sdkloom and in every SDK"],
+      ].map(([value, label]) => (
+        <Card size="sm" className="gap-1">
+          <CardContent>
+            <p class="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+            <p class="text-sm text-muted-foreground">{label}</p>
+          </CardContent>
+        </Card>
+      ))}
+      <p class="col-span-full text-xs text-muted-foreground">Measured on <a class="underline underline-offset-2" href={tree("examples/payments")}>examples/payments</a>: auth, retries, pagination, server-sent events, webhooks, uploads, long-running jobs and business logic.</p>
+    </div>
+  </section>
+
+  <Section id="problem" kicker="The problem" title="Every new language multiplies the work" muted>
+    <Fragment slot="lede">A hand-written SDK program repeats the same eight jobs in every language, and each copy drifts on its own. sdkloom moves each job into one place and generates the rest.</Fragment>
+    <WorkMatrix client:visible />
+    <div class="mt-8 grid gap-4 md:grid-cols-3">
+      {pains.map((item) => (
+        <Card>
+          <CardHeader>
+            <p class="text-sm font-semibold text-bad">{item.pain}</p>
+            <CardDescription>{item.story}</CardDescription>
+          </CardHeader>
+          <CardContent className="border-t border-dashed pt-4 text-sm"><span class="font-semibold text-brand">sdkloom → </span>{item.fix}</CardContent>
+        </Card>
+      ))}
+    </div>
+  </Section>
+
+  <Section id="how" kicker="How it works" title="Define, generate, test everywhere, version per language">
+    <Fragment slot="lede">Everything below is real: code and output from the payments example, copied in when this site was built.</Fragment>
+    <ol class="space-y-6">
+      <li><Card><CardContent className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div><span class="mb-3 inline-grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">1</span><h3 class="text-lg font-semibold">Define the API once</h3><p class="mt-2 text-sm text-muted-foreground">Operations, models, errors, auth and client logic, in TypeScript you already know. Middleware stays inside a small checked subset, so it can run anywhere. Starting from OpenAPI? <code>sdkloom import openapi</code> writes the first draft.</p></div>
+        <CodeBlock code={measured.code.definition} lang="ts" title="sdk/index.ts (excerpt)" />
+      </CardContent></Card></li>
+      <li><Card><CardContent className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div><span class="mb-3 inline-grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">2</span><h3 class="text-lg font-semibold">Get six idiomatic SDKs</h3><p class="mt-2 text-sm text-muted-foreground">Keyword arguments in Python, <code>context.Context</code> in Go, <code>Result</code> in Rust, async with <code>CancellationToken</code> in C#. Each SDK uses only its standard library and ships typed mocks, a fake clock and example values.</p></div>
+        <CodeTabs client:visible tabs={tabs} caption="The generated getPayment in each language, unedited." />
+      </CardContent></Card></li>
+      <li><Card><CardContent className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div><span class="mb-3 inline-grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">3</span><h3 class="text-lg font-semibold">Test once, run everywhere</h3><p class="mt-2 text-sm text-muted-foreground">A scenario says what goes over the wire and what comes back. sdkloom serves it from a mock API and checks every SDK on every runtime version. Your <code>*.test.ts</code> files are transpiled to Python and Java too.</p></div>
+        <CodeBlock code={measured.code.scenario} lang="json" title="scenarios/0002-payment-not-found.json" />
+      </CardContent></Card></li>
+      <li><Card><CardContent className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div><span class="mb-3 inline-grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-bold text-brand">4</span><h3 class="text-lg font-semibold">Version per language</h3><p class="mt-2 text-sm text-muted-foreground">A change can break one language and not another. <code>sdkloom diff</code> rates each one and picks the next version; <code>sdkloom version</code> writes the changelog and a migration guide. Real output after three small changes:</p></div>
+        <DiffTable />
+      </CardContent></Card></li>
+    </ol>
+  </Section>
+
+  <Section id="proof" kicker="Proof" title={`Same answers on ${measured.columns} runtimes`} muted>
+    <Fragment slot="lede">The payments example's scenarios, run on the oldest and newest version of every language, plus the Python 2.7 and Java 8 packages. A failure in any cell fails the run.</Fragment>
+    <TestMatrix />
+  </Section>
+
+  <Section id="cost" kicker="Cost" title="What you write, and what it would cost by hand">
+    <Fragment slot="lede">Measured first: lines of SDK code per language that sdkloom generated from the payments definition. Then an estimate you can adjust to your own team.</Fragment>
+    <div class="mb-6 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+      <Card>
+        <CardHeader><CardTitle>Lines of code, payments example</CardTitle><CardDescription>Client, models, errors, runtime, mocks. Counted with wc -l.</CardDescription></CardHeader>
+        <CardContent className="space-y-2.5">
+          {[{ name: "You write", value: measured.definitionLines, color: "var(--brand)", you: true }, ...LANGUAGES.map((language) => ({ name: language.name, value: measured.lines[language.key], color: language.color, you: false }))].map((row) => (
+            <div class:list={["grid grid-cols-[5.5rem_1fr_3.5rem] items-center gap-3 text-sm", row.you && "font-semibold"]}>
+              <span>{row.name}</span>
+              <div class="h-3 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full" style={`width:${Math.max(0.8, (100 * row.value) / max).toFixed(1)}%;background:${row.color}`}></div></div>
+              <span class:list={["text-right tabular-nums", row.you ? "text-brand" : "text-muted-foreground"]}>{row.value.toLocaleString("en-US")}</span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>What that means</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-muted-foreground">
+          <p>Every one of those {measured.generatedLines.toLocaleString("en-US")} lines is code a hand-written program has to write, review, test and keep in step: about {measured.ratio} lines for each line of definition. With sdkloom they are rebuilt from the definition on every change, checked by <code>build --check</code> so nobody edits them by hand, and tested by the same {measured.scenarios} scenarios.</p>
+          <p>Lines are not effort. The estimate below works in hours, with assumptions you can see and change.</p>
+        </CardContent>
+      </Card>
+    </div>
+    <CostCalculator client:visible />
+  </Section>
+
+  <Section id="languages" kicker="Languages" title="One generator, six idiomatic SDKs" muted>
+    <Fragment slot="lede">Each language page shows the generated code, the runtimes it is tested on and how it is packaged.</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => (
+        <a href={`/languages/${language.slug}/`} class="group">
+          <Card className="h-full transition-colors group-hover:border-foreground/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>{language.name} SDK generator</CardTitle>
+              <CardDescription>{language.runtimes}</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">Published to {language.registry} · HTTP with {language.http}</CardContent>
+          </Card>
+        </a>
+      ))}
+    </div>
+  </Section>
+
+  <Section id="migrate" kicker="Migrate" title="Bring the SDK you already ship">
+    <Fragment slot="lede">The <a class="text-brand underline-offset-2 hover:underline" href="/migrate/">migrate-to-sdkloom skill</a> walks an AI coding agent (or you) through moving an existing SDK: same package names, same method names, every difference written down for your users.</Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CaseStudy />
+      <Card>
+        <CardHeader><CardTitle className="text-lg">Found something sdkloom can't do?</CardTitle><CardDescription>That is how sdkloom grows. The skill classifies the gap, reduces it to the smallest definition that shows it, and drafts an issue. You decide whether to post it.</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <div class="flex flex-wrap items-center gap-2 text-sm">{["Gap found", "Minimal repro", "SDK gap issue", "Pull request"].map((step, index) => (<>{index > 0 && <span class="text-muted-foreground">→</span>}<Badge variant="secondary">{step}</Badge></>))}</div>
+          <p class="text-sm text-muted-foreground">A fix lands when its scenario passes in all six languages and <code>npm run verify</code> is green.</p>
+          <LinkButton variant="outline" href="/migrate/">Read the migration guide</LinkButton>
+        </CardContent>
+      </Card>
+    </div>
+  </Section>
+
+  <Section id="faq" kicker="FAQ" title="Questions SDK teams ask" muted>
+    <Faq items={FAQ} />
+  </Section>
+
+  <section class="py-20 text-center">
+    <div class="mx-auto max-w-3xl px-4">
+      <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">One definition. Every language. Proven.</h2>
+      <p class="mt-3 text-muted-foreground">sdkloom is open source under Apache-2.0 and pre-release. Try it on your API and tell us where it falls short.</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <LinkButton size="lg" href={REPO}>Get started on GitHub</LinkButton>
+        <LinkButton size="lg" variant="outline" href={tree("examples/payments")}>Read the payments example</LinkButton>
+      </div>
+    </div>
+  </section>
+</Base>

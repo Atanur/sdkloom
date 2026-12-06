@@ -10,6 +10,16 @@ Thank you for helping. sdkloom's goal is to give SDK authors the best possible e
 - **Primitives, not features.** Prefer one small building block over a built-in feature.
 - **Cite primary sources.** Every kit block names official documentation and quotes it verbatim.
 
+## Where to start
+
+- Issues labelled [`good first issue`](https://github.com/Atanur/sdkloom/labels/good%20first%20issue) and
+  [`help wanted`](https://github.com/Atanur/sdkloom/labels/help%20wanted).
+- Issues labelled [`gap`](https://github.com/Atanur/sdkloom/labels/gap): things a real SDK migration needed and
+  sdkloom cannot do yet.
+- Move an SDK you know with [skills/migrate-to-sdkloom](skills/migrate-to-sdkloom/SKILL.md) and report what breaks.
+
+Coding agents: see [AGENTS.md](AGENTS.md).
+
 ## Setup
 
 Requirements: Node.js 24 or newer.
@@ -34,6 +44,8 @@ kits/                  language kits and the allowed primary sources
 spec/                  requirements and specifications
 conformance/           language-neutral conformance cases
 examples/              examples we build with sdkloom ourselves
+skills/                agent skills (migrate-to-sdkloom)
+site/                  the website (separate Astro project with its own dependencies)
 types/                 minimal declarations for the Node.js built-ins we use
 ```
 

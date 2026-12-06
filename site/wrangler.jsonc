@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The website: static files from `astro build`, served by Workers static assets on sdkloom.atanur.dev.
+  "name": "sdkloom-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "html_handling": "force-trailing-slash"
+  },
+  "routes": [{ "pattern": "sdkloom.atanur.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

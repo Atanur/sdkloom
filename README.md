@@ -1,8 +1,56 @@
 # sdkloom
 
-> Write your SDK once in TypeScript. Build, test, version and publish idiomatic SDKs for many languages.
+**Write your API SDK once in TypeScript. Generate zero-dependency SDKs for TypeScript, Python, Java, Go, Rust and C#, and prove they behave the same.**
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Website](https://img.shields.io/badge/website-sdkloom.atanur.dev-3d4fd6.svg)](https://sdkloom.atanur.dev)
+![Languages](https://img.shields.io/badge/SDKs-TypeScript%20%7C%20Python%20%7C%20Java%20%7C%20Go%20%7C%20Rust%20%7C%20C%23-555.svg)
+![Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success.svg)
+
+sdkloom is an open-source SDK generator (API client generator) for teams that ship SDKs in more than one language.
+You describe an HTTP API, its auth and its client-side logic once in TypeScript, or import an OpenAPI 3.0/3.1
+document, and sdkloom:
+
+- **generates idiomatic SDKs** for TypeScript, Python, Java, Go, Rust and C#, each using only its standard library;
+- **transpiles your client logic** (auth, OAuth, request signing, retries, business rules) to every language and checks
+  that all six compute the same results;
+- **runs one test suite against every SDK** on the oldest and newest runtime each one supports;
+- **rates breaking changes per language** and picks the next version;
+- **packages** for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with an SBOM.
+
+It is a command-line tool that runs on your machine (Node.js 24); there is no account or hosted service.
+Website: **[sdkloom.atanur.dev](https://sdkloom.atanur.dev)** · per-language pages:
+[TypeScript](https://sdkloom.atanur.dev/languages/typescript/) ·
+[Python](https://sdkloom.atanur.dev/languages/python/) ·
+[Java](https://sdkloom.atanur.dev/languages/java/) ·
+[Go](https://sdkloom.atanur.dev/languages/go/) ·
+[Rust](https://sdkloom.atanur.dev/languages/rust/) ·
+[C#](https://sdkloom.atanur.dev/languages/csharp/) ·
+[OpenAPI](https://sdkloom.atanur.dev/openapi/) ·
+[compared with other generators](https://sdkloom.atanur.dev/compare/)
 
 **Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (.NET Core 3.0+ / .NET 5+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
+
+## Get started
+
+sdkloom is not on npm yet; run it from a clone (Node.js 24+, nothing to install):
+
+```sh
+git clone https://github.com/Atanur/sdkloom ~/sdkloom
+mkdir -p ~/.local/bin && printf '#!/bin/sh\nexec node "$HOME/sdkloom/packages/cli/src/main.ts" "$@"\n' > ~/.local/bin/sdkloom && chmod +x ~/.local/bin/sdkloom
+
+mkdir my-sdk && cd my-sdk && git init
+sdkloom init                          # a small sample project
+sdkloom import openapi openapi.json   # or start from your OpenAPI document
+sdkloom build && sdkloom test
+```
+
+Moving an SDK you already ship? Give your coding agent the
+[migrate-to-sdkloom skill](skills/migrate-to-sdkloom/SKILL.md). In Claude Code:
+
+```text
+/plugin install sdkloom --marketplace Atanur/sdkloom
+```
 
 ## What it is
 
@@ -179,9 +227,11 @@ npm run verify      # typecheck, tests + 80% coverage, kit/spec/conformance chec
 node packages/cli/src/main.ts help
 ```
 
-The website in [site/](site/) is built from `site/template.html` with `node scripts/build-site.ts`: it builds
-`examples/payments` and quotes its generated code and line counts, and turns the saved output of real `sdkloom test`
-and `sdkloom diff` runs (`site/data/`) into tables. `--check` fails when `site/index.html` is out of date.
+The website in [site/](site/) is a separate Astro project (shadcn/ui, Tailwind) with its own dependencies; sdkloom and
+the SDKs it generates still have none. `node scripts/build-site.ts` measures the repository for it: it builds
+`examples/payments`, counts and quotes its generated code, and reads the saved output of real `sdkloom test` and
+`sdkloom diff` runs (`site/data/`) into `site/src/data/measured.json`. `cd site && npm run deploy` builds the site and
+publishes it to Cloudflare with Wrangler.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

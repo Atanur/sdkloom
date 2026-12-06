@@ -1,0 +1,19 @@
+---
+// Questions people (and assistants) ask, answered in plain HTML so every crawler can read them.
+import type { Faq } from "@/lib/site";
+interface Props { readonly items: readonly Faq[] }
+const { items } = Astro.props;
+/** `code` spans in answers become <code>; everything else stays text. */
+const parts = (text: string): { text: string; code: boolean }[] => text.split("`").map((piece, index) => ({ text: piece, code: index % 2 === 1 }));
+---
+<div class="divide-y rounded-xl border bg-card">
+  {items.map((item, index) => (
+    <details class="group px-5 py-4" open={index === 0}>
+      <summary class="flex cursor-pointer list-none items-start justify-between gap-4 font-medium">
+        <h3 class="text-base">{item.q}</h3>
+        <span class="mt-0.5 text-muted-foreground transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+      </summary>
+      <p class="mt-3 text-muted-foreground">{parts(item.a).map((part) => (part.code ? <code class="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">{part.text}</code> : part.text))}</p>
+    </details>
+  ))}
+</div>

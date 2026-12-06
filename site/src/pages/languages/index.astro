@@ -1,0 +1,25 @@
+---
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, measured } from "@/lib/site";
+import { breadcrumbs } from "@/lib/schema";
+---
+<Base title="SDK generator for TypeScript, Python, Java, Go, Rust and C#" description="Generate idiomatic, zero-dependency SDKs for your HTTP API in TypeScript, Python, Java, Go, Rust and C# from one TypeScript definition or an OpenAPI document." path="/languages/" jsonLd={[breadcrumbs([["Home", "/"], ["Languages", "/languages/"]])]}>
+  <Section as="h1" kicker="Languages" title="Six languages from one definition">
+    <Fragment slot="lede">Every SDK is generated from the same definition, uses only its language's standard library, and passes the same {measured.scenarios} scenarios on its oldest and newest supported runtime.</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => (
+        <a href={`/languages/${language.slug}/`} class="group">
+          <Card className="h-full transition-colors group-hover:border-foreground/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>{language.name} SDK generator</CardTitle>
+              <CardDescription>{language.runtimes}</CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm text-muted-foreground">{measured.lines[language.key].toLocaleString("en-US")} lines generated for the payments example · {language.registry}</CardContent>
+          </Card>
+        </a>
+      ))}
+    </div>
+  </Section>
+</Base>
