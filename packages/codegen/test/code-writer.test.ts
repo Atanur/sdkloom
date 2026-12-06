@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createCodeWriter } from "../src/code-writer.ts";
+import { createCodeWriter, splitLines } from "../src/code-writer.ts";
 
 test("writes lines with LF endings and one trailing newline", () => {
   const writer = createCodeWriter();
@@ -52,6 +52,14 @@ test("rejects text that contains line breaks", () => {
 
   assert.throws(() => writer.line("a\nb"), /line breaks/);
   assert.throws(() => writer.line("a\r"), /line breaks/);
+  assert.throws(() => writer.line("a\u0085b"), /line breaks/);
+  assert.throws(() => writer.line("a\u2028b"), /line breaks/);
+  assert.throws(() => writer.line("a\u2029b"), /line breaks/);
+});
+
+test("splits every line terminator a target language knows", () => {
+  assert.deepEqual(splitLines("a\r\nb\rc\nd\u0085e\u2028f\u2029g"), ["a", "b", "c", "d", "e", "f", "g"]);
+  assert.deepEqual(splitLines("one line"), ["one line"]);
 });
 
 test("an empty writer renders an empty string", () => {

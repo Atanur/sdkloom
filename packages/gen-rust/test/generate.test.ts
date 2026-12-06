@@ -65,6 +65,25 @@ test("crate names are checked and become library names", () => {
   assert.throws(() => generateRust({ ...input(), crateName: "Not A Crate" }), /invalid crate name/);
 });
 
+test("docs split on every line terminator, including the Unicode ones a C# comment ends at", () => {
+  const base = input();
+  const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth";
+  const ir = {
+    ...base.ir,
+    doc: text,
+    types: base.ir.types.map((named, index) => (index === 0 ? { ...named, doc: text } : named)),
+    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text } : operation)),
+  };
+  const files = generateRust({ ...base, ir }).files;
+
+  assert.match(files.get("README.md") ?? "", /First\nSecond\nThird\nFourth\nFifth/);
+  assert.match(files.get("src/models.rs") ?? "", /\/\/\/ First\n\/\/\/ Second\n\/\/\/ Third\n\/\/\/ Fourth\n\/\/\/ Fifth/);
+  assert.match(files.get("src/lib.rs") ?? "", /\/\/! First\n\/\/! Second\n\/\/! Third\n\/\/! Fourth\n\/\/! Fifth/);
+  for (const path of ["README.md", "src/models.rs", "src/client.rs", "src/lib.rs"]) {
+    assert.doesNotMatch(files.get(path) ?? "", /[\u0085\u2028\u2029]/, path);
+  }
+});
+
 test("native middleware in custom/rust/middleware.rs replaces the transpiled one", () => {
   const custom = 'pub fn bearer(req: Request, next: Next, ctx: &Context) -> Result<Response, Error> {\n    next(req.with_header("authorization", "Token x"))\n}\n';
   const text = generateRust(input(custom)).files.get("src/middleware.rs") ?? "";

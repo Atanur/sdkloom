@@ -1,17 +1,24 @@
 // Names and comments in generated TypeScript.
 
-import type { CodeWriter } from "@sdkloom/codegen";
+import { splitLines, type CodeWriter } from "@sdkloom/codegen";
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const COMMENT_LINE = /^\s*(\/\*\*|\*|\/\/)/;
+/** Keywords are valid property names, but quoting them keeps every emitted object key a plain literal. */
+const RESERVED = new Set([
+  "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum", "export", "extends",
+  "false", "finally", "for", "function", "if", "implements", "import", "in", "instanceof", "interface", "let", "new", "null", "package",
+  "private", "protected", "public", "return", "static", "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while",
+  "with", "yield",
+]);
 
 export function quote(text: string): string {
-  return JSON.stringify(text);
+  return JSON.stringify(text).replaceAll("\u0085", "\\u0085").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
 
-/** An object key: bare when it is an identifier, quoted otherwise ("x-request-id"). */
+/** An object key: bare when it is an ordinary identifier, quoted otherwise ("x-request-id", "class", "__proto__"). */
 export function propertyKey(name: string): string {
-  return IDENTIFIER.test(name) ? name : quote(name);
+  return IDENTIFIER.test(name) && name !== "__proto__" && !RESERVED.has(name) ? name : quote(name);
 }
 
 export function pascal(name: string): string {
@@ -40,7 +47,7 @@ export function memberDoc(doc: string | undefined, deprecated: string | undefine
 
 /** Writes a JSDoc block; nothing when there is no text. */
 export function docComment(writer: CodeWriter, lines: readonly string[]): void {
-  const content = lines.flatMap((line) => line.split("\n")).map((line) => line.replaceAll("*/", "*\\/"));
+  const content = lines.flatMap(splitLines).map((line) => line.replaceAll("*/", "*\\/"));
   const last = content.findLastIndex((line) => line.trim() !== "");
   if (last === -1) return;
   writer.line("/**");

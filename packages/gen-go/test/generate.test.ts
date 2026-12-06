@@ -65,6 +65,24 @@ test("package names come from the module path", () => {
   assert.throws(() => generateGo({ ...input(), module: "Not A Module" }), /invalid Go module path/);
 });
 
+test("docs split on every line terminator, including the Unicode ones a C# comment ends at", () => {
+  const base = input();
+  const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth";
+  const ir = {
+    ...base.ir,
+    doc: text,
+    types: base.ir.types.map((named) => (named.name === "Order" ? { ...named, doc: text } : named)),
+    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text } : operation)),
+  };
+  const files = generateGo({ ...base, ir }).files;
+
+  assert.match(files.get("README.md") ?? "", /First\nSecond\nThird\nFourth\nFifth/);
+  assert.match(files.get("models.go") ?? "", /\/\/ Order First\n\/\/ Second\n\/\/ Third\n\/\/ Fourth\n\/\/ Fifth/);
+  for (const path of ["README.md", "models.go", "client.go", "middleware.go"]) {
+    assert.doesNotMatch(files.get(path) ?? "", /[\u0085\u2028\u2029]/, path);
+  }
+});
+
 test("native middleware in custom/go/middleware.go replaces the transpiled one", () => {
   const custom = 'package custom\n\nimport "sdkruntime"\n\nfunc bearer(req sdkruntime.Request, next sdkruntime.Next, ctx sdkruntime.Context) (sdkruntime.Response, error) {\n\treturn next(req.WithHeader("authorization", "Token x"))\n}\n';
   const files = generateGo(input(custom)).files;

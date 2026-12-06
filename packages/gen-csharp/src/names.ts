@@ -1,6 +1,6 @@
 // C# names, literals, doc comments and the IR → C# type mapping, decoders, encoders and examples.
 
-import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import { createCodeWriter, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { wireName, type Field, type Ir, type NamedType, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 import { csharpString } from "@sdkloom/transpile";
 
@@ -70,7 +70,10 @@ export function unionInterface(name: string): string {
 
 /** /// <summary> doc comment lines, XML-escaped. */
 export function doc(writer: CodeWriter, lines: readonly string[]): void {
-  const text = lines.filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => line.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
+  const text = lines
+    .flatMap(splitLines)
+    .filter((line, index, all) => line !== "" || index < all.length - 1)
+    .map((line) => line.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
   if (text.length === 0) return;
   if (text.length === 1) {
     writer.line(`/// <summary>${text[0] ?? ""}</summary>`);

@@ -69,6 +69,24 @@ test("the package declares no dependencies", () => {
   assert.match(pyproject, /dependencies = \[\]/);
 });
 
+test("docs split on every line terminator, including the Unicode ones a C# comment ends at", () => {
+  const base = input();
+  const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth";
+  const ir = {
+    ...base.ir,
+    doc: text,
+    types: base.ir.types.map((named, index) => (index === 0 ? { ...named, doc: text } : named)),
+    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text } : operation)),
+  };
+  const files = generatePython({ ...base, ir }).files;
+
+  assert.match(files.get("README.md") ?? "", /First\nSecond\nThird\nFourth\nFifth/);
+  assert.match(files.get("acme_payments/models.py") ?? "", /First\n {4}Second\n {4}Third\n {4}Fourth\n {4}Fifth/);
+  for (const path of ["README.md", "acme_payments/models.py", "acme_payments/client.py", "acme_payments/middleware.py"]) {
+    assert.doesNotMatch(files.get(path) ?? "", /[\u0085\u2028\u2029]/, path);
+  }
+});
+
 test("generation is deterministic", () => {
   assert.deepEqual([...generatePython(input()).files], [...generatePython(input()).files]);
 });

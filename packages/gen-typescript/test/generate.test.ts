@@ -145,6 +145,22 @@ test("a nullable self-reference gets null in examples instead of recursing", () 
   assert.doesNotMatch(testing, /next: examples\.Box\(\)/);
 });
 
+test("docs split on every line terminator, including the Unicode ones a C# comment ends at", () => {
+  const base = input();
+  const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth";
+  const ir = {
+    ...base.ir,
+    doc: text,
+    types: base.ir.types.map((named, index) => (index === 0 ? { ...named, doc: text } : named)),
+    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text } : operation)),
+  };
+  const files = generateTypeScript({ ...base, ir }).files;
+
+  assert.match(files.get("README.md") ?? "", /First\nSecond\nThird\nFourth\nFifth/);
+  assert.match(files.get("src/models.ts") ?? "", / \* First\n \* Second\n \* Third\n \* Fourth\n \* Fifth/);
+  for (const [path, output] of files) assert.doesNotMatch(output, /[\u0085\u2028\u2029]/, path);
+});
+
 test("models with fields sent under other names get an encoder, and decode and request bodies use the wire names", () => {
   const files = generateTypeScript({ ...input(), ir: edgeIr() }).files;
   const models = files.get("src/models.ts") ?? "";

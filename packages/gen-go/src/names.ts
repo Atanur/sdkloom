@@ -1,6 +1,6 @@
 // Go names, literals, comments and the IR → Go type mapping.
 
-import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import { createCodeWriter, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
 
 export const go = (): CodeWriter => createCodeWriter({ indent: "\t" });
@@ -40,14 +40,15 @@ export function local(name: string): string {
   return KEYWORDS.has(safe) ? `${safe}_` : safe;
 }
 
-/** A Go string literal; JSON string syntax is valid Go. */
+/** A Go string literal; JSON string syntax is valid Go, with Unicode line terminators escaped. */
 export function str(text: string): string {
-  return JSON.stringify(text);
+  return JSON.stringify(text).replaceAll("\u0085", "\\u0085").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
 
 /** Doc comment lines (// …) before a declaration. */
 export function doc(writer: CodeWriter, lines: readonly string[]): void {
   lines
+    .flatMap(splitLines)
     .filter((line, index, all) => line !== "" || index < all.length - 1)
     .forEach((line) => writer.line(line === "" ? "//" : `// ${line}`));
 }

@@ -1,6 +1,6 @@
 // Rust names, literals, comments and the IR → Rust type mapping.
 
-import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import { createCodeWriter, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { rustString } from "@sdkloom/transpile";
 import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
 
@@ -67,7 +67,7 @@ export function toml(text: string): string {
 
 /** /// doc comment lines. */
 export function doc(writer: CodeWriter, lines: readonly string[]): void {
-  lines.filter((line, index, all) => line !== "" || index < all.length - 1).forEach((line) => writer.line(line === "" ? "///" : `/// ${line}`));
+  lines.flatMap(splitLines).filter((line, index, all) => line !== "" || index < all.length - 1).forEach((line) => writer.line(line === "" ? "///" : `/// ${line}`));
 }
 
 const RUST_TYPE: Readonly<Record<PrimitiveName, string>> = {

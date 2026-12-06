@@ -84,7 +84,7 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, style:
       ? `${named.name} = (${[...node.variants.map((variant) => variant.type), unknown].join(", ")})`
       : `${named.name} = Union[${[...node.variants.map((variant) => str(variant.type)), unknown].join(", ")}]`,
   );
-  if (named.doc !== undefined) writer.line(`"""${named.doc}"""`);
+  if (named.doc !== undefined) docstring(writer, [named.doc]);
   writer.line().line();
   writer.line(def(style, `decode_${fn}`, [["value", "Any"], ["path", "str", '"$"']], "Any")).indent((body) => {
     body.line("obj = as_object(value, path)");
@@ -122,7 +122,7 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
       ? `${named.name} = (${kinds.map(({ variant, kind }) => py27Class(variant, kind)).join(", ")},)`
       : `${named.name} = Union[${node.variants.map(pyType).join(", ")}]`,
   );
-  writer.line(`"""${named.doc ?? `${named.name}: ${kinds.map((entry) => entry.kind).join(" or ")}`}"""`);
+  docstring(writer, [named.doc ?? `${named.name}: ${kinds.map((entry) => entry.kind).join(" or ")}`]);
   writer.line().line();
   writer.line(def(style, `decode_${fn}`, [["value", "Any"], ["path", "str", '"$"']], "Any")).indent((body) => {
     body.line("kind = json_kind(value)");

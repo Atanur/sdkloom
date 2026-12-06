@@ -83,6 +83,24 @@ test("names are checked and namespaces come from package ids", () => {
   assert.throws(() => generateCSharp({ ...input(), namespace: "Acme..Payments" }), /invalid C# namespace/);
 });
 
+test("docs split on every line terminator, so a description cannot inject C# code", () => {
+  const base = input();
+  const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth\nclass Evil { }";
+  const ir = {
+    ...base.ir,
+    doc: text,
+    types: base.ir.types.map((named, index) => (index === 0 ? { ...named, doc: text } : named)),
+    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text } : operation)),
+  };
+  const files = generateCSharp({ ...base, ir }).files;
+
+  assert.match(files.get("README.md") ?? "", /First\nSecond\nThird\nFourth\nFifth\nclass Evil \{ \}/);
+  assert.match(files.get("Models.cs") ?? "", /\/\/\/ First\n(?: *\/\/\/ (?:Second|Third|Fourth|Fifth)\n)+ *\/\/\/ class Evil \{ \}/);
+  for (const path of ["README.md", "Models.cs", "Client.cs", "Middleware.cs"]) {
+    assert.doesNotMatch(files.get(path) ?? "", /[\u0085\u2028\u2029]/, path);
+  }
+});
+
 test("native middleware in custom/csharp/Middleware.cs replaces the transpiled one", () => {
   const custom = 'public static Task<HttpResponse> bearer(HttpRequest req, Next next, Context ctx) => next(req.WithHeader("authorization", "Token x"));\n';
   const text = generateCSharp(input(custom)).files.get("Middleware.cs") ?? "";

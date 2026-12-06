@@ -101,6 +101,25 @@ test("generation is deterministic", () => {
   assert.deepEqual([...generateJava(input()).files], [...generateJava(input()).files]);
 });
 
+test("docs split on every line terminator and escape Javadoc HTML in text and tags", () => {
+  const base = input();
+  const text = "First <b>\nSecond\u2028Third\u0085Fourth\u2029Fifth & more";
+  const ir = {
+    ...base.ir,
+    doc: text,
+    types: base.ir.types.map((named) => (named.name === "Order" ? { ...named, doc: text } : named)),
+    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text, deprecated: "Use <script> & \"it\"" } : operation)),
+  };
+  const files = generateJava({ ...base, ir }).files;
+
+  assert.match(files.get("README.md") ?? "", /First <b>\nSecond\nThird\nFourth\nFifth & more/);
+  assert.match(files.get(`${SRC}/Order.java`) ?? "", / \* First &lt;b&gt;\n \* Second\n \* Third\n \* Fourth\n \* Fifth &amp; more/);
+  assert.match(files.get(`${SRC}/PaymentsClient.java`) ?? "", / \* @deprecated Use &lt;script&gt; &amp; "it"/);
+  for (const path of ["README.md", `${SRC}/Order.java`, `${SRC}/PaymentsClient.java`]) {
+    assert.doesNotMatch(files.get(path) ?? "", /[\u0085\u2028\u2029]/, path);
+  }
+});
+
 test("middleware is transpiled from TypeScript; methods in custom/java/Middlewares.java replace it", () => {
   const transpiled = generateJava(input(null)).files;
   const onlyBearer = "final class Middlewares {\n    static HttpResponse bearer(HttpRequest request, Next next, Context ctx) {\n        return next.call(request);\n    }\n}\n";

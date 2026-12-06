@@ -1,6 +1,6 @@
 // Java names, literals, Javadoc and the IR → Java type, decoder and encoder mapping.
 
-import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
+import { createCodeWriter, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import type { Ir, PrimitiveName, TypeNode } from "@sdkloom/ir";
 
 const KEYWORDS = new Set([
@@ -26,18 +26,18 @@ export function pascal(name: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-/** A Java string literal. JSON string syntax is valid Java except for U+2028/9, which JSON.stringify leaves raw. */
+/** A Java string literal. JSON string syntax is valid Java except for U+0085/U+2028/9, which JSON.stringify leaves raw. */
 export function str(text: string): string {
-  return JSON.stringify(text).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+  return JSON.stringify(text).replaceAll("\u0085", "\\u0085").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
 
-/** Writes a Javadoc comment; `tags` are block tags such as "@deprecated Use x." and are not escaped. */
+/** Writes a Javadoc comment; `tags` are block tags such as "@deprecated Use x." and are HTML-escaped but keep their @. */
 export function javadoc(writer: CodeWriter, lines: readonly string[], tags: readonly string[] = []): void {
-  const escape = (line: string): string =>
-    line.replaceAll("&", "&amp;").replaceAll("\\", "&#92;").replaceAll("*/", "*&#47;").replaceAll("@", "{@literal @}").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const html = (line: string): string => line.replaceAll("&", "&amp;").replaceAll("\\", "&#92;").replaceAll("*/", "*&#47;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const escape = (line: string): string => html(line).replaceAll("@", "{@literal @}");
   const text = [
-    ...lines.filter((line, index, all) => line !== "" || (index > 0 && index < all.length - 1)).map(escape),
-    ...tags.map((tag) => tag.replaceAll("\\", "&#92;").replaceAll("*/", "*&#47;")),
+    ...lines.flatMap(splitLines).filter((line, index, all) => line !== "" || (index > 0 && index < all.length - 1)).map(escape),
+    ...tags.flatMap(splitLines).map(html),
   ];
   if (text.length === 0) return;
   if (text.length === 1) {

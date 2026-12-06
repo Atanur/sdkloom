@@ -1,6 +1,6 @@
 // Python names, literals, comments and the IR → Python type mapping.
 
-import type { CodeWriter } from "@sdkloom/codegen";
+import { splitLines, type CodeWriter } from "@sdkloom/codegen";
 import type { Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
 
 const KEYWORDS = new Set([
@@ -20,17 +20,17 @@ export function snake(name: string): string {
   return KEYWORDS.has(safe) ? `${safe}_` : safe;
 }
 
-/** A Python string literal (JSON string syntax is valid Python). */
+/** A Python string literal (JSON string syntax is valid Python), with Unicode line terminators escaped. */
 export function str(text: string): string {
-  return JSON.stringify(text);
+  return JSON.stringify(text).replaceAll("\u0085", "\\u0085").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 }
 
 export function comment(writer: CodeWriter, lines: readonly string[]): void {
-  lines.forEach((line) => writer.line(line === "" ? "#" : `# ${line}`));
+  lines.flatMap(splitLines).forEach((line) => writer.line(line === "" ? "#" : `# ${line}`));
 }
 
 export function docstring(writer: CodeWriter, lines: readonly string[]): void {
-  const text = lines.filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => line.replaceAll("\\", "\\\\").replaceAll('"', '\\"'));
+  const text = lines.flatMap(splitLines).filter((line, index, all) => line !== "" || index < all.length - 1).map((line) => line.replaceAll("\\", "\\\\").replaceAll('"', '\\"'));
   if (text.length === 0) return;
   if (text.length === 1) {
     writer.line(`"""${text[0]}"""`);

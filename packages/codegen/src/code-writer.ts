@@ -15,7 +15,18 @@ export interface CodeWriterOptions {
 }
 
 const DEFAULT_INDENT = "  ";
-const LINE_BREAK = /[\r\n]/;
+/** Every character a supported language treats as a line terminator: C# also ends comments at NEL, U+2028 and U+2029. */
+export const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/;
+
+/** Splits text at every line terminator, so a doc string from an API description never reaches `line` unsplit. */
+export function splitLines(text: string): string[] {
+  return text.split(/\r\n|[\r\n\u0085\u2028\u2029]/);
+}
+
+/** Writes text one line at a time at the current indentation. */
+export function writeText(writer: CodeWriter, text: string): void {
+  splitLines(text).forEach((line) => writer.line(line));
+}
 
 function render(lines: readonly string[]): string {
   const kept = lines.filter((line, index) => line !== "" || (index > 0 && lines[index - 1] !== ""));
