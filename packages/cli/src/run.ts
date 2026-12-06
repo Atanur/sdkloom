@@ -43,8 +43,9 @@ const USAGE = [
   "  record <operation> [--args <json>] [--config <json>] [--config-file <file>] [--base-url <url>]",
   "                                               Call the real API once and save the answer as a scenario;",
   "                                               --config-file keeps credentials out of shell history, \"-\" reads stdin",
-  "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>]",
-  "                                               Call every read operation of a real API and check its answers fit the definition",
+  "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>] [--strict]",
+  "                                               Call every read operation of a real API and check its answers fit the definition;",
+  "                                               --strict fails when any read operation was skipped",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  import openapi <file.json> [--out <file>]    Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document",
   "  recipe list                                  Show ready-made middleware",
@@ -105,7 +106,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
     case "contract": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
-      return contractCommand(io, { args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url") });
+      return contractCommand(io, { args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), strict: parsed.values["strict"] === true });
     }
     case "compare":
       return compareCommand(subcommand, target, parsed.values["strict"] === true, io);
