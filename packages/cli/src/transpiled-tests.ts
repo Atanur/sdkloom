@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import type { Ir } from "@sdkloom/ir";
 import { parseTestFile, translateTests, TranspileError, type TestTarget, type TranslatedTests } from "@sdkloom/transpile";
 import type { TargetBuild } from "./build.ts";
-import { listFiles, type Io } from "./io.ts";
+import { compareText, listFiles, plural, type Io, type SkippedTest } from "./io.ts";
 import { compileJava, javaSources, runJava } from "./java.ts";
 import { installed, spawnCommand, type Runtime } from "./runtimes.ts";
 import { pythonEnv } from "./scenarios-python.ts";
@@ -22,6 +22,24 @@ function print(text: string, io: Io): void {
     .forEach((line) => io.out(line));
 }
 
+/**
+ * Reports the tests the transpiler skipped, grouped by language, and returns whether `--strict` accepts that. A skipped
+ * test silently loses coverage in one language, so `--strict` fails on any.
+ */
+export function reportSkips(skips: readonly SkippedTest[], strict: boolean, io: Io): boolean {
+  if (skips.length === 0) return true;
+  const sorted = [...skips].sort(
+    (a, b) => compareText(a.language, b.language) || compareText(a.file, b.file) || compareText(a.test ?? "", b.test ?? ""),
+  );
+  const counts = new Map<string, number>();
+  sorted.forEach((skip) => counts.set(skip.language, (counts.get(skip.language) ?? 0) + 1));
+  io.out(`${plural(sorted.length, "test")} not transpiled (${[...counts].map(([language, count]) => `${language} ${count}`).join(", ")}):`);
+  sorted.forEach((skip) => io.out(`  ${skip.language} ${skip.file} ${skip.test === undefined ? "(whole file)" : `"${skip.test}"`}: ${skip.reason}`));
+  if (!strict) return true;
+  io.err(`${plural(sorted.length, "test")} not transpiled; --strict fails on skipped tests`);
+  return false;
+}
+
 /** Translates every tests/*.test.ts for one language and reports what was transpiled and what was skipped. */
 export function translateAll(root: string, dir: string, ir: Ir, target: TargetBuild, test: TestTarget, io: Io): TranslatedTests[] {
   const files = listFiles(join(root, dir)).filter((path) => path.endsWith(".test.ts") && !path.includes("/"));
@@ -32,11 +50,15 @@ export function translateAll(root: string, dir: string, ir: Ir, target: TargetBu
       const parsed = parseTestFile(file, readFileSync(join(root, dir, path), "utf8"));
       const result = translateTests(ir, parsed, test);
       io.out(`${file} → ${target.language}: ${result.translated.length} of ${result.translated.length + result.skipped.length} tests transpiled`);
-      result.skipped.forEach((item) => io.out(`  skipped "${item.name}": ${item.reason}`));
+      result.skipped.forEach((item) => {
+        io.out(`  skipped "${item.name}": ${item.reason}`);
+        io.onSkip?.({ language: target.language, file, test: item.name, reason: item.reason });
+      });
       if (result.translated.length > 0) results.push(result);
     } catch (error: unknown) {
       if (!(error instanceof TranspileError)) throw error;
       io.out(`${file} → ${target.language}: not transpiled: ${error.message}`);
+      io.onSkip?.({ language: target.language, file, reason: error.message });
     }
   }
   return results;

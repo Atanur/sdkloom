@@ -8,6 +8,17 @@ export interface Io {
   readonly cwd: string;
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
+  /** Called for every test the transpiler could not translate, for `sdkloom test --strict`. */
+  readonly onSkip?: (skip: SkippedTest) => void;
+}
+
+/** A test the transpiler skipped, or a whole test file it could not read. */
+export interface SkippedTest {
+  readonly language: string;
+  readonly file: string;
+  /** The test's name; undefined when the whole file was skipped. */
+  readonly test?: string;
+  readonly reason: string;
 }
 
 export type JsonResult = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly message: string };

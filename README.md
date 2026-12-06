@@ -150,7 +150,8 @@ and 10), using the toolchains it finds on the machine: interpreters, JDKs, `~/sd
 of a `dotnet` installation (or the ones named by `SDKLOOM_PYTHON_3_8`, `SDKLOOM_JAVA_HOME_11`, `SDKLOOM_GO_1_18`, `SDKLOOM_CARGO_1_70`, …). Nothing is
 downloaded: Go runs with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared. `--container` runs the
 versions that are missing in their official images (`python:2.7-slim`, `eclipse-temurin:8-jdk`, `golang:1.18`,
-`rust:1.70`, `mcr.microsoft.com/dotnet/sdk:8.0`, …); `--strict` fails when a version did not run.
+`rust:1.70`, `mcr.microsoft.com/dotnet/sdk:8.0`, …); `--strict` fails when a version did not run or a TypeScript test
+could not be transpiled for a language. Every skipped test is listed at the end with the rule it breaks.
 
 ```text
                     typescript@18  typescript@24  python@3.8  python@3.15  python-py27@2.7  java@11  java@21  java-jdk8@8  go@1.18  go@1.26  rust@1.70  rust@1.99  csharp@8  csharp@10

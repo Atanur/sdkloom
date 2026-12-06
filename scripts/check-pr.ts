@@ -23,7 +23,7 @@ const TESTS = [/^packages\/[^/]+\/test\//, /^kits\/[^/]+\/tests\//, /^scripts\/.
 
 /** Test files that run other languages' toolchains; they run in `npm run verify`, not here. */
 const TOOLCHAIN_CONTENT = /spawnSync|execFileSync|spawn\(|toolchain|python3|javac|cargo|dotnet|go build|runtimes/;
-const TOOLCHAIN_FILES = new Set(["csharp", "go", "java", "python", "rust", "publish", "record"].map((name) => `packages/cli/test/${name}.test.ts`));
+const TOOLCHAIN_FILES = new Set(["csharp", "go", "java", "python", "rust", "publish", "record", "transpiled-strict"].map((name) => `packages/cli/test/${name}.test.ts`));
 
 export function isCode(path: string): boolean {
   return CODE.some((pattern) => pattern.test(path));
