@@ -1602,7 +1602,7 @@
         },
         {
           "id": "transport.urllib",
-          "sha256": "67e93f742dae869ec160fd7a8e9cbbbb6fe93dc7506a369743430909821b1a2d",
+          "sha256": "b2b999aeb436af0c1a8f5bfba8e459624c0d0f095529f8833b485b477e1386eb",
           "versions": ">=2.7"
         },
         {
@@ -1736,7 +1736,7 @@
             "block:transport.urllib"
           ],
           "path": "shop/_runtime/transport.py",
-          "sha256": "9acf3b9c34cddbb452324d3f81b72984d0e2ad07cda637f38f9ef3729b1601af"
+          "sha256": "35ce64c5f4883d00e4e9dd44f5a9662ea40a014c96373fdb83d69a61b0e01e84"
         },
         {
           "from": [
@@ -1833,12 +1833,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "8183d0ca3175267b1694f0d1ddbf02cc6fb3e3d32a41c9e8577c7c93c52db7d9",
+          "sha256": "cdbcdb81ddec683f284ae3ccb6c32c99b4f7545a513559ce7e74102b91db00bb",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "2ca5bf9740ad453d994274be5278a9e8083cb243e079bfa08cbb6a788539d433"
+        "sha256": "5526e9db0fb75b8a0966f8d2659521df5738c2fab74eca8d855ffb2f98ee3e43"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -2226,7 +2226,7 @@
         },
         {
           "id": "models.decode",
-          "sha256": "902c4068eef6c800132357cd40654a6c7e10025e8e78eac3e9b58edd3f80eee4",
+          "sha256": "7678bf6ff32252e50b4ee6200929cf9cd7fe5486bbba3a5f949756305f9244d9",
           "versions": ">=18"
         },
         {
@@ -2398,7 +2398,7 @@
             "block:models.encode"
           ],
           "path": "src/runtime/models.ts",
-          "sha256": "6a4f6a3a013db87e011d30e6027b268580eaf385604a029b05d5c6d7d551d92f"
+          "sha256": "64cbf04b3cdce6ab673f957c0898a705542334de7431c98b8c59020646e1442a"
         },
         {
           "from": [
@@ -2489,12 +2489,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "f07d1caeee73a561193aa5826bf0801ca454c6bbf28abd660ca7e127a8e0ae13",
+          "sha256": "d58522d8b940a06f985fe43bb6ea1a2e109a17256c3d9f171ef0d48dff33dc18",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "9df031c55e5883899c154f13cab056334e425d3033052d54f4d5dcc2c9d45705"
+        "sha256": "fffe0c6079c54a0c03bd62a9b37900de11a226c555d67e3dfb588c7b86ffe1e9"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

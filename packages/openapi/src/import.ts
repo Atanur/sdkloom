@@ -91,7 +91,15 @@ class Importer {
     return servers.map((server, index) => {
       const description = text(server["description"]);
       const name = unique(description === undefined ? (index === 0 ? "production" : `server${index + 1}`) : camel(description), taken);
-      return `${key(name)}: ${str(serverUrl(server))}`;
+      const raw = serverUrl(server);
+      // OpenAPI allows a relative server URL; sdkloom needs an absolute base URL, so put it on a placeholder host.
+      const url = /^https?:\/\//i.test(raw)
+        ? raw
+        : raw.startsWith("//")
+          ? `https:${raw}`
+          : `https://api.example.com${raw.startsWith("/") ? "" : "/"}${raw}`;
+      if (url !== raw) this.#warn(`server ${name} is relative (${raw}); used ${url}, change the host`);
+      return `${key(name)}: ${str(url)}`;
     });
   }
 

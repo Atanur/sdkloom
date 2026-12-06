@@ -29,7 +29,7 @@ test("a recorded call replays in TypeScript, Python and Java without the real se
     seen.push(`${request.method ?? ""} ${request.url ?? ""} ${String(request.headers["authorization"])}`);
     request.on("data", () => undefined);
     request.on("end", () => {
-      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_1" });
+      response.writeHead(200, { "content-type": "application/json", "x-request-id": "req_1", "set-cookie": "session=secret" });
       response.end(JSON.stringify({ id: "p 1", name: "Rex", tag: "real-key-in-body", extra: 1 }));
     });
   });
@@ -44,6 +44,7 @@ test("a recorded call replays in TypeScript, Python and Java without the real se
     assert.ok(recorded.out.includes('recorded getPet (HTTP 200) in scenarios/0002-get-pet-recorded.json; 1 secret value replaced by "recorded-secret"'), recorded.out.join("\n"));
     const text = readFileSync(join(root, "scenarios", "0002-get-pet-recorded.json"), "utf8");
     assert.doesNotMatch(text, /real-key/);
+    assert.doesNotMatch(text, /session=secret/);
     const scenario = JSON.parse(text) as { config: object; expectRequest: { path: string; headers: Record<string, string> }; respond: { headers: object; json: { tag: string } }; expect: object };
     assert.deepEqual(scenario.config, { apiKey: "recorded-secret" });
     assert.equal(scenario.expectRequest.path, "/pets/p%201");

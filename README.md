@@ -30,7 +30,7 @@ document, and sdkloom:
 - **generates idiomatic SDKs** for TypeScript, Python, Java, Go, Rust and C#, each using only its standard library;
 - **transpiles your client logic** (auth, OAuth, request signing, retries, business rules) to every language and checks
   that all six compute the same results;
-- **runs one test suite against every SDK** on the oldest and newest runtime each one supports;
+- **runs one test suite against every SDK** on the runtimes each kit declares (oldest and newest for most; C# is tested with .NET 8 and 10);
 - **rates breaking changes per language** and picks the next version;
 - **packages** for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with an SBOM.
 
@@ -47,7 +47,7 @@ Website: **[sdkloom.atanur.dev](https://sdkloom.atanur.dev)** · per-language pa
 
 **Support:** questions in [GitHub Discussions](https://github.com/Atanur/sdkloom/discussions); supported runtimes, end-of-life policy, versioning and where to report problems in [SUPPORT.md](SUPPORT.md).
 
-**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (.NET Core 3.0+ / .NET 5+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
+**Status:** pre-release. TypeScript (Node 18+), Python (3.8+), Java (11+), Go (1.18+), Rust (1.70+) and C# (netstandard2.1; built and tested with .NET 8 and 10, and expected to work on .NET Core 3.0+) SDKs are generated, tested, versioned and packaged for npm, PyPI, Maven Central, Go modules, crates.io and NuGet, with opt-in packages for Python 2.7 and Java 8.
 
 ## Get started
 
@@ -85,7 +85,7 @@ sdkloom is an open-source toolchain for SDK authors:
 - **Generate idiomatic SDKs** — TypeScript, Python, Java, Go, Rust and C#, each using only its standard library.
 - **Test everywhere** — write tests once; sdkloom runs them against every generated SDK and reports a cross-language conformance matrix.
 - **Version safely** — API-surface diffs drive semver bumps, with language-aware breaking-change detection.
-- **Ship** — package, sign and publish to npm, PyPI, Maven Central, crates.io and NuGet (and tag-ready Go modules) from one command.
+- **Ship** — package, sign (Maven Central), and publish to npm, PyPI, Maven Central, crates.io and NuGet (and tag-ready Go modules) from one command.
 
 ## Quick look
 
@@ -138,9 +138,9 @@ optional field added to a request model breaks Rust (struct literals name every 
 parameter breaks compiled C# callers. `sdkloom diff` reports each change per language, and a release only needs the
 bump of the languages the SDK has. Go modules are published by pushing the tag, so `publish` says what to push.
 
-`sdkloom test` runs every scenario on the oldest and newest version each package supports, using the toolchains it
-finds on the machine: interpreters, JDKs, `~/sdk/go1.18*`, rustup toolchains, the SDKs of a `dotnet` installation (or the
-ones named by `SDKLOOM_PYTHON_3_8`, `SDKLOOM_JAVA_HOME_11`, `SDKLOOM_GO_1_18`, `SDKLOOM_CARGO_1_70`, …). Nothing is
+`sdkloom test` runs every scenario on the versions each kit lists (oldest and newest for most; C# is tested with .NET 8
+and 10), using the toolchains it finds on the machine: interpreters, JDKs, `~/sdk/go1.18*`, rustup toolchains, the SDKs
+of a `dotnet` installation (or the ones named by `SDKLOOM_PYTHON_3_8`, `SDKLOOM_JAVA_HOME_11`, `SDKLOOM_GO_1_18`, `SDKLOOM_CARGO_1_70`, …). Nothing is
 downloaded: Go runs with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared. `--container` runs the
 versions that are missing in their official images (`python:2.7-slim`, `eclipse-temurin:8-jdk`, `golang:1.18`,
 `rust:1.70`, `mcr.microsoft.com/dotnet/sdk:8.0`, …); `--strict` fails when a version did not run.
@@ -165,7 +165,7 @@ SDK uses web-standard APIs only, and `sdkloom test` says so (or lists the Node.j
 
 Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values
 for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
-library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`.
+library. The C# SDK is one `netstandard2.1` library with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
 
 Python and Rust SDKs can opt in to an async client with `async: true` on the target (`python: { package: "...", async: true }`):
 `Async<Name>Client` with `async def` methods and `async for` pagination and event streams, and `AsyncClient` returning futures
@@ -252,11 +252,13 @@ An existing API can start from its OpenAPI 3.0 or 3.1 document (JSON): `sdkloom 
 `sdk/index.ts` once, and from then on that file is the definition you edit. Component schemas become models,
 `allOf` is merged, `oneOf`/`anyOf` with a discriminator becomes a union, nullable fields (3.0 `nullable` or 3.1
 `type: [..., "null"]`) stay nullable, multipart bodies become `t.multipart()`, `text/event-stream` responses become
-`events`, and 4xx/5xx responses become named errors. Security schemes are listed with the recipe to add. Whatever cannot
-be carried over exactly (recursive schemas, cookie parameters, HEAD operations, a `oneOf` without a discriminator whose
-options share a JSON kind) is printed as a warning; a `oneOf` of options with different JSON kinds in a model field
-(a string or an array) becomes `t.oneOf`. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios
-in all six languages.
+`events`, and 4xx/5xx responses become named errors. Relative server URLs get a placeholder host and a warning.
+Security schemes are listed with the recipe to add. Whatever cannot be carried over exactly (recursive schemas, cookie
+parameters, HEAD operations, a `oneOf` without a discriminator whose options share a JSON kind) is printed as a warning;
+a `oneOf` of options with different JSON kinds in a model field (a string or an array) becomes `t.oneOf`. The import
+then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
+nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
+languages.
 
 ## Moving an existing SDK
 

@@ -10,9 +10,10 @@ import unittest
 import support  # noqa: E402,F401 - puts the kit on the path
 from support import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
 
+from sdkloom_runtime.compat import request  # noqa: E402
 from sdkloom_runtime.errors import TransportError  # noqa: E402
 from sdkloom_runtime.http import HttpRequest  # noqa: E402
-from sdkloom_runtime.transport import SendOptions, UrllibTransport  # noqa: E402
+from sdkloom_runtime.transport import SendOptions, UrllibTransport, _SensitiveRedirectHandler  # noqa: E402
 
 
 RELEASE = threading.Event()
@@ -100,6 +101,18 @@ class TransportTests(unittest.TestCase):
 
         self.assertEqual(response.status, 404)
         self.assertEqual(response.json(), {"message": "no"})
+
+    def test_redirects_keep_credentials_on_the_same_origin_and_drop_them_across_origins(self):
+        handler = _SensitiveRedirectHandler()
+        original = request.Request("http://a.example/start", headers={"Authorization": "Bearer secret", "Cookie": "session=1"})
+
+        same = handler.redirect_request(original, None, 302, "Found", {}, "http://a.example/next")
+        other = handler.redirect_request(original, None, 302, "Found", {}, "http://b.example/next")
+
+        self.assertEqual(same.get_header("Authorization"), "Bearer secret")
+        self.assertEqual(same.get_header("Cookie"), "session=1")
+        self.assertIsNone(other.get_header("Authorization"))
+        self.assertIsNone(other.get_header("Cookie"))
 
     def test_reports_a_timeout(self):
         with self.assertRaises(TransportError) as caught:

@@ -95,8 +95,10 @@ const retry = middleware(
   },
   async (req, next, ctx) => {
     const maxRetries = ctx.config.maxRetries ?? 2;
+    // A POST or PATCH is only safe to repeat when the request carries an idempotency key.
+    const repeatable = (req.method !== "POST" && req.method !== "PATCH") || req.header("idempotency-key") !== undefined;
     let response = await next(req);
-    for (let attempt = 1; attempt <= maxRetries && (response.status === 429 || response.status >= 500); attempt += 1) {
+    for (let attempt = 1; repeatable && attempt <= maxRetries && (response.status === 429 || response.status >= 500); attempt += 1) {
       await ctx.clock.sleep(backoffMs({ attempt }));
       ctx.emit("retry", { operation: ctx.operation.name, attempt, status: response.status });
       response = await next(req);

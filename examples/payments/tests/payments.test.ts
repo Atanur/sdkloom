@@ -47,6 +47,14 @@ test("5xx responses are retried with backoff on the fake clock", async () => {
   assert.deepEqual(mock.events.at(-1)?.fields, { operation: "getPayment", status: 200, ms: 300 });
 });
 
+test("a 5xx POST without an idempotency key is not retried, so a payment is never charged twice", async () => {
+  const { client, mock } = mockClient();
+  mock.createPayment.fails(503);
+
+  await assert.rejects(client.createPayment({ body: { amount: "1.00", currency: "USD", method: card } }), (error: unknown) => error instanceof ApiError && error.retryable);
+  assert.equal(mock.createPayment.calls.length, 1);
+});
+
 test("maxRetries: 0 surfaces the retryable error immediately", async () => {
   const { client, mock } = mockClient({ maxRetries: 0 });
   mock.getPayment.fails(503);

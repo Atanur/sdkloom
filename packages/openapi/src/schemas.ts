@@ -146,7 +146,11 @@ export class Schemas {
       return "t.map(t.string())";
     }
     const { schema, nullable } = this.#withoutNull(target);
-    const union = (Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"])) && isRecord(schema["discriminator"]);
+    const discriminator = schema["discriminator"];
+    const union =
+      (Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"])) &&
+      isRecord(discriminator) &&
+      typeof discriminator["propertyName"] === "string";
     const named = isRecord(schema["properties"]) || (Array.isArray(schema["allOf"]) && this.#singlePart(schema) === undefined) || union;
     if (!named) {
       // Inlined (a list, a map, an enum…): a schema that contains itself cannot be inlined.
@@ -173,10 +177,15 @@ export class Schemas {
     this.#inProgress.add(name);
     const constant = unique(pascal(name), this.#taken);
     const doc = this.#doc(schema);
-    const code =
-      Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"])
-        ? this.#unionDeclaration(constant, schema, doc)
-        : this.#model(constant, Array.isArray(schema["allOf"]) ? this.#merge(schema) : schema, doc, this.#variantTags.get(name));
+    const discriminator = schema["discriminator"];
+    const union = Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"]);
+    const discriminated = union && isRecord(discriminator) && typeof discriminator["propertyName"] === "string";
+    if (union && !discriminated) {
+      this.#warn(`${name}: oneOf/anyOf without a discriminator; used the schema's properties and left the union out`);
+    }
+    const code = discriminated
+      ? this.#unionDeclaration(constant, schema, doc)
+      : this.#model(constant, Array.isArray(schema["allOf"]) ? this.#merge(schema) : schema, doc, this.#variantTags.get(name));
     this.declarations.push(`const ${constant} = ${code};`);
     this.#inProgress.delete(name);
     this.#declared.set(name, constant);
@@ -272,8 +281,12 @@ export class Schemas {
   }
 
   #unionDeclaration(constant: string, schema: Schema, doc: string): string {
-    const discriminator = schema["discriminator"] as Schema;
-    const property = discriminator["propertyName"] as string;
+    const discriminator = schema["discriminator"];
+    if (!isRecord(discriminator) || typeof discriminator["propertyName"] !== "string") {
+      this.#warn(`${constant}: oneOf/anyOf without a propertyName; used the schema's properties and left the union out`);
+      return this.#model(constant, schema, doc);
+    }
+    const property = discriminator["propertyName"];
     const mapping = isRecord(discriminator["mapping"]) ? discriminator["mapping"] : {};
     // Mapping values are refs or bare schema names ("dog": "Dog"); the first tag for a schema wins.
     const tagOf = new Map<string, string>();

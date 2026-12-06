@@ -254,7 +254,10 @@ test("import openapi writes sdk/index.ts with warnings, and refuses to overwrite
   }
 
   // After `sdkloom init`, sdk/index.ts is the untouched sample: import replaces it; an edited one is kept.
-  const fresh = mkdtempSync(join(tmpdir(), "sdkloom-cli-"));
+  // It lives under the repository so the generated definition can resolve @sdkloom/core when import validates it.
+  const repo = join(import.meta.dirname, "..", "..", "..");
+  mkdirSync(join(repo, ".tmp"), { recursive: true });
+  const fresh = mkdtempSync(join(repo, ".tmp", "sdkloom-import-"));
   try {
     writeFileSync(join(fresh, "api.json"), api);
     const io = { cwd: fresh, out: () => {}, err: () => {} };

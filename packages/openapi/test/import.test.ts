@@ -177,6 +177,32 @@ test("a document without servers gets a placeholder server and a warning", async
   assert.match(source, /^import \{ get, sdk \} from "@sdkloom\/core";$/m);
 });
 
+test("a component with properties and a oneOf without a discriminator imports as a model instead of crashing", async () => {
+  const schemas = {
+    Value: {
+      type: "object",
+      properties: { id: { type: "string" } },
+      oneOf: [
+        { type: "object", properties: { a: { type: "string" } } },
+        { type: "object", properties: { b: { type: "string" } } },
+      ],
+    },
+  };
+  const { source, warnings } = importOpenApi(document({ "/value": { get: { responses: ok({ $ref: "#/components/schemas/Value" }) } } }, schemas));
+  const ir = await load(source);
+
+  assert.deepEqual(ir.operations.map((operation) => operation.name), ["getValue"]);
+  assert.match(source, /const Value = model\("Value", \{ id: t\.optional\(t\.string\(\)\) \}\)/);
+  assert.ok(warnings.some((warning) => /Value: oneOf\/anyOf without a discriminator/.test(warning)), warnings.join("; "));
+});
+
+test("a relative server URL is put on a placeholder host and reported", async () => {
+  const { source, warnings } = importOpenApi({ openapi: "3.0.3", info: { title: "relative" }, servers: [{ url: "/api/v3" }], paths: {} });
+
+  assert.match(source, /production: "https:\/\/api\.example\.com\/api\/v3"/);
+  assert.ok(warnings.some((warning) => /server production is relative \(\/api\/v3\)/.test(warning)), warnings.join("; "));
+});
+
 test("names: identifiers from free text", () => {
   assert.equal(pascal("swagger petstore"), "SwaggerPetstore");
   assert.equal(pascal("3d models"), "_3dModels");

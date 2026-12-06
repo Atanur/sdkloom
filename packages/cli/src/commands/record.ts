@@ -13,7 +13,9 @@ import { loadProject } from "../project.ts";
 import { messageOf } from "./build.ts";
 
 export const SECRET_PLACEHOLDER = "recorded-secret";
-const DROPPED_RESPONSE_HEADERS = new Set(["date", "content-length", "connection", "keep-alive", "transfer-encoding", "server", "content-type", "content-encoding"]);
+const DROPPED_RESPONSE_HEADERS = new Set(["date", "content-length", "connection", "keep-alive", "transfer-encoding", "server", "content-type", "content-encoding", "set-cookie"]);
+/** Session cookies are not part of the SDK contract, and a recorded scenario is often committed to a repository. */
+const DROPPED_REQUEST_HEADERS = new Set(["cookie", "set-cookie", "proxy-authorization"]);
 
 interface Request {
   readonly method: string;
@@ -135,6 +137,7 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
     const basePath = new URL(options.baseUrl ?? server).pathname.replace(/\/$/, "");
     const requestBody = request.body instanceof Uint8Array && request.body.length > 0 ? new TextDecoder().decode(request.body) : undefined;
     const responseText = new TextDecoder().decode(await last.response.bytes());
+    const requestHeaders = request.headers.filter(([name]) => !DROPPED_REQUEST_HEADERS.has(name.toLowerCase()));
     const responseHeaders = last.response.headers.filter(([name]) => !DROPPED_RESPONSE_HEADERS.has(name.toLowerCase()));
     const scenarioDir = project.config.scenarios ?? "scenarios";
     const id = nextId(io.cwd, scenarioDir, operation.name);
@@ -156,7 +159,7 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
       expectRequest: {
         method: request.method,
         path: `${url.pathname.slice(basePath.length)}${url.search}`,
-        headers: Object.fromEntries(request.headers.map(([name, value]) => [name.toLowerCase(), value])),
+        headers: Object.fromEntries(requestHeaders.map(([name, value]) => [name.toLowerCase(), value])),
         ...(requestBody !== undefined && isJson(requestBody) ? { json: JSON.parse(requestBody) as unknown } : {}),
       },
       respond: {
@@ -173,6 +176,7 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
     mkdirSync(join(io.cwd, scenarioDir), { recursive: true });
     writeFileSync(path, text);
     io.out(`recorded ${operation.name} (HTTP ${last.response.status}) in ${scenarioDir}/${id}.json${secrets.length === 0 ? "" : `; ${secrets.length} secret value${secrets.length === 1 ? "" : "s"} replaced by "${SECRET_PLACEHOLDER}"`}`);
+    if (responseText !== "") io.out("  warning: the response body is saved as-is and may contain personal data; review the scenario before committing it");
     return 0;
   } catch (error: unknown) {
     io.err(messageOf(error));

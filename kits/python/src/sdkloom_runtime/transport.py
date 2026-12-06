@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, unicode_literals
 import socket
 import ssl
 
-from .compat import PY2, HTTPError, HTTPException, Record, URLError, raise_from, request, to_text
+from .compat import PY2, HTTPError, HTTPException, Record, URLError, raise_from, request, to_text, urlsplit
 from .errors import TransportError
 from .http import HttpResponse
 
@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       transport.urllib
-# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised. A successful response's body is handed over as it arrives when the caller asks for a stream.
+# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised. A successful response's body is handed over as it arrives when the caller asks for a stream. Redirects are followed, but Authorization, Cookie and Proxy-Authorization are dropped when the redirect leaves the request's origin.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/urllib.request.html#urllib.request.urlopen
 # @quote       [1] "Open url, which can be either a string containing a valid, properly encoded URL, or a Request object."
@@ -61,6 +61,42 @@ def _status(response):
     return status if status is not None else response.getcode()
 
 
+def _origin(url):
+    # type: (str) -> tuple
+    parts = urlsplit(url)
+    scheme = (parts.scheme or "").lower()
+    host = (parts.hostname or "").lower()
+    try:
+        port = parts.port
+    except ValueError:  # pragma: no cover - malformed URL; urllib reports it
+        return (scheme, host, None)
+    if port is None:
+        port = 443 if scheme == "https" else 80
+    return (scheme, host, port)
+
+
+def _drop_header(value, name):
+    # type: (object, str) -> None
+    """Removes a header from a urllib request on Python 2.7 and 3; urllib capitalizes keys when adding them."""
+    key = name.capitalize()
+    for headers in (getattr(value, "headers", None), getattr(value, "unredirected_hdrs", None)):
+        if headers is not None and key in headers:
+            del headers[key]
+
+
+class _SensitiveRedirectHandler(request.HTTPRedirectHandler):
+    """Follows redirects, but never carries credentials from one origin to another (Fetch does the same)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = request.HTTPRedirectHandler.redirect_request(self, req, fp, code, msg, headers, newurl)
+        if redirected is None:
+            return None
+        if _origin(req.get_full_url()) != _origin(newurl):
+            for name in ("Authorization", "Cookie", "Proxy-Authorization"):
+                _drop_header(redirected, name)
+        return redirected
+
+
 class UrllibTransport(object):
     """Sends requests with the standard library. Safe to share between threads."""
 
@@ -68,7 +104,7 @@ class UrllibTransport(object):
         # type: (Optional[str], Optional[ssl.SSLContext]) -> None
         if not hasattr(ssl, "create_default_context"):  # pragma: no cover - Python 2.7.8 and older
             raise RuntimeError("the default transport needs Python 2.7.9 or later for TLS 1.2, SNI and certificate checks")
-        handlers = [request.HTTPSHandler(context=ssl_context or ssl.create_default_context())]
+        handlers = [request.HTTPSHandler(context=ssl_context or ssl.create_default_context()), _SensitiveRedirectHandler()]
         handlers.append(request.ProxyHandler({"http": proxy, "https": proxy} if proxy is not None else {}))
         self._opener = request.build_opener(*handlers)
 

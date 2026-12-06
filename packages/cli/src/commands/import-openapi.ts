@@ -3,12 +3,15 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { importOpenApi, OpenApiError } from "@sdkloom/openapi";
+import { buildInMemory } from "../build.ts";
 import type { Io } from "../io.ts";
+import { CONFIG_FILE, loadProject } from "../project.ts";
 import { DEFINITION } from "../templates.ts";
+import { messageOf } from "./build.ts";
 
 const DEFAULT_OUT = join("sdk", "index.ts");
 
-export function importOpenApiCommand(file: string | undefined, out: string | undefined, io: Io): number {
+export async function importOpenApiCommand(file: string | undefined, out: string | undefined, io: Io): Promise<number> {
   if (file === undefined) {
     io.err("usage: sdkloom import openapi <file.json> [--out sdk/index.ts]");
     return 2;
@@ -33,6 +36,15 @@ export function importOpenApiCommand(file: string | undefined, out: string | und
     writeFileSync(target, source, { flag: sample ? "w" : "wx" });
     io.out(sample ? `wrote ${out ?? DEFAULT_OUT} (replaced the sample from sdkloom init)` : `wrote ${out ?? DEFAULT_OUT}`);
     warnings.forEach((warning) => io.out(`  warning: ${warning}`));
+    if (existsSync(join(io.cwd, CONFIG_FILE))) {
+      try {
+        buildInMemory(await loadProject(io.cwd));
+      } catch (error: unknown) {
+        io.err(`the imported definition does not build: ${messageOf(error)}`);
+        io.err("the file was written so you can fix the reported problems; nothing else was changed.");
+        return 1;
+      }
+    }
     io.out("Next: review the definition, then sdkloom build.");
     return 0;
   } catch (error: unknown) {

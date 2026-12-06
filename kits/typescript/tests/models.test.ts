@@ -28,6 +28,11 @@ test("primitive decoders report the path, the expected type and the actual value
   assert.equal(asBoolean(false, "$"), false);
 });
 
+test("an integer beyond the safe range is refused instead of rounded", () => {
+  assert.equal(asInteger(Number.MAX_SAFE_INTEGER, "$.n"), Number.MAX_SAFE_INTEGER);
+  assert.throws(() => asInteger(Number.MAX_SAFE_INTEGER + 1, "$.n"), /\$\.n: is outside the safe integer range/);
+});
+
 test("asDecimal accepts strings and JSON numbers", () => {
   assert.equal(asDecimal("10.50", "$"), "10.50");
   assert.equal(asDecimal(10.5, "$"), "10.5");

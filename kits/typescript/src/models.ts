@@ -54,6 +54,10 @@ export function asNumber(value: unknown, path: string): number {
 
 export function asInteger(value: unknown, path: string): number {
   if (typeof value !== "number" || !Number.isInteger(value)) throw mismatch(path, "an integer", value);
+  // JSON.parse has already rounded anything beyond 2^53; refusing is better than returning a different number.
+  if (!Number.isSafeInteger(value)) {
+    throw new DecodeError(path, "is outside the safe integer range; JSON integers beyond 2^53 lose digits in JavaScript, so model 64-bit ids as strings");
+  }
   return value;
 }
 
