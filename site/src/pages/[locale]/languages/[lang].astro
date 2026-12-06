@@ -1,0 +1,12 @@
+---
+// /tr/languages/go/, /ja/languages/rust/, ...: one page per language in each translated language (English stays at /languages/<lang>/).
+import LanguagesLangPage from "@/components/pages/languages-lang.astro";
+import { TRANSLATED } from "@/i18n";
+import { LANGUAGES } from "@/lib/site";
+
+export function getStaticPaths() {
+  return TRANSLATED.flatMap((locale) => LANGUAGES.map((language) => ({ params: { locale, lang: language.slug }, props: { locale, lang: language.slug } })));
+}
+const { locale, lang } = Astro.props;
+---
+<LanguagesLangPage locale={locale} lang={lang} />

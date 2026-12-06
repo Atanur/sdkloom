@@ -1,0 +1,111 @@
+---
+// One page per language in one language: what the generated SDK looks like, where it runs, how it is tested and packaged.
+// English at /languages/<lang>/, the others at /<code>/languages/<lang>/ (pages/[locale]/languages/[lang].astro).
+// Strings come from i18n/pages/languages-lang/<locale>.ts (shared strings plus one entry per language).
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import Faq from "@/components/Faq.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, measured, REPO } from "@/lib/site";
+import { SHIKI_LANG } from "@/lib/highlight";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { type Locale, fmt, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/languages-lang/en";
+import { assertEnglishMatchesSite } from "@/i18n/pages/languages-lang/consistency";
+
+interface Props { readonly locale: Locale; readonly lang: string }
+const { locale, lang } = Astro.props;
+assertEnglishMatchesSite();
+const language = LANGUAGES.find((candidate) => candidate.slug === lang);
+if (language === undefined) throw new Error(`languages-lang: unknown language ${lang}`);
+const m = getPage<Messages>("languages-lang", locale);
+const own = m.languages[language.key as keyof typeof m.languages];
+const others = LANGUAGES.filter((other) => other.key !== language.key);
+const columns = measured.matrix.columns.filter((column) => language.matrixKeys.includes(column.split("@")[0] ?? ""));
+const index = measured.matrix.columns.map((column, position) => [column, position] as const);
+const passed = measured.matrix.rows.reduce((total, row) => total + index.filter(([column]) => columns.includes(column)).filter(([, position]) => row.cells[position] === "✓").length, 0);
+const config = `import { defineConfig } from "@sdkloom/core";
+
+export default defineConfig({
+  name: "payments",
+  version: "1.0.0",
+  source: "sdk/index.ts",
+  targets: {
+    ${language.config},
+  },
+});`;
+const values = { name: language.name, key: language.key, registry: own.registry, http: own.http, runtimes: own.runtimes, config: language.config };
+const faq = m.faq.map((item) => ({ q: fmt(item.q, values), a: fmt(item.a, values) }));
+const path = localizedPath(locale, `/languages/${language.slug}/`);
+const listPath = localizedPath(locale, "/languages/");
+const [beforeCount = "", afterCount = ""] = m.passedLine.split("{count}");
+const count = fmt(m.passedOf, { passed, total: measured.scenarios * columns.length });
+/** The keywords `for await` and `async for` are code, not prose: outside English they are marked lang="en". */
+const KEYWORDS = /\b(async for|for await)\b/g;
+const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const idiomHtml = (idiom: string): string => (locale === "en" ? escapeHtml(idiom) : escapeHtml(idiom).replace(KEYWORDS, '<span lang="en">$1</span>'));
+const pagePath = `/languages/${language.slug}/`;
+---
+<Base title={fmt(m.title, values)} description={fmt(m.description, values)} path={path} locale={locale} alternates={isTranslated(pagePath) ? alternatesFor(pagePath) : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, listPath], [language.name, path]]), faqPage(faq, locale)]}>
+  <section class="border-b">
+    <div class="mx-auto max-w-6xl px-4 pt-14 pb-12 sm:px-6">
+      <nav class="mb-4 text-sm text-muted-foreground" aria-label={m.breadcrumbLabel}><a class="hover:text-foreground" href={listPath}>{m.crumb}</a> / {language.name}</nav>
+      <h1 class="flex flex-wrap items-center gap-3 text-4xl font-semibold tracking-tight sm:text-5xl"><span class="size-4 rounded-full" style={`background:${language.color}`}></span>{fmt(m.heading, values)}</h1>
+      <p class="mt-4 max-w-3xl text-lg text-muted-foreground">{fmt(m.intro, { ...values, others: others.map((other) => other.name).join(m.listSeparator) })}</p>
+      <div class="mt-6 flex flex-wrap gap-2">
+        <Badge variant="secondary">{own.registry}</Badge>
+        <Badge variant="secondary">{fmt(m.httpBadge, values)}</Badge>
+        <Badge variant="secondary">{m.zeroDependencies}</Badge>
+        <Badge variant="secondary">{columns.join(" · ")}</Badge>
+      </div>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <LinkButton size="lg" href={`${localizedPath(locale, "/")}#how`}>{m.howItWorks}</LinkButton>
+        <LinkButton size="lg" variant="outline" href={linkTo(locale, `/languages/${language.slug}/from-openapi/`)}>{m.fromOpenapi}</LinkButton>
+        <LinkButton size="lg" variant="outline" href={REPO}>{m.github}</LinkButton>
+      </div>
+    </div>
+  </section>
+
+  <Section title={fmt(m.codeTitle, values)} kicker={m.codeKicker}>
+    <Fragment slot="lede">{m.codeLede}</Fragment>
+    <CodeBlock code={(measured.code as Record<string, string>)[language.key] ?? ""} lang={SHIKI_LANG[language.key] ?? "text"} title={`generated/${language.key} · getPayment`} />
+  </Section>
+
+  <Section title={fmt(m.givesTitle, values)} muted>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader><CardTitle>{fmt(m.idiomaticTitle, values)}</CardTitle></CardHeader>
+        <CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{own.idioms.map((idiom) => <li set:html={idiomHtml(idiom)} />)}</ul></CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>{m.runtimesTitle}</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-muted-foreground">
+          <p>{own.runtimes}</p>
+          <p>{own.tests}</p>
+          <p><a class="text-brand underline-offset-2 hover:underline" href={linkTo(locale, "/compatibility/")}>{m.compatibilityLink}</a></p>
+          <p>{beforeCount}<b class="text-foreground">{count}</b>{fmt(afterCount, { columns: columns.join(", ") })}</p>
+        </CardContent>
+      </Card>
+    </div>
+  </Section>
+
+  <Section title={m.addTitle}>
+    <Fragment slot="lede">{m.addLede}</Fragment>
+    <div class="grid gap-4 lg:grid-cols-2">
+      <CodeBlock code={config} lang="ts" title="sdkloom.config.ts" />
+      <CodeBlock code={fmt(m.terminalCode, values)} lang="sh" title="terminal" />
+    </div>
+  </Section>
+
+  <Section title={fmt(m.faqTitle, values)} muted>
+    <Faq items={faq} />
+    <div class="mt-10">
+      <p class="mb-3 text-sm font-medium">{m.otherLanguages}</p>
+      <div class="flex flex-wrap gap-2">{others.map((other) => <LinkButton variant="outline" size="sm" href={localizedPath(locale, `/languages/${other.slug}/`)}>{fmt(m.otherLink, { name: other.name })}</LinkButton>)}</div>
+    </div>
+  </Section>
+</Base>
