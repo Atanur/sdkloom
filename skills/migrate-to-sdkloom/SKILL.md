@@ -15,8 +15,11 @@ review the migration, and its last section becomes the list of gaps to report to
 
 ## 0. Get sdkloom
 
-sdkloom is not on npm yet. Clone it once and put a small `sdkloom` script on the PATH (Node.js 24+, nothing to
-install). Use a script, not a shell alias: agents run commands in non-interactive shells, where aliases are not set.
+Node.js 24 or later. If `npm view sdkloom version` answers, use the npm packages: run `npx sdkloom …` with no install,
+or add `sdkloom` and `@sdkloom/core` as dev dependencies of the new project (`npm install --save-dev sdkloom
+@sdkloom/core`, or `pnpm add -D`, `yarn add -D`, `bun add -d`); `@sdkloom/core` there gives the editor the types for
+`sdk/index.ts`. Otherwise clone sdkloom once and put a small `sdkloom` script on the PATH. Use a script, not a shell
+alias: agents run commands in non-interactive shells, where aliases are not set.
 
 ```sh
 git clone https://github.com/Atanur/sdkloom ~/sdkloom
@@ -26,7 +29,7 @@ chmod +x ~/.local/bin/sdkloom   # make sure ~/.local/bin is on PATH
 sdkloom help
 ```
 
-A project anywhere on disk can `import … from "@sdkloom/core"`; the command supplies it.
+Either way, a project anywhere on disk can `import … from "@sdkloom/core"`; the command supplies it.
 
 ## 1. Inventory the existing SDK
 

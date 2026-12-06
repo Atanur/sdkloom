@@ -66,3 +66,21 @@ Moving a real SDK is the best test sdkloom gets. When something cannot be expres
 or comes out different between languages, open an issue with the **SDK gap** template: the smallest definition that
 shows it, the command and output, and the workaround you used. [skills/migrate-to-sdkloom/references/gaps.md](skills/migrate-to-sdkloom/references/gaps.md)
 says where each kind of gap lives in the code. A fix is done when its scenario passes in every language.
+
+## Releasing sdkloom
+
+sdkloom ships as two npm packages: `sdkloom` (the command) and `@sdkloom/core` (the definition API, with its types).
+`node scripts/pack-npm.ts` writes both to `dist-npm/`: the sources as JavaScript (Node does not strip types inside
+`node_modules`) in the repository's layout, so the command's resolve hook (`packages/cli/src/resolve-core.ts`) maps
+`./x.ts` and `@sdkloom/<package>` imports inside the package. `npm run verify` installs both tarballs offline and runs
+`init`, `build` and `test` through the installed bin.
+
+```sh
+npm run verify
+node scripts/pack-npm.ts
+npm publish dist-npm/sdkloom-core-<version>.tgz --access public   # first: sdkloom depends on it
+npm publish dist-npm/sdkloom-<version>.tgz
+cd site && SDKLOOM_ON_NPM=1 npm run deploy                         # the site shows the npm install commands
+```
+
+The version is `SDKLOOM_VERSION` in `packages/cli/src/kits.ts`.

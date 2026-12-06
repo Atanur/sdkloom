@@ -13,13 +13,14 @@ import { CostCalculator } from "@/components/CostCalculator";
 import LinkButton from "@/components/LinkButton.astro";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FAQ, LANGUAGES, REPO, TAGLINE, measured, tree } from "@/lib/site";
+import { FAQ, INSTALL, LANGUAGES, ON_NPM, REPO, TAGLINE, measured, tree } from "@/lib/site";
 import { highlight, SHIKI_LANG } from "@/lib/highlight";
 import { faqPage, software, sourceCode, website } from "@/lib/schema";
 
 const tabs = await Promise.all(
   LANGUAGES.map(async (language) => ({ value: language.key, label: language.name, color: language.color, html: await highlight((measured.code as Record<string, string>)[language.key] ?? "", SHIKI_LANG[language.key] ?? "text") })),
 );
+const install = await Promise.all(INSTALL.map(async (entry) => ({ value: entry.value, label: entry.label, html: await highlight(entry.code, "sh") })));
 const max = Math.max(...Object.values(measured.lines));
 const pains = [
   { pain: "A fix lands in one language", story: "A retry bug is fixed in Python. Java and Go still have it; nobody notices until a customer does.", fix: "Middleware is written once in a checked subset of TypeScript and transpiled. A differential test runs it in all six languages and requires identical results." },
@@ -36,13 +37,22 @@ const pains = [
         <h1 class="text-4xl leading-[1.04] font-semibold tracking-tight text-balance sm:text-6xl">Write your SDK once. Ship six. <span class="text-brand">Prove they agree.</span></h1>
         <p class="mt-5 max-w-xl text-lg text-muted-foreground">Describe your API, auth and client logic in TypeScript. sdkloom generates idiomatic SDKs for TypeScript, Python, Java, Go, Rust and C#, then runs the same tests against every one of them, on every runtime version you support.</p>
         <div class="mt-8 flex flex-wrap gap-3">
-          <LinkButton size="lg" href="/migrate/">Bring your SDK →</LinkButton>
-          <LinkButton size="lg" variant="outline" href="#how">See how it works</LinkButton>
+          <LinkButton size="lg" href="/start/">Get started →</LinkButton>
+          <LinkButton size="lg" variant="outline" href="/migrate/">Bring your SDK</LinkButton>
         </div>
-        <pre class="mt-8 w-fit max-w-full overflow-x-auto rounded-lg border bg-muted/50 px-4 py-3 font-mono text-sm"><span class="text-muted-foreground">$</span> sdkloom import openapi openapi.json <span class="text-muted-foreground"># or write sdk/index.ts</span>
-<span class="text-muted-foreground">$</span> sdkloom build && sdkloom test</pre>
+        <div class="mt-8 max-w-xl"><CodeTabs client:visible tabs={install} caption={ON_NPM ? "Node.js 24 or later. Generated SDKs need nothing but their own language." : "Node.js 24 or later; npm packages come with the first release."} /></div>
       </div>
-      <div class="min-w-0"><Loom /></div>
+      <div class="hidden min-w-0 sm:block"><Loom /></div>
+      <div class="grid grid-cols-2 gap-2 sm:hidden" aria-label="Lines generated per language">
+        {LANGUAGES.map((language) => (
+          <a href={`/languages/${language.slug}/`} class="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+            <span class="size-2 shrink-0 rounded-full" style={`background:${language.color}`}></span>
+            <span class="font-medium">{language.name}</span>
+            <span class="ml-auto font-mono text-xs text-muted-foreground">{measured.lines[language.key].toLocaleString("en-US")}</span>
+          </a>
+        ))}
+        <p class="col-span-2 text-xs text-muted-foreground">Lines generated from {measured.definitionLines} lines of definition.</p>
+      </div>
     </div>
     <div class="mx-auto grid max-w-6xl grid-cols-2 gap-3 px-4 pb-14 sm:px-6 md:grid-cols-4">
       {[
@@ -172,8 +182,8 @@ const pains = [
       <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">One definition. Every language. Proven.</h2>
       <p class="mt-3 text-muted-foreground">sdkloom is open source under Apache-2.0 and pre-release. Try it on your API and tell us where it falls short.</p>
       <div class="mt-8 flex flex-wrap justify-center gap-3">
-        <LinkButton size="lg" href={REPO}>Get started on GitHub</LinkButton>
-        <LinkButton size="lg" variant="outline" href={tree("examples/payments")}>Read the payments example</LinkButton>
+        <LinkButton size="lg" href="/start/">Get started</LinkButton>
+        <LinkButton size="lg" variant="outline" href={REPO}>GitHub</LinkButton>
       </div>
     </div>
   </section>

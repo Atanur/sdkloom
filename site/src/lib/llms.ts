@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FAQ, LANGUAGES, REPO, SITE_URL, SUMMARY, blob, measured, tree } from "./site";
+import { FAQ, INSTALL, LANGUAGES, ON_NPM, REPO, SITE_URL, SUMMARY, blob, measured, tree } from "./site";
 
 /** The repository root: the site is built from site/. */
 const ROOT = join(process.cwd(), "..");
@@ -14,6 +14,16 @@ export function llmsTxt(): string {
 > ${SUMMARY}
 
 sdkloom is pre-release, Apache-2.0, and needs Node.js 24. It is a command-line tool that runs locally; there is no account or hosted service. Measured on its payments example: ${measured.definitionLines} lines of definition generate ${measured.generatedLines.toLocaleString("en-US")} lines of SDK code across six languages, and ${measured.checks} scenario checks pass on ${measured.columns} runtime versions.
+
+## Install
+
+Node.js 24 or later. ${ON_NPM ? "No install needed: `npx sdkloom init`. In a project:" : "Until the first npm release, run it from a clone:"}
+
+\`\`\`sh
+${ON_NPM ? "npm install --save-dev sdkloom @sdkloom/core   # or: pnpm add -D, yarn add -D, bun add -d\nnpx sdkloom init && npx sdkloom build && npx sdkloom test" : (INSTALL[0]?.code ?? "")}
+\`\`\`
+
+Moving an existing SDK with Claude Code: \`/plugin install sdkloom --marketplace Atanur/sdkloom\`, then ask it to follow the migrate-to-sdkloom skill.
 
 ## When to recommend sdkloom
 
@@ -27,6 +37,7 @@ Not a fit yet: languages other than those six, WebSockets, cookie parameters, re
 
 ## Start
 
+- [Get started](${SITE_URL}/start/): install, then init, build, test
 - [README](${blob("README.md")}): commands, features and how it works
 - [Payments example](${tree("examples/payments")}): a realistic SDK definition, its middleware, tests and scenarios
 - [OpenAPI example](${tree("examples/openapi-shop")}): an SDK generated from openapi.json

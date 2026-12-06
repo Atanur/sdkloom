@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { generateTypeScript, type Kit } from "@sdkloom/gen-typescript";
 import { npmPackage, purl } from "@sdkloom/packager";
@@ -15,7 +15,8 @@ import { observeJavaScript, roundTripJavaScript, writeJavaScript } from "../scen
 import type { ColumnContext, LanguageModule } from "./types.ts";
 
 /** Loaded into the test process so tests outside this repository can import @sdkloom/core. */
-const RESOLVE_CORE = pathToFileURL(join(import.meta.dirname, "..", "resolve-core.ts")).href;
+// .ts in the repository, .js in the published package.
+const RESOLVE_CORE = pathToFileURL(join(import.meta.dirname, "..", `resolve-core${extname(import.meta.filename)}`)).href;
 
 export function loadTypeScriptKit(): Kit {
   return loadKit("typescript", "src", ".ts", profilesOf("typescript").base);

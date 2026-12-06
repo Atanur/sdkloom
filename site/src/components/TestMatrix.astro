@@ -10,7 +10,7 @@ const { matrix } = measured;
   <Table className="text-xs">
     <TableHeader>
       <TableRow>
-        <TableHead className="sticky left-0 bg-card">Scenario</TableHead>
+        <TableHead className="sticky left-0 z-10 bg-card">Scenario</TableHead>
         {matrix.columns.map((column) => {
           const [language = "", version = ""] = column.split("@");
           return <TableHead className="px-1.5 text-center leading-tight" title={column}><span class="block font-semibold text-foreground">{SHORT[language] ?? language}</span>{version}</TableHead>;
@@ -20,7 +20,7 @@ const { matrix } = measured;
     <TableBody>
       {matrix.rows.map((row) => (
         <TableRow>
-          <TableCell className="sticky left-0 bg-card font-mono">{row.name}</TableCell>
+          <TableCell className="sticky left-0 z-10 max-w-[8.5rem] truncate bg-card font-mono shadow-[1px_0_0_var(--border)] sm:max-w-none" title={row.name}>{row.name}</TableCell>
           {row.cells.map((cell) => (
             <TableCell className="px-1.5 text-center">
               {cell === "✓" ? <span class="inline-grid size-5 place-items-center rounded bg-good-soft font-bold text-good" aria-label="passed">✓</span> : <span class="inline-grid size-5 place-items-center rounded bg-bad-soft font-bold text-bad">{cell}</span>}

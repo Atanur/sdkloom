@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { run } from "../packages/cli/src/run.ts";
+import { TEMPLATE_FILES } from "../packages/cli/src/templates.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const SITE = join(ROOT, "site");
@@ -186,6 +187,8 @@ export async function measure(): Promise<string> {
       coverage: rest.find((line) => line.startsWith("API coverage"))?.trim() ?? "",
     },
     diff: parseDiff(readFileSync(join(SITE, "data", "diff-example.txt"), "utf8")),
+    /** What `sdkloom init` writes. */
+    starter: Object.fromEntries(TEMPLATE_FILES.filter(([path]) => path === "sdkloom.config.ts" || path === "sdk/index.ts" || path.startsWith("scenarios/"))),
   };
   return `${JSON.stringify(data, null, 2)}\n`;
 }

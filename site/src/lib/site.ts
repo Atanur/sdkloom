@@ -148,12 +148,43 @@ export const LANGUAGES: readonly Language[] = [
   },
 ];
 
+/**
+ * Whether the sdkloom packages are on npm. Until the first release the site shows how to run sdkloom from a clone;
+ * build with SDKLOOM_ON_NPM=1 once `npm view sdkloom` answers.
+ */
+export const ON_NPM = process.env["SDKLOOM_ON_NPM"] === "1";
+
+const FROM_SOURCE = [
+  {
+    value: "source",
+    label: "from source",
+    code: "git clone https://github.com/Atanur/sdkloom ~/sdkloom\nmkdir -p ~/.local/bin && printf '#!/bin/sh\\nexec node \"$HOME/sdkloom/packages/cli/src/main.ts\" \"$@\"\\n' > ~/.local/bin/sdkloom && chmod +x ~/.local/bin/sdkloom\nsdkloom init && sdkloom build && sdkloom test",
+  },
+];
+
+/** How to install and run sdkloom with each package manager. Node.js 24+ runs the command in every case. */
+const FROM_NPM: readonly { readonly value: string; readonly label: string; readonly code: string }[] = [
+  { value: "npx", label: "npx", code: "# no install: run it straight from npm\nnpx sdkloom init\nnpx sdkloom build\nnpx sdkloom test" },
+  { value: "npm", label: "npm", code: "npm install --save-dev sdkloom @sdkloom/core\nnpx sdkloom init\nnpx sdkloom build && npx sdkloom test" },
+  { value: "pnpm", label: "pnpm", code: "pnpm add --save-dev sdkloom @sdkloom/core\npnpm exec sdkloom init\npnpm exec sdkloom build && pnpm exec sdkloom test" },
+  { value: "yarn", label: "yarn", code: "yarn add --dev sdkloom @sdkloom/core\nyarn sdkloom init\nyarn sdkloom build && yarn sdkloom test" },
+  { value: "bun", label: "bun", code: "bun add --dev sdkloom @sdkloom/core\nbunx sdkloom init\nbunx sdkloom build && bunx sdkloom test" },
+];
+
+export const INSTALL = ON_NPM ? FROM_NPM : FROM_SOURCE;
+
 export interface Faq {
   readonly q: string;
   readonly a: string;
 }
 
 export const FAQ: readonly Faq[] = [
+  {
+    q: "How do I install sdkloom?",
+    a: ON_NPM
+      ? "Run it without installing: `npx sdkloom init`. Or add it to a project with `npm install --save-dev sdkloom @sdkloom/core` (also `pnpm add -D`, `yarn add -D` or `bun add -d`). It needs Node.js 24 or later; `bunx sdkloom` works too and runs the command with Node.js."
+      : "Clone the repository and run `node packages/cli/src/main.ts` (Node.js 24 or later, nothing to install); the Get started page has a one-line wrapper script. npm packages (`npx sdkloom`) come with the first release.",
+  },
   {
     q: "How do I build SDKs for my API in several languages without maintaining each one by hand?",
     a: "Describe the API once and generate the SDKs. With sdkloom the description is TypeScript (sdk/index.ts): operations, models, errors, auth and client logic. `sdkloom build` generates TypeScript, Python, Java, Go, Rust and C# SDKs; `sdkloom test` runs the same scenarios against all of them; `sdkloom publish` packages them for npm, PyPI, Maven Central, Go modules, crates.io and NuGet.",

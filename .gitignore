@@ -39,3 +39,6 @@ pnpm-debug.log*
 
 # Scratch projects created by tests
 .tmp/
+
+# npm packages of sdkloom itself (scripts/pack-npm.ts)
+dist-npm/

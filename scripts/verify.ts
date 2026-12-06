@@ -37,6 +37,7 @@ const STEPS: readonly Step[] = [
   { name: "spec check", command: "node", args: [...SDKLOOM, "spec", "check"] },
   { name: "conformance check", command: "node", args: [...SDKLOOM, "conformance", "check"] },
   ...EXAMPLES.flatMap(exampleSteps),
+  { name: "npm packages: pack, install offline, init, build, test", command: "node", args: ["scripts/npm-smoke.ts"] },
   {
     name: "python 3.8 syntax floor (kit, harness, generated examples)",
     command: "python3",

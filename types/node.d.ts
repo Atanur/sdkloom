@@ -107,6 +107,12 @@ declare module "node:path" {
   export function basename(path: string, suffix?: string): string;
   export function isAbsolute(path: string): boolean;
   export function extname(path: string): string;
+  /** The same functions with "/" separators on every platform. */
+  export const posix: {
+    join(...segments: string[]): string;
+    relative(from: string, to: string): string;
+    dirname(path: string): string;
+  };
 }
 
 declare module "node:util" {
@@ -221,6 +227,7 @@ declare module "node:url" {
 
 interface ImportMeta {
   readonly dirname: string;
+  readonly filename: string;
   /** True when this module is the entry point of the process (Node.js 24.2+). */
   readonly main: boolean;
   readonly url: string;

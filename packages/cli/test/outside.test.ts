@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { publishedSpecifier } from "../src/resolve-core.ts";
 
 // An SDK project lives in its author's own repository, where node_modules has no @sdkloom/core: the sdkloom command
 // must still load its definition and its tests.
@@ -38,4 +39,17 @@ test("a project outside the sdkloom repository builds and runs tests that import
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("inside the published package, .ts imports and @sdkloom packages resolve to the .js files", () => {
+  const root = "file:///lib/node_modules/sdkloom/";
+  const parent = `${root}packages/cli/src/main.js`;
+  assert.equal(publishedSpecifier("./run.ts", parent, root), "./run.js");
+  assert.equal(publishedSpecifier("../io.ts", `${root}packages/cli/src/commands/init.js`, root), "../io.js");
+  assert.equal(publishedSpecifier("@sdkloom/ir", parent, root), `${root}packages/ir/src/index.js`);
+  // @sdkloom/core is a real dependency; files outside the package (the author's project) are left alone.
+  assert.equal(publishedSpecifier("@sdkloom/core", parent, root), undefined);
+  assert.equal(publishedSpecifier("./models.ts", "file:///home/me/sdk/generated/typescript/src/index.ts", root), undefined);
+  assert.equal(publishedSpecifier("./x.ts", `${root}node_modules/other/index.js`, root), undefined);
+  assert.equal(publishedSpecifier("node:fs", parent, root), undefined);
 });
