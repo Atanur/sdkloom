@@ -1,0 +1,76 @@
+---
+// /openapi-generator-alternative/ in one language: English at /openapi-generator-alternative/, the others at
+// /<code>/openapi-generator-alternative/ (pages/[locale]/openapi-generator-alternative.astro).
+// Landing page for "OpenAPI Generator alternative": where sdkloom differs, and where OpenAPI Generator is the better choice.
+// Strings come from i18n/pages/openapi-generator-alternative/<locale>.ts.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import DataTable from "@/components/DataTable.astro";
+import Related from "@/components/Related.astro";
+import CodeBlock from "@/components/CodeBlock.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, ON_NPM } from "@/lib/site";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { inlineParts } from "@/lib/inline";
+import { type Locale, fmt, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/openapi-generator-alternative/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("openapi-generator-alternative", locale);
+const path = localizedPath(locale, "/openapi-generator-alternative/");
+const run = ON_NPM ? "npx sdkloom" : "sdkloom";
+// Code and file label per step; the step titles and texts are translated.
+const stepCode = [
+  { code: `${run} init --targets python,go --empty\n${run} import openapi openapi.json`, file: m.terminalTitle },
+  { code: `warning: listProducts: cookie parameter session is not supported; left out`, file: m.outputTitle },
+  { code: `${run} build\n${run} test`, file: m.terminalTitle },
+  { code: `${run} compare python ../old-sdk-py`, file: m.terminalTitle },
+] as const;
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/openapi-generator-alternative/") ? alternatesFor("/openapi-generator-alternative/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]]), faqPage(m.faq, locale)]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{m.lede}</Fragment>
+    <div class="flex flex-wrap gap-3">
+      <LinkButton href={localizedPath(locale, "/start/")}>{m.getStarted}</LinkButton>
+      <LinkButton variant="outline" href={linkTo(locale, "/generate-sdk-from-openapi/")}>{m.generateFromOpenapi}</LinkButton>
+      <LinkButton variant="outline" href={linkTo(locale, "/compare/")}>{m.compareAll}</LinkButton>
+    </div>
+  </Section>
+  <Section title={m.sideTitle} muted>
+    <Fragment slot="lede">{m.sideLede}</Fragment>
+    <DataTable columns={["", ...m.columns]} rows={m.rows} highlightLast minWidth="min-w-[44rem]" />
+  </Section>
+  <Section title={m.differsTitle}>
+    <div class="grid gap-4 md:grid-cols-2">
+      {m.differs.map((item) => <Card><CardHeader><CardTitle>{item.title}</CardTitle></CardHeader><CardContent className="text-muted-foreground">{inlineParts(item.text).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</CardContent></Card>)}
+    </div>
+  </Section>
+  <Section title={m.betterTitle} muted>
+    <Card><CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{m.better.map((item) => <li>{item}</li>)}</ul></CardContent></Card>
+  </Section>
+  <Section title={m.tryTitle}>
+    <ol class="space-y-10">
+      {m.steps.map((step, index) => (
+        <li class="grid gap-4 lg:grid-cols-[1fr_1.2fr] lg:gap-8">
+          <div class="min-w-0">
+            <p class="mb-1 font-mono text-xs text-brand">{m.stepLabel} {index + 1}</p>
+            <h3 class="text-lg font-semibold tracking-tight">{step.title}</h3>
+            <p class="mt-2 text-muted-foreground">{inlineParts(step.text).map((part) => (part.code ? <code class="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">{part.text}</code> : part.text))}</p>
+          </div>
+          <div class="min-w-0"><CodeBlock code={stepCode[index]?.code ?? ""} lang="sh" title={stepCode[index]?.file} /></div>
+        </li>
+      ))}
+    </ol>
+  </Section>
+  <Section title={m.faqTitle} muted>
+    <Faq items={m.faq} />
+    <div class="mt-10 space-y-6">
+      <Related title={m.generateIn} links={LANGUAGES.map((language) => [fmt(m.fromOpenapi, { name: language.name }), linkTo(locale, `/languages/${language.slug}/from-openapi/`)] as const)} />
+      <Related title={m.relatedTitle} links={[[m.relatedStart, localizedPath(locale, "/start/")], [m.relatedOpenapi, linkTo(locale, "/openapi/")], [m.relatedCompare, linkTo(locale, "/compare/")], [m.relatedHosted, linkTo(locale, "/stainless-speakeasy-fern-alternative/")]]} />
+    </div>
+  </Section>
+</Base>
