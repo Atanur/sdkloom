@@ -1,0 +1,11 @@
+---
+// /tr/generate-sdk-from-openapi/, /zh/generate-sdk-from-openapi/, ...: the guide in each translated language (English stays at /generate-sdk-from-openapi/).
+import GeneratePage from "@/components/pages/generate-sdk-from-openapi.astro";
+import { TRANSLATED } from "@/i18n";
+
+export function getStaticPaths() {
+  return TRANSLATED.map((locale) => ({ params: { locale }, props: { locale } }));
+}
+const { locale } = Astro.props;
+---
+<GeneratePage locale={locale} />

@@ -1,0 +1,75 @@
+---
+// /generate-sdk-from-openapi/ in one language: English at /generate-sdk-from-openapi/, the others at
+// /<code>/generate-sdk-from-openapi/ (pages/[locale]/generate-sdk-from-openapi.astro).
+// Strings come from i18n/pages/generate-sdk-from-openapi/<locale>.ts; imported by the two route files.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import Related from "@/components/Related.astro";
+import Steps from "@/components/Steps.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, ON_NPM, tree } from "@/lib/site";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+import { inlineParts } from "@/lib/inline";
+import { type Locale, getMessages, localizedPath } from "@/i18n";
+import { alternatesFor, getPage, isTranslated, linkTo } from "@/i18n/pages";
+import type { Messages } from "@/i18n/pages/generate-sdk-from-openapi/en";
+
+interface Props { readonly locale: Locale }
+const { locale } = Astro.props;
+const m = getPage<Messages>("generate-sdk-from-openapi", locale);
+const path = localizedPath(locale, "/generate-sdk-from-openapi/");
+const run = ON_NPM ? "npx sdkloom" : "sdkloom";
+const code = [
+  `${run} init --targets typescript,python,java,go,rust,csharp --empty`,
+  `${run} import openapi openapi.json`,
+  `${run} build`,
+  `${run} test\n${run} test --container`,
+  `${run} contract --base-url https://staging.example.com/v1`,
+  `${run} publish --dry-run`,
+];
+const steps = m.steps.map((step, index) => ({ ...step, code: code[index], file: m.terminalTitle }));
+const faq = m.faq;
+const registries = getMessages(locale).home.languages.items;
+---
+<Base title={m.title} description={m.description} path={path} locale={locale} alternates={isTranslated("/generate-sdk-from-openapi/") ? alternatesFor("/generate-sdk-from-openapi/") : undefined} jsonLd={[breadcrumbs([[m.crumbHome, localizedPath(locale, "/")], [m.crumb, path]]), faqPage(faq, locale)]}>
+  <Section as="h1" kicker={m.kicker} title={m.heading}>
+    <Fragment slot="lede">{inlineParts(m.lede).map((part) => (part.code ? <code>{part.text}</code> : part.text))}</Fragment>
+    <div class="flex flex-wrap gap-3">
+      <LinkButton href={localizedPath(locale, "/start/")}>{m.installCta}</LinkButton>
+      <LinkButton variant="outline" href={linkTo(locale, "/openapi/")}>{m.carriesCta}</LinkButton>
+      <LinkButton variant="outline" href={tree("examples/openapi-shop")}>{m.exampleCta}</LinkButton>
+    </div>
+  </Section>
+  <Section title={m.stepsTitle} muted>
+    <Steps items={steps} label={m.stepLabel} />
+  </Section>
+  <Section title={m.languagesTitle}>
+    <Fragment slot="lede">{m.languagesLede}</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => (
+        <a href={linkTo(locale, `/languages/${language.slug}/from-openapi/`)} class="group">
+          <Card className="h-full transition-colors group-hover:border-foreground/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>{m.languageCard.replace("{name}", language.name)}</CardTitle>
+              <CardDescription>{m.languageMeta.replace("{registry}", registries[language.key].registry).replace("{http}", language.http)}</CardDescription>
+            </CardHeader>
+          </Card>
+        </a>
+      ))}
+    </div>
+  </Section>
+  <Section title={m.carriesTitle} muted>
+    <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <Card><CardContent><dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">{m.mapped.map((row) => (<><dt class="font-mono text-xs leading-6">{row.from}</dt><dd class="text-muted-foreground">{row.to}</dd></>))}</dl></CardContent></Card>
+      <Card><CardHeader><CardTitle>{m.warnedTitle}</CardTitle></CardHeader><CardContent><ul class="list-disc space-y-2 pl-5 text-sm text-muted-foreground">{m.warned.map((item) => <li>{item}</li>)}</ul></CardContent></Card>
+    </div>
+  </Section>
+  <Section title={m.faqTitle}>
+    <Faq items={faq} />
+    <div class="mt-10">
+      <Related title={m.related} links={[[m.relatedOpenapi, linkTo(locale, "/openapi/")], [m.relatedStart, localizedPath(locale, "/start/")], [m.relatedHowTo, linkTo(locale, "/how-to-build-an-sdk/")], [m.relatedAlternative, linkTo(locale, "/openapi-generator-alternative/")], [m.relatedCompare, linkTo(locale, "/compare/")]]} />
+    </div>
+  </Section>
+</Base>
