@@ -1,0 +1,28 @@
+---
+// A numbered guide: each step has a title, a short text and optionally a code sample beside it.
+import CodeBlock from "@/components/CodeBlock.astro";
+import type { Lang } from "@/lib/highlight";
+import { inlineParts } from "@/lib/inline";
+
+export interface Step {
+  readonly title: string;
+  readonly text: string;
+  readonly code?: string;
+  readonly lang?: Lang;
+  readonly file?: string;
+}
+interface Props { readonly items: readonly Step[] }
+const { items } = Astro.props;
+---
+<ol class="space-y-10">
+  {items.map((item, index) => (
+    <li class="grid gap-4 lg:grid-cols-[1fr_1.2fr] lg:gap-8">
+      <div class="min-w-0">
+        <p class="mb-1 font-mono text-xs text-brand">Step {index + 1}</p>
+        <h3 class="text-lg font-semibold tracking-tight">{item.title}</h3>
+        <p class="mt-2 text-muted-foreground">{inlineParts(item.text).map((part) => (part.code ? <code class="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">{part.text}</code> : part.text))}</p>
+      </div>
+      <div class="min-w-0">{item.code !== undefined && <CodeBlock code={item.code} lang={item.lang ?? "sh"} title={item.file} />}</div>
+    </li>
+  ))}
+</ol>

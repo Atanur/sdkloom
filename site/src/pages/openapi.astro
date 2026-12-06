@@ -6,21 +6,9 @@ import Faq from "@/components/Faq.astro";
 import LinkButton from "@/components/LinkButton.astro";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tree } from "@/lib/site";
+import { OPENAPI_MAPPED as mapped, OPENAPI_WARNED as warned } from "@/lib/openapi";
 import { breadcrumbs, faqPage } from "@/lib/schema";
 
-const mapped = [
-  ["components.schemas", "models (model())"],
-  ["allOf", "one merged model"],
-  ["oneOf / anyOf with a discriminator", "a union (union())"],
-  ["oneOf / anyOf without a discriminator, options of different JSON kinds (a string or an array), in a model field", "t.oneOf(…)"],
-  ["nullable (3.0) or type: [..., \"null\"] (3.1)", "t.nullable(…)"],
-  ["enum", "t.enum([...]); unknown values from newer servers are kept"],
-  ["multipart/form-data bodies", "t.multipart()"],
-  ["text/event-stream responses", "events: Model (server-sent events)"],
-  ["4xx / 5xx responses", "named, typed errors"],
-  ["securitySchemes", "the recipe to add (bearer, apiKeyHeader, basic, oauthClientCredentials)"],
-];
-const warned = ["Recursive schemas", "Cookie parameters", "HEAD operations", "oneOf/anyOf without a discriminator whose options share a JSON kind", "Bodies other than JSON, multipart and bytes (sent as t.bytes())"];
 const faq = [
   { q: "How do I generate SDKs in several languages from an OpenAPI document?", a: "Run `sdkloom import openapi openapi.json` once to write sdk/index.ts, list the languages you want in sdkloom.config.ts, then run `sdkloom build`. You get TypeScript, Python, Java, Go, Rust and C# SDKs with no third-party dependencies; `sdkloom test` runs the same scenarios against all of them." },
   { q: "Which OpenAPI versions does sdkloom import?", a: "OpenAPI 3.0 and 3.1 documents in JSON. Swagger 2.0 needs converting to 3.x first." },
@@ -32,7 +20,7 @@ const faq = [
   <Section as="h1" kicker="OpenAPI" title="From an OpenAPI document to six SDKs">
     <Fragment slot="lede">`sdkloom import openapi` turns an OpenAPI 3.0 or 3.1 JSON document into an sdkloom definition. From there you get SDKs in six languages, plus everything OpenAPI does not describe: client logic, pagination helpers, webhooks verification and one test suite for all of them.</Fragment>
     <div class="grid gap-4 lg:grid-cols-2">
-      <CodeBlock lang="sh" title="terminal" code={`sdkloom init\nsdkloom import openapi openapi.json --out sdk/index.ts\n# read the warnings, then edit sdk/index.ts\nsdkloom build\nsdkloom test`} />
+      <CodeBlock lang="sh" title="terminal" code={`sdkloom init --targets python,go --empty\nrm sdk/index.ts   # init writes a sample definition; the import writes yours\nsdkloom import openapi openapi.json\n# read the warnings, then edit sdk/index.ts\nsdkloom build\nsdkloom test`} />
       <Card>
         <CardHeader><CardTitle>Proof</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-muted-foreground">

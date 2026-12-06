@@ -19,7 +19,7 @@ const faq = [
   ...(ON_NPM ? [] : [{ q: "When will sdkloom be on npm?", a: "With the first release. The packages are ready (`sdkloom` and `@sdkloom/core`) and tested with npm, pnpm, yarn, bun and npx; until then, the clone runs exactly the same code." }]),
   { q: "Can I run sdkloom with Bun?", a: "Yes: `bunx sdkloom` works and runs the command with Node.js, which must be installed. Running it on the Bun runtime itself (`bun --bun`) is not supported." },
   { q: "Should I install it globally?", a: "No need. `npx sdkloom` runs the latest version; adding it as a dev dependency pins the version for your team, and `@sdkloom/core` next to it gives your editor the types for sdk/index.ts." },
-  { q: "Where do I start if I already have an OpenAPI document?", a: "Run `npx sdkloom import openapi openapi.json` in the new project. It writes sdk/index.ts; read the warnings it prints, then `sdkloom build`." },
+  { q: "Where do I start if I already have an OpenAPI document?", a: "Run `npx sdkloom init --empty`, delete the sample `sdk/index.ts` (the import never overwrites a file), then `npx sdkloom import openapi openapi.json`. It writes sdk/index.ts; read the warnings it prints, then `sdkloom build`." },
 ];
 ---
 <Base title={ON_NPM ? "Get started: install sdkloom with npm, npx, pnpm, yarn or bun" : "Get started with sdkloom"} description="Install sdkloom with npx, npm, pnpm, yarn or bun, create an SDK project, and generate and test SDKs for TypeScript, Python, Java, Go, Rust and C# in a few commands." path="/start/" jsonLd={[breadcrumbs([["Home", "/"], ["Get started", "/start/"]]), faqPage(faq)]}>

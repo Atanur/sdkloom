@@ -1,0 +1,70 @@
+---
+// Landing page for "generate an SDK from OpenAPI": the steps, what carries over, and one page per language.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import Related from "@/components/Related.astro";
+import Steps from "@/components/Steps.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, ON_NPM, tree } from "@/lib/site";
+import { OPENAPI_MAPPED, OPENAPI_WARNED } from "@/lib/openapi";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+
+const run = ON_NPM ? "npx sdkloom" : "sdkloom";
+const steps = [
+  { title: "Create a project with the languages you want", text: "`--empty` skips the sample scenario and test. Edit the placeholder package names in sdkloom.config.ts.", code: `${run} init --targets typescript,python,java,go,rust,csharp --empty`, file: "terminal" },
+  { title: "Import the OpenAPI document", text: "OpenAPI 3.0 or 3.1 in JSON. The import never overwrites a file, so delete the sample definition `init` wrote first. Warnings list what could not be carried over.", code: `rm sdk/index.ts\n${run} import openapi openapi.json`, file: "terminal" },
+  { title: "Build the SDKs", text: "One SDK per target in generated/<language>/, each using only its language's standard library.", code: `${run} build`, file: "terminal" },
+  { title: "Test them", text: "The same scenarios run against every SDK on its oldest and newest supported runtime. `--container` runs missing runtimes in Docker.", code: `${run} test\n${run} test --container`, file: "terminal" },
+  { title: "Check it against the real API", text: "Calls every read operation through the generated TypeScript SDK and reports answers that do not decode and fields the definition does not declare.", code: `${run} contract --base-url https://staging.example.com/v1`, file: "terminal" },
+  { title: "Package and publish", text: "A dry run writes each package with an SBOM into dist/.", code: `${run} publish --dry-run`, file: "terminal" },
+];
+const faq = [
+  { q: "How do I generate an SDK from an OpenAPI document?", a: "Run `sdkloom init --targets <languages> --empty`, delete the sample sdk/index.ts, run `sdkloom import openapi openapi.json` to write the definition from your OpenAPI 3.0 or 3.1 JSON document, then `sdkloom build`. The SDKs are written to generated/<language>/." },
+  { q: "Which languages can I generate from OpenAPI?", a: "TypeScript, Python, Java, Go, Rust and C#, each using only its standard library." },
+  { q: "Does sdkloom support OpenAPI YAML or Swagger 2.0?", a: "Not directly: the importer reads OpenAPI 3.0 and 3.1 in JSON. Convert YAML to JSON, and Swagger 2.0 to OpenAPI 3.x, first." },
+  { q: "What happens to parts of my spec sdkloom does not support?", a: "They are printed as warnings and left out or simplified: recursive schemas, cookie parameters, HEAD operations, unions without a discriminator whose options share a JSON kind, and bodies other than JSON, multipart and bytes." },
+  { q: "Do I regenerate from OpenAPI every time the spec changes?", a: "No. The import is a starting point; afterwards sdk/index.ts is the definition you edit, where you also add middleware, pagination, webhooks and logic that OpenAPI cannot describe. Re-import into a new file to compare when the spec changes." },
+];
+---
+<Base title="Generate an SDK from OpenAPI in six languages" description="Generate TypeScript, Python, Java, Go, Rust and C# SDKs from an OpenAPI 3.0 or 3.1 document with sdkloom: real commands, what carries over, and one guide per language." path="/generate-sdk-from-openapi/" jsonLd={[breadcrumbs([["Home", "/"], ["Generate an SDK from OpenAPI", "/generate-sdk-from-openapi/"]]), faqPage(faq)]}>
+  <Section as="h1" kicker="Guide" title="Generate an SDK from OpenAPI">
+    <Fragment slot="lede">With sdkloom you generate SDKs from an OpenAPI 3.0 or 3.1 JSON document in six steps: <code>sdkloom init</code>, <code>sdkloom import openapi openapi.json</code>, <code>sdkloom build</code>, then test and publish. You get TypeScript, Python, Java, Go, Rust and C# SDKs with no third-party dependencies. Node.js 24 or later runs the command.</Fragment>
+    <div class="flex flex-wrap gap-3">
+      <LinkButton href="/start/">Install sdkloom</LinkButton>
+      <LinkButton variant="outline" href="/openapi/">What the import carries over</LinkButton>
+      <LinkButton variant="outline" href={tree("examples/openapi-shop")}>Example: openapi-shop</LinkButton>
+    </div>
+  </Section>
+  <Section title="Six steps" muted>
+    <Steps items={steps} />
+  </Section>
+  <Section title="Pick your language">
+    <Fragment slot="lede">One guide per language: the command to generate it, the generated code, the runtimes it supports and how it is published.</Fragment>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {LANGUAGES.map((language) => (
+        <a href={`/languages/${language.slug}/from-openapi/`} class="group">
+          <Card className="h-full transition-colors group-hover:border-foreground/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><span class="size-2.5 rounded-full" style={`background:${language.color}`}></span>Generate a {language.name} SDK from OpenAPI</CardTitle>
+              <CardDescription>{language.registry} · HTTP with {language.http}</CardDescription>
+            </CardHeader>
+          </Card>
+        </a>
+      ))}
+    </div>
+  </Section>
+  <Section title="What carries over, and what is a warning" muted>
+    <div class="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <Card><CardContent><dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">{OPENAPI_MAPPED.map(([from, to]) => (<><dt class="font-mono text-xs leading-6">{from}</dt><dd class="text-muted-foreground">{to}</dd></>))}</dl></CardContent></Card>
+      <Card><CardHeader><CardTitle>Printed as warnings</CardTitle></CardHeader><CardContent><ul class="list-disc space-y-2 pl-5 text-sm text-muted-foreground">{OPENAPI_WARNED.map((item) => <li>{item}</li>)}</ul></CardContent></Card>
+    </div>
+  </Section>
+  <Section title="Generating from OpenAPI: questions">
+    <Faq items={faq} />
+    <div class="mt-10">
+      <Related links={[["OpenAPI to SDKs", "/openapi/"], ["Get started", "/start/"], ["How to build an SDK", "/how-to-build-an-sdk/"], ["OpenAPI Generator alternative", "/openapi-generator-alternative/"], ["Compare SDK generators", "/compare/"]]} />
+    </div>
+  </Section>
+</Base>

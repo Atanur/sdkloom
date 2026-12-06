@@ -1,0 +1,10 @@
+---
+// Internal links to related pages, as outline buttons.
+import LinkButton from "@/components/LinkButton.astro";
+interface Props { readonly title?: string; readonly links: readonly (readonly [string, string])[] }
+const { title = "Related", links } = Astro.props;
+---
+<div>
+  <p class="mb-3 text-sm font-medium">{title}</p>
+  <div class="flex flex-wrap gap-2">{links.map(([label, href]) => <LinkButton variant="outline" size="sm" href={href}>{label}</LinkButton>)}</div>
+</div>

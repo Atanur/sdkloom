@@ -1,0 +1,36 @@
+---
+// A table that scrolls inside its own container on narrow screens; `code` spans in cells become <code>.
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { inlineParts } from "@/lib/inline";
+
+interface Props {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+  /** Tailwind min-width class for the table, so columns keep a readable width and the container scrolls. */
+  readonly minWidth?: string;
+  /** Highlight the last column (the sdkloom column in comparisons). */
+  readonly highlightLast?: boolean;
+}
+const { columns, rows, minWidth = "min-w-[40rem]", highlightLast = false } = Astro.props;
+---
+<div class="overflow-hidden rounded-xl border bg-card">
+  <Table className={minWidth}>
+    <TableHeader>
+      <TableRow>
+        {columns.map((column, index) => <TableHead className={highlightLast && index === columns.length - 1 ? "whitespace-normal text-brand" : "whitespace-normal"}>{column}</TableHead>)}
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {rows.map(([label, ...cells]) => (
+        <TableRow>
+          <TableCell className="align-top font-medium whitespace-normal">{label}</TableCell>
+          {cells.map((cell, index) => (
+            <TableCell className={highlightLast && index === cells.length - 1 ? "bg-brand-soft/60 align-top font-medium whitespace-normal" : "align-top whitespace-normal text-muted-foreground"}>
+              {inlineParts(cell).map((part) => (part.code ? <code class="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] text-foreground">{part.text}</code> : part.text))}
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </TableBody>
+  </Table>
+</div>

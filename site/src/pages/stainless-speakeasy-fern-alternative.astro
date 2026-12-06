@@ -1,0 +1,69 @@
+---
+// Landing page for "Stainless, Speakeasy and Fern alternative": an open-source local CLI versus hosted SDK services.
+import Base from "@/layouts/Base.astro";
+import Section from "@/components/Section.astro";
+import Faq from "@/components/Faq.astro";
+import DataTable from "@/components/DataTable.astro";
+import Related from "@/components/Related.astro";
+import LinkButton from "@/components/LinkButton.astro";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES } from "@/lib/site";
+import { breadcrumbs, faqPage } from "@/lib/schema";
+
+// Nothing here states facts about a named product: hosted platforms are described by what they typically offer.
+const columns = ["", "Hosted SDK platforms (typically)", "sdkloom"];
+const rows: readonly (readonly string[])[] = [
+  ["Where it runs", "As a service, often with a dashboard and CI integration", "A command-line tool on your machine or in your own CI"],
+  ["Account and cost", "Typically an account and a paid plan above a free tier", "No account; free and open source (Apache-2.0)"],
+  ["Input", "Typically an OpenAPI document plus configuration", "A TypeScript definition; an OpenAPI 3.0/3.1 JSON document can be imported to start"],
+  ["Languages", "Typically several, varying by plan", "Six: TypeScript, Python, Java, Go, Rust, C#"],
+  ["Generated code", "Typically committed to your repository or published for you", "Plain source in generated/<language>/ in your repository, under your license"],
+  ["Custom client logic", "Typically configuration and per-language customization", "Middleware and logic written once in TypeScript, transpiled to every language"],
+  ["Publishing", "Typically managed pipelines", "`sdkloom publish` from your machine or CI with your own registry tokens"],
+  ["SDK dependencies", "Varies", "None: standard library only"],
+];
+const offers = [
+  "Managed publishing and release pipelines that run for you when the API changes.",
+  "Documentation sites, API references and playgrounds alongside the SDKs.",
+  "Support, onboarding and service agreements from a company.",
+  "Generating from a spec on every change with no one running a command locally.",
+  "Possibly more languages, or integrations with other developer-portal tooling.",
+];
+const faq = [
+  { q: "Is there an open-source alternative to Stainless, Speakeasy and Fern?", a: "sdkloom is an open-source (Apache-2.0) SDK generator that runs as a command-line tool on your machine, with no account or hosted service. It generates SDKs for TypeScript, Python, Java, Go, Rust and C# from one TypeScript definition, or from an OpenAPI 3.0/3.1 document you import." },
+  { q: "What do hosted SDK platforms offer that sdkloom does not?", a: "Typically managed publishing pipelines, documentation hosting, support and service agreements, and a service that regenerates SDKs for you. sdkloom has none of these: you run `sdkloom build`, `sdkloom test` and `sdkloom publish` yourself or in your own CI. It also covers six languages, not more." },
+  { q: "Why choose a local CLI over a hosted service?", a: "Your definition and generated code stay in your repository, nothing depends on a vendor staying available, builds are reproducible from the same inputs, and there is no account or per-seat cost. The trade-off is that you operate the pipeline yourself." },
+  { q: "Can I switch from a hosted platform to sdkloom?", a: "If it can export an OpenAPI 3.0/3.1 document, `sdkloom import openapi` writes a first definition and `sdkloom compare <language> <path>` shows which public methods of your current SDK the generated one is missing, renames or adds, so you can judge the gap before moving. The migrate-to-sdkloom skill covers the whole process." },
+  { q: "Does sdkloom generate documentation sites?", a: "No. The generated SDKs carry doc comments from the definition, and `sdkloom serve` runs a fake API with example data, but there is no hosted or generated documentation site." },
+];
+---
+<Base title="Stainless, Speakeasy and Fern alternative: open-source SDK generator" description="sdkloom is an open-source, local command-line alternative to hosted SDK platforms such as Stainless, Speakeasy and Fern. What it does, and what hosted services offer that it does not." path="/stainless-speakeasy-fern-alternative/" jsonLd={[breadcrumbs([["Home", "/"], ["Stainless, Speakeasy and Fern alternative", "/stainless-speakeasy-fern-alternative/"]]), faqPage(faq)]}>
+  <Section as="h1" kicker="Alternative" title="A Stainless, Speakeasy and Fern alternative you run yourself">
+    <Fragment slot="lede">sdkloom solves the same problem as hosted SDK platforms such as Stainless, Speakeasy and Fern, generating and maintaining SDKs in several languages, but as an open-source command-line tool: it runs on your machine or in your CI, needs no account and produces plain source you own. It covers six languages and does not offer managed publishing, documentation hosting or support; if you want those, a hosted platform is the better fit.</Fragment>
+    <div class="flex flex-wrap gap-3">
+      <LinkButton href="/start/">Get started</LinkButton>
+      <LinkButton variant="outline" href="/compare/">Compare all approaches</LinkButton>
+    </div>
+  </Section>
+  <Section title="Hosted platform or local tool" muted>
+    <Fragment slot="lede">Descriptions of hosted platforms are generalizations, not statements about one product; plans and features change, so check each vendor's current documentation.</Fragment>
+    <DataTable columns={columns} rows={rows} highlightLast minWidth="min-w-[44rem]" />
+  </Section>
+  <Section title="What hosted services typically offer that sdkloom does not">
+    <Card><CardContent><ul class="list-disc space-y-2 pl-5 text-muted-foreground">{offers.map((item) => <li>{item}</li>)}</ul></CardContent></Card>
+  </Section>
+  <Section title="What sdkloom gives you instead" muted>
+    <div class="grid gap-4 md:grid-cols-3">
+      <Card><CardHeader><CardTitle>You own the pipeline</CardTitle></CardHeader><CardContent className="text-muted-foreground">The definition, the generated SDKs, the tests and the release steps live in your repository. No vendor sits between you and your users' SDKs.</CardContent></Card>
+      <Card><CardHeader><CardTitle>Proof across languages</CardTitle></CardHeader><CardContent className="text-muted-foreground">One scenario set runs against every SDK on its oldest and newest supported runtime, and <code>sdkloom diff</code> rates breaking changes per language.</CardContent></Card>
+      <Card><CardHeader><CardTitle>Nothing to depend on</CardTitle></CardHeader><CardContent className="text-muted-foreground">Generated SDKs use only the standard library. The tool is Apache-2.0 and has no third-party dependencies of its own.</CardContent></Card>
+    </div>
+  </Section>
+  <Section title="Questions about hosted alternatives">
+    <Faq items={faq} />
+    <div class="mt-10 space-y-6">
+      <Related links={[["Get started", "/start/"], ["OpenAPI to SDKs", "/openapi/"], ["Compare SDK generators", "/compare/"], ["OpenAPI Generator alternative", "/openapi-generator-alternative/"], ["Migrate an existing SDK", "/migrate/"]]} />
+      <Related title="Languages" links={LANGUAGES.map((language) => [`${language.name} SDK generator`, `/languages/${language.slug}/`] as const)} />
+    </div>
+  </Section>
+</Base>

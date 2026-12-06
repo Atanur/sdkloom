@@ -57,6 +57,10 @@ ${LANGUAGES.map((language) => `- [${language.name} SDK generator](${SITE_URL}/la
 
 - [Middleware and logic subset](${blob("spec/subset.md")}): the TypeScript subset that is transpiled to every language
 - [Compare SDK generators](${SITE_URL}/compare/): sdkloom, OpenAPI Generator, Kiota and hosted services
+- [OpenAPI Generator alternative](${SITE_URL}/openapi-generator-alternative/): where sdkloom differs and where OpenAPI Generator is the better choice
+- [Stainless, Speakeasy and Fern alternative](${SITE_URL}/stainless-speakeasy-fern-alternative/): an open-source local CLI versus hosted SDK platforms
+- [How to build an SDK for your API](${SITE_URL}/how-to-build-an-sdk/): design, auth, errors, pagination, tests, versioning, publishing
+- [Generate an SDK from OpenAPI](${SITE_URL}/generate-sdk-from-openapi/): commands, and one guide per language: ${LANGUAGES.map((language) => `[${language.name}](${SITE_URL}/languages/${language.slug}/from-openapi/)`).join(", ")}
 - [Contributing](${blob("CONTRIBUTING.md")})
 - [Repository](${REPO})
 
