@@ -1,5 +1,6 @@
 // OpenAPI schemas (3.0 and 3.1) as sdkloom type expressions: t.* calls, models and unions, declared before use.
 
+import type { Diagnostics } from "./diagnostics.ts";
 import { key, pascal, str, unique } from "./names.ts";
 
 export type Json = null | boolean | number | string | readonly Json[] | { readonly [name: string]: Json };
@@ -24,7 +25,9 @@ export type Place = "field" | "body" | "list-body";
 export class Schemas {
   /** Declarations in the order they must appear. */
   readonly declarations: string[] = [];
-  readonly warnings: string[] = [];
+  readonly #diagnostics: Diagnostics;
+  /** The names an overlay gives component schemas (by their name in the document). */
+  readonly #modelNames: ReadonlyMap<string, string>;
   readonly #components: Readonly<Record<string, Json>>;
   readonly #declared = new Map<string, string>();
   readonly #inProgress = new Set<string>();
@@ -33,8 +36,10 @@ export class Schemas {
   /** Component schemas used as variants of a discriminated union: their models leave the discriminator out. */
   readonly #variantTags = new Map<string, string>();
 
-  constructor(components: Readonly<Record<string, Json>>) {
+  constructor(components: Readonly<Record<string, Json>>, diagnostics: Diagnostics, modelNames: ReadonlyMap<string, string> = new Map()) {
     this.#components = components;
+    this.#diagnostics = diagnostics;
+    this.#modelNames = modelNames;
     for (const schema of Object.values(components)) {
       if (!isRecord(schema)) continue;
       const discriminator = schema["discriminator"];
@@ -47,8 +52,8 @@ export class Schemas {
     }
   }
 
-  #warn(message: string): void {
-    this.warnings.push(message);
+  #warn(code: Parameters<Diagnostics["add"]>[0], location: string, message: string, fragment?: Json): void {
+    this.#diagnostics.add(code, location, message, fragment);
   }
 
   /** The `{ doc: … }` options of a schema with a description, as code ("" without one). */
@@ -75,7 +80,7 @@ export class Schemas {
   /** The code of a type: `t.string()`, `t.list(Pet)`, a model constant, … `hint` names inline models. */
   type(input: Json | undefined, hint: string, place: Place = "field"): string {
     if (!isRecord(input)) {
-      this.#warn(`${hint}: no schema; used a map of strings`);
+      this.#warn("schema-missing", hint, `${hint}: no schema; used a map of strings`);
       return "t.map(t.string())";
     }
     const { schema, nullable } = this.#withoutNull(input);
@@ -96,7 +101,7 @@ export class Schemas {
     if (Array.isArray(schema["enum"])) {
       const values = schema["enum"].filter((value): value is string => typeof value === "string");
       if (values.length === 0) {
-        this.#warn(`${hint}: only string enums are supported; used the base type`);
+        this.#warn("enum-non-string", hint, `${hint}: only string enums are supported; used the base type`, schema);
         return this.#nonNull({ ...schema, enum: null }, hint, place);
       }
       return `t.enum([${values.map(str).join(", ")}]${doc === "" ? "" : `, ${doc}`})`;
@@ -107,7 +112,7 @@ export class Schemas {
         if (schema["format"] === "date-time") return `t.datetime(${doc})`;
         if (schema["format"] === "binary") {
           if (place === "body") return `t.bytes(${doc})`;
-          this.#warn(`${hint}: binary data inside a model is not supported; used a string (send files as multipart)`);
+          this.#warn("binary-in-model", hint, `${hint}: binary data inside a model is not supported; used a string (send files as multipart)`, schema);
         }
         return `t.string(${doc})`;
       case "integer":
@@ -124,11 +129,11 @@ export class Schemas {
         if (isRecord(properties) && Object.keys(properties).length > 0) return this.#declareInline(hint, (constant) => this.#model(constant, schema, doc));
         const extra = schema["additionalProperties"];
         if (isRecord(extra)) return `t.map(${this.type(extra, `${hint}Value`)}${doc === "" ? "" : `, ${doc}`})`;
-        this.#warn(`${hint}: a free-form ${type === undefined ? "value" : "object"}; used a map of strings`);
+        this.#warn("free-form-object", hint, `${hint}: a free-form ${type === undefined ? "value" : "object"}; used a map of strings`, schema);
         return `t.map(t.string()${doc === "" ? "" : `, ${doc}`})`;
       }
       default:
-        this.#warn(`${hint}: unsupported type ${JSON.stringify(type)}; used a string`);
+        this.#warn("unsupported-type", hint, `${hint}: unsupported type ${JSON.stringify(type)}; used a string`, schema);
         return `t.string(${doc})`;
     }
   }
@@ -136,13 +141,13 @@ export class Schemas {
   /** A $ref: a component that is an object or union becomes its constant, anything else is inlined. */
   #ref(ref: string, hint: string, place: Place): string {
     if (!ref.startsWith(SCHEMA_REF)) {
-      this.#warn(`${hint}: ${ref} is not a component schema; used a map of strings`);
+      this.#warn("ref-external", hint, `${hint}: ${ref} is not a component schema; used a map of strings`, { $ref: ref });
       return "t.map(t.string())";
     }
     const name = ref.slice(SCHEMA_REF.length);
     const target = this.#components[name];
     if (!isRecord(target)) {
-      this.#warn(`${hint}: ${ref} does not exist; used a map of strings`);
+      this.#warn("ref-missing", hint, `${hint}: ${ref} does not exist; used a map of strings`, { $ref: ref });
       return "t.map(t.string())";
     }
     const { schema, nullable } = this.#withoutNull(target);
@@ -155,7 +160,7 @@ export class Schemas {
     if (!named) {
       // Inlined (a list, a map, an enum…): a schema that contains itself cannot be inlined.
       if (this.#inlining.has(name)) {
-        this.#warn(`${hint}: ${name} refers back to itself; sdkloom definitions cannot be recursive yet, so this reference is a map of strings`);
+        this.#warn("recursive-schema", hint, `${hint}: ${name} refers back to itself; sdkloom definitions cannot be recursive yet, so this reference is a map of strings`, { $ref: `${SCHEMA_REF}${name}` });
         return "t.map(t.string())";
       }
       this.#inlining.add(name);
@@ -171,17 +176,17 @@ export class Schemas {
     const existing = this.#declared.get(name);
     if (existing !== undefined) return existing;
     if (this.#inProgress.has(name)) {
-      this.#warn(`${hint}: ${name} refers back to itself; sdkloom definitions cannot be recursive yet, so this reference is a map of strings`);
+      this.#warn("recursive-schema", hint, `${hint}: ${name} refers back to itself; sdkloom definitions cannot be recursive yet, so this reference is a map of strings`, { $ref: `${SCHEMA_REF}${name}` });
       return "t.map(t.string())";
     }
     this.#inProgress.add(name);
-    const constant = unique(pascal(name), this.#taken);
+    const constant = unique(pascal(this.#modelNames.get(name) ?? name), this.#taken);
     const doc = this.#doc(schema);
     const discriminator = schema["discriminator"];
     const union = Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"]);
     const discriminated = union && isRecord(discriminator) && typeof discriminator["propertyName"] === "string";
     if (union && !discriminated) {
-      this.#warn(`${name}: oneOf/anyOf without a discriminator; used the schema's properties and left the union out`);
+      this.#warn("union-approximated", name, `${name}: oneOf/anyOf without a discriminator; used the schema's properties and left the union out`, schema);
     }
     const code = discriminated
       ? this.#unionDeclaration(constant, schema, doc)
@@ -202,7 +207,7 @@ export class Schemas {
   #singlePart(schema: Schema): Json | undefined {
     const parts = schema["allOf"];
     if (!Array.isArray(parts) || Object.keys(this.#merge(schema)["properties"] as Schema).length > 0) return undefined;
-    if (parts.length !== 1) this.#warn(`an allOf without properties in any part is read as its first part`);
+    if (parts.length !== 1) this.#warn("allof-first-part", "allOf", "an allOf without properties in any part is read as its first part", schema);
     const first = parts[0];
     return isRecord(first) ? { ...first, ...(schema["description"] === undefined ? {} : { description: schema["description"] }) } : undefined;
   }
@@ -248,7 +253,7 @@ export class Schemas {
     const options = (schema["oneOf"] ?? schema["anyOf"]) as readonly Json[];
     const distinct = place === "field" ? this.#distinctKinds(options) : undefined;
     if (distinct !== undefined) return `t.oneOf(${options.map((option, index) => this.type(option, `${hint}Option${index + 1}`)).join(", ")})`;
-    this.#warn(`${hint}: oneOf/anyOf without a discriminator is only supported for options of different JSON kinds (a string or a list, say) in a model field; used its first option`);
+    this.#warn("union-approximated", hint, `${hint}: oneOf/anyOf without a discriminator is only supported for options of different JSON kinds (a string or a list, say) in a model field; used its first option`, schema);
     return this.type(options[0] ?? null, hint, place);
   }
 
@@ -283,7 +288,7 @@ export class Schemas {
   #unionDeclaration(constant: string, schema: Schema, doc: string): string {
     const discriminator = schema["discriminator"];
     if (!isRecord(discriminator) || typeof discriminator["propertyName"] !== "string") {
-      this.#warn(`${constant}: oneOf/anyOf without a propertyName; used the schema's properties and left the union out`);
+      this.#warn("union-approximated", constant, `${constant}: oneOf/anyOf without a propertyName; used the schema's properties and left the union out`, schema);
       return this.#model(constant, schema, doc);
     }
     const property = discriminator["propertyName"];
@@ -298,7 +303,7 @@ export class Schemas {
     for (const variant of (schema["oneOf"] ?? schema["anyOf"]) as readonly Json[]) {
       const ref = isRecord(variant) ? variant["$ref"] : undefined;
       if (typeof ref !== "string" || !ref.startsWith(SCHEMA_REF)) {
-        this.#warn(`${constant}: a union variant must be a component schema ($ref); left one out`);
+        this.#warn("union-variant-not-ref", constant, `${constant}: a union variant must be a component schema ($ref); left one out`, variant);
         continue;
       }
       const name = ref.slice(SCHEMA_REF.length);

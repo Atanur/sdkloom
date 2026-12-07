@@ -133,6 +133,8 @@ sdkloom contract --base-url https://sandbox.example.com/v1 --config-file ./sandb
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
 sdkloom try openapi.json              # import, build and test an OpenAPI document in a temporary workspace; --json for scripts
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
+sdkloom import openapi openapi.json --overlay sdk/openapi.overlay.json --force --strict   # re-import keeping your overlay; fail on lossy constructs
+sdkloom contract --openapi openapi.json --base-url https://staging.example.com/v1          # drift check: the live API against the document
 ```
 
 Releasing:
@@ -342,6 +344,64 @@ a `oneOf` of options with different JSON kinds in a model field (a string or an 
 then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
 nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
 languages.
+
+### Overlays, subsets, diagnostics and drift
+
+Importing is a starting point, and the next version of the document should not erase what you changed. Keep those changes
+in an overlay, a JSON file of its own that `import openapi --overlay <file>` applies to the document before importing it,
+so importing a newer document again with the same overlay gives the same names, docs and exclusions. A plain re-import
+refuses to overwrite `sdk/index.ts`; `--force` replaces it with the new import, which is why your changes belong in the
+overlay and not in the generated file.
+
+```json
+{
+  "info": { "title": "Zoo Keeper" },
+  "operations": {
+    "listAnimals": { "name": "animals", "doc": "Every animal we keep" },
+    "GET /animals/{id}": { "name": "animal", "deprecated": true },
+    "checkHealth": { "exclude": true }
+  },
+  "models": { "Animal": { "name": "Creature", "doc": "Something that lives here", "fields": { "name": "What the keepers call it" } } },
+  "select": { "tags": ["animals"] },
+  "acknowledge": ["cookie-parameter:getAnimal"]
+}
+```
+
+Operations are found by `operationId` or by `METHOD /path`, models by their component schema name. An entry that matches
+nothing in the new document (the operation was renamed upstream, say) is reported as an `overlay-unused` diagnostic, and a
+mistake in the overlay itself (an unknown key, a wrong type) is an error, so a typo is never ignored silently. Field
+descriptions apply to fields of a plain type; a field of a `$ref` type has none of its own. sdkloom definitions have no
+default values yet, so an overlay cannot add them.
+
+**Subsets.** `--tags a,b`, `--operations getPet,"GET /pets"` and `--models Pet` keep only some operations (an operation
+is kept when it matches any of them; `--models` keeps the operations that use a model, directly or through other
+models). Only the models the kept operations use are written, transitively, so a focused SDK stays small. `select` in the
+overlay is the same list kept in the file; the command line adds to it, and `exclude` wins over both. A selection that
+matches nothing is an error.
+
+**Diagnostics.** Everything the importer could not carry over exactly is a diagnostic with a stable `code`, a
+`location`, whether it is `lossy` (omitted or approximated: a cookie parameter, a HEAD operation, a recursive schema, a
+free-form object, a `oneOf` without a discriminator, a non-string enum…), a `suggestion` and the `fragment` of the document
+it is about:
+
+```sh
+sdkloom import openapi openapi.json --json                          # print the report as JSON instead of text
+sdkloom import openapi openapi.json --diagnostics report.json       # also save it (works with the text output)
+sdkloom import openapi openapi.json --checklist review.md           # a Markdown review checklist with the fragments
+sdkloom import openapi openapi.json --dry-run --strict --json       # CI: report and fail, write nothing
+```
+
+`--strict` exits 1, and writes no definition, when any lossy diagnostic is left. To accept one, add it to the overlay's
+`acknowledge` list (a code, or `code:location`); it then stays in the report as acknowledged and no longer fails
+`--strict`. The report is `{ "schemaVersion": 1, "command": "import openapi", "input", "ok", "strict", "written",
+"summary": { "operations": { "total", "selected" }, "models": { "total", "declared" }, "overlayApplied" }, "diagnostics": [ … ] }`.
+
+**Drift.** `sdkloom contract --openapi openapi.json --base-url <url>` calls every read operation of the live API
+through a definition imported from the document (with the same `--overlay`, `--tags`, `--operations` and `--models`), in a
+temporary project, so no project is needed. An answer that does not decode, a missing required field, or a field the
+API sends that the document does not describe is drift: the run exits 1. `--args`, `--config` and `--allow-write` work
+as for the project's own contract check, and `--json` prints the results (`schemaVersion`, `source`, `drift`, `ok`,
+`results`).
 
 ### Organization policy
 

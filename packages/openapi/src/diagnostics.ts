@@ -1,0 +1,108 @@
+// Machine-readable import diagnostics: every thing the importer could not carry over exactly, with a stable code, where it
+// was found, whether information was lost, what to do about it, and the source fragment it concerns.
+
+import type { Json } from "./schemas.ts";
+
+/** Bumped when the shape of the diagnostics report changes. */
+export const DIAGNOSTICS_SCHEMA_VERSION = 1;
+
+interface CodeInfo {
+  /** An omitted or approximated construct: the definition does not describe the API as the document does. */
+  readonly lossy: boolean;
+  /** What the author can do about it. */
+  readonly suggestion: string;
+}
+
+/** Every diagnostic code the importer emits. */
+const CODES = {
+  "no-servers": { lossy: false, suggestion: "set the real base URL in the generated definition" },
+  "relative-server": { lossy: false, suggestion: "set the real host in the generated definition" },
+  "security-scheme-unsupported": { lossy: false, suggestion: "write a middleware for this scheme" },
+  "parameter-unresolved": { lossy: true, suggestion: "fix the $ref in the OpenAPI document" },
+  "path-parameter-undeclared": { lossy: false, suggestion: "declare the path parameter in the OpenAPI document" },
+  "cookie-parameter": { lossy: true, suggestion: "send the cookie from a middleware" },
+  "body-raw-bytes": { lossy: true, suggestion: "encode the body yourself or use a middleware" },
+  "method-unsupported": { lossy: true, suggestion: "sdkloom has no operation for this HTTP method; leave it out or call it through a middleware" },
+  "schema-missing": { lossy: true, suggestion: "give the schema a type in the OpenAPI document" },
+  "enum-non-string": { lossy: true, suggestion: "only string enums are supported; the base type was used" },
+  "binary-in-model": { lossy: true, suggestion: "send files as multipart instead of inside a model" },
+  "free-form-object": { lossy: true, suggestion: "declare the object's properties in the OpenAPI document, or accept a map of strings" },
+  "unsupported-type": { lossy: true, suggestion: "use a type sdkloom supports (string, integer, number, boolean, array, object)" },
+  "ref-external": { lossy: true, suggestion: "bundle the external reference into components/schemas" },
+  "ref-missing": { lossy: true, suggestion: "fix the $ref in the OpenAPI document" },
+  "recursive-schema": { lossy: true, suggestion: "sdkloom definitions cannot be recursive yet; the reference became a map of strings" },
+  "union-approximated": { lossy: true, suggestion: "add a discriminator to the oneOf/anyOf, or accept the approximation" },
+  "union-variant-not-ref": { lossy: true, suggestion: "make each union variant a component schema ($ref)" },
+  "allof-first-part": { lossy: true, suggestion: "give a part of the allOf its properties" },
+  "overlay-unused": { lossy: false, suggestion: "the overlay names something the document no longer has; rename or remove the entry" },
+  "overlay-field-ref": { lossy: false, suggestion: "a field of a $ref type has no description of its own; document the referenced model instead" },
+} as const satisfies Readonly<Record<string, CodeInfo>>;
+
+export type DiagnosticCode = keyof typeof CODES;
+
+export interface Diagnostic {
+  readonly code: DiagnosticCode;
+  readonly severity: "warning";
+  /** True when the definition omits or approximates something in the document; --strict fails on these. */
+  readonly lossy: boolean;
+  /** An overlay `acknowledge` entry accepted this diagnostic: it no longer fails --strict. */
+  readonly acknowledged: boolean;
+  /** Where: an operation name or `METHOD /path`, or the name of the schema the importer was reading. */
+  readonly location: string;
+  readonly message: string;
+  readonly suggestion: string;
+  /** The part of the OpenAPI document this is about, kept so it can be reviewed or re-added by hand. */
+  readonly fragment?: Json;
+}
+
+/** Collects diagnostics while an import runs. */
+export class Diagnostics {
+  readonly list: Diagnostic[] = [];
+
+  add(code: DiagnosticCode, location: string, message: string, fragment?: Json): void {
+    const info: CodeInfo = CODES[code];
+    this.list.push({
+      code,
+      severity: "warning",
+      lossy: info.lossy,
+      acknowledged: false,
+      location,
+      message,
+      suggestion: info.suggestion,
+      ...(fragment === undefined ? {} : { fragment }),
+    });
+  }
+}
+
+/** Marks diagnostics accepted by `acknowledge` entries: a code ("cookie-parameter") or a code and location ("cookie-parameter:getPet"). */
+export function acknowledge(diagnostics: readonly Diagnostic[], accepted: readonly string[]): readonly Diagnostic[] {
+  if (accepted.length === 0) return diagnostics;
+  return diagnostics.map((diagnostic) => (accepted.includes(diagnostic.code) || accepted.includes(`${diagnostic.code}:${diagnostic.location}`) ? { ...diagnostic, acknowledged: true } : diagnostic));
+}
+
+/** The diagnostics that make --strict fail: lossy and not acknowledged. */
+export function blocking(diagnostics: readonly Diagnostic[]): readonly Diagnostic[] {
+  return diagnostics.filter((diagnostic) => diagnostic.lossy && !diagnostic.acknowledged);
+}
+
+const FRAGMENT_LINES = 24;
+
+const isOpen = (diagnostic: Diagnostic): boolean => diagnostic.lossy && !diagnostic.acknowledged;
+
+/** A Markdown review checklist: one box per diagnostic, open lossy ones first, each with its source fragment. */
+export function checklist(input: string, diagnostics: readonly Diagnostic[]): string {
+  const ordered = [...diagnostics].sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.code.localeCompare(b.code) || a.location.localeCompare(b.location));
+  const lines = [`# Review checklist: ${input}`, "", `${ordered.length} item${ordered.length === 1 ? "" : "s"} to review after \`sdkloom import openapi\`. Lossy items describe the API differently from the document.`, ""];
+  for (const diagnostic of ordered) {
+    const tag = diagnostic.acknowledged ? "acknowledged" : diagnostic.lossy ? "lossy" : "note";
+    lines.push(`- [${diagnostic.acknowledged ? "x" : " "}] **${diagnostic.code}** (${tag}) \`${diagnostic.location}\`: ${diagnostic.message}`);
+    lines.push(`  - Fix: ${diagnostic.suggestion}`);
+    if (diagnostic.fragment !== undefined) {
+      const fragment = JSON.stringify(diagnostic.fragment, null, 2).split("\n");
+      const shown = fragment.length > FRAGMENT_LINES ? [...fragment.slice(0, FRAGMENT_LINES), "…"] : fragment;
+      lines.push("  - Source fragment:", "", "    ```json", ...shown.map((line) => `    ${line}`), "    ```", "");
+    }
+  }
+  if (ordered.length === 0) lines.push("Nothing to review: the whole document was carried over.");
+  return `${lines.join("\n")}\n`;
+}
