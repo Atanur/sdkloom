@@ -42,7 +42,7 @@ export async function verifyCommand(io: Io): Promise<number> {
     { name: "build --check", run: () => buildCommand(io, true) },
     { name: "test", run: () => testCommand(io) },
     { name: "version", run: () => versionStep(io) },
-    { name: "publish --dry-run", run: () => publishCommand(io, true, false) },
+    { name: "publish --dry-run", run: () => publishCommand(io, { dryRun: true, yes: false, targets: [] }) },
   ];
   const results: [string, boolean][] = [];
   for (const step of steps) {
