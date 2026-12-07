@@ -5,6 +5,7 @@ package sdkruntime
 import (
 	"errors"
 	"math"
+	"reflect"
 	"regexp"
 	"testing"
 )
@@ -94,5 +95,65 @@ func TestMiddlewareHelpers(t *testing.T) {
 	}
 	if got := NewRequest("POST", "https://a.example").WithBody([]byte(`{"é":1}`)).Text(); got != `{"é":1}` {
 		t.Fatal(got)
+	}
+}
+
+const smile = "\U0001F600"
+
+func TestStringPositionsCountUTF16UnitsLikeJavaScript(t *testing.T) {
+	text := "a" + smile + "bc"
+	if JsLength(text) != 5 || JsIndexOf(text, "c") != 4 || JsIndexOf(text, "nope") != -1 || JsIndexOf(text, "") != 0 {
+		t.Errorf("length %d, indexOf c %d", JsLength(text), JsIndexOf(text, "c"))
+	}
+	if JsSliceFrom(text, 3) != "bc" || JsSlice(text, 0, 1) != "a" {
+		t.Errorf("slice: %q %q", JsSliceFrom(text, 3), JsSlice(text, 0, 1))
+	}
+	for _, c := range []struct {
+		start, end int64
+		want       string
+	}{{-3, -1, "ll"}, {2, 1, ""}, {-100, 100, "hello"}} {
+		if got := JsSlice("hello", c.start, c.end); got != c.want {
+			t.Errorf("slice(%d, %d): got %q, want %q", c.start, c.end, got, c.want)
+		}
+	}
+}
+
+func TestTrimStripsExactlyTheJavaScriptWhiteSpace(t *testing.T) {
+	if got := JsTrim("\u00a0\ufeff\u2028 x y \u3000\t\n"); got != "x y" {
+		t.Errorf("trim: %q", got)
+	}
+	// U+180E and U+200B are not white space in JavaScript.
+	if JsLength(JsTrim("\u180e\u200bx\u200b\u180e")) != 5 {
+		t.Error("trim removed more than JavaScript does")
+	}
+}
+
+func TestSplitKeepsEveryPiece(t *testing.T) {
+	if got := JsSplit("a,,b,", ","); !reflect.DeepEqual(got, []any{"a", "", "b", ""}) {
+		t.Errorf("split: %q", got)
+	}
+	if got := JsSplit("", ","); !reflect.DeepEqual(got, []any{""}) {
+		t.Errorf("split of nothing: %q", got)
+	}
+}
+
+func TestSortsStringsByUTF16UnitsAndNumbersByValue(t *testing.T) {
+	got, err := JsSortStrings([]any{"b", "\uff61", smile, "a", "B"})
+	if err != nil || !reflect.DeepEqual(got, []any{"B", "a", "b", smile, "\uff61"}) {
+		t.Errorf("sort: %q %v", got, err)
+	}
+	numbers, err := JsSortNumbers([]any{int64(10), int64(9), 1.5, int64(-2)}, false)
+	if err != nil || !reflect.DeepEqual(numbers, []any{int64(-2), 1.5, int64(9), int64(10)}) {
+		t.Errorf("ascending: %v %v", numbers, err)
+	}
+	numbers, _ = JsSortNumbers([]any{int64(10), int64(9), 1.5, int64(-2)}, true)
+	if !reflect.DeepEqual(numbers, []any{int64(10), int64(9), 1.5, int64(-2)}) {
+		t.Errorf("descending: %v", numbers)
+	}
+	if _, err := JsSortNumbers([]any{int64(1), "2"}, false); err == nil {
+		t.Error("a string among numbers must fail")
+	}
+	if _, err := JsJoin([]any{"a", int64(1)}, ","); err == nil {
+		t.Error("a number among strings must fail")
 	}
 }

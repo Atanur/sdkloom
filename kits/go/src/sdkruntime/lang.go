@@ -13,12 +13,14 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 )
 
 // @block       lang.js
-// @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @summary     String(value), Number(text), btoa(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source, and the string and array methods split, indexOf, slice, trim, case mapping, replace, join and toSorted (UTF-16 positions, JavaScript white space).
 // @versions    >=1.18
 // @source      [1] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
 // @quote       [1] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
@@ -28,7 +30,13 @@ import (
 // @quote       [3] "The sign of the result is the sign of the dividend."
 // @source      [4] https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa
 // @quote       [4] "The string contained a character that did not fit in a single byte."
-// @retrieved   2026-12-05
+// @source      [5] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/slice
+// @quote       [5] "The slice() method of String values extracts a section of this string and returns it as a new string, without modifying the original string."
+// @source      [6] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/trim
+// @quote       [6] "The trim() method of String values removes whitespace from both ends of this string and returns a new string, without modifying the original string."
+// @source      [7] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted
+// @quote       [7] "The toSorted() method of Array instances is the copying version of the sort() method."
+// @retrieved   2026-12-07
 // @tests       tests/lang_test.go
 // @requirement SDKL-XPILE-001
 
@@ -416,6 +424,173 @@ func AbsInt(value int64) int64 {
 		return -value
 	}
 	return value
+}
+
+// String and array methods. JavaScript counts string positions in UTF-16 code units, Go in bytes: positions are converted
+// here, so an astral character (an emoji) counts as two, like in JavaScript.
+
+func units(text string) []uint16 {
+	return utf16.Encode([]rune(text))
+}
+
+// JsLength is text.length: the number of UTF-16 code units.
+func JsLength(text string) int64 {
+	return int64(len(units(text)))
+}
+
+// JsSplit is text.split(separator) with a separator that is not empty: every piece, also empty ones.
+func JsSplit(text, separator string) []any {
+	parts := strings.Split(text, separator)
+	items := make([]any, len(parts))
+	for i, part := range parts {
+		items[i] = part
+	}
+	return items
+}
+
+// JsStartsWith is text.startsWith(prefix).
+func JsStartsWith(text, prefix string) bool {
+	return strings.HasPrefix(text, prefix)
+}
+
+// JsEndsWith is text.endsWith(suffix).
+func JsEndsWith(text, suffix string) bool {
+	return strings.HasSuffix(text, suffix)
+}
+
+// JsIncludes is text.includes(search).
+func JsIncludes(text, search string) bool {
+	return strings.Contains(text, search)
+}
+
+// JsIndexOf is text.indexOf(search): the position in UTF-16 code units of the first match, -1 without one.
+func JsIndexOf(text, search string) int64 {
+	at := strings.Index(text, search)
+	if at < 0 {
+		return -1
+	}
+	return JsLength(text[:at])
+}
+
+// JsSlice is text.slice(start, end): negative positions count from the end, both are kept inside the text.
+func JsSlice(text string, start, end int64) string {
+	all := units(text)
+	size := int64(len(all))
+	clamp := func(position int64) int64 {
+		if position < 0 {
+			if size+position < 0 {
+				return 0
+			}
+			return size + position
+		}
+		if position > size {
+			return size
+		}
+		return position
+	}
+	from, to := clamp(start), clamp(end)
+	if from >= to {
+		return ""
+	}
+	return string(utf16.Decode(all[from:to]))
+}
+
+// JsSliceFrom is text.slice(start).
+func JsSliceFrom(text string, start int64) string {
+	return JsSlice(text, start, JsLength(text))
+}
+
+// JsLower is text.toLowerCase().
+func JsLower(text string) string {
+	return strings.ToLower(text)
+}
+
+// JsUpper is text.toUpperCase().
+func JsUpper(text string) string {
+	return strings.ToUpper(text)
+}
+
+// JsTrim is text.trim().
+func JsTrim(text string) string {
+	return strings.TrimFunc(text, jsSpace)
+}
+
+// JsReplaceFirst is text.replace(search, replacement) with literal text: the first match only.
+func JsReplaceFirst(text, search, replacement string) string {
+	return strings.Replace(text, search, replacement, 1)
+}
+
+// JsReplaceAll is text.replaceAll(search, replacement) with literal text.
+func JsReplaceAll(text, search, replacement string) string {
+	return strings.ReplaceAll(text, search, replacement)
+}
+
+func stringItems(items []any) ([]string, error) {
+	texts := make([]string, len(items))
+	for i, item := range items {
+		text, ok := item.(string)
+		if !ok {
+			return nil, typeError("a string", item)
+		}
+		texts[i] = text
+	}
+	return texts, nil
+}
+
+// JsJoin is items.join(separator) for an array of strings.
+func JsJoin(items []any, separator string) (string, error) {
+	texts, err := stringItems(items)
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(texts, separator), nil
+}
+
+func lessUnits(left, right string) bool {
+	a, b := units(left), units(right)
+	for i := 0; i < len(a) && i < len(b); i++ {
+		if a[i] != b[i] {
+			return a[i] < b[i]
+		}
+	}
+	return len(a) < len(b)
+}
+
+// JsSortStrings is items.toSorted() for strings: a new list in UTF-16 code unit order; anything else but a string fails.
+func JsSortStrings(items []any) ([]any, error) {
+	if _, err := stringItems(items); err != nil {
+		return nil, err
+	}
+	sorted := append([]any(nil), items...)
+	sort.SliceStable(sorted, func(i, j int) bool { return lessUnits(sorted[i].(string), sorted[j].(string)) })
+	return sorted, nil
+}
+
+// JsSortNumbers is items.toSorted((a, b) => a - b), or (a, b) => b - a when descending: a new list; anything else but a number fails.
+func JsSortNumbers(items []any, descending bool) ([]any, error) {
+	numbers := make([]float64, len(items))
+	for i, item := range items {
+		number, ok := numeric(item)
+		if !ok {
+			return nil, typeError("a number", item)
+		}
+		numbers[i] = number
+	}
+	order := make([]int, len(items))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		if descending {
+			return numbers[order[i]] > numbers[order[j]]
+		}
+		return numbers[order[i]] < numbers[order[j]]
+	})
+	sorted := make([]any, len(items))
+	for i, at := range order {
+		sorted[i] = items[at]
+	}
+	return sorted, nil
 }
 
 // @end

@@ -3,6 +3,7 @@
 import type { Field, LogicFunction, TypeNode } from "@sdkloom/ir";
 import type { Expr, MiddlewareFunction, Stmt } from "./ast.ts";
 import { TranspileError } from "./errors.ts";
+import { LIST_METHODS, LIST_METHOD_NAMES, listProblem, STRING_METHODS, STRING_METHOD_NAMES } from "./check-methods.ts";
 
 export type Base = "int" | "float" | "string" | "boolean" | "request" | "response" | "json" | "map" | "list" | "null" | "void" | "error" | "next" | "ctx" | "input";
 
@@ -10,6 +11,8 @@ export interface Type {
   readonly base: Base;
   /** May be null/undefined at run time. */
   readonly nullable: boolean;
+  /** A list known to hold only strings (from split, toSorted or an array literal of strings): `for … of` gives strings. */
+  readonly element?: "string";
 }
 
 /** What a call or member read means; emitters translate these instead of re-deriving them. */
@@ -21,7 +24,10 @@ export type Builtin =
   | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
   | "input" | "logic" | "json.get" | "error.message"
   | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent"
-  | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64" | "JSON.parse";
+  | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64" | "JSON.parse"
+  | "string.split" | "string.startsWith" | "string.endsWith" | "string.includes" | "string.indexOf" | "string.slice" | "string.toLowerCase"
+  | "string.toUpperCase" | "string.trim" | "string.replace" | "string.replaceAll" | "string.length"
+  | "list.join" | "list.toSorted" | "list.length";
 
 export interface Checked {
   readonly fn: MiddlewareFunction;
@@ -206,8 +212,9 @@ class Checker {
       case "forOf": {
         const iterable = this.expr(statement.iterable);
         if (iterable.base !== "list" && iterable.base !== "json") this.fail(statement.line, `for … of needs an array; this is ${DESCRIBE[iterable.base]}`, "SL-T002");
-        this.declarations.set(statement, t("json", true));
-        this.scoped(statement.body, () => this.define(statement.line, statement.name, t("json", true), true));
+        const item = iterable.element === "string" ? t("string") : t("json", true);
+        this.declarations.set(statement, item);
+        this.scoped(statement.body, () => this.define(statement.line, statement.name, item, true));
         return;
       }
       case "while":
@@ -270,6 +277,9 @@ class Checker {
       }
       if (!numeric && !text) this.fail(statement.line, `${statement.op} needs ${DESCRIBE[target.base]} on both sides`, "SL-T004");
       return;
+    }
+    if (target.base === "list" && value.base === "list" && target.element !== value.element) {
+      this.fail(statement.line, `${statement.name} is an array of ${target.element === "string" ? "strings" : "mixed values"}; it cannot hold an array of ${value.element === "string" ? "strings" : "mixed values"}`, "SL-T004");
     }
     const same = value.base === target.base || (target.base === "float" && value.base === "int") || target.base === "json" || (value.base === "null" && target.nullable);
     if (!same || (value.nullable && !target.nullable)) {
@@ -349,9 +359,13 @@ class Checker {
       case "object":
         expr.entries.forEach((entry) => this.expr(entry.value));
         return t("map");
-      case "array":
-        expr.items.forEach((item) => this.expr(item));
-        return t("list");
+      case "array": {
+        const items = expr.items.map((item) => this.expr(item));
+        const strings = items.length > 0 && items.every((item) => item.base === "string" && !item.nullable);
+        return strings ? { base: "list", nullable: false, element: "string" } : t("list");
+      }
+      case "compare":
+        return this.fail(expr.line, "a function is only allowed as the argument of toSorted: toSorted((a, b) => a - b)", "SL-T016");
     }
   }
 
@@ -412,7 +426,8 @@ class Checker {
       return configType(field.type, field.optional, field.nullable);
     }
     const [ctxName] = [this.fn.params[2]];
-    if (path?.[0] === ctxName && this.lookup(ctxName)?.type.base === "ctx") {
+    // ctx.config.<field>.<more> reads a member of the field, which is a string or JSON like any other.
+    if (path?.[0] === ctxName && !(path[1] === "config" && path.length > 3) && this.lookup(ctxName)?.type.base === "ctx") {
       const rest = path.slice(1).join(".");
       if (path[1] === "config" && path.length === 3) {
         const field = this.config.find((candidate) => candidate.name === path[2]);
@@ -454,6 +469,14 @@ class Checker {
           return t("int");
         }
         return this.fail(expr.line, `a response has no member ${expr.name}`, "SL-T011");
+      case "string":
+      case "list":
+        if (expr.name === "length" && !object.nullable) {
+          this.builtins.set(expr, object.base === "string" ? "string.length" : "list.length");
+          return t("int");
+        }
+        if (object.nullable) return this.fail(expr.line, `${describeExpr(expr.object)} may be undefined; use ?? first`, "SL-T014");
+        return this.fail(expr.line, `${DESCRIBE[object.base]} has no member ${expr.name}; use length${object.base === "string" ? "" : " or a method"}`, "SL-T011");
       case "json":
       case "map":
         this.builtins.set(expr, "json.get");
@@ -523,7 +546,17 @@ class Checker {
     if (ASYNC.has(builtin.id) && !awaited) this.fail(expr.line, `${label}(…) must be awaited`, "SL-T012");
     if (!ASYNC.has(builtin.id) && awaited) this.fail(expr.line, "await is only used on next(…), ctx.send(…), ctx.clock.sleep(…), text() and json()", "SL-T012");
     if (builtin.arity !== undefined && !builtin.arity.includes(expr.args.length)) this.fail(expr.line, `${label} takes ${builtin.arity.join(" or ")} argument(s)`, "SL-T011");
-    const args = expr.args.map((arg) => this.expr(arg));
+    // The comparison of toSorted is not a value; it is read as a direction.
+    const comparison = builtin.id === "list.toSorted" && expr.args[0]?.kind === "compare";
+    const args = expr.args.map((arg) => (comparison && arg.kind === "compare" ? t("void") : this.expr(arg)));
+    builtin.literals?.forEach((index) => {
+      const arg = expr.args[index];
+      if (arg !== undefined && (arg.kind !== "string" || (index === 0 && arg.value === ""))) {
+        this.fail(arg.line, `${label} takes literal text${index === 0 ? " that is not empty" : ""} here: the languages differ on empty or computed patterns`, "SL-T015");
+      }
+    });
+    const dollar = builtin.noDollar === undefined ? undefined : expr.args[builtin.noDollar];
+    if (dollar?.kind === "string" && dollar.value.includes("$")) this.fail(dollar.line, `${label} does not take $ in its replacement: JavaScript reads $& and $1 in it`, "SL-T015");
     builtin.args?.forEach((expected, index) => {
       const actual = args[index];
       const arg = expr.args[index];
@@ -531,6 +564,13 @@ class Checker {
       if (expected === "number") {
         this.numeric(arg, label);
         return;
+      }
+      if (expected === "int") {
+        if (actual.base !== "int" || actual.nullable) this.fail(arg.line, `${label} needs whole numbers; this is ${actual.nullable ? "possibly undefined" : actual.base === "float" ? "a number that may have a fraction (Math.floor makes an integer)" : DESCRIBE[actual.base]}`, "SL-T014");
+        return;
+      }
+      if (expected === "string" && (builtin.id.startsWith("string.") || builtin.id.startsWith("list.")) && (actual.base !== "string" || actual.nullable)) {
+        this.fail(arg.line, `${label} needs a string here; this is ${actual.nullable ? "possibly undefined" : DESCRIBE[actual.base]}`, "SL-T014");
       }
       if (actual.base !== expected && actual.base !== "json") this.fail(arg.line, `${label} needs ${DESCRIBE[expected]} here; this is ${DESCRIBE[actual.base]}`, "SL-T011");
     });
@@ -557,7 +597,7 @@ class Checker {
     return call;
   }
 
-  private resolveCall(expr: Extract<Expr, { kind: "call" }>): { id: Builtin; label: string; returns: Type; arity?: readonly number[]; args?: readonly (Base | "number" | "any")[] } {
+  private resolveCall(expr: Extract<Expr, { kind: "call" }>): Resolved {
     const callee = expr.callee;
     const [, next, ctx] = this.fn.params;
     if (callee.kind === "name") {
@@ -592,7 +632,7 @@ class Checker {
       if (found === undefined || path.length !== 2) this.fail(expr.line, `Math.${path.slice(1).join(".")} is not available; use Math.min, max, floor, ceil, abs or random`, "SL-T010");
       return this.impure(expr, { ...found, label: `Math.${path[1] ?? ""}` });
     }
-    if (path?.[0] === ctx && this.lookup(ctx)?.type.base === "ctx") {
+    if (path?.[0] === ctx && path[1] !== "config" && this.lookup(ctx)?.type.base === "ctx") {
       const rest = path.slice(1).join(".");
       const label = `ctx.${rest}`;
       const ctxCalls: Readonly<Record<string, { id: Builtin; returns: Type; arity: readonly number[]; args: readonly (Base | "number" | "any")[] }>> = {
@@ -637,15 +677,35 @@ class Checker {
       if (found === undefined) this.fail(expr.line, `a response has no member ${name}`, "SL-T011");
       return { ...found, label: `response.${name}` };
     }
+    if (object.base === "string" || object.base === "list") {
+      const methods = object.base === "string" ? STRING_METHODS : LIST_METHODS;
+      const found = Object.hasOwn(methods, name) ? methods[name] : undefined;
+      const kind = object.base === "string" ? "a string" : "an array";
+      if (found === undefined) this.fail(expr.line, `${kind} has no method ${name}; the methods are ${object.base === "string" ? STRING_METHOD_NAMES : LIST_METHOD_NAMES}`, "SL-T014");
+      if (object.nullable) this.fail(expr.line, `${describeExpr(callee.object)} may be undefined; use ?? first`, "SL-T014");
+      const problem = object.base === "list" ? listProblem(found.id, object, expr.args.length) : undefined;
+      if (problem !== undefined) this.fail(expr.line, problem, "SL-T016");
+      return { ...found, returns: found.returns(object), label: `${object.base === "string" ? "string" : "array"}.${name}` };
+    }
     return this.fail(expr.line, `${DESCRIBE[object.base]} has no method ${name}`, "SL-T011");
   }
+}
+
+interface Resolved {
+  readonly id: Builtin;
+  readonly label: string;
+  readonly returns: Type;
+  readonly arity?: readonly number[];
+  readonly args?: readonly (Base | "number" | "int" | "any")[];
+  readonly literals?: readonly number[];
+  readonly noDollar?: number;
 }
 
 function join(a: Type, b: Type): Type {
   if (a.base === "null") return { ...b, nullable: true };
   if (b.base === "null") return { ...a, nullable: true };
   const nullable = a.nullable || b.nullable;
-  if (a.base === b.base) return { base: a.base, nullable };
+  if (a.base === b.base) return a.element !== undefined && a.element === b.element ? { base: a.base, nullable, element: a.element } : { base: a.base, nullable };
   if (isNumber(a) && isNumber(b)) return { base: "float", nullable };
   return { base: "json", nullable };
 }

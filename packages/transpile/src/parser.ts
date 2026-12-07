@@ -396,7 +396,7 @@ class Parser {
         const args: Expr[] = [];
         while (!this.eat(")")) {
           if (this.is("...")) this.fail("spread is not supported", "SL-T002");
-          args.push(this.expression());
+          args.push(this.is("(") && this.arrowAhead() ? this.comparison() : this.expression());
           if (!this.is(")")) this.expect(",");
         }
         value = { kind: "call", line, callee: value, args };
@@ -448,6 +448,22 @@ class Parser {
     if (this.is("[")) return this.arrayLiteral();
     if (this.is("/")) this.fail("regular expressions are not supported", "SL-T002");
     return this.fail(`unexpected ${token.text}`);
+  }
+
+  /** `(a, b) => a - b` (ascending) or `(a, b) => b - a` (descending), the argument of `toSorted` for numbers. */
+  private comparison(): Expr {
+    const line = this.current.line;
+    const wrong = "the only function allowed is the comparison of toSorted: (a, b) => a - b or (a, b) => b - a";
+    this.expect("(");
+    const first = this.name();
+    if (!this.eat(",")) this.fail(wrong, "SL-T016", line);
+    const second = this.name();
+    if (!this.eat(")") || !this.eat("=>") || this.current.kind !== "name") this.fail(wrong, "SL-T016", line);
+    const left = this.name();
+    if (!this.eat("-")) this.fail(wrong, "SL-T016");
+    const right = this.name();
+    if (first === second || left === right || ![left, right].every((name) => name === first || name === second)) this.fail(wrong, "SL-T016", line);
+    return { kind: "compare", line, direction: left === first ? "asc" : "desc" };
   }
 
   /** True when the "(" at the cursor opens the parameter list of an arrow function. */

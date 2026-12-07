@@ -15,7 +15,9 @@ export type Expr =
   | { readonly kind: "logical"; readonly line: number; readonly op: "&&" | "||" | "??"; readonly left: Expr; readonly right: Expr }
   | { readonly kind: "conditional"; readonly line: number; readonly test: Expr; readonly then: Expr; readonly otherwise: Expr }
   | { readonly kind: "object"; readonly line: number; readonly entries: readonly { readonly key: string; readonly value: Expr }[] }
-  | { readonly kind: "array"; readonly line: number; readonly items: readonly Expr[] };
+  | { readonly kind: "array"; readonly line: number; readonly items: readonly Expr[] }
+  /** `(a, b) => a - b` or `(a, b) => b - a`: the only function the subset accepts, as the argument of `toSorted`. */
+  | { readonly kind: "compare"; readonly line: number; readonly direction: "asc" | "desc" };
 
 export type BinaryOp = "+" | "-" | "*" | "/" | "%" | "**" | "===" | "!==" | "<" | "<=" | ">" | ">=";
 
