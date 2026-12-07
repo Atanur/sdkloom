@@ -20,8 +20,8 @@ test("expectRequest.query is compared with the parsed query, apart from the path
 
 test("a wrong or missing query value fails with both queries shown", () => {
   const expected = scenario({ method: "GET", path: "/repos", query: { per_page: "30" } });
-  assert.deepEqual(judge(expected, observed("/repos?per_page=10")), ['expected query {"per_page":"30"}, got {"per_page":"10"}']);
-  assert.deepEqual(judge(expected, observed("/repos")), ['expected query {"per_page":"30"}, got {}']);
+  assert.deepEqual(judge(expected, observed("/repos?per_page=10")), ['request: expected query {"per_page":"30"}, got {"per_page":"10"}']);
+  assert.deepEqual(judge(expected, observed("/repos")), ['request: expected query {"per_page":"30"}, got {}']);
 });
 
 test("an extra query parameter fails, and a repeated one is compared as a comma list", () => {
@@ -32,7 +32,7 @@ test("an extra query parameter fails, and a repeated one is compared as a comma 
 
 test("the path is compared without the query string when query is given", () => {
   const expected = scenario({ method: "GET", path: "/repos", query: {} });
-  assert.deepEqual(judge(expected, observed("/orgs?x=1")), ["expected path /repos, got /orgs", 'expected query {}, got {"x":"1"}']);
+  assert.deepEqual(judge(expected, observed("/orgs?x=1")), ["request: expected path /repos, got /orgs", 'request: expected query {}, got {"x":"1"}']);
 });
 
 test("without query, path still holds the whole target", () => {

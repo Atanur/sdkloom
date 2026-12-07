@@ -11,7 +11,7 @@ import { listFiles, type Io, type SkippedTest } from "../io.ts";
 import { LANGUAGE_MODULES, languageModule } from "../languages/index.ts";
 import type { ColumnContext, Workspace } from "../languages/types.ts";
 import { loadProject } from "../project.ts";
-import { judge, loadScenarios, observationDifferences, sameJson, type CallOutcome, type LoadedScenario, type Observation } from "../scenarios.ts";
+import { judge, loadScenarios, observationDifferences, sameJson, unobservedLayers, type CallOutcome, type LoadedScenario, type Observation } from "../scenarios.ts";
 import { portabilityReport } from "../portability.ts";
 import { installed, runtimesFor, type InstalledRuntime, type Runtime, type RuntimeOptions } from "../runtimes.ts";
 import { schemaSamples, type SchemaSample } from "../schema.ts";
@@ -77,8 +77,11 @@ function printMatrix(cases: readonly { readonly id: string; readonly name: strin
     .forEach((line) => io.out(line));
 }
 
-/** Runs the scenarios on every column; returns whether all passed. */
-function runScenarios(root: string, loaded: readonly LoadedScenario[], all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): boolean {
+/**
+ * Runs the scenarios on every column; returns whether all passed. A scenario with a layer the column's harness cannot
+ * report (the decoded result, outside TypeScript) is n/a there when everything else passes: it fails the run only with `strict`.
+ */
+function runScenarios(root: string, loaded: readonly LoadedScenario[], all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace, strict: boolean): boolean {
   if (loaded.length === 0) return true;
   const valid = loaded.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
   const results = new Map<string, Outcome>();
@@ -99,13 +102,16 @@ function runScenarios(root: string, loaded: readonly LoadedScenario[], all: read
       // An async run must also match the blocking run of the same scenario, not only the scenario's expectations.
       const found = observation === undefined ? ["the harness reported nothing"] : [...judge(scenario, observation), ...(before === undefined ? [] : observationDifferences(before, observation))];
       found.forEach((problem) => problems.push(`${label(column)} ${scenario.id}: ${problem}`));
-      results.set(`${label(column)}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
+      const unobserved = observation === undefined ? [] : unobservedLayers(scenario, observation);
+      if (found.length === 0 && unobserved.length > 0) io.out(`${label(column)} ${scenario.id}: ${unobserved.join(", ")} not checked: this language's harness does not report it`);
+      results.set(`${label(column)}:${scenario.id}`, found.length > 0 ? "fail" : unobserved.length > 0 ? "n/a" : "pass");
     }
   }
   problems.forEach((line) => io.out(line));
   const asyncTargets = new Set(columns.filter((column) => column.target.async === true).map((column) => column.target.name));
   printMatrix(loaded, all.flatMap((runtime) => (asyncTargets.has(runtime.target) ? [labelOf(runtime), labelOf(runtime, "async")] : [labelOf(runtime)])), results, io);
-  return everyColumn.every((column) => loaded.every((entry) => results.get(`${label(column)}:${entry.id}`) === "pass"));
+  const accepted: readonly (Outcome | undefined)[] = strict ? ["pass"] : ["pass", "n/a"];
+  return everyColumn.every((column) => loaded.every((entry) => accepted.includes(results.get(`${label(column)}:${entry.id}`))));
 }
 
 function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {
@@ -172,7 +178,7 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
     const { columns, runtimes } = columnsOf(result.targets, options.container === true ? { container: { projectRoot: io.cwd } } : {});
     const complete = reportMissing(runtimes, options.strict ?? false, io);
     const scenarios = loadScenarios(io.cwd, options.scenariosDir);
-    const scenariosPassed = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws);
+    const scenariosPassed = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws, options.strict ?? false);
     const schemaPassed = options.full ? runSchemaRoundTrip(io.cwd, runtimes, columns, result.ir, io, ws) : true;
     // Informational: Node.js-only APIs keep the TypeScript SDK out of browsers and edge workers.
     if (options.full) result.targets.filter((target) => target.language === "typescript").forEach((target) => portabilityReport(target.files).forEach((line) => io.out(line)));

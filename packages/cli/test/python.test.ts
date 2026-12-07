@@ -131,7 +131,7 @@ test("a scenario failing only in Python is reported for Python", async () => {
 
   assert.equal(result.code, 1);
   assert.ok(passedIn(result.out, "0001-get-pet", "typescript") && failedIn(result.out, "0001-get-pet", "python"), result.out.join("\n"));
-  assert.ok(result.out.some((line) => /^python@[\d.]+ 0001-get-pet: expected header authorization: Bearer test, got Token test$/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^python@[\d.]+ 0001-get-pet: request: expected header authorization: Bearer test, got Token test$/.test(line)), result.out.join("\n"));
 });
 
 test("failing Python tests fail the run", async () => {

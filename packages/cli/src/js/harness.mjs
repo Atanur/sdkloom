@@ -44,6 +44,16 @@ const wire = (value, node) => {
   return JSON.parse(new TextDecoder().decode(encodeJson(toWire(value, node))));
 };
 
+/**
+ * A value as the SDK hands it to its user, as JSON: models keep their SDK field names (`replyTo`, not `reply_to`),
+ * which is what a scenario's `expect.decoded` is written in. Bytes are text, as in `wire`; unset fields are left out.
+ */
+const decoded = (value) => {
+  if (value === undefined || value === null) return null;
+  if (value instanceof Uint8Array) return new TextDecoder().decode(value);
+  return JSON.parse(JSON.stringify(value, (_key, item) => (item instanceof Uint8Array ? new TextDecoder().decode(item) : typeof item === "bigint" ? Number(item) : item)));
+};
+
 const failure = (error) => (error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" });
 
 /** The answers in order; the last one repeats. */
@@ -55,7 +65,8 @@ function webhook(item) {
   const verify = sdk[hook.verify];
   if (typeof verify !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownWebhook", message: hook.verify } };
   try {
-    return { id: item.id, outcome: { ok: true, value: wire(verify(new TextEncoder().encode(hook.body), hook.headers, hook.secret, { nowSeconds: hook.now }), hook.payloadType) } };
+    const payload = verify(new TextEncoder().encode(hook.body), hook.headers, hook.secret, { nowSeconds: hook.now });
+    return { id: item.id, outcome: { ok: true, value: wire(payload, hook.payloadType) }, decoded: decoded(payload) };
   } catch (error) {
     return { id: item.id, outcome: failure(error) };
   }
@@ -66,7 +77,8 @@ function logic(item) {
   const fn = sdk[item.logic.name];
   if (typeof fn !== "function") return { id: item.id, outcome: { ok: false, error: "UnknownLogic", message: item.logic.name } };
   try {
-    return { id: item.id, outcome: { ok: true, value: wire(fn(item.logic.args)) } };
+    const value = fn(item.logic.args);
+    return { id: item.id, outcome: { ok: true, value: wire(value) }, decoded: decoded(value) };
   } catch (error) {
     // Any failure is reported as Error, as in every language.
     return { id: item.id, outcome: { ok: false, error: "Error", message: error instanceof Error ? error.message : String(error) } };
@@ -93,6 +105,8 @@ async function scenario(item) {
     const Client = sdk[plan.client];
     const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
     let outcome;
+    // The result as the SDK's user sees it (SDK field names); absent when the call failed.
+    let seen;
     // A multipart body is described in the scenario as parts; files are sent as UTF-8 bytes.
     if (item.bodyType !== undefined && item.args?.body !== undefined) item = { ...item, args: { ...item.args, body: fromWire(item.args.body, item.bodyType) } };
     if (item.multipart && item.args?.body !== undefined) {
@@ -106,20 +120,31 @@ async function scenario(item) {
       if (item.events) {
         // Server-sent events: every event the stream delivers, with its data as JSON.
         const events = [];
-        for await (const event of item.hasArgs ? client[method](item.args) : client[method]()) events.push({ event: event.event, id: event.id, data: wire(event.data, item.resultType) });
+        const seenEvents = [];
+        for await (const event of item.hasArgs ? client[method](item.args) : client[method]()) {
+          events.push({ event: event.event, id: event.id, data: wire(event.data, item.resultType) });
+          seenEvents.push({ event: event.event, id: event.id, data: decoded(event.data) });
+        }
         outcome = { ok: true, value: events };
+        seen = { value: seenEvents };
       } else if (item.all) {
         const items = [];
-        for await (const entry of item.hasArgs ? client[method](item.args) : client[method]()) items.push(wire(entry, item.resultType));
+        const seenItems = [];
+        for await (const entry of item.hasArgs ? client[method](item.args) : client[method]()) {
+          items.push(wire(entry, item.resultType));
+          seenItems.push(decoded(entry));
+        }
         outcome = { ok: true, value: items };
+        seen = { value: seenItems };
       } else {
         const value = item.hasArgs ? await client[method](item.args) : await client[method]();
         outcome = { ok: true, value: wire(value, item.resultType) };
+        seen = { value: decoded(value) };
       }
     } catch (error) {
       outcome = failure(error);
     }
-    return { id: item.id, outcome, ...(requests.length === 0 ? {} : { received: requests[0], requests }) };
+    return { id: item.id, outcome, ...(seen === undefined ? {} : { decoded: seen.value }), ...(requests.length === 0 ? {} : { received: requests[0], requests }) };
   } finally {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));

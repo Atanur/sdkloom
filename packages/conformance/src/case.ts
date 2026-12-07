@@ -106,18 +106,26 @@ function checkWebhook(value: unknown, report: Report): void {
   if (typeof now !== "number" || !Number.isInteger(now)) report("webhook.now", "must be the current time in whole seconds since 1970");
 }
 
+/**
+ * The layers of a result a case can assert (docs: README, "Scenarios"): `wire` is the result re-encoded as the JSON an
+ * HTTP body carries (`reply_to`), `decoded` the result as the SDK hands it to its user (`replyTo`); `equals` is the older name of `wire`.
+ */
+const RESULT_LAYERS = ["equals", "wire", "decoded"];
+
 function checkExpectation(value: unknown, report: Report): void {
   if (!isRecord(value)) {
     report("expect", "must be an object");
     return;
   }
-  const hasEquals = "equals" in value;
+  // Presence, not truthiness: `equals: null` is a valid expectation (an operation without a result).
+  const resultLayers = RESULT_LAYERS.filter((layer) => layer in value);
   const hasError = "error" in value;
-  if (hasEquals === hasError) {
-    report("expect", "must have exactly one of equals or error");
+  if (hasError === (resultLayers.length > 0)) {
+    report("expect", "must have an error, or a result in wire and/or decoded (equals is the older name of wire), not both");
   } else if (hasError && !isNonEmptyString(value["error"])) {
     report("expect.error", "must be a non-empty string");
   }
+  if ("equals" in value && "wire" in value) report("expect", "has both equals and wire, which are the same layer: use wire");
 }
 
 /** Returns sorted "<path>: <message>" issues; empty means the case is valid. */
