@@ -225,6 +225,8 @@ and `source`, so a config file can be as small as `{ name }`; `sdkloom version` 
 `sdkloom.config.ts`, so keep a version there if you want that command to bump it. Paths in settings are relative to the
 SDK's directory, except `gate`, which is relative to the file that names it. A shared `gate` is enforced as written: an
 SDK that lacks a target the policy lists fails `verify`, so give that SDK an entry-level `gate` of its own.
+An organization `sdkloom.policy.json` kept at the workspace root applies to every SDK without being named: `policy check`
+and `verify` look for it in the project and its parent directories.
 
 The layers apply wherever a config is read, so `cd sdks/pets && sdkloom build` and `sdkloom build --sdk pets` from the
 root build the same thing. Each SDK needs a directory of its own; a manifest whose SDKs share or nest directories, or
