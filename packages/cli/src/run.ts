@@ -15,6 +15,7 @@ import { recordCommand } from "./commands/record.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
+import { tryCommand } from "./commands/try.ts";
 import { doctorCommand } from "./commands/doctor.ts";
 import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
@@ -35,6 +36,10 @@ const USAGE = [
   "                                               Build, run scenarios and your tests on every tested version; --gate holds the run to",
   "                                               a release-gate policy (sdkloom.gate.json): every target, runtime version, scenario",
   "                                               and test must run with zero skips, or it exits 1; --json prints the gate report",
+  "  try <openapi-file> [--targets <list>] [--strict] [--json]",
+  "                                               See whether sdkloom can build a useful SDK from an OpenAPI 3.x document (JSON): imports,",
+  "                                               builds and tests it in a temporary workspace and reports per language; changes nothing here;",
+  "                                               --strict also fails when a tested runtime version is not installed; --json prints the report",
   "  verify [--container]                         Every check before a release: build, tests, version, packages (the gate, when",
   "                                               sdkloom.gate.json exists)",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
@@ -110,6 +115,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       if (json && typeof gate !== "string") return usageError("--json prints the release gate report; pass --gate <file> with it", io);
       return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true, typeof gate === "string" ? { policy: gate, json } : undefined);
     }
+    case "try":
+      return tryCommand(subcommand, { targets: typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, json: parsed.values.json === true, strict: parsed.values["strict"] === true }, io);
     case "diff": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       const failOn = text("fail-on");

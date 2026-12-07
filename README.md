@@ -55,6 +55,7 @@ sdkloom is on npm and needs Node.js 24 or later. Run it without installing:
 
 ```sh
 npx sdkloom init                      # a small sample project
+npx sdkloom try openapi.json          # first, see what sdkloom makes of your OpenAPI document (changes nothing)
 npx sdkloom import openapi openapi.json   # or start from your OpenAPI document
 npx sdkloom build && npx sdkloom test
 ```
@@ -129,6 +130,7 @@ sdkloom contract --base-url https://sandbox.example.com/v1 --config-file ./sandb
                        # checked like reads (the answer must decode, extra answer fields are listed) plus the request: the body
                        # the SDK sent must not carry fields the definition lacks nor leave out fields it requires
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
+sdkloom try openapi.json              # import, build and test an OpenAPI document in a temporary workspace; --json for scripts
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
 ```
 
@@ -320,6 +322,47 @@ a `oneOf` of options with different JSON kinds in a model field (a string or an 
 then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
 nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
 languages.
+
+### Try an OpenAPI document first
+
+`sdkloom try openapi.json` answers "can sdkloom make a useful SDK from this?" without touching your project. It
+imports the document, builds it and runs the generated SDK's schema round-trip checks, per language, in a temporary
+directory that is removed before the command exits; nothing is written to the current directory. The languages are
+`--targets typescript,python,…`, else those in the `sdkloom.config.ts` of the current directory, else TypeScript.
+
+```text
+sdkloom try openapi.json
+Import: 2 operations, 1 model, 0 other types
+typescript: build pass, test pass
+python: build pass, test pass
+Result: ok; nothing in your project was changed
+```
+
+The exit status is 0 when the import and every language succeed, 1 when the document cannot be imported or any
+language fails to build or test (its diagnostics are in the report), and 2 for a usage error. A language whose
+runtime is not installed here is reported as `not run` and does not fail the trial; `--strict` makes it, and any
+missing runtime version, fail.
+
+`--json` prints only this document (the same keys and order on every run, with no timestamps or paths):
+
+```json
+{
+  "schemaVersion": 1,
+  "command": "try",
+  "input": "openapi.json",
+  "ok": true,
+  "import": { "ok": true, "counts": { "operations": 2, "models": 1, "otherTypes": 0 }, "diagnostics": [] },
+  "targets": [
+    { "language": "typescript", "ok": true, "build": { "status": "pass", "diagnostics": [] }, "test": { "status": "pass", "diagnostics": [] } }
+  ]
+}
+```
+
+`counts.models` are the named object types, `otherTypes` the named enums, unions and `oneOf`s; `counts` is `null` when
+the import failed. A diagnostic is `{ "severity": "error" | "warning" | "info", "message": "…" }`; the messages are for
+people and may change, the other fields may not without a new `schemaVersion`. `build.status` and `test.status` are
+`pass`, `fail`, `not-run` (no runtime for the language here) or `skipped` (an earlier step failed). `targets` follows
+the order `typescript, python, java, go, rust, csharp`, limited to the languages tried.
 
 ## Moving an existing SDK
 

@@ -42,10 +42,15 @@ function checkConfig(value: unknown): SdkloomConfig {
   return value as unknown as SdkloomConfig;
 }
 
-export async function loadProject(root: string): Promise<Project> {
+/** The project's sdkloom.config.ts alone, without loading the definition it points to. */
+export async function loadConfig(root: string): Promise<SdkloomConfig> {
   const configPath = join(root, CONFIG_FILE);
   if (!existsSync(configPath)) throw new ProjectError(`${CONFIG_FILE} not found in ${root}; run "sdkloom init" to create a project`);
-  const config = checkConfig(await importDefault(configPath));
+  return checkConfig(await importDefault(configPath));
+}
+
+export async function loadProject(root: string): Promise<Project> {
+  const config = await loadConfig(root);
 
   const sourcePath = join(root, config.source);
   if (!existsSync(sourcePath)) throw new ProjectError(`${config.source} not found (set by "source" in ${CONFIG_FILE})`);

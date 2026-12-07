@@ -11,6 +11,17 @@ import { messageOf } from "./build.ts";
 
 const DEFAULT_OUT = join("sdk", "index.ts");
 
+export type OpenApiFile = { readonly ok: true; readonly document: unknown } | { readonly ok: false; readonly message: string };
+
+/** An OpenAPI document read from `file` (relative to `cwd`) as JSON; the failure says what was wrong with the file. */
+export function readOpenApiFile(file: string, cwd: string): OpenApiFile {
+  try {
+    return { ok: true, document: JSON.parse(readFileSync(resolve(cwd, file), "utf8")) };
+  } catch (error: unknown) {
+    return { ok: false, message: `could not read ${file} as JSON: ${error instanceof Error ? error.message : String(error)}${/\.ya?ml$/i.test(file) ? " (YAML is not supported yet; convert it to JSON)" : ""}` };
+  }
+}
+
 export async function importOpenApiCommand(file: string | undefined, out: string | undefined, io: Io): Promise<number> {
   if (file === undefined) {
     io.err("usage: sdkloom import openapi <file.json> [--out sdk/index.ts]");
@@ -23,13 +34,12 @@ export async function importOpenApiCommand(file: string | undefined, out: string
     io.err(`${out ?? DEFAULT_OUT} already exists; not overwriting it (pass --out to write elsewhere)`);
     return 1;
   }
-  let document: unknown;
-  try {
-    document = JSON.parse(readFileSync(resolve(io.cwd, file), "utf8"));
-  } catch (error: unknown) {
-    io.err(`could not read ${file} as JSON: ${error instanceof Error ? error.message : String(error)}${/\.ya?ml$/i.test(file) ? " (YAML is not supported yet; convert it to JSON)" : ""}`);
+  const read = readOpenApiFile(file, io.cwd);
+  if (!read.ok) {
+    io.err(read.message);
     return 1;
   }
+  const document = read.document;
   try {
     const { source, warnings } = importOpenApi(document);
     mkdirSync(dirname(target), { recursive: true });
