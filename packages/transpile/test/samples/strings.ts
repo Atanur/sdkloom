@@ -78,9 +78,9 @@ export const STRING_SAMPLES: readonly StringSample[] = [
     },
     config: [text("text"), text("items"), text("multi"), text("empty")],
     values: {
-      text: " ﻿  Mixed-Case É\u{1F600} x　\t\n",
+      text: "\u00a0\ufeff \u2028Mixed-Case \u00c9\ud83d\ude00 \u0391\u0392\u0393 \u0414 x\u3000\t\n",
       // UTF-16 order puts the emoji (a surrogate pair) before U+FF61; code point order would not.
-      items: "b,,a,｡,\u{1F600},B,xyz,",
+      items: "b,,a,\uff61,\ud83d\ude00,B,xyz,",
       multi: "a::b::::c::",
       empty: "",
     },

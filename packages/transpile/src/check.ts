@@ -479,6 +479,8 @@ class Checker {
         return this.fail(expr.line, `${DESCRIBE[object.base]} has no member ${expr.name}; use length${object.base === "string" ? "" : " or a method"}`, "SL-T011");
       case "json":
       case "map":
+        // A JSON value is a string, a number, an array or an object only at run time, so its length is not the same everywhere.
+        if (expr.name === "length") this.fail(expr.line, `${describeExpr(expr.object)}.length is not available on a JSON value; write String(${describeExpr(expr.object)}).length for text, or count the items of an array with for … of`, "SL-T014");
         this.builtins.set(expr, "json.get");
         return t("json", true);
       case "error":
@@ -686,6 +688,9 @@ class Checker {
       const problem = object.base === "list" ? listProblem(found.id, object, expr.args.length) : undefined;
       if (problem !== undefined) this.fail(expr.line, problem, "SL-T016");
       return { ...found, returns: found.returns(object), label: `${object.base === "string" ? "string" : "array"}.${name}` };
+    }
+    if ((object.base === "json" || object.base === "map") && (Object.hasOwn(STRING_METHODS, name) || Object.hasOwn(LIST_METHODS, name))) {
+      return this.fail(expr.line, `${describeExpr(callee.object)} is a JSON value, whose type is only known at run time, so ${name} is not available; for text write String(${describeExpr(callee.object)}).${name}(…)`, "SL-T014");
     }
     return this.fail(expr.line, `${DESCRIBE[object.base]} has no method ${name}`, "SL-T011");
   }

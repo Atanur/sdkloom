@@ -14,7 +14,7 @@ parameters. The body is a block or a single expression.
 **SL-T002** Allowed statements: `const` and `let` declarations, assignment (`=`, `+=`, `-=`, `*=`, `++`, `--` on a
 variable), `if`/`else`, `for (let …; …; …)`, `for (const x of list)`, `while`, `break`, `return`, `throw new Error(message)`,
 `try { … } catch (error) { … }` and calls as statements. Not allowed: `var`, `switch`, `continue`, labels, classes, nested
-functions or arrow functions, generators, destructuring, spread, `delete`, `typeof`, `in`, `instanceof`, regular
+functions or arrow functions (except the comparison argument of `toSorted`, SL-T016), generators, destructuring, spread, `delete`, `typeof`, `in`, `instanceof`, regular
 expressions, optional chaining. In Rust a `try` body runs as a closure, so `break` inside a `try` cannot leave a loop
 that is outside it; move the loop into the `try`.
 
@@ -80,6 +80,8 @@ on `.`, path and header normalisation). Each behaves the same in TypeScript, Pyt
 languages would read differently is refused with a rule number instead of translated.
 
 **SL-T014** Strings. A string that may be undefined (an optional config field, `header(name)`) is resolved with `??` first.
+A value read from JSON (`json()`, `state.get`, `JSON.parse`) is only known at run time, so it has no string methods or
+`length`: write `String(value).trim()`.
 
 - `length`, `indexOf(text)` and `slice(start, end?)` count UTF-16 code units, as JavaScript does, in every language (an emoji
   is two). `slice` takes integers; a negative position counts from the end and both are kept inside the text. Cutting
@@ -89,7 +91,7 @@ languages would read differently is refused with a rule number instead of transl
 - `trim()` removes the JavaScript white space and line terminators (tab, line feed, vertical tab, form feed, carriage return,
   space, no-break space, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF) and nothing else.
 - `toLowerCase()` and `toUpperCase()` map every letter the way the language's culture-free Unicode mapping does: the same
-  for ASCII and ordinary letters (`é`, `É`, Greek, Cyrillic), but not for the special cases (`ß`, `İ`, the final sigma). Use
+  for ASCII and ordinary letters (the samples cover `É`, Greek `ΑΒΓ` and Cyrillic `Д`), but not for the special cases (`ß`, `İ`, the final sigma). Use
   them on header names, keys and identifiers, not to compare free text.
 
 **SL-T015** Literal text. The text arguments of `split`, `replace` and `replaceAll` are string literals, because
@@ -103,12 +105,18 @@ replacement). `split("…")` and the search of `replace`/`replaceAll` are not em
 returns a new array in UTF-16 code unit order (`"😀"` before `"｡"`, `"B"` before `"a"`); a number is never sorted by its text:
 write `toSorted((a, b) => a - b)` (ascending) or `toSorted((a, b) => b - a)` (descending), the only functions the subset
 accepts, for an array of numbers. A value that is not a string (or number) in the array fails like a `throw`. There is
-no in-place `sort`, no `map`/`filter`/`reduce`, and no index access: loop with `for … of`.
+no in-place `sort`, no `map`/`filter`/`reduce`, and no index access: loop with `for … of`. Only arrays the checker knows
+(array literals, `split`, `toSorted`) have these methods; an array read from JSON has none, and no `length`, because its items
+are only known at run time. The comparison `(a, b) => a - b` is the one function the subset accepts (SL-T002 otherwise refuses
+functions), and only as the argument of `toSorted`, so numbers are sorted when they are written in the middleware (an array
+literal), not when they come from JSON. A string written as `\u{1F600}` is refused by the lexer: write the character itself
+or its surrogate pair (`"\ud83d\ude00"`).
 
 ## Feature map
 
 What a middleware or logic function can do, and what each part unlocks. The differential tests in
-`packages/transpile/test/behavior.test.ts` run every row in all six languages against the TypeScript source.
+`packages/transpile/test/behavior.test.ts` run the features of this table in all six languages against the TypeScript
+source; the string and array rows are covered by the samples in `packages/transpile/test/samples/strings.ts`.
 
 | Feature | Rule | Unlocks |
 |---|---|---|
@@ -117,7 +125,8 @@ What a middleware or logic function can do, and what each part unlocks. The diff
 | `JSON.parse`, `btoa`, `encodeURIComponent`, `hmacSha256Hex`/`Base64`, `randomUUID` | SL-T010 | body signing, form bodies, Basic auth, idempotency keys |
 | `split`, `join`, `slice`, `indexOf`, `startsWith`/`endsWith`/`includes`, `trim` | SL-T014 to SL-T016 | parsing a URL or a token, a path, a header list, a `Bearer …` prefix |
 | `toLowerCase`/`toUpperCase`, `replace`/`replaceAll` | SL-T014, SL-T015 | header-name and path normalisation |
-| `toSorted()`, `toSorted((a, b) => a - b)` | SL-T016 | canonical query strings and canonical header lists |
+| `toSorted()` | SL-T016 | canonical query strings and canonical header lists |
+| `toSorted((a, b) => a - b)` | SL-T016 | numbers written in the middleware (an array literal); not arrays read from JSON |
 | `logic(…)` functions | SL-L001 to SL-L007 | pure business rules shared by all SDKs |
 
 The sample `canonicalSignature` (`packages/transpile/test/samples/strings.ts`) builds a signature in the style of AWS

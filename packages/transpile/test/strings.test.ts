@@ -57,6 +57,13 @@ test("what the languages would disagree on is refused (SL-T014)", () => {
   rejects('  const a = [1, 2].length.trim();', /SL-T011 a number has no method trim/);
 });
 
+test("a JSON value has no length or string methods of its own: convert it first", async () => {
+  const withBody = (body: string) => ({ name: "m", config: [], source: `async (req, next, ctx) => {\n  const answer = await next(req);\n  const data = await answer.json();\n${body}\n  return answer;\n}` });
+  assert.throws(() => transpileMiddleware(withBody("  const n = data.items.length;"), "java"), /SL-T014 data\.items\.length is not available on a JSON value; write String\(data\.items\)\.length/);
+  assert.throws(() => transpileMiddleware(withBody("  const n = data.name.trim();"), "java"), /SL-T014 data\.name is a JSON value, whose type is only known at run time, so trim is not available; for text write String\(data\.name\)\.trim/);
+  assert.match(transpileMiddleware(withBody("  const n = String(data.name).trim().length;"), "java"), /Js\.trim\(Js\.str\(/);
+});
+
 test("a pattern the languages read differently must be literal text (SL-T015)", () => {
   rejects('  const a = ctx.config.x.split("");', /SL-T015 string\.split takes literal text that is not empty here/);
   rejects('  const a = ctx.config.x.split(ctx.config.x);', /SL-T015 string\.split takes literal text/);
