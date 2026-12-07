@@ -69,7 +69,7 @@ test("decoded written in wire names fails, and only the decoded layer is named",
   assert.equal(result.code, 1);
   assert.ok(failedIn(result.out, "0005-decoded-in-wire-names", "typescript"), result.out.join("\n"));
   assert.deepEqual(layersOf(result.out, "0005-decoded-in-wire-names"), ["decoded result"], result.out.join("\n"));
-  assert.ok(result.out.some((line) => line.endsWith(`decoded result: expected result ${JSON.stringify(WIRE)}, got ${JSON.stringify(DECODED)}`)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => line.includes(`decoded result: expected result ${JSON.stringify(WIRE)}, got ${JSON.stringify(DECODED)}`)), result.out.join("\n"));
 });
 
 test("wire written in SDK names fails the wire layer, and a wrong request the request layer", async () => {

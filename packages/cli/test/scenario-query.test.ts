@@ -39,3 +39,31 @@ test("without query, path still holds the whole target", () => {
   assert.deepEqual(judge(scenario({ method: "GET", path: "/repos?page=2" }), observed("/repos?page=2")), []);
   assert.equal(judge(scenario({ method: "GET", path: "/repos" }), observed("/repos?page=2")).length, 1);
 });
+
+const errorScenario = (error: string | undefined, respond: Scenario["respond"] = { status: 404 }): Scenario => ({
+  id: "0002",
+  name: "missing",
+  call: { op: "getRepo", args: {} },
+  respond,
+  expect: error === undefined ? { equals: { id: 1 } } : { error },
+});
+
+test("a failure names the operation, the status served, the expected SDK error and what was observed", () => {
+  const expected = errorScenario("NotFound");
+
+  assert.deepEqual(judge(expected, { outcome: { ok: true, value: { id: 1 } } }), ['sdk result: expected error NotFound, got a result {"id":1} (operation getRepo, server responded 404)']);
+  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "Invalid", message: "bad body" } }), ["sdk result: expected error NotFound, got Invalid: bad body (operation getRepo, server responded 404)"]);
+  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "NotFound", message: "no repo" } }), []);
+});
+
+test("a result mismatch names the operation and every status served in order", () => {
+  const expected = errorScenario(undefined, [{ status: 503 }, { status: 200 }]);
+
+  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "ApiError", message: "unavailable" } }), ["sdk result: expected a result, got ApiError: unavailable (operation getRepo, server responded 503, then 200)"]);
+  assert.deepEqual(judge(expected, { outcome: { ok: true, value: { id: 2 } } }), ['wire response: expected result {"id":1}, got {"id":2} (operation getRepo, server responded 503, then 200)']);
+});
+
+test("a webhook or logic case has no operation to name", () => {
+  const webhook: Scenario = { id: "w", name: "w", call: { op: "", args: {} }, respond: { status: 200 }, expect: { equals: true } };
+  assert.deepEqual(judge(webhook, { outcome: { ok: true, value: false } }), ["wire response: expected result true, got false"]);
+});

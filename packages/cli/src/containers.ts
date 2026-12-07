@@ -2,7 +2,7 @@
 // The images are runtime environments, not libraries: python:2.7-slim, eclipse-temurin:8-jdk, node:18-slim.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Language } from "./kits.ts";
@@ -19,6 +19,12 @@ let root: string | undefined;
 export function containerRoot(): string {
   root ??= mkdtempSync(join(tmpdir(), "sdkloom-container-"));
   return root;
+}
+
+/** Deletes the directory containerRoot() made, for a command that must leave nothing behind; the next call makes a new one. */
+export function releaseContainerRoot(): void {
+  if (root !== undefined) rmSync(root, { recursive: true, force: true });
+  root = undefined;
 }
 
 /**

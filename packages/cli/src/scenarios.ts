@@ -215,21 +215,34 @@ function wireExpectation(expect: Expectation): { readonly value: unknown } | und
   return undefined;
 }
 
-function resultProblems(expect: Expectation, observation: Observation): string[] {
+/** Which operation a scenario called and with which statuses the server answered, to tell a failure where it happened. */
+function contextOf(scenario: Scenario): string {
+  if (scenario.call.op === "") return "";
+  const statuses = answersOf(scenario).map((answer) => answer.status);
+  return ` (operation ${scenario.call.op}, server responded ${statuses.join(", then ")})`;
+}
+
+function show(value: unknown): string {
+  return JSON.stringify(value ?? null);
+}
+
+function resultProblems(scenario: Scenario, observation: Observation): string[] {
+  const { expect } = scenario;
   const { outcome } = observation;
-  const sdk = (problem: string): string => `sdk result: ${problem}`;
+  const where = contextOf(scenario);
+  const sdk = (problem: string): string => `sdk result: ${problem}${where}`;
   if (expect.error !== undefined) {
-    if (outcome.ok) return [sdk(`expected error ${expect.error}, got a result`)];
-    return outcome.error === expect.error ? [] : [sdk(`expected error ${expect.error}, got ${outcome.error}`)];
+    if (outcome.ok) return [sdk(`expected error ${expect.error}, got a result ${show(outcome.value)}`)];
+    return outcome.error === expect.error ? [] : [sdk(`expected error ${expect.error}, got ${outcome.error}: ${outcome.message}`)];
   }
   if (!outcome.ok) return [sdk(`expected a result, got ${outcome.error}: ${outcome.message}`)];
   const wire = wireExpectation(expect);
   return [
-    ...(wire === undefined || sameJson(outcome.value ?? null, wire.value) ? [] : [`wire response: expected result ${JSON.stringify(wire.value)}, got ${JSON.stringify(outcome.value ?? null)}`]),
+    ...(wire === undefined || sameJson(outcome.value ?? null, wire.value) ? [] : [`wire response: expected result ${show(wire.value)}, got ${show(outcome.value)}${where}`]),
     // A harness that did not report the decoded result is not a failure here: see unobservedLayers.
     ...(!("decoded" in expect) || !("decoded" in observation) || sameJson(observation.decoded ?? null, expect.decoded)
       ? []
-      : [`decoded result: expected result ${JSON.stringify(expect.decoded)}, got ${JSON.stringify(observation.decoded ?? null)}`]),
+      : [`decoded result: expected result ${show(expect.decoded)}, got ${show(observation.decoded)}${where}`]),
   ];
 }
 
@@ -250,7 +263,7 @@ export function judge(scenario: Scenario, observation: Observation): string[] {
     ...requestProblems(scenario.expectRequest, observation.received ?? requests[0], "request: "),
     ...counted,
     ...all.flatMap((expected, index) => requestProblems(expected, requests[index], `request ${index + 1}: `)),
-    ...resultProblems(scenario.expect, observation),
+    ...resultProblems(scenario, observation),
   ];
 }
 

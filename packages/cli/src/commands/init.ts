@@ -12,10 +12,10 @@ const EXIT_USAGE = 2;
 
 const isInitTarget = (name: string): name is InitTarget => (INIT_TARGETS as readonly string[]).includes(name);
 
-type ParsedTargets = { readonly ok: true; readonly targets: readonly InitTarget[] } | { readonly ok: false; readonly message: string };
+export type ParsedTargets = { readonly ok: true; readonly targets: readonly InitTarget[] } | { readonly ok: false; readonly message: string };
 
 /** Splits "a, b,a" into unique, trimmed, valid target names in the order given. */
-function parseTargets(text: string): ParsedTargets {
+export function parseTargets(text: string): ParsedTargets {
   const names = [...new Set(text.split(",").map((name) => name.trim()).filter((name) => name !== ""))];
   const valid = INIT_TARGETS.join(", ");
   if (names.length === 0) return { ok: false, message: `--targets needs at least one of: ${valid}` };

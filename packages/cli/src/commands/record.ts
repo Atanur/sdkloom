@@ -1,7 +1,8 @@
 // sdkloom record <operation> — calls the real API once through the generated TypeScript SDK and saves what happened as
 // a scenario, so every language is tested against a real answer. Secret config values (t.secret) never reach the file:
 // they are replaced by a placeholder everywhere, in the config, the request and the response, so the scenario still
-// replays consistently.
+// replays consistently. Everything else that would leak once the scenario is committed (a bearer token an OAuth
+// middleware fetched, cookies, personal data in a body) is redacted by default; see record-redact.ts and --keep.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,11 +13,10 @@ import { readConfig } from "../config-input.ts";
 import { listFiles, type Io } from "../io.ts";
 import { loadProject } from "../project.ts";
 import { messageOf } from "./build.ts";
+import { createReport, describeKept, keepsHeader, parsePolicy, redactJson, redactQuery, type RedactPolicy, type RedactReport } from "./record-redact.ts";
 
 export const SECRET_PLACEHOLDER = "recorded-secret";
-const DROPPED_RESPONSE_HEADERS = new Set(["date", "content-length", "connection", "keep-alive", "transfer-encoding", "server", "content-type", "content-encoding", "set-cookie"]);
-/** Session cookies are not part of the SDK contract, and a recorded scenario is often committed to a repository. */
-const DROPPED_REQUEST_HEADERS = new Set(["cookie", "set-cookie", "proxy-authorization"]);
+const DROPPED_RESPONSE_HEADERS = new Set(["date", "content-length", "connection", "keep-alive", "transfer-encoding", "server", "content-type", "content-encoding"]);
 
 interface Request {
   readonly method: string;
@@ -39,6 +39,32 @@ export interface RecordOptions {
   readonly config: string | undefined;
   readonly configFile: string | undefined;
   readonly baseUrl: string | undefined;
+  /** Comma-separated: tokens, cookies, pii, all, or header and field names to save as they are. */
+  readonly keep?: string | undefined;
+  /** Comma-separated header and field names to redact in addition to the defaults. */
+  readonly redact?: string | undefined;
+}
+
+/**
+ * The saved copies of one value must stay equal, so each goes through the same redaction: the scenario is masked first
+ * (a known secret is replaced whole, never cut up by a pattern), then these parts are redacted.
+ */
+function redactScenario(masked: Record<string, unknown>, policy: RedactPolicy, report: RedactReport): Record<string, unknown> {
+  const call = masked["call"] as { op: string; args: unknown };
+  const expectRequest = masked["expectRequest"] as { path: string; json?: unknown };
+  const respond = masked["respond"] as { json?: unknown };
+  const expected = masked["expect"] as { equals?: unknown };
+  return {
+    ...masked,
+    call: { ...call, args: redactJson(call.args, policy, "call arguments", report) },
+    expectRequest: {
+      ...expectRequest,
+      path: redactQuery(expectRequest.path, policy, report),
+      ...("json" in expectRequest ? { json: redactJson(expectRequest.json, policy, "request body", report) } : {}),
+    },
+    respond: { ...respond, ...("json" in respond ? { json: redactJson(respond.json, policy, "response body", report) } : {}) },
+    expect: "equals" in expected ? { equals: redactJson(expected.equals, policy, "response body", report) } : expected,
+  };
 }
 
 function parseJson(text: string | undefined, flag: string): Record<string, unknown> {
@@ -90,6 +116,15 @@ function mask(text: string, secrets: readonly string[], basicUsers: readonly str
   return pairs.reduce((masked, [from, to]) => masked.split(from).join(to), text);
 }
 
+/** Said before the file is written, so the author knows what is about to be saved. Names only, never values. */
+function announceRedactions(io: Io, report: RedactReport, policy: RedactPolicy, hasBody: boolean): void {
+  const lines = report.lines();
+  if (lines.length > 0) io.out(`redacting before saving (use --keep <tokens|cookies|pii|all|name> to save them as they are): ${lines.join("; ")}`);
+  const kept = describeKept(policy);
+  if (kept !== undefined) io.out(`  warning: --keep ${kept}: matching tokens, cookies or personal data are saved as they are; do not commit this scenario unless they are test data`);
+  if (hasBody) io.out("  warning: only known token and personal-data fields are redacted; free text, ids and URL paths are saved as they are, so review the scenario before committing it");
+}
+
 function nextId(root: string, dir: string, operation: string): string {
   const numbers = listFiles(join(root, dir)).map((path) => Number(/^(\d+)-/.exec(path)?.[1] ?? 0));
   const kebab = operation.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase();
@@ -98,6 +133,8 @@ function nextId(root: string, dir: string, operation: string): string {
 
 export async function recordCommand(io: Io, options: RecordOptions): Promise<number> {
   try {
+    const policy = parsePolicy(options.keep, options.redact);
+    const report = createReport();
     const project = await loadProject(io.cwd);
     const result = buildInMemory(project);
     const typescript = result.targets.find((target) => target.language === "typescript");
@@ -139,8 +176,12 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
     const basePath = new URL(options.baseUrl ?? server).pathname.replace(/\/$/, "");
     const requestBody = request.body instanceof Uint8Array && request.body.length > 0 ? new TextDecoder().decode(request.body) : undefined;
     const responseText = new TextDecoder().decode(await last.response.bytes());
-    const requestHeaders = request.headers.filter(([name]) => !DROPPED_REQUEST_HEADERS.has(name.toLowerCase()));
-    const responseHeaders = last.response.headers.filter(([name]) => !DROPPED_RESPONSE_HEADERS.has(name.toLowerCase()));
+    const users = Object.values(config).filter((value): value is string => typeof value === "string" && !secrets.includes(value));
+    const carriesKnownSecret = (value: string): boolean => mask(value, secrets, users) !== value;
+    const requestHeaders = request.headers.filter(([name, value]) => keepsHeader(name, value, policy, "request headers", report, carriesKnownSecret));
+    const responseHeaders = last.response.headers
+      .filter(([name]) => !DROPPED_RESPONSE_HEADERS.has(name.toLowerCase()))
+      .filter(([name, value]) => keepsHeader(name, value, policy, "response headers", report, carriesKnownSecret));
     const scenarioDir = project.config.scenarios ?? "scenarios";
     const id = nextId(io.cwd, scenarioDir, operation.name);
     const isJson = (text: string): boolean => {
@@ -171,14 +212,14 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
       },
       expect,
     };
-    const users = Object.values(config).filter((value): value is string => typeof value === "string" && !secrets.includes(value));
-    const text = mask(`${JSON.stringify(scenario, null, 2)}\n`, secrets, users);
+    const masked = JSON.parse(mask(JSON.stringify(scenario), secrets, users)) as Record<string, unknown>;
+    const text = mask(`${JSON.stringify(redactScenario(masked, policy, report), null, 2)}\n`, secrets, users);
     const path = join(io.cwd, scenarioDir, `${id}.json`);
     if (existsSync(path)) throw new Error(`${scenarioDir}/${id}.json already exists`);
+    announceRedactions(io, report, policy, responseText !== "");
     mkdirSync(join(io.cwd, scenarioDir), { recursive: true });
     writeFileSync(path, text);
     io.out(`recorded ${operation.name} (HTTP ${last.response.status}) in ${scenarioDir}/${id}.json${secrets.length === 0 ? "" : `; ${secrets.length} secret value${secrets.length === 1 ? "" : "s"} replaced by "${SECRET_PLACEHOLDER}"`}`);
-    if (responseText !== "") io.out("  warning: the response body is saved as-is and may contain personal data; review the scenario before committing it");
     return 0;
   } catch (error: unknown) {
     io.err(messageOf(error));
