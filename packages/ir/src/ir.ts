@@ -106,13 +106,15 @@ export interface ErrorResponse {
 
 /**
  * How an operation's pages chain. cursor: each page names the next in its `next` field, sent back as query parameter
- * `param`; the last page has no cursor (absent, null or ""). offset: query parameter `param` advances by the number of
+ * `param`, or, when `in` is "body", as the field of the request body that the dotted path `param` names (field names,
+ * outermost first, e.g. "variables.after" for a GraphQL cursor); the last page has no cursor (absent, null or "").
+ * offset: query parameter `param` advances by the number of
  * items; an empty page, or one shorter than query parameter `limit` when that is set, is the last. after: the page's
  * bool field `more` says another page follows, which is fetched with query parameter `param` set to field `id` of the
  * page's last item (Stripe style `has_more` and `starting_after`).
  */
 export type Pagination =
-  | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string }
+  | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string; readonly in?: "body" }
   | { readonly kind: "offset"; readonly items: string; readonly param: string; readonly limit?: string }
   | { readonly kind: "after"; readonly items: string; readonly more: string; readonly param: string; readonly id: string }
   /** The response's Link header names the next page (rel="next"); items is the list field, or absent when the result is the list. */
@@ -145,9 +147,10 @@ export interface Operation {
 }
 
 /**
- * How to wait for a long-running operation: call `poll` with path parameter `param` set to field `from` of the result,
- * every `intervalMs`, until field `field` of the result is one of `done`; give up after `timeoutMs`. The operation and
- * `poll` return the same model.
+ * How to wait for a long-running operation: call `poll` with path parameter `param` set to field `from` of the result
+ * (a string or an int, like the parameter), every `intervalMs`, until field `field` of the result is one of `done`; give
+ * up after `timeoutMs`. Every other parameter of `poll` that the operation has too (same name, location and type) is
+ * passed on from the operation's own arguments (see retainedPollParams). The operation and `poll` return the same model.
  */
 export interface Wait {
   readonly poll: string;

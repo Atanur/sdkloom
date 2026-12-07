@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, get, logic, middleware, model, post, sdk, t, union } from "../src/index.ts";
+import { extract, get, logic, middleware, model, page, poll, post, sdk, t, union } from "../src/index.ts";
 
 const Card = model("Card", { last4: t.string() });
 const Bank = model("Bank", { iban: t.string() }, { deprecated: "Use Card." });
@@ -319,4 +319,44 @@ test("rejects a oneOf that clashes with another type, has variants of one JSON k
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.optional(t.int())) }))), /a oneOf variant cannot be optional, nullable or have a wire name/);
   assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: model("R", { a: t.string() }), query: { q: t.oneOf(t.string(), t.int()) } }) } })), /is a oneOf, which is only allowed as the type of a model field/);
   assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.list(t.oneOf(t.string(), t.int())) }) } })), /only allowed as the type of a model field/);
+});
+
+test("page.cursor sets a query parameter, or a body field named by a dotted path", () => {
+  assert.deepEqual(page.cursor({ items: "data", next: "next", param: "cursor" }), { kind: "cursor", items: "data", next: "next", param: "cursor" });
+  assert.deepEqual(page.cursor({ items: "data", next: "next", body: "variables.after" }), { kind: "cursor", items: "data", next: "next", param: "variables.after", in: "body" });
+});
+
+test("poll keeps the id parameter and defaults the timing", () => {
+  assert.deepEqual(poll({ poll: "getRun", param: "runId", from: "id", field: "status", done: ["completed"] }), {
+    poll: "getRun",
+    param: "runId",
+    from: "id",
+    field: "status",
+    done: ["completed"],
+    intervalMs: 1000,
+    timeoutMs: 600_000,
+  });
+});
+
+test("a body cursor and a poll over several path parameters and an int id reach the IR", () => {
+  const Request = model("Request", { query: t.string(), variables: model("Variables", { after: t.optional(t.string()) }) });
+  const Page = model("RequestPage", { items: t.list(t.string()), next: t.optional(t.string()) });
+  const Run = model("Run", { id: t.int(), status: t.string() });
+  const { ir } = extract(
+    sdk("Runs", {
+      servers: { production: "https://api.example.com" },
+      operations: {
+        search: post("/search", { body: Request, returns: Page, paginate: page.cursor({ items: "items", next: "next", body: "variables.after" }) }),
+        startRun: post("/repos/{owner}/{repo}/runs", {
+          path: { owner: t.string(), repo: t.string() },
+          returns: Run,
+          wait: poll({ poll: "getRun", param: "runId", from: "id", field: "status", done: ["completed"] }),
+        }),
+        getRun: get("/repos/{owner}/{repo}/runs/{runId}", { path: { owner: t.string(), repo: t.string(), runId: t.int() }, returns: Run }),
+      },
+    }),
+  );
+
+  assert.deepEqual(ir.operations.find((operation) => operation.name === "search")?.paginate, { kind: "cursor", items: "items", next: "next", param: "variables.after", in: "body" });
+  assert.equal(ir.operations.find((operation) => operation.name === "startRun")?.wait?.param, "runId");
 });

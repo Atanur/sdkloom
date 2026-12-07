@@ -46,8 +46,13 @@ function operation(method: HttpMethod): (path: string, spec?: OperationSpec) => 
 
 /** How pages chain, for `paginate`. */
 export const page = {
-  /** Each page names the next one: `next` is a field of the page, sent back as query parameter `param`. */
-  cursor: (spec: { readonly items: string; readonly next: string; readonly param: string }): Pagination => ({ kind: "cursor", ...spec }),
+  /**
+   * Each page names the next one: `next` is a field of the page, sent back as query parameter `param`, or, with `body`,
+   * as the optional string field of the request body that the dotted path names (`body: "variables.after"` for a GraphQL
+   * query: every field before the last must be a required model).
+   */
+  cursor: (spec: { readonly items: string; readonly next: string } & ({ readonly param: string; readonly body?: undefined } | { readonly body: string; readonly param?: undefined })): Pagination =>
+    spec.body === undefined ? { kind: "cursor", items: spec.items, next: spec.next, param: spec.param } : { kind: "cursor", items: spec.items, next: spec.next, param: spec.body, in: "body" },
   /** A bool field `more` of the page says another page follows; it is fetched with query parameter `param` set to field `id` (default "id") of the last item. */
   after: (spec: { readonly items: string; readonly more: string; readonly param: string; readonly id?: string }): Pagination => ({ kind: "after", ...spec, id: spec.id ?? "id" }),
   /** Query parameter `param` advances by the number of items; `limit` (a query parameter) ends on a short page. */
@@ -58,7 +63,9 @@ export const page = {
 
 /**
  * Waits for a long-running operation: calls operation `poll` with path parameter `param` set to field `from` of the
- * result, every `intervalMs` (default 1000), until field `field` is one of `done`; fails after `timeoutMs` (default 600000).
+ * result (a string or an int, matching the parameter), every `intervalMs` (default 1000), until field `field` is one of
+ * `done`; fails after `timeoutMs` (default 600000). Other parameters of `poll` (a repository's owner and name, say) are
+ * taken from the operation's own arguments when it has parameters of the same name and type.
  */
 export function poll(spec: { readonly poll: string; readonly param: string; readonly from: string; readonly field: string; readonly done: readonly string[]; readonly intervalMs?: number; readonly timeoutMs?: number }): Wait {
   return { ...spec, intervalMs: spec.intervalMs ?? 1000, timeoutMs: spec.timeoutMs ?? 600_000 };

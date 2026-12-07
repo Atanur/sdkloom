@@ -569,10 +569,70 @@ test("a long-running operation polls an operation that returns the same model, b
   assert.deepEqual(lro({ from: "missing", field: "missing", done: [], intervalMs: 0 }), [
     "operations[2].wait.done: must list the field values that mean the work is finished",
     "operations[2].wait.field: must name a required string or enum field of the result",
-    "operations[2].wait.from: must name a required string field of the result",
+    "operations[2].wait.from: must name a required string or int field of the result",
     "operations[2].wait.intervalMs: must be a positive integer",
   ]);
-  assert.deepEqual(lro({}, [{ name: "id", in: "query", type: STRING, optional: false }]), ["operations[2].wait.param: must be the only required parameter of getExport, a path parameter", "operations[3].path: {id} has no path parameter"]);
+  assert.deepEqual(lro({}, [{ name: "id", in: "query", type: STRING, optional: false }]), ["operations[2].wait.param: must be a required path parameter of getExport", "operations[3].path: {id} has no path parameter"]);
+});
+
+/** startRun(owner, repo) returns Run { id: int, status }; getRun(owner, repo, runId: int) polls it. */
+function pollIr(change: { readonly wait?: Loose; readonly poll?: Loose[]; readonly start?: Loose[]; readonly runId?: Loose } = {}): string[] {
+  const text = { kind: "primitive", name: "string" };
+  const int = { kind: "primitive", name: "int" };
+  const path = (name: string, type: Loose = text): Loose => ({ name, in: "path", type, optional: false });
+  return issuesAfter((ir) => {
+    ir["types"].push({ name: "Run", type: { kind: "object", fields: [{ name: "id", type: int, optional: false, nullable: false }, { name: "status", type: text, optional: false, nullable: false }] } });
+    const wait = { poll: "getRun", param: "runId", from: "id", field: "status", done: ["completed"], intervalMs: 1000, timeoutMs: 60000, ...change.wait };
+    ir["operations"].push({ name: "startRun", method: "POST", path: "/repos/{owner}/{repo}/runs", params: change.start ?? [path("owner"), path("repo")], returns: { kind: "ref", name: "Run" }, errors: [], stability: "stable", use: [], wait });
+    ir["operations"].push({ name: "getRun", method: "GET", path: "/repos/{owner}/{repo}/runs/{runId}", params: change.poll ?? [path("owner"), path("repo"), path("runId", change.runId?.["type"] ?? int)], returns: { kind: "ref", name: "Run" }, errors: [], stability: "stable", use: [] });
+  });
+}
+
+test("a long-running operation can poll with several path parameters and a numeric id", () => {
+  assert.deepEqual(pollIr(), []);
+  const text = { kind: "primitive", name: "string" };
+  assert.deepEqual(pollIr({ runId: { type: text } }), ["operations[2].wait.param: has a different type than field id of the result"]);
+  assert.deepEqual(pollIr({ start: [{ name: "owner", in: "path", type: text, optional: false }] }).length, 2);
+  assert.deepEqual(pollIr({ start: [{ name: "owner", in: "path", type: text, optional: false }] })[0], "operations[2].path: {repo} has no path parameter");
+  assert.deepEqual(
+    pollIr({ start: [{ name: "owner", in: "path", type: text, optional: false }, { name: "repo", in: "path", type: { kind: "primitive", name: "int" }, optional: false }] }),
+    ["operations[2].wait.param: getRun also needs required parameter repo, which the operation must have too, with the same location and type"],
+  );
+  assert.deepEqual(pollIr({ wait: { param: "owner" } }), ["operations[2].wait.param: getRun also needs required parameter runId, which the operation must have too, with the same location and type", "operations[2].wait.param: has a different type than field id of the result"]);
+});
+
+/** An IR with createSearch(body: SearchRequest { query, variables: Variables { first, after? } }) paginated through a body cursor. */
+function bodyCursor(param: string, change: (ir: Loose) => void = () => {}): string[] {
+  return withPages({ kind: "cursor", items: "data", next: "next", param, in: "body" }, (ir) => {
+    const text = (name: string, optional = false): Loose => ({ name, type: STRING, optional, nullable: false });
+    ir["types"].push({ name: "Variables", type: { kind: "object", fields: [text("first"), text("after", true)] } });
+    ir["types"].push({ name: "SearchRequest", type: { kind: "object", fields: [text("query"), { name: "variables", type: { kind: "ref", name: "Variables" }, optional: false, nullable: false }] } });
+    ir["operations"][2]["method"] = "POST";
+    ir["operations"][2]["params"] = [];
+    ir["operations"][2]["body"] = { kind: "ref", name: "SearchRequest" };
+    change(ir);
+  });
+}
+
+test("a cursor can live in an optional string field of a required model inside the request body", () => {
+  const at = (message: string): string => `operations[2].paginate.param: ${message}`;
+  assert.deepEqual(bodyCursor("variables.after"), []);
+  assert.deepEqual(bodyCursor("variables.first"), [at("must name an optional string field of the request body")]);
+  assert.deepEqual(bodyCursor("variables.nope"), [at("variables.nope is not a field of the request body")]);
+  assert.deepEqual(bodyCursor("query.after"), [at("query must be a required model field, to hold the cursor")]);
+  assert.deepEqual(bodyCursor(""), [at("must be the dotted path of a body field")]);
+  assert.deepEqual(
+    bodyCursor("variables.after", (ir) => {
+      ir["types"][ir["types"].length - 1]["type"]["fields"][1]["optional"] = true;
+    }),
+    [at("variables must be a required model field, to hold the cursor")],
+  );
+  assert.deepEqual(
+    bodyCursor("variables.after", (ir) => {
+      delete ir["operations"][2]["body"];
+    }),
+    ["operations[2].paginate: a cursor in the body needs an operation whose body is a model"],
+  );
 });
 
 test("multipart is only allowed as an operation body", () => {

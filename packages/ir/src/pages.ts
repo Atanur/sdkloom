@@ -1,6 +1,6 @@
 // What a paginated operation's iterator yields, shared by the generators.
 
-import type { Field, Ir, NamedType, Operation, Param, TypeNode } from "./ir.ts";
+import type { Field, Ir, NamedType, Operation, Pagination, Param, TypeNode, Wait } from "./ir.ts";
 
 /** The item type of a paginated operation and the page field that holds the items (undefined: the result is the list). */
 export function pagedItems(ir: Ir, operation: Operation): { readonly item: TypeNode; readonly field: string | undefined } {
@@ -15,6 +15,41 @@ export function pagedItems(ir: Ir, operation: Operation): { readonly item: TypeN
   const field = page?.type.kind === "object" ? page.type.fields.find((item) => item.name === paginate.items) : undefined;
   if (field === undefined || field.type.kind !== "list") throw new Error(`operations.${operation.name}.paginate: no list field ${String(paginate.items)}`);
   return { item: field.type.item, field: field.name };
+}
+
+/** The body field a cursor sets (field names, outermost first), or undefined when the cursor is a query parameter. */
+export function bodyCursorPath(paginate: Pagination): readonly string[] | undefined {
+  return paginate.kind === "cursor" && paginate.in === "body" ? paginate.param.split(".") : undefined;
+}
+
+/**
+ * The model each segment of a body cursor's path is a field of, outermost first: the body's own model, then the model
+ * of every field on the way to the cursor (the last segment is the cursor itself, a string).
+ */
+export function bodyCursorModels(ir: Ir, operation: Operation, path: readonly string[]): readonly string[] {
+  const models: string[] = [];
+  let node = operation.body;
+  for (const segment of path) {
+    if (node?.kind !== "ref") throw new Error(`operations.${operation.name}.paginate: the body has no model at ${segment}`);
+    const model = node.name;
+    models.push(model);
+    const named = ir.types.find((candidate) => candidate.name === model);
+    node = named?.type.kind === "object" ? named.type.fields.find((field) => field.name === segment)?.type : undefined;
+  }
+  return models;
+}
+
+/**
+ * The parameters of the poll operation that AndWait takes from the operation's own arguments: every one except the id
+ * (`wait.param`) that the operation has too, with the same name, location and type, and that is required in both or
+ * optional in both. The id comes from the result.
+ */
+export function retainedPollParams(start: Operation, poll: Operation, wait: Wait): readonly Param[] {
+  return poll.params.filter(
+    (param) =>
+      param.name !== wait.param &&
+      start.params.some((own) => own.name === param.name && own.in === param.in && own.optional === param.optional && JSON.stringify(own.type) === JSON.stringify(param.type)),
+  );
 }
 
 /** The JSON name of a model field: its `wire` name, or its own name. */

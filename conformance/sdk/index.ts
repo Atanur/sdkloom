@@ -2,7 +2,7 @@
 // exercise one SDK behaviour (optional and nullable values, wire names, path and query encoding, the four ways of
 // paging, declared and undeclared error statuses, middleware) the same way in every language.
 
-import { get, middleware, model, page, post, put, sdk, t } from "@sdkloom/core";
+import { get, middleware, model, page, poll, post, put, sdk, t } from "@sdkloom/core";
 
 const Item = model("Item", {
   id: t.string(),
@@ -51,6 +51,13 @@ const MemberPage = model("MemberPage", {
   data: t.list(Member),
   hasMore: t.bool({ wire: "has_more" }),
 });
+
+// A GraphQL-style request: the cursor lives in variables.after, inside the JSON body.
+const SearchVariables = model("SearchVariables", { first: t.int(), after: t.optional(t.string()) });
+const SearchRequest = model("SearchRequest", { query: t.string(), variables: SearchVariables });
+
+// A job addressed by an int id under two path parameters, like a GitHub Actions workflow run.
+const Job = model("Job", { id: t.int(), status: t.enum(["queued", "in_progress", "completed"]) });
 
 const Problem = model("Problem", { code: t.string(), message: t.string() });
 
@@ -129,6 +136,25 @@ export default sdk("Conformance", {
       returns: MemberPage,
       paginate: page.after({ items: "data", more: "hasMore", param: "after", id: "id" }),
       doc: "Pages that continue after the last item's id.",
+    }),
+    graphqlSearch: post("/graphql", {
+      body: SearchRequest,
+      returns: ItemPage,
+      paginate: page.cursor({ items: "items", next: "nextCursor", body: "variables.after" }),
+      doc: "Cursor pages whose cursor is a field nested in the request body.",
+    }),
+    startJob: post("/repos/{owner}/{repo}/jobs", {
+      path: { owner: t.string(), repo: t.string() },
+      query: { ref: t.optional(t.string()) },
+      returns: Job,
+      wait: poll({ poll: "getJob", param: "jobId", from: "id", field: "status", done: ["completed"], intervalMs: 20, timeoutMs: 5000 }),
+      doc: "Starts a job; startJobAndWait polls getJob with the same owner, repo and ref and the job's int id.",
+    }),
+    getJob: get("/repos/{owner}/{repo}/jobs/{jobId}", {
+      path: { owner: t.string(), repo: t.string(), jobId: t.int() },
+      query: { ref: t.optional(t.string()) },
+      returns: Job,
+      doc: "A job and its status.",
     }),
   },
 });

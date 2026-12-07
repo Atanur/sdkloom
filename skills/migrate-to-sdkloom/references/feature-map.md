@@ -30,6 +30,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Multipart upload | `body: t.multipart()`; callers build a `MultipartForm` |
 | Server-sent events | `events: EventModel` (or `t.string()` to keep raw text) |
 | Cursor pagination | `paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" })` |
+| Cursor in a JSON body (GraphQL `variables.after`) | `paginate: page.cursor({ items: "items", next: "nextCursor", body: "variables.after" })` |
 | `has_more` pagination (last item's id is the cursor) | `paginate: page.after({ items: "data", more: "has_more", param: "after", id: "id" })` |
 | Offset pagination | `paginate: page.offset({ items: "events", param: "offset", limit: "limit" })` |
 | Link header pagination | `paginate: page.link({ items })`, or `page.link()` when the operation returns the list |

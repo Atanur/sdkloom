@@ -1,7 +1,7 @@
 // src/client.ts, src/errors.ts and src/middleware.ts.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, wireTypes, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, retainedPollParams, wireTypes, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultType, textEvents, tsType } from "./types.ts";
@@ -324,10 +324,22 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       });
       body.line("}");
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
-      if (operation.wait !== undefined) emitWait(body, operation, operation.wait);
+      if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
     });
   });
   writer.line("}");
+}
+
+/** The next call's arguments: `params` with the cursor set, as a query parameter or in a (nested) body field, copying every object on the way. */
+function withCursor(paginate: Extract<Pagination, { kind: "cursor" }>, params: string): string {
+  const path = bodyCursorPath(paginate);
+  if (path === undefined) return `{ ...${params}, ${propertyKey(paginate.param)}: cursor }`;
+  const nest = (prefix: string, rest: readonly string[]): string => {
+    const [name, ...tail] = rest as [string, ...string[]];
+    const current = `${prefix}${/^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `[${quote(name)}]`}`;
+    return `{ ...${prefix}, ${propertyKey(name)}: ${tail.length === 0 ? "cursor" : nest(current, tail)} }`;
+  };
+  return `{ ...${params}, body: ${nest(`${params}.body`, path)} }`;
 }
 
 /** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
@@ -367,7 +379,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
       } else if (paginate.kind === "cursor") {
         call.line("(params, page) => {").indent((fn) => {
           fn.line(`const cursor = ${read("page", paginate.next)};`);
-          fn.line(`return cursor === undefined || cursor === null || cursor === "" ? undefined : { ...params, ${propertyKey(paginate.param)}: cursor };`);
+          fn.line(`return cursor === undefined || cursor === null || cursor === "" ? undefined : ${withCursor(paginate, "params")};`);
         });
         call.line("},");
       } else {
@@ -380,9 +392,22 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   writer.line("}");
 }
 
+function read(object: string, name: string): string {
+  return `${object}[${quote(name)}]`;
+}
+
 /** <name>AndWait: starts the work, then polls until it is done (kit block lro.wait). */
-function emitWait(writer: CodeWriter, operation: Operation, wait: Wait): void {
-  const read = (object: string, name: string): string => `${object}[${quote(name)}]`;
+function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait): void {
+  const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
+  if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
+  const retained = new Set(retainedPollParams(operation, poll, wait).map((param) => param.name));
+  const pollArgs = poll.params
+    .filter((param) => param.name === wait.param || retained.has(param.name))
+    .map((param) => {
+      if (param.name === wait.param) return `${propertyKey(param.name)}: ${read("current", wait.from)}`;
+      const value = read("args", param.name);
+      return param.optional ? `...(${value} === undefined ? {} : { ${propertyKey(param.name)}: ${value} })` : `${propertyKey(param.name)}: ${value}`;
+    });
   writer.line();
   docComment(writer, [
     `${operation.name}, then ${wait.poll} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`,
@@ -393,7 +418,7 @@ function emitWait(writer: CodeWriter, operation: Operation, wait: Wait): void {
     method.line(`const done: readonly string[] = [${wait.done.map(quote).join(", ")}];`);
     method.line("return waitUntil(").indent((call) => {
       call.line("first,");
-      call.line(`(current) => this.${wait.poll}({ ${propertyKey(wait.param)}: ${read("current", wait.from)} }, options),`);
+      call.line(`(current) => this.${wait.poll}({ ${pollArgs.join(", ")} }, options),`);
       call.line(`(current) => done.includes(${read("current", wait.field)}),`);
       call.line("this.#clock,");
       call.line(`${wait.intervalMs},`);

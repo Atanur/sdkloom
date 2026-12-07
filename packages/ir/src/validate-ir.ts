@@ -251,7 +251,9 @@ function checkPagination(operation: Record<string, unknown>, path: string, types
   const queryParam = (name: unknown, type: string): boolean => params.some((param) => param["name"] === name && param["in"] === "query" && isPrimitive(param, type));
   if (paginate["kind"] === "cursor") {
     if (!isPrimitive(field(paginate["next"]), "string")) report(`${at}.next`, "must name a string field of the page");
-    if (!queryParam(paginate["param"], "string")) report(`${at}.param`, "must name a string query parameter");
+    if (paginate["in"] === "body") checkBodyCursor(operation, paginate, at, types, report);
+    else if ("in" in paginate) report(`${at}.in`, 'must be "body" or absent');
+    else if (!queryParam(paginate["param"], "string")) report(`${at}.param`, "must name a string query parameter");
   }
   if (paginate["kind"] === "after") {
     const more = field(paginate["more"]);
@@ -263,8 +265,44 @@ function checkPagination(operation: Record<string, unknown>, path: string, types
     if (!queryParam(paginate["param"], "int")) report(`${at}.param`, "must name an int query parameter");
     if ("limit" in paginate && !queryParam(paginate["limit"], "int")) report(`${at}.limit`, "must name an int query parameter");
   }
-  const chained = params.find((param) => param["name"] === paginate["param"]);
+  const chained = paginate["in"] === "body" ? undefined : params.find((param) => param["name"] === paginate["param"]);
   if (chained !== undefined && chained["optional"] !== true) report(`${at}.param`, "must be optional: the first page is fetched without it");
+}
+
+/**
+ * cursor in the body: `param` is a dotted path of field names through the request body (a model). Every field but the
+ * last is a required, non-nullable model (it must exist to be copied with the cursor set); the last is an optional
+ * string field, so the first page is requested without it.
+ */
+function checkBodyCursor(operation: Record<string, unknown>, paginate: Record<string, unknown>, at: string, types: unknown, report: Report): void {
+  const body = operation["body"];
+  const route = typeof paginate["param"] === "string" && paginate["param"] !== "" ? paginate["param"].split(".") : undefined;
+  if (route === undefined) {
+    report(`${at}.param`, "must be the dotted path of a body field");
+    return;
+  }
+  let fields: Fields | undefined = isRecord(body) && body["kind"] === "ref" ? objectFields(types, body["name"]) : undefined;
+  if (fields === undefined) {
+    report(at, "a cursor in the body needs an operation whose body is a model");
+    return;
+  }
+  for (const [index, name] of route.entries()) {
+    const found: Record<string, unknown> | undefined = fields.find((entry) => entry["name"] === name);
+    if (found === undefined) {
+      report(`${at}.param`, `${route.slice(0, index + 1).join(".")} is not a field of the request body`);
+      return;
+    }
+    if (index === route.length - 1) {
+      if (!isPrimitive(found, "string") || found["optional"] !== true) report(`${at}.param`, "must name an optional string field of the request body");
+      return;
+    }
+    const type: unknown = found["type"];
+    fields = isRecord(type) && type["kind"] === "ref" && found["optional"] !== true && found["nullable"] !== true ? objectFields(types, type["name"]) : undefined;
+    if (fields === undefined) {
+      report(`${at}.param`, `${route.slice(0, index + 1).join(".")} must be a required model field, to hold the cursor`);
+      return;
+    }
+  }
 }
 
 /** after: the items are models, and `id` names a required string field of the item model (the next page's cursor). */
@@ -280,7 +318,7 @@ function checkAfterId(paginate: Record<string, unknown>, at: string, items: Reco
   if (!isPrimitive(id, "string") || id?.["optional"] === true || id?.["nullable"] === true) report(`${at}.id`, "must name a required string field of the item model");
 }
 
-/** wait: poll names an operation that returns the same model and takes one path parameter, the id read from the result. */
+/** wait: poll names an operation that returns the same model; one of its path parameters is the id read from the result. */
 function checkWait(operation: Record<string, unknown>, path: string, operations: readonly unknown[], types: unknown, report: Report): void {
   const at = `${path}.wait`;
   const wait = operation["wait"];
@@ -301,18 +339,35 @@ function checkWait(operation: Record<string, unknown>, path: string, operations:
   const fields = objectFields(types, returns["name"]) ?? [];
   const field = (name: unknown): Record<string, unknown> | undefined => fields.find((entry) => entry["name"] === name && entry["optional"] !== true && entry["nullable"] !== true);
   const text = (entry: Record<string, unknown> | undefined): boolean => isPrimitive(entry, "string") || (isRecord(entry?.["type"]) && entry["type"]["kind"] === "enum");
-  if (!text(field(wait["from"]))) report(`${at}.from`, "must name a required string field of the result");
+  const from = field(wait["from"]);
+  if (!text(from) && !isPrimitive(from, "int")) report(`${at}.from`, "must name a required string or int field of the result");
   if (!text(field(wait["field"]))) report(`${at}.field`, "must name a required string or enum field of the result");
-  const params = Array.isArray(poll["params"]) ? poll["params"].filter(isRecord) : [];
-  const required = params.filter((param) => param["optional"] !== true);
-  if (required.length !== 1 || required[0]?.["name"] !== wait["param"] || required[0]?.["in"] !== "path") {
-    report(`${at}.param`, `must be the only required parameter of ${String(wait["poll"])}, a path parameter`);
-  }
+  checkPollParams(operation, poll, wait, from, at, report);
   const done = wait["done"];
   if (!Array.isArray(done) || done.length === 0 || !done.every(isNonEmptyString)) report(`${at}.done`, "must list the field values that mean the work is finished");
   for (const name of ["intervalMs", "timeoutMs"]) {
     const ms = wait[name];
     if (typeof ms !== "number" || !Number.isInteger(ms) || ms <= 0) report(`${at}.${name}`, "must be a positive integer");
+  }
+}
+
+/**
+ * wait.param is a required path parameter of the poll operation, of the type of the field `from` (string or int). Any
+ * other required parameter of the poll operation is taken from the operation's own arguments, so the operation must have
+ * it too: same name, location and type, and required.
+ */
+function checkPollParams(operation: Record<string, unknown>, poll: Record<string, unknown>, wait: Record<string, unknown>, from: Record<string, unknown> | undefined, at: string, report: Report): void {
+  const pollParams = Array.isArray(poll["params"]) ? poll["params"].filter(isRecord) : [];
+  const own = Array.isArray(operation["params"]) ? operation["params"].filter(isRecord) : [];
+  const id = pollParams.find((param) => param["name"] === wait["param"]);
+  if (id === undefined || id["in"] !== "path" || id["optional"] === true) report(`${at}.param`, `must be a required path parameter of ${String(wait["poll"])}`);
+  else if (!isPrimitive(id, "string") && !isPrimitive(id, "int")) report(`${at}.param`, "must be a string or int parameter");
+  else if (from !== undefined && isPrimitive(id, "int") !== isPrimitive(from, "int")) report(`${at}.param`, `has a different type than field ${String(wait["from"])} of the result`);
+  for (const param of pollParams) {
+    if (param === id || param["optional"] === true) continue;
+    const match = own.find((entry) => entry["name"] === param["name"]);
+    const same = match !== undefined && match["in"] === param["in"] && match["optional"] !== true && JSON.stringify(match["type"]) === JSON.stringify(param["type"]);
+    if (!same) report(`${at}.param`, `${String(wait["poll"])} also needs required parameter ${String(param["name"])}, which the operation must have too, with the same location and type`);
   }
 }
 

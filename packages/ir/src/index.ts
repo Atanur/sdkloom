@@ -33,7 +33,7 @@ export type {
 export { apiSurface } from "./api-surface.ts";
 export { JSON_KINDS, kindOfVariant, oneOfName, variantKind, variantLabel, type JsonKind } from "./one-of.ts";
 export { validateIr } from "./validate-ir.ts";
-export { needsWire, pagedItems, paramWireName, wireName, wireTypes } from "./pages.ts";
+export { bodyCursorModels, bodyCursorPath, needsWire, pagedItems, paramWireName, retainedPollParams, wireName, wireTypes } from "./pages.ts";
 export { holdsSecret } from "./secrets.ts";
 export {
   envVariable,

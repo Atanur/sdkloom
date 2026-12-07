@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, pagedItems, paramWireName, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, holdsSecret, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
@@ -178,8 +178,13 @@ function emitMethods(body: CodeWriter, operation: Operation): void {
 }
 
 /** <name>AndWait: starts the work, then polls until it is done (kit block lro.wait). */
-function emitWait(body: CodeWriter, operation: Operation, wait: Wait): void {
+function emitWait(body: CodeWriter, ir: Ir, operation: Operation, wait: Wait): void {
   const type = resultType(operation);
+  const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
+  if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
+  const retained = retainedPollParams(operation, poll, wait);
+  const taken = retained.find((param) => ["first", "current", "params"].includes(camel(param.name)));
+  if (taken !== undefined) throw new Error(`operations.${operation.name}.wait: parameter ${taken.name} would shadow a variable of ${camel(operation.name)}AndWait; rename it`);
   const named = namedParams(operation);
   const variants = named.length > 0 && !hasRequiredNamed(operation) ? [false, true] : [named.length > 0];
   for (const withParams of variants) {
@@ -187,15 +192,31 @@ function emitWait(body: CodeWriter, operation: Operation, wait: Wait): void {
     const args = [sig.args, withParams ? "params" : ""].filter((part) => part !== "").join(", ");
     body.line();
     javadoc(body, [`${operation.name}, then ${wait.poll} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`], [`@throws Waits.WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms`]);
+    // The poll operation's path parameters in its own order (the id from the result, the rest from this call's arguments), then its query and header parameters.
+    const pollPath = poll.params.filter((param) => param.in === "path").map((param) => (param.name === wait.param ? `current.${camel(wait.from)}()` : camel(param.name)));
+    const pollNamed = retained.filter((param) => param.in !== "path");
+    const pollParams = withParams && pollNamed.length > 0 ? [`${paramsClass(poll)}.builder()${pollNamed.map((param) => `.${camel(param.name)}(params.${camel(param.name)}())`).join("")}.build()`] : [];
+    const pollCall = `${camel(wait.poll)}(${[...pollPath, ...pollParams].join(", ")})`;
     body.line(`public ${type} ${camel(operation.name)}AndWait(${sig.params}) {`).indent((fn) => {
       fn.line(`${type} first = ${camel(operation.name)}(${args});`);
-      fn.line(`return Waits.until(first, (${type} current) -> ${camel(wait.poll)}(current.${camel(wait.from)}()), (${type} current) -> java.util.Arrays.asList(${wait.done.map(str).join(", ")}).contains(current.${camel(wait.field)}()), runtime.clock(), ${wait.intervalMs}L, ${wait.timeoutMs}L);`);
+      fn.line(`return Waits.until(first, (${type} current) -> ${pollCall}, (${type} current) -> java.util.Arrays.asList(${wait.done.map(str).join(", ")}).contains(current.${camel(wait.field)}()), runtime.clock(), ${wait.intervalMs}L, ${wait.timeoutMs}L);`);
     });
     body.line("}");
   }
 }
 
 /** <name>All: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
+/** The next state: `current` (the params, or the request body for a cursor in the body) rebuilt with the cursor set; each model on the way is rebuilt through its builder. */
+function setCursor(paginate: Extract<Pagination, { kind: "cursor" }>): string {
+  const path = bodyCursorPath(paginate);
+  if (path === undefined) return `current.toBuilder().${camel(paginate.param)}(cursor).build()`;
+  const nest = (prefix: string, rest: readonly string[]): string => {
+    const [name, ...tail] = rest as [string, ...string[]];
+    return `${prefix}.toBuilder().${camel(name)}(${tail.length === 0 ? "cursor" : nest(`${prefix}.${camel(name)}()`, tail)}).build()`;
+  };
+  return nest("current", path);
+}
+
 function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
   const { item: itemNode, field: itemsField } = pagedItems(ir, operation);
   const returns = operation.returns;
@@ -207,7 +228,7 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
   const name = `${camel(operation.name)}All`;
   const full = signature(operation, namedParams(operation).length > 0);
   const call = (args: string): string => `${camel(operation.name)}(${[full.args, args].filter((part) => part !== "").join(", ")})`;
-  const next = (): string => {
+  const next = (state: string): string => {
     if (paginate.kind === "link") return "";
     if (paginate.kind === "after") {
       return `(${params} current, ${pageType} page, List<${item}> items) -> !page.${camel(paginate.more)}() || items.isEmpty() ? null : current.toBuilder().${camel(paginate.param)}(items.get(items.size() - 1).${camel(paginate.id)}()).build()`;
@@ -215,7 +236,7 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
     if (paginate.kind === "cursor") {
       const nextField = fields.find((entry) => entry.name === paginate.next);
       const read = nextField?.optional === true ? `page.${camel(paginate.next)}().orElse(null)` : `page.${camel(paginate.next)}()`;
-      return `(${params} current, ${pageType} page, List<${item}> items) -> {\n    String cursor = ${read};\n    return cursor == null || cursor.isEmpty() ? null : current.toBuilder().${camel(paginate.param)}(cursor).build();\n}`;
+      return `(${state} current, ${pageType} page, List<${item}> items) -> {\n    String cursor = ${read};\n    return cursor == null || cursor.isEmpty() ? null : ${setCursor(paginate)};\n}`;
     }
     const limit = paginate.limit === undefined ? "" : ` || (current.${camel(paginate.limit)}() != null && items.size() < current.${camel(paginate.limit)}())`;
     const offset = `current.${camel(paginate.param)}()`;
@@ -247,11 +268,18 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
       });
       return;
     }
+    // A cursor in the body walks the request body; any other cursor walks the query and header parameters.
+    const inBody = paginate.kind === "cursor" && bodyCursorPath(paginate) !== undefined;
+    const state = inBody && operation.body !== undefined ? { type: javaType(operation.body, `operations.${operation.name}.body`), first: "body", fetch: call("current") } : { type: params, first: "params", fetch: call("current") };
+    if (inBody) {
+      const path = operation.params.filter((param) => param.in === "path").map((param) => camel(param.name));
+      state.fetch = `${camel(operation.name)}(${[...path, "current", namedParams(operation).length > 0 ? "params" : ""].filter((part) => part !== "").join(", ")})`;
+    }
     fn.line("return Pages.iterate(").indent((args) => {
-      args.line("params,");
-      args.line(`(${params} current) -> ${call("current")},`);
+      args.line(`${state.first},`);
+      args.line(`(${state.type} current) -> ${state.fetch},`);
       args.line(`(${pageType} page) -> page.${camel(itemsField ?? "")}(),`);
-      next()
+      next(state.type)
         .split("\n")
         .forEach((line, index, all) => args.line(index === all.length - 1 ? `${line});` : line));
     });
@@ -376,7 +404,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     ir.operations.forEach((operation) => {
       emitMethods(body, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
-      if (operation.wait !== undefined) emitWait(body, operation, operation.wait);
+      if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
     });
 
     body.line();
