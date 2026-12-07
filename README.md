@@ -143,7 +143,9 @@ sdkloom diff --fail-on major --json   # CI gate: exit 1 on a breaking change, pr
 sdkloom diff --baseline dist/api.json # compare with an api.json file instead of a git ref
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
 sdkloom test --gate sdkloom.gate.json --json   # hold the run to the release-gate policy: zero skips, every runtime version; JSON report
-sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists)
+sdkloom policy check       # hold the project to the organization policy (sdkloom.policy.json): licenses, naming, runtime baselines, API versioning, provenance, approvals
+sdkloom policy check --ci --json --out policy-report.json   # CI: enforce SBOMs and release approvals too; print and save the audit report
+sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists; the organization policy, if there is one)
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
 sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
@@ -331,6 +333,70 @@ a `oneOf` of options with different JSON kinds in a model field (a string or an 
 then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
 nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
 languages.
+
+### Organization policy
+
+The release gate holds one project's test run to its own matrix. An organization that ships many SDKs also needs rules
+that are defined once and apply to all of them. Write them in `sdkloom.policy.json` and run `sdkloom policy check`:
+
+```json
+{
+  "version": 1,
+  "name": "acme",
+  "licenses": { "allow": ["Apache-2.0", "MIT"], "deny": ["AGPL-3.0-only"] },
+  "naming": { "project": "^[a-z][a-z-]*$", "packages": { "typescript": "^@acme/", "python": "^acme-", "*": "^acme" } },
+  "runtimeBaselines": { "typescript": { "minimum": "18" }, "python": { "minimum": "3.8" } },
+  "apiVersioning": { "required": true, "header": "acme-version", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "semver": true },
+  "provenance": { "lock": true, "sbom": true },
+  "releaseApprovals": { "required": 2, "roles": ["security"] }
+}
+```
+
+Every section is optional (a policy needs at least one), and an unknown key or version is an error, so a typo cannot
+loosen a rule:
+
+| Rule | What it checks | Result ids |
+| --- | --- | --- |
+| `licenses` | `publish.license` is an approved SPDX id; an expression (`MIT OR GPL-3.0-only`) passes when one alternative is entirely approved; `deny` always wins; `required: false` allows no license | `license.approved` |
+| `naming` | the project name and each package name match a regular expression, picked by target (`python-py27`), then language, then `*` | `naming.project`, `naming.package` |
+| `runtimeBaselines` | per target or language, the SDK's supported range reaches the baseline (`minimum`) and the baseline is among the tested versions | `runtime.baseline` |
+| `apiVersioning` | `apiVersions` is declared (`required`), sent in the named `header`, every value matches `pattern`, and the SDK's own version is semantic (`semver`) | `api-versioning.declared`, `.header`, `.pattern`, `.sdk-version` |
+| `provenance` | the generated code is exactly what `sdkloom.lock.json` records (`lock`, default true); each package has an SBOM naming the current lock (`sbom`) | `provenance.lock`, `provenance.sbom` |
+| `releaseApprovals` | `sdkloom.approvals.json` approves this SDK version: `required` distinct people, and every named role | `release.approvals` |
+
+Approvals are recorded next to `sdkloom.config.ts` (or in the file `--approvals` names), by whatever process the
+organization trusts to write it, for example a CI job that reads a protected-environment approval:
+
+```json
+{ "version": 1, "release": "1.4.0", "approvals": [{ "by": "alice", "role": "security" }, { "by": "bob", "role": "platform" }] }
+```
+
+**Defined once, applied everywhere.** The policy is read from, most specific first: `--policy <file>`, the
+`SDKLOOM_POLICY` environment variable (an organization sets it once for every job), then the nearest `sdkloom.policy.json`
+in the project's directory or one of its parents (a workspace or monorepo root holds one for all its projects).
+`sdkloom policy check apps/billing apps/payments libs/*` checks several projects in one run against that one policy; a
+directory that is not a project fails with its reason.
+
+**Local and CI.** A local run needs no release infrastructure: it never publishes and never asks for approvers. The
+generated code must still match the lock, but a missing SBOM (`sdkloom publish --dry-run` writes it) and missing release
+approvals are reported as `advisory` and do not fail the check. `--require-approvals` makes approvals fail the check;
+`--ci` enforces approvals and SBOMs. `sdkloom verify` runs the check the local way when a policy applies.
+
+**Audit report.** `--json` prints one stable document on stdout and `--out <file>` also saves it, for a CI artifact. It is
+sorted and holds no timestamps or machine paths: the same policy and project give the same bytes, and `policy.sha256`
+says exactly which rules were applied. The exit code is 1 when any result is `failed`, never for an `advisory`.
+
+```json
+{ "schemaVersion": 1, "policyVersion": 1, "mode": "ci", "approvalsEnforced": true, "ok": false,
+  "policy": { "name": "acme", "source": "sdkloom.policy.json", "sha256": "…" },
+  "counts": { "passed": 9, "failed": 1, "advisory": 0 },
+  "projects": [ { "path": "apps/billing", "name": "billing", "version": "1.4.0",
+    "results": [ { "rule": "license.approved", "status": "failed", "detail": "GPL-3.0-only is not an approved license (approved: Apache-2.0, MIT)" } ] } ],
+  "violations": [ "apps/billing license.approved: GPL-3.0-only is not an approved license (approved: Apache-2.0, MIT)" ],
+  "advisories": [] }
+```
+
+Statuses are `passed`, `failed` and `advisory`; a rule the policy does not define produces no result.
 
 ### Try an OpenAPI document first
 
