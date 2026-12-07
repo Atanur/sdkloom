@@ -16,7 +16,7 @@ export const messages: Messages = {
     python: { registry: "PyPI (wheel)", runtimes: "Python 3.8 及更高版本（在 3.8 和 3.15 上测试），另有可选的 Python 2.7 包，API 相同。" },
     java: { registry: "Maven Central", runtimes: "Java 11 及更高版本，使用 java.net.http（在 11 和 21 上测试），另有可选的 Java 8 包，使用 HttpURLConnection。" },
     go: { registry: "Go modules（给发布打 tag）", runtimes: "Go 1.18 及更高版本（在 1.18 和 1.26 上测试）。" },
-    rust: { registry: "crates.io", runtimes: "Rust 1.70 及更高版本（在 1.70 和 1.99 上测试）。该 crate 通过 std::net 使用明文 HTTP；如需 https，请提供基于你已在用的 TLS 库构建的 Transport。" },
+    rust: { registry: "crates.io", runtimes: "Rust 1.70 及更高版本（在 1.70 和 1.99 上测试）。该 crate 通过 std::net 使用明文 HTTP；如需 https，运行 `sdkloom adapter rust ureq`（或 `reqwest`）即可把 TLS Transport 写入你的项目，也可以提供基于你已在用的 TLS 库构建的 Transport；该适配器是你应用的依赖，而不是 SDK 的依赖。" },
     csharp: { registry: "NuGet", runtimes: "一个 netstandard2.1 库，适用于 .NET 8+（使用 .NET 8 和 10 SDK 测试）。" },
   },
 };

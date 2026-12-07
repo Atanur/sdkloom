@@ -92,7 +92,7 @@ export const messages: Messages = {
     },
     rust: {
       registry: "crates.io",
-      runtimes: "Rust 1.70 und neuer (getestet auf 1.70 und 1.99). Das Crate spricht reines HTTP über std::net; für https übergeben Sie einen Transport, der auf der bereits genutzten TLS-Bibliothek aufbaut.",
+      runtimes: "Rust 1.70 und neuer (getestet auf 1.70 und 1.99). Das Crate spricht reines HTTP über std::net; für https schreibt `sdkloom adapter rust ureq` (oder `reqwest`) einen TLS-Transport in Ihr Projekt, oder Sie übergeben einen Transport, der auf der bereits genutzten TLS-Bibliothek aufbaut; der Adapter ist eine Abhängigkeit Ihrer Anwendung, nicht des SDK.",
       idioms: [
         "`client.get_payment(\"pay_1\")` liefert `Result<Payment, Error>`.",
         "Geliehene `&str`-Parameter, besitzende Modelle.",

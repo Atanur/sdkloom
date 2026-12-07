@@ -122,8 +122,8 @@ function cliPackage(): Files {
       files.set(`package/${at.replace(/\.ts$/, ".js")}`, text(at === "packages/cli/src/main.ts" ? rewriteImports(js) : js));
     }
   }
-  // Recipes are copied into the author's project as TypeScript; kits are read as text.
-  for (const dir of ["packages/cli/recipes", "kits"]) {
+  // Recipes are copied into the author's project as TypeScript, adapters as Rust; kits are read as text.
+  for (const dir of ["packages/cli/recipes", "packages/cli/adapters", "kits"]) {
     for (const path of walk(join(ROOT, dir))) {
       const at = relative(ROOT, path).split("\\").join("/");
       // The template for new language kits and its guide are for contributors, not for the command.

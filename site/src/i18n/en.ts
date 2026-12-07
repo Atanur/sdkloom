@@ -204,7 +204,7 @@ export const en = {
         python: { registry: "PyPI (wheel)", runtimes: "Python 3.8 and later (tested on 3.8 and 3.15), plus an opt-in package for Python 2.7 with the same API." },
         java: { registry: "Maven Central", runtimes: "Java 11 and later with java.net.http (tested on 11 and 21), plus an opt-in Java 8 package that uses HttpURLConnection." },
         go: { registry: "Go modules (tag the release)", runtimes: "Go 1.18 and later (tested on 1.18 and 1.26)." },
-        rust: { registry: "crates.io", runtimes: "Rust 1.70 and later (tested on 1.70 and 1.99). The crate speaks plain HTTP over std::net; for https, give it a Transport built on the TLS library you already use." },
+        rust: { registry: "crates.io", runtimes: "Rust 1.70 and later (tested on 1.70 and 1.99). The crate speaks plain HTTP over std::net; for https, run `sdkloom adapter rust ureq` (or `reqwest`) to write a TLS Transport into your project, or give it one built on the TLS library you already use; the adapter is a dependency of your application, not of the SDK." },
         csharp: { registry: "NuGet", runtimes: "One netstandard2.1 library for .NET 8+ (tested with the .NET 8 and 10 SDKs)." },
       },
     },

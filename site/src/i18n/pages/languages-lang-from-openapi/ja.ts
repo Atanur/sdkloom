@@ -92,7 +92,7 @@ export const messages: Messages = {
     },
     rust: {
       registry: "crates.io",
-      runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト済み）。クレートは std::net 上でプレーンな HTTP を話します。https にするには、すでに使っている TLS ライブラリで作った Transport を渡してください。",
+      runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト済み）。クレートは std::net 上でプレーンな HTTP を話します。https には、`sdkloom adapter rust ureq`（または `reqwest`）でプロジェクトに TLS の Transport を書き出すか、すでに使っている TLS ライブラリで作った Transport を渡してください。アダプターは SDK ではなくアプリケーションの依存関係です。",
       idioms: [
         "`client.get_payment(\"pay_1\")` は `Result<Payment, Error>` を返します。",
         "借用された `&str` パラメーター、所有するモデル。",

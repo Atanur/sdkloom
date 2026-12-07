@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="https://sdkloom.atanur.dev"><img alt="Website" src="https://img.shields.io/badge/website-sdkloom.atanur.dev-3d4fd6.svg"></a>
   <img alt="SDKs: TypeScript, Python, Java, Go, Rust, C#" src="https://img.shields.io/badge/SDKs-TypeScript%20%7C%20Python%20%7C%20Java%20%7C%20Go%20%7C%20Rust%20%7C%20C%23-555.svg">
-  <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-success.svg">
+  <img alt="Runtime dependencies: 0 (Rust https needs the adapter, which is your application's dependency)" src="https://img.shields.io/badge/runtime%20dependencies-0%20(Rust%20https%3A%20adapter)-success.svg">
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ sdkloom is an open-source SDK generator (API client generator) for teams that sh
 You describe an HTTP API, its auth and its client-side logic once in TypeScript, or import an OpenAPI 3.0/3.1
 document, and sdkloom:
 
-- **generates idiomatic SDKs** for TypeScript, Python, Java, Go, Rust and C#, each using only its standard library;
+- **generates idiomatic SDKs** for TypeScript, Python, Java, Go, Rust and C#, each using only its standard library (Rust speaks plain HTTP; for https, `sdkloom adapter rust ureq` adds a TLS transport to your project, see below);
 - **transpiles your client logic** (auth, OAuth, request signing, retries, business rules) to every language and checks
   that all six compute the same results;
 - **runs one test suite against every SDK** on the runtimes each kit declares (oldest and newest for most; C# is tested with .NET 8 and 10);
@@ -83,7 +83,7 @@ Moving an SDK you already ship? Give your coding agent the
 sdkloom is an open-source toolchain for SDK authors:
 
 - **Define once** — describe endpoints, types and auth, and write custom client-side logic, in TypeScript using `@sdkloom/core`.
-- **Generate idiomatic SDKs** — TypeScript, Python, Java, Go, Rust and C#, each using only its standard library.
+- **Generate idiomatic SDKs** — TypeScript, Python, Java, Go, Rust and C#, each using only its standard library (Rust: plain HTTP only, an https adapter is one command away).
 - **Test everywhere** — write tests once; sdkloom runs them against every generated SDK and reports a cross-language conformance matrix.
 - **Version safely** — API-surface diffs drive semver bumps, with language-aware breaking-change detection.
 - **Ship** — package, sign (Maven Central), and publish to npm, PyPI, Maven Central, crates.io and NuGet (and tag-ready Go modules) from one command.
@@ -227,8 +227,11 @@ its versions and what is known about them (end of life, TLS requirements), with 
 SDK uses web-standard APIs only, and `sdkloom test` says so (or lists the Node.js-only calls a custom middleware adds).
 
 Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values
-for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
-library. The C# SDK is one `netstandard2.1` library for .NET 8 and later with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
+for your tests. The Rust crate speaks plain HTTP over `std::net`, which has no TLS, so it cannot call an `https://` server
+(the default server of `sdkloom init` and most real APIs) on its own. `sdkloom adapter rust ureq` (or `reqwest`) writes
+a small crate into `adapters/rust-ureq/` with a `Transport` on that HTTP library; pass it as `Options::transport`. The
+SDK stays dependency-free: ureq or reqwest, and the adapter, are dependencies of your application and need Rust 1.85.
+To use another TLS library, implement `Transport` yourself. The C# SDK is one `netstandard2.1` library for .NET 8 and later with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
 
 Python and Rust SDKs can opt in to an async client with `async: true` on the target (`python: { package: "...", async: true }`):
 `Async<Name>Client` with `async def` methods and `async for` pagination and event streams, and `AsyncClient` returning futures

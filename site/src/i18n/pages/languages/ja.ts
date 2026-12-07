@@ -16,7 +16,7 @@ export const messages: Messages = {
     python: { registry: "PyPI (wheel)", runtimes: "Python 3.8 以降（3.8 と 3.15 でテスト）。同じ API を持つ、オプトインの Python 2.7 向けパッケージもあります。" },
     java: { registry: "Maven Central", runtimes: "java.net.http を使う Java 11 以降（11 と 21 でテスト）。HttpURLConnection を使う、オプトインの Java 8 向けパッケージもあります。" },
     go: { registry: "Go modules（リリースにタグを付ける）", runtimes: "Go 1.18 以降（1.18 と 1.26 でテスト）。" },
-    rust: { registry: "crates.io", runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト）。クレートは std::net 上の平文 HTTP で通信します。https には、すでに使っている TLS ライブラリで作った Transport を渡してください。" },
+    rust: { registry: "crates.io", runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト）。クレートは std::net 上の平文 HTTP で通信します。https には、`sdkloom adapter rust ureq`（または `reqwest`）でプロジェクトに TLS の Transport を書き出すか、すでに使っている TLS ライブラリで作った Transport を渡してください。アダプターは SDK ではなくアプリケーションの依存関係です。" },
     csharp: { registry: "NuGet", runtimes: ".NET 8+ 向けの netstandard2.1 ライブラリ 1 つ（.NET 8 と 10 の SDK でテスト）。" },
   },
 };

@@ -1,6 +1,7 @@
 // Entry point of the sdkloom CLI, kept free of process globals so it can be tested.
 
 import { parseArgs, type ParsedArgs } from "node:util";
+import { adapterCommand } from "./commands/adapter.ts";
 import { buildCommand } from "./commands/build.ts";
 import { compareCommand } from "./commands/compare.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
@@ -76,6 +77,8 @@ const USAGE = [
   "  conformance check                            Validate the conformance suite",
   "  conformance run [--strict] [--container]     Run the shared cases on every language target; the report names each target",
   "                                               passed, failed, skipped (runtime missing) or unsupported; --strict fails on skips",
+  "  adapter rust [ureq|reqwest]                  Write a TLS transport crate into adapters/ so the Rust SDK can call https URLs",
+  "                                               (the SDK itself has no dependencies; the adapter is your application's)",
   "  help                                         Show this help",
 ];
 
@@ -162,6 +165,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), keep: text("keep"), redact: text("redact") });
     }
+    case "adapter":
+      return adapterCommand(subcommand, target, io);
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
     default:

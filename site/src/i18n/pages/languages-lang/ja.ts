@@ -93,7 +93,7 @@ export const messages: Messages = {
     },
     rust: {
       registry: "crates.io",
-      runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト）。クレートは std::net 上の平文 HTTP で通信します。https には、すでに使っている TLS ライブラリで作った Transport を渡してください。",
+      runtimes: "Rust 1.70 以降（1.70 と 1.99 でテスト）。クレートは std::net 上の平文 HTTP で通信します。https には、`sdkloom adapter rust ureq`（または `reqwest`）でプロジェクトに TLS の Transport を書き出すか、すでに使っている TLS ライブラリで作った Transport を渡してください。アダプターは SDK ではなくアプリケーションの依存関係です。",
       http: "std::net（差し替え可能な Transport）",
       idioms: [
         "client.get_payment(\"pay_1\") は Result<Payment, Error> を返します。",

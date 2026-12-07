@@ -285,7 +285,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub server: Option<String>,");
     doc(body, ["Replaces the server's URL, e.g. for a proxy or a test server."]);
     body.line("pub base_url: Option<String>,");
-    doc(body, ["Sends requests; HTTP/1.1 over std::net when None (http only: give a TLS transport for https)."]);
+    doc(body, ["Sends requests; HTTP/1.1 over std::net when None (http only: https needs a TLS transport, see `sdkloom adapter rust`)."]);
     body.line("pub transport: Option<Arc<dyn Transport>>,");
     doc(body, ["Limits each call; DEFAULT_TIMEOUT_MS when None."]);
     body.line("pub timeout_ms: Option<i64>,");
