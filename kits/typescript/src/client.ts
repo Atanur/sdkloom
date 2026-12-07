@@ -2,7 +2,7 @@
 
 import { createEmitter, type Clock, type Context, type ContextBase, type EventListener, type SdkInfo, type State } from "./context.ts";
 import { ApiError, type ErrorFactory } from "./errors.ts";
-import { ArgumentError, buildUrl, collectBytes, HttpRequest, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
+import { ArgumentError, buildUrl, collectBytes, HttpRequest, INSPECT, REDACTED, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
 import { encodeMultipart, type MultipartForm } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
@@ -29,7 +29,16 @@ export interface MiddlewareEntry {
 
 /** Binds a middleware to its configuration. */
 export function entry<C>(name: string, middleware: Middleware<C>, config: C): MiddlewareEntry {
-  return { name, run: (request, next, base) => middleware(request, next, { ...base, config }) };
+  // The middleware reads ctx.config as is; console.log and JSON.stringify of it show "[REDACTED]": it holds secrets.
+  const hidden = typeof config === "object" && config !== null ? hideConfig(config) : config;
+  return { name, run: (request, next, base) => middleware(request, next, { ...base, config: hidden }) };
+}
+
+function hideConfig<C extends object>(config: C): C {
+  const copy = { ...config };
+  Object.defineProperty(copy, INSPECT, { enumerable: false, value: () => REDACTED });
+  Object.defineProperty(copy, "toJSON", { enumerable: false, value: () => REDACTED });
+  return copy;
 }
 
 export type BodyKind = "json" | "bytes" | "stream" | "multipart";

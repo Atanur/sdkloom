@@ -1,7 +1,7 @@
 // <module>/models.py and <module>/errors.py.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { kindOfVariant, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { decoder, docstring, encoder, oneOfEncodes, pyType, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
 
@@ -13,10 +13,14 @@ const RESERVED = new Set(["extra_fields", "to_json", "from_json"]);
 
 /** The class line and fields: a frozen dataclass on Python 3, a Record (the kit's dataclass stand-in) on 2.7. */
 function emitFields(body: CodeWriter, style: PythonStyle, ordered: readonly ObjectType["fields"][number][]): void {
+  const secrets = ordered.filter((item) => holdsSecret(item.type));
   if (style.py27) {
     body.line(`_fields = (${[...ordered.map((item) => str(snake(item.name))), str("extra_fields")].join(", ")},)`);
     body.line(`_defaults = {${[...ordered.filter((item) => item.optional).map((item) => `${str(snake(item.name))}: UNSET`), `${str("extra_fields")}: factory(dict)`].join(", ")}}`);
-    body.line(`_hidden = (${str("extra_fields")},)`).line();
+    body.line(`_hidden = (${str("extra_fields")},)`);
+    // Secret fields show as [REDACTED] in repr (Record reads _secret).
+    if (secrets.length > 0) body.line(`_secret = (${secrets.map((item) => `${str(snake(item.name))},`).join(" ")})`);
+    body.line();
     return;
   }
   ordered.forEach((item) => {
@@ -24,6 +28,12 @@ function emitFields(body: CodeWriter, style: PythonStyle, ordered: readonly Obje
     body.line(`${snake(item.name)}: "${type}"${item.optional ? " = UNSET" : ""}`);
   });
   body.line("extra_fields: Dict[str, Any] = _field(default_factory=dict, repr=False, compare=False)").line();
+  if (secrets.length === 0) return;
+  // A class that defines __repr__ keeps it: dataclass(repr=True) does not replace it.
+  const names = ordered.map((item) => str(snake(item.name))).join(", ");
+  const hidden = secrets.map((item) => str(snake(item.name))).join(", ");
+  body.line(def(style, "__repr__", [["self"]], "str")).indent((fn) => fn.line(`return redacted_repr(self, (${names},), (${hidden},))`));
+  body.line();
 }
 
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType, style: PythonStyle): void {
@@ -158,6 +168,7 @@ export function emitModels(ir: Ir, header: string, style: PythonStyle = PY3): st
   writer.line("from decimal import Decimal  # noqa: F401");
   typingImport(writer, style, "Any, Dict, Iterable, List, Union").line();
   if (style.py27) writer.line(`from ._runtime.compat import Record, factory${/\btext_type\b/.test(text) ? ", text_type" : ""}`);
+  else if (/\bredacted_repr\b/.test(text)) writer.line("from ._runtime.compat import redacted_repr");
   if (used.length > 0) writer.line(`from ._runtime.models import ${used.join(", ")}`);
   writer.line().line();
   text.split("\n").forEach((line) => writer.line(line));

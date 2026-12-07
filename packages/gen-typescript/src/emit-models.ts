@@ -1,11 +1,11 @@
 // src/models.ts: one interface and one forward-compatible decoder per named type.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { kindOfVariant, wireName, wireTypes, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, wireName, wireTypes, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { docComment, importLine, memberDoc, propertyKey, quote, usedNames } from "./naming.ts";
 import { decoderExpr, encoderFn, tsType, UNKNOWN_VARIANT } from "./types.ts";
 
-export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "encodeArray", "encodeMap", "field", "jsonKind", "omit", "oneOfMismatch"];
+export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "encodeArray", "encodeMap", "field", "jsonKind", "omit", "oneOfMismatch", "redactFields"];
 
 function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wired: ReadonlySet<string>): void {
   docComment(writer, memberDoc(named.doc, named.deprecated));
@@ -29,8 +29,10 @@ function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wire
         const flags = `{ optional: ${field.optional}, nullable: ${field.nullable} }`;
         body.line(`const f${index} = field(object, ${quote(wireName(field))}, path, ${decoder}, ${flags}) as ${named.name}[${quote(field.name)}];`);
       });
+      const secrets = node.fields.filter((field) => holdsSecret(field.type)).map((field) => quote(field.name));
+      // The model stays a plain object; redactFields only makes console.log show [REDACTED] for its secret fields.
       body
-        .line("return {")
+        .line(secrets.length === 0 ? "return {" : "return redactFields({")
         .indent((result) => {
           // Unknown fields come back through the spread; optional fields that cannot be null are left out of it, so a
           // null the decoder read as absent does not return.
@@ -42,7 +44,7 @@ function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wire
             result.line(field.optional ? `...(f${index} === undefined ? {} : { ${key}: f${index} }),` : `${key}: f${index},`);
           });
         })
-        .line("};");
+        .line(secrets.length === 0 ? "};" : `}, [${secrets.join(", ")}]);`);
     })
     .line("}")
     .line();
@@ -73,7 +75,7 @@ function emitObjectEncoder(writer: CodeWriter, named: NamedType, node: ObjectTyp
   writer.line("}").line();
 }
 
-function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, wired: ReadonlySet<string>): void {
+function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, wired: ReadonlySet<string>, secrets: ReadonlyMap<string, readonly string[]>): void {
   const key = propertyKey(node.discriminator);
   docComment(writer, [...memberDoc(named.doc, named.deprecated), `Unknown variants decode to { ${node.discriminator}: "${UNKNOWN_VARIANT}" } and keep the raw value.`]);
   writer.line(`export type ${named.name} =`).indent((body) => {
@@ -90,9 +92,12 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType, wired:
       body
         .line("switch (tag) {")
         .indent((cases) => {
-          node.variants.forEach((variant) =>
-            cases.line(`case ${quote(variant.tag)}:`).indent((item) => item.line(`return { ...decode${variant.type}(object, path), ${key}: ${quote(variant.tag)} };`)),
-          );
+          node.variants.forEach((variant) => {
+            // The spread drops the model's console.log hook, so a variant with secrets gets it again.
+            const hidden = secrets.get(variant.type) ?? [];
+            const value = `{ ...decode${variant.type}(object, path), ${key}: ${quote(variant.tag)} }`;
+            cases.line(`case ${quote(variant.tag)}:`).indent((item) => item.line(hidden.length === 0 ? `return ${value};` : `return redactFields(${value}, [${hidden.join(", ")}]);`));
+          });
           cases.line("default:").indent((item) => item.line(`return { ${key}: "${UNKNOWN_VARIANT}", unknownTag: tag, raw: object };`));
         })
         .line("}");
@@ -149,9 +154,10 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
 export function emitModels(ir: Ir, header: string): string {
   const body = createCodeWriter();
   const wired = wireTypes(ir);
+  const secrets = new Map(ir.types.flatMap((named) => (named.type.kind === "object" ? [[named.name, named.type.fields.filter((field) => holdsSecret(field.type)).map((field) => quote(field.name))] as const] : [])));
   for (const named of ir.types) {
     if (named.type.kind === "object") emitObject(body, named, named.type, wired);
-    else if (named.type.kind === "union") emitUnion(body, named, named.type, wired);
+    else if (named.type.kind === "union") emitUnion(body, named, named.type, wired, secrets);
     else if (named.type.kind === "oneOf") emitOneOf(body, ir, named, named.type, wired);
     else throw new Error(`types.${named.name}: only model(), union() and oneOf() can be named`);
   }

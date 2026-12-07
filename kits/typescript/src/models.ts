@@ -1,5 +1,7 @@
 // sdkloom TypeScript kit: decoding and encoding JSON values.
 
+import { INSPECT, REDACTED } from "./http.ts";
+
 // @block       models.decode
 // @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
 // @versions    >=18
@@ -131,6 +133,18 @@ export function field<T>(object: JsonObject, name: string, path: string, decode:
   if (value === null && flags.nullable) return null;
   if (value === null && flags.optional) return undefined;
   return decode(value, fieldPath);
+}
+
+/**
+ * Makes console.log (util.inspect) show "[REDACTED]" for the named secret fields of a decoded model. The model stays a
+ * plain object: the hook is not enumerable, so equality, spreading and JSON.stringify see only the data.
+ */
+export function redactFields<T extends object>(value: T, names: readonly string[]): T {
+  Object.defineProperty(value, INSPECT, {
+    enumerable: false,
+    value: () => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, names.includes(key) && item !== undefined && item !== null ? REDACTED : item])),
+  });
+  return value;
 }
 // @end
 
