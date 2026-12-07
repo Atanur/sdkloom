@@ -1,7 +1,7 @@
 // Models: one immutable class with a builder per object, one interface per union, one exception per named error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { camel, decoder, encoder, java, javadoc, javaType, pascal, str } from "./names.ts";
 
 const RESERVED = new Set([
@@ -235,7 +235,10 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
     });
     body.line("}");
     body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${compared.map((field) => `this.${field}`).join(", ")});`)).line("}");
-    body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + Json.write(this);`)).line("}");
+    // The JSON form shows every field, so a model with secrets writes it with their values replaced by [REDACTED].
+    const secrets = node.fields.filter((item) => holdsSecret(item.type)).map((item) => str(wireName(item)));
+    const shown = secrets.length === 0 ? "this" : `Json.redacted(toJson(), ${secrets.join(", ")})`;
+    body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + Json.write(${shown});`)).line("}");
     body.line();
     emitBuilder(body, name, fields);
   });

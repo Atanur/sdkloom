@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
+import { holdsSecret, pagedItems, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
@@ -291,6 +291,18 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
       javadoc(body, [doc]);
       body.line(`public Builder ${name}(${type} value) {`).indent((fn) => fn.line(assign).line("return this;")).line("}");
     };
+    // Builder holds the middleware configuration, API keys among it; its toString shows secrets as [REDACTED].
+    body.line();
+    javadoc(body, ["The options set so far; secrets show as [REDACTED]."]);
+    body.line("@Override").line("public String toString() {").indent((fn) => {
+      const shown = [
+        ...config.map((item) => [camel(item.name), holdsSecret(item.type) ? `(this.${camel(item.name)} == null ? "null" : "[REDACTED]")` : `this.${camel(item.name)}`] as const),
+        ["server", "this.server"],
+        ["baseUrl", "this.baseUrl"],
+        ["timeoutMs", "this.timeoutMs"],
+      ];
+      fn.line(`return "Builder{" + ${shown.map(([name, value], index) => `"${index === 0 ? "" : ", "}${name}=" + ${value}`).join(" + ")} + "}";`);
+    }).line("}");
     config.forEach((item) => setter(camel(item.name), configType(item), `${item.doc ?? item.name}${item.optional ? " Optional." : " Required."}`, `this.${camel(item.name)} = value;`));
     setter("server", "String", `A named server: ${ir.servers.map((server) => server.name).join(", ")}. Defaults to ${ir.defaultServer}.`, "this.server = value;");
     setter("baseUrl", "String", "A base URL that replaces the server, e.g. for a proxy or a local mock.", "this.baseUrl = value;");

@@ -82,7 +82,7 @@ public final class HttpRequest {
 
     @Override
     public String toString() {
-        return method + " " + url;
+        return method + " " + url + " " + Headers.describe(headers);
     }
 }
 // @end

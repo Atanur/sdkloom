@@ -273,6 +273,24 @@ public final class Json {
         out.append('"');
     }
 
+    /**
+     * A copy of a JSON object with the values of the named keys replaced by [REDACTED], for the toString of a model
+     * with secrets. Keys the object does not have, and null values, stay as they are.
+     */
+    @SuppressWarnings("unchecked")
+    public static Object redacted(Object json, String... keys) {
+        if (!(json instanceof Map)) {
+            return json;
+        }
+        Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) json);
+        for (String key : keys) {
+            if (copy.get(key) != null) {
+                copy.put(key, Headers.REDACTED);
+            }
+        }
+        return copy;
+    }
+
     /** An unmodifiable copy of a JSON object, keeping key order. */
     public static Map<String, Object> copy(Map<String, Object> value) {
         return Collections.unmodifiableMap(new LinkedHashMap<>(value));

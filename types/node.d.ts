@@ -127,6 +127,7 @@ declare module "node:path" {
 }
 
 declare module "node:util" {
+  export function inspect(value: unknown, options?: { readonly depth?: number | null }): string;
   export interface ParseArgsOptionConfig {
     readonly type: "string" | "boolean";
     /** The option may repeat; its value is then an array. */

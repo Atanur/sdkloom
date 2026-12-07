@@ -123,6 +123,7 @@ class Context(Record):
 
     _fields = ("config", "operation", "clock", "state", "emit", "send", "sdk")
     _defaults = {"sdk": UNKNOWN_SDK}
+    _secret = ("config",)
 
     def request(self, method, url):
         # type: (str, str) -> HttpRequest

@@ -40,6 +40,7 @@ class HttpRequest(Record):
 
     _fields = ("method", "url", "headers", "body")
     _defaults = {"headers": (), "body": None}
+    _header_fields = ("headers",)
 
     def header(self, name):
         # type: (str) -> Optional[str]
@@ -86,6 +87,7 @@ class HttpResponse(Record):
     _fields = ("status", "headers", "body", "stream")
     _defaults = {"stream": None}
     _hidden = ("stream",)
+    _header_fields = ("headers",)
 
     def chunks(self):
         # type: () -> Iterator[bytes]

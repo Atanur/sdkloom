@@ -108,17 +108,52 @@ def number_text(value):
     return text_type(repr(value))
 
 
+REDACTED = "[REDACTED]"
+# Header names whose values are credentials; matched case-insensitively and never written to a repr or an error message.
+SENSITIVE_HEADERS = frozenset(["authorization", "cookie", "set-cookie", "proxy-authorization", "x-api-key"])
+
+
+def redact_headers(headers):
+    # type: (object) -> object
+    """Headers (pairs or a mapping) with the value of every sensitive header replaced by "[REDACTED]"."""
+    if headers is None:
+        return headers
+    pairs = headers.items() if hasattr(headers, "items") else headers
+    try:
+        redacted = [(name, REDACTED if name.lower() in SENSITIVE_HEADERS else value) for name, value in pairs]  # type: ignore
+    except (TypeError, ValueError, AttributeError):
+        return REDACTED  # not a header list we understand: show nothing rather than a credential
+    return dict(redacted) if hasattr(headers, "items") else tuple(redacted)
+
+
+def redacted_repr(value, names, secrets):
+    # type: (object, tuple, tuple) -> str
+    """Class(name=value, ...) over the named attributes of value; the ones in secrets show "[REDACTED]" unless unset."""
+    shown = []
+    for name in names:
+        item = getattr(value, name)
+        if name in secrets and item is not None and repr(item) != "UNSET":
+            shown.append(name + "=" + REDACTED)
+        else:
+            shown.append(name + "=" + repr(item))
+    return type(value).__name__ + "(" + ", ".join(shown) + ")"
+
+
 class Record(object):
     """An immutable value with named fields, equality, hashing and repr; a dataclass(frozen=True) that also runs on 2.7.
 
     Subclasses list their fields in _fields and their defaults in _defaults; fields in _hidden are left out of
-    equality, hashing and repr, like dataclasses.field(compare=False, repr=False).
+    equality, hashing and repr, like dataclasses.field(compare=False, repr=False). Fields in _secret show as
+    "[REDACTED]" in repr, and the values of sensitive headers (Authorization, Cookie, ...) in fields listed in
+    _header_fields do too.
     """
 
     __slots__ = ()
     _fields = ()  # type: tuple
     _defaults = {}  # type: dict
     _hidden = ()  # type: tuple
+    _secret = ()  # type: tuple
+    _header_fields = ()  # type: tuple
 
     def __init__(self, *args, **kwargs):
         if len(args) > len(self._fields):
@@ -161,7 +196,13 @@ class Record(object):
 
     def __repr__(self):
         shown = [name for name in self._fields if name not in self._hidden]
-        return type(self).__name__ + "(" + ", ".join(name + "=" + repr(getattr(self, name)) for name in shown) + ")"
+        parts = []
+        for name in shown:
+            item = getattr(self, name)
+            if name in self._header_fields:
+                item = redact_headers(item)
+            parts.append(name + "=" + (REDACTED if name in self._secret and item is not None else repr(item)))
+        return type(self).__name__ + "(" + ", ".join(parts) + ")"
 
 
 class _Factory(object):

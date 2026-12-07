@@ -11,6 +11,18 @@
 export type HeaderList = readonly (readonly [string, string])[];
 export type RequestBody = Uint8Array | AsyncIterable<Uint8Array>;
 
+/** What every formatter writes in place of a secret value. */
+export const REDACTED = "[REDACTED]";
+/** The key Node's util.inspect (console.log) calls to format an object; other runtimes ignore it. */
+export const INSPECT = Symbol.for("nodejs.util.inspect.custom");
+// Headers that carry credentials; names are matched case-insensitively.
+const SENSITIVE_HEADERS: ReadonlySet<string> = new Set(["authorization", "cookie", "set-cookie", "proxy-authorization", "x-api-key"]);
+
+/** The headers with the value of every credential header replaced by "[REDACTED]"; the others show as they are. */
+export function redactHeaders(headers: HeaderList): HeaderList {
+  return headers.map(([name, value]): readonly [string, string] => [name, SENSITIVE_HEADERS.has(name.toLowerCase()) ? REDACTED : value]);
+}
+
 export function findHeader(headers: HeaderList, name: string): string | undefined {
   const key = name.toLowerCase();
   return headers.find(([candidate]) => candidate.toLowerCase() === key)?.[1];
@@ -53,6 +65,19 @@ export class HttpRequest {
   /** A copy with another body; text is sent as UTF-8. */
   withBody(body: RequestBody | string | undefined): HttpRequest {
     return new HttpRequest(this.method, this.url, this.headers, typeof body === "string" ? new TextEncoder().encode(body) : body);
+  }
+
+  /** What console.log, JSON.stringify and String() show: no credential headers, no body. */
+  toJSON(): { readonly method: string; readonly url: string; readonly headers: HeaderList } {
+    return { method: this.method, url: this.url, headers: redactHeaders(this.headers) };
+  }
+
+  toString(): string {
+    return `HttpRequest ${JSON.stringify(this.toJSON())}`;
+  }
+
+  [INSPECT](): unknown {
+    return { class: "HttpRequest", ...this.toJSON() };
   }
 
   /** The body as UTF-8 text, "" without one; a streamed body cannot be read without consuming it, so it fails. */
@@ -100,6 +125,19 @@ export class HttpResponse {
 
   header(name: string): string | undefined {
     return findHeader(this.headers, name);
+  }
+
+  /** What console.log, JSON.stringify and String() show: the status and the headers without credentials. */
+  toJSON(): { readonly status: number; readonly headers: HeaderList } {
+    return { status: this.status, headers: redactHeaders(this.headers) };
+  }
+
+  toString(): string {
+    return `HttpResponse ${JSON.stringify(this.toJSON())}`;
+  }
+
+  [INSPECT](): unknown {
+    return { class: "HttpResponse", ...this.toJSON() };
   }
 
   bytes(): Promise<Uint8Array> {

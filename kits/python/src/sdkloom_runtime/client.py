@@ -109,6 +109,7 @@ class CallOptions(Record):
 
     _fields = ("timeout_ms", "headers", "base_url", "url")
     _defaults = {"timeout_ms": None, "headers": None, "base_url": None, "url": None}
+    _header_fields = ("headers",)
 
 
 def resolve_url(base, url):

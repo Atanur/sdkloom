@@ -32,6 +32,40 @@ type Opt[T any] struct {
 	Set   bool
 }
 
+// ModelField is one field of a model for FormatModel.
+type ModelField struct {
+	Name  string
+	Value string
+}
+
+// ShownField is a field shown as %v shows it.
+func ShownField(name string, value any) ModelField {
+	return ModelField{Name: name, Value: fmt.Sprintf("%v", value)}
+}
+
+// SecretField is a field that holds a secret: it shows as [REDACTED] whatever it holds.
+func SecretField(name string) ModelField {
+	return ModelField{Name: name, Value: Redacted}
+}
+
+// OptSecretField is an optional secret: [REDACTED] when set, "unset" when absent.
+func OptSecretField(name string, set bool) ModelField {
+	if !set {
+		return ModelField{Name: name, Value: "unset"}
+	}
+	return SecretField(name)
+}
+
+// FormatModel writes a model as Name{Field:value ...}, the form %+v gives, with its secrets redacted. Generated
+// models whose fields hold t.secret() values use it for String and GoString, so no verb prints a secret.
+func FormatModel(name string, fields ...ModelField) string {
+	parts := make([]string, len(fields))
+	for i, item := range fields {
+		parts[i] = item.Name + ":" + item.Value
+	}
+	return name + "{" + strings.Join(parts, " ") + "}"
+}
+
 // Some is a present value.
 func Some[T any](value T) Opt[T] {
 	return Opt[T]{Value: value, Set: true}

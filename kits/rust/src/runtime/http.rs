@@ -24,8 +24,30 @@ fn without_header(headers: &[(String, String)], name: &str) -> Vec<(String, Stri
     headers.iter().filter(|(key, _)| !key.eq_ignore_ascii_case(name)).cloned().collect()
 }
 
+/// Stands for a secret value: `{:?}` of it is `[REDACTED]`. Generated models and options write it in place of every
+/// t.secret() field in their Debug output.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Redacted;
+
+impl fmt::Debug for Redacted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[REDACTED]")
+    }
+}
+
+/// Whether a header carries credentials: Authorization, Cookie, Set-Cookie, Proxy-Authorization or X-Api-Key, in any case.
+pub fn is_sensitive_header(name: &str) -> bool {
+    ["authorization", "cookie", "set-cookie", "proxy-authorization", "x-api-key"].iter().any(|sensitive| name.eq_ignore_ascii_case(sensitive))
+}
+
+/// The headers with the value of every credential header replaced by `[REDACTED]`; the others stay as they are.
+pub fn redact_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
+    headers.iter().map(|(name, value)| (name.clone(), if is_sensitive_header(name) { "[REDACTED]".to_string() } else { value.clone() })).collect()
+}
+
 /// An HTTP request. Headers keep their order; with_header replaces any value the header had.
-#[derive(Clone, Debug, PartialEq)]
+/// Its Debug output hides the value of credential headers and shows the size of the body, never its bytes.
+#[derive(Clone, PartialEq)]
 pub struct Request {
     pub method: String,
     pub url: String,
@@ -63,6 +85,17 @@ impl Request {
     /// The body as UTF-8 text (invalid bytes become U+FFFD), "" without one.
     pub fn text(&self) -> String {
         self.body.as_deref().map(|body| String::from_utf8_lossy(body).into_owned()).unwrap_or_default()
+    }
+}
+
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Request")
+            .field("method", &self.method)
+            .field("url", &self.url)
+            .field("headers", &redact_headers(&self.headers))
+            .field("body", &self.body.as_ref().map(|body| format!("{} bytes", body.len())))
+            .finish()
     }
 }
 
@@ -107,12 +140,24 @@ impl PartialEq for BodyStream {
 
 /// A received HTTP response; body holds all of it, except for a streamed response (an event stream), whose body is
 /// empty and whose bytes are read from stream as they arrive.
-#[derive(Clone, Debug, PartialEq)]
+/// Its Debug output hides the value of credential headers and shows the size of the body, never its bytes.
+#[derive(Clone, PartialEq)]
 pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub stream: Option<BodyStream>,
+}
+
+impl fmt::Debug for Response {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Response")
+            .field("status", &self.status)
+            .field("headers", &redact_headers(&self.headers))
+            .field("body", &format!("{} bytes", self.body.len()))
+            .field("stream", &self.stream)
+            .finish()
+    }
 }
 
 impl Response {

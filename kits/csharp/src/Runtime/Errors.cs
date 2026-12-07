@@ -38,11 +38,8 @@ namespace Sdkloom.Runtime
         private const int FirstServerError = 500;
         private readonly string _name;
 
-        /// <summary>How much of the body the message shows; Body has all of it.</summary>
-        private const int MessageBodyLength = 200;
-
         public ApiException(string name, int status, Json body, HttpResponse response)
-            : base(Describe(name, status, body, response))
+            : base(Describe(name, status, response))
         {
             _name = name;
             Status = status;
@@ -53,13 +50,11 @@ namespace Sdkloom.Runtime
 
         public override string Name => _name;
 
-        /// <summary>"NotFound: HTTP 404: {"message":"no such payment"} (request id r1)": logs show what the server said.</summary>
-        private static string Describe(string name, int status, Json body, HttpResponse response)
+        /// <summary>"NotFound: HTTP 404 (request id r1)". The body is not in the message: it can echo credentials, so logs and exception text never carry it; read Body when you need it.</summary>
+        private static string Describe(string name, int status, HttpResponse response)
         {
-            var text = body.IsNull ? "" : body.Kind == JsonKind.String ? body.AsString() ?? "" : body.ToJsonString();
-            var shown = text.Length > MessageBodyLength ? text.Substring(0, MessageBodyLength) + "…" : text;
             var requestId = response.Header("x-request-id");
-            return name + ": HTTP " + status + (shown.Length == 0 ? "" : ": " + shown) + (requestId == null ? "" : " (request id " + requestId + ")");
+            return name + ": HTTP " + status + (requestId == null ? "" : " (request id " + requestId + ")");
         }
 
         public int Status { get; }
