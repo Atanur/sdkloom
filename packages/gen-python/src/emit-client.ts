@@ -58,7 +58,7 @@ function bodyValue(ir: Ir, operation: Operation): string {
 }
 
 /** Path parameters and the body are positional; everything else is keyword-only (by convention on Python 2.7). */
-function parameters(ir: Ir, operation: Operation): { params: Param[]; args: string; call: string } {
+export function parameters(ir: Ir, operation: Operation): { params: Param[]; args: string; call: string } {
   const path = operation.params.filter((param) => param.in === "path");
   const named = operation.params.filter((param) => param.in !== "path");
   const positional: Param[] = [...path.map((param): Param => [snake(param.name), pyType(param.type)]), ...(operation.body === undefined ? [] : [["body", bodyType(operation.body)] as Param])];

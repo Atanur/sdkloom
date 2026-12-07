@@ -4,3 +4,4 @@ export { kitFor } from "./generate.ts";
 export { emitHarness, type HarnessOptions } from "./emit-harness.ts";
 export { decoder, fieldType, pascal, rustType, snake, typeName } from "./names.ts";
 export { webhookFunction } from "./emit-webhooks.ts";
+export { README_LANGUAGE } from "./emit-readme.ts";

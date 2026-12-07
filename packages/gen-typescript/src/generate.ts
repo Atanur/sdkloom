@@ -5,7 +5,8 @@ import type { Ir } from "@sdkloom/ir";
 import { emitClient, emitErrors, emitLogic, emitMiddleware } from "./emit-client.ts";
 import { emitModels } from "./emit-models.ts";
 import { emitWebhooks } from "./emit-webhooks.ts";
-import { emitIndex, emitPackageJson, emitReadme } from "./emit-package.ts";
+import { emitIndex, emitPackageJson } from "./emit-package.ts";
+import { emitReadme } from "./emit-readme.ts";
 import { emitTesting } from "./emit-testing.ts";
 import { toLockBlock, vendorKitFile, type Kit } from "./runtime.ts";
 
