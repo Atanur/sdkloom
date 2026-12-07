@@ -4,7 +4,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
-import { propertyName } from "./emit-models.ts";
+import { describeArgument, emitRedactedToString, propertyName } from "./emit-models.ts";
 import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
@@ -302,6 +302,15 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
       doc(body, [`The API version to use, sent as ${versions.header}: ${versions.values.join(", ")}. Defaults to ${versions.values.at(-1) ?? ""}, the newest.`]);
       body.line("public string? ApiVersion { get; set; }");
     }
+    // Options holds the middleware configuration, API keys among it; its ToString shows secrets as [REDACTED].
+    body.line();
+    emitRedactedToString(body, "Options", [
+      ...configFields(ir).map((item) => describeArgument(item, pascal(item.name))),
+      '("Server", Server)',
+      '("BaseUrl", BaseUrl)',
+      '("TimeoutMs", TimeoutMs)',
+      ...(ir.apiVersions === undefined ? [] : ['("ApiVersion", ApiVersion)']),
+    ]);
   });
   writer.line("}").line();
 }

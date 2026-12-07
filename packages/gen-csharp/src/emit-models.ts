@@ -2,7 +2,7 @@
 // Unknown class and a static class that reads and writes it by its tag.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { kindOfVariant, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { csharp, csType, decode, doc, encoder, fieldDecoder, fieldEncoder, fieldType, initializer, isValueType, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 /** Members every model has; a field with one of these names would clash. */
@@ -27,6 +27,17 @@ export function propertyName(model: string, field: string): string {
 /** The unions a model is a variant of. */
 function unionsOf(ir: Ir, model: string): string[] {
   return ir.types.filter((named) => named.type.kind === "union" && named.type.variants.some((variant) => variant.type === model)).map((named) => named.name);
+}
+
+/** One Redaction.Describe argument for a field: its value, or Redaction.Secret(value) when it holds a secret. */
+export function describeArgument(item: Pick<Field, "type">, property: string): string {
+  return `(${str(property)}, ${holdsSecret(item.type) ? `Redaction.Secret(${property})` : property})`;
+}
+
+/** The ToString of a class with secrets, so logging it, string interpolation and a debugger never show them. */
+export function emitRedactedToString(body: CodeWriter, name: string, fields: readonly string[]): void {
+  doc(body, ["Shows the fields with secrets replaced by [REDACTED]."]);
+  body.line(`public override string ToString() => Redaction.Describe(${[str(name), ...fields].join(", ")});`);
 }
 
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType, q: (code: string) => string): void {
@@ -59,6 +70,10 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     // Properties may be named like a model or union, so generated types are named with global:: in expressions.
     const fields = node.fields.map((item) => `(${str(wireName(item))}, ${q(fieldEncoder(ir, item, "\u0000")).replaceAll("\u0000", propertyName(named.name, item.name))})`);
     body.line(`public Json ToJson() => Encode.Object(ExtraFields${fields.map((field) => `, ${field}`).join("")});`);
+    if (node.fields.some((item) => holdsSecret(item.type))) {
+      body.line();
+      emitRedactedToString(body, name, node.fields.map((item) => describeArgument(item, propertyName(named.name, item.name))));
+    }
   });
   writer.line("}").line();
 }

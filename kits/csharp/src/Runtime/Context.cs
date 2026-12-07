@@ -210,6 +210,9 @@ namespace Sdkloom.Runtime
         public HttpRequest Request(string method, string url) => new HttpRequest(method, url);
 
         public Context WithConfig(IReadOnlyList<KeyValuePair<string, Json>> config) => new Context(config, Operation, Clock, State, Sdk, Listeners, _send, CancellationToken);
+
+        /// <summary>The operation, not the configuration: it holds secrets such as API keys.</summary>
+        public override string ToString() => "Context { Operation = " + Operation.Name + ", Config = " + Redaction.Redacted + " }";
     }
 
     // @end

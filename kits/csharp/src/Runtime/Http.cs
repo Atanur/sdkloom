@@ -17,6 +17,31 @@ namespace Sdkloom.Runtime
     // @tests       tests/HttpTests.cs
     // @requirement SDKL-HTTP-001
 
+    /// <summary>What the kit and generated models write in place of a secret: header values that are credentials, and t.secret() fields.</summary>
+    public static class Redaction
+    {
+        public const string Redacted = "[REDACTED]";
+
+        /// <summary>True for Authorization, Cookie, Set-Cookie, Proxy-Authorization and X-Api-Key, in any case.</summary>
+        public static bool IsSensitiveHeader(string name) =>
+            string.Equals(name, "authorization", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "cookie", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "set-cookie", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "proxy-authorization", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "x-api-key", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The headers as text, name: value, with the value of every credential header replaced by [REDACTED].</summary>
+        public static string DescribeHeaders(IEnumerable<KeyValuePair<string, string>> headers) =>
+            "[" + string.Join(", ", headers.Select(header => header.Key + ": " + (IsSensitiveHeader(header.Key) ? Redacted : header.Value))) + "]";
+
+        /// <summary>A secret field's value for ToString: [REDACTED] when it has a value, "null" when it has none.</summary>
+        public static string Secret(object? value) => value == null ? "null" : Redacted;
+
+        /// <summary>Name { Field = value, ... } for the ToString of a generated model or Options class.</summary>
+        public static string Describe(string name, params (string Name, object? Value)[] fields) =>
+            name + " { " + string.Join(", ", fields.Select(field => field.Name + " = " + (field.Value == null ? "null" : field.Value.ToString()))) + " }";
+    }
+
     /// <summary>An HTTP request. Headers keep their order; WithHeader replaces any value the header had.</summary>
     public sealed class HttpRequest
     {
@@ -49,6 +74,9 @@ namespace Sdkloom.Runtime
 
         /// <summary>The body as UTF-8 text; empty without a body.</summary>
         public string Text() => Body == null ? "" : Encoding.UTF8.GetString(Body);
+
+        /// <summary>The method, URL and headers with credentials hidden, and the size of the body, never its bytes.</summary>
+        public override string ToString() => "HttpRequest { Method = " + Method + ", Url = " + Url + ", Headers = " + Redaction.DescribeHeaders(Headers) + ", Body = " + (Body == null ? 0 : Body.Length).ToString(CultureInfo.InvariantCulture) + " bytes }";
     }
 
     internal static class HeaderList
@@ -112,6 +140,9 @@ namespace Sdkloom.Runtime
             var text = Text();
             return string.IsNullOrWhiteSpace(text) ? Runtime.Json.Null : Runtime.Json.Parse(text);
         }
+
+        /// <summary>The status and headers with credentials hidden, and the size of the body, never its bytes.</summary>
+        public override string ToString() => "HttpResponse { Status = " + Status.ToString(CultureInfo.InvariantCulture) + ", Headers = " + Redaction.DescribeHeaders(Headers) + ", Body = " + Body.Length.ToString(CultureInfo.InvariantCulture) + " bytes }";
     }
 
     // @end
