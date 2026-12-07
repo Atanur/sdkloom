@@ -1,13 +1,30 @@
 // models.go and errors.go of the SDK package.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { kindOfVariant, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { decoder, doc, encode, exported, fieldType, go, goType, RUNTIME, str, encodeField } from "./names.ts";
 
 const RESERVED = new Set(["ExtraFields", "ToJSON"]);
 
 function deprecation(item: { readonly deprecated?: string }): string[] {
   return item.deprecated === undefined ? [] : ["", `Deprecated: ${item.deprecated}`];
+}
+
+/** One FormatModel argument for a field: plain, or redacted when it holds a secret. */
+export function formatArgument(item: Pick<Field, "name" | "type" | "optional">, receiver: string): string {
+  const name = exported(item.name);
+  if (!holdsSecret(item.type)) return `${RUNTIME}.ShownField(${str(name)}, ${receiver}.${name})`;
+  return item.optional ? `${RUNTIME}.OptSecretField(${str(name)}, ${receiver}.${name}.Set)` : `${RUNTIME}.SecretField(${str(name)})`;
+}
+
+/** String and GoString for a struct with secrets, so %v, %+v, %#v and logging libraries never print them. */
+export function emitRedactedString(writer: CodeWriter, name: string, arguments_: readonly string[]): void {
+  doc(writer, ["String shows the fields with secrets replaced by [REDACTED]; %v, %+v and %#v use it."]);
+  writer.line(`func (m ${name}) String() string {`).indent((fn) => fn.line(`return ${RUNTIME}.FormatModel(${[str(name), ...arguments_].join(", ")})`));
+  writer.line("}").line();
+  doc(writer, ["GoString is String for %#v."]);
+  writer.line(`func (m ${name}) GoString() string {`).indent((fn) => fn.line("return m.String()"));
+  writer.line("}").line();
 }
 
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType): void {
@@ -25,6 +42,10 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     body.line("ExtraFields map[string]any");
   });
   writer.line("}").line();
+
+  if (node.fields.some((item) => holdsSecret(item.type))) {
+    emitRedactedString(writer, name, [...node.fields.map((item) => formatArgument(item, "m")), `${RUNTIME}.ShownField("ExtraFields", m.ExtraFields)`]);
+  }
 
   const keys = node.fields.map((item) => str(wireName(item))).join(", ");
   doc(writer, [`Decode${name} reads a ${name} from parsed JSON; path names it in errors, e.g. "$".`]);

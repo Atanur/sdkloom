@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -22,6 +23,47 @@ import (
 type Header struct {
 	Name  string
 	Value string
+}
+
+// Redacted is written in place of a secret value by the String and GoString methods of this kit and of generated models.
+const Redacted = "[REDACTED]"
+
+var sensitiveHeaders = []string{"authorization", "cookie", "set-cookie", "proxy-authorization", "x-api-key"}
+
+// IsSensitiveHeader reports whether the header carries credentials: Authorization, Cookie, Set-Cookie,
+// Proxy-Authorization or X-Api-Key, in any case.
+func IsSensitiveHeader(name string) bool {
+	for _, sensitive := range sensitiveHeaders {
+		if strings.EqualFold(name, sensitive) {
+			return true
+		}
+	}
+	return false
+}
+
+func (h Header) shown() string {
+	if IsSensitiveHeader(h.Name) {
+		return Redacted
+	}
+	return h.Value
+}
+
+// String shows the header with the value of a credential header replaced by [REDACTED]; %v and %+v use it.
+func (h Header) String() string {
+	return h.Name + ": " + h.shown()
+}
+
+// GoString is String for %#v.
+func (h Header) GoString() string {
+	return "sdkruntime.Header{Name: " + strconv.Quote(h.Name) + ", Value: " + strconv.Quote(h.shown()) + "}"
+}
+
+func headersText(headers []Header) string {
+	parts := make([]string, len(headers))
+	for i, header := range headers {
+		parts[i] = header.String()
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
 }
 
 // Request is an HTTP request. Its With methods return changed copies; the original never changes.
@@ -91,6 +133,16 @@ func (r Request) Text() string {
 	return string(r.Body)
 }
 
+// String shows the method, URL and headers (credentials redacted) and the size of the body, never its bytes.
+func (r Request) String() string {
+	return "Request{Method: " + r.Method + ", URL: " + r.URL + ", Headers: " + headersText(r.Headers) + ", Body: " + strconv.Itoa(len(r.Body)) + " bytes}"
+}
+
+// GoString is String for %#v.
+func (r Request) GoString() string {
+	return r.String()
+}
+
 // @end
 
 // @block       http.response
@@ -127,6 +179,16 @@ func (r Response) Header(name string) *string {
 // Text returns the body as text.
 func (r Response) Text() string {
 	return string(r.Body)
+}
+
+// String shows the status and headers (credentials redacted) and the size of the body, never its bytes.
+func (r Response) String() string {
+	return "Response{Status: " + strconv.Itoa(r.Status) + ", Headers: " + headersText(r.Headers) + ", Body: " + strconv.Itoa(len(r.Body)) + " bytes}"
+}
+
+// GoString is String for %#v.
+func (r Response) GoString() string {
+	return r.String()
 }
 
 // JSON parses the body; an empty body is nil. Numbers stay exact (json.Number).

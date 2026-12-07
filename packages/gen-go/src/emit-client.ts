@@ -2,7 +2,7 @@
 
 import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
-import { errorType } from "./emit-models.ts";
+import { emitRedactedString, errorType, formatArgument } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
 
@@ -326,6 +326,15 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     }
   });
   writer.line("}").line();
+  // %v of Options would print its secrets (an API key is a field); this shows them as [REDACTED].
+  emitRedactedString(writer, "Options", [
+    ...config.map((item) => formatArgument(item, "m")),
+    `${RUNTIME}.ShownField("Server", m.Server)`,
+    `${RUNTIME}.ShownField("BaseURL", m.BaseURL)`,
+    `${RUNTIME}.ShownField("TimeoutMs", m.TimeoutMs)`,
+    `${RUNTIME}.ShownField("Proxy", m.Proxy)`,
+    ...(ir.apiVersions === undefined ? [] : [`${RUNTIME}.ShownField("APIVersion", m.APIVersion)`]),
+  ]);
 
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   doc(writer, [`Client ${ir.doc ?? ir.name}`.trim(), "", "Safe for concurrent use: build one and share it."]);

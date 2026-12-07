@@ -198,6 +198,16 @@ func (c Context) Request(method, url string) Request {
 	return NewRequest(method, url)
 }
 
+// String shows the operation and hides the configuration, which holds secrets; %v, %+v and %#v use it.
+func (c Context) String() string {
+	return "Context{Operation: " + c.Operation.Name + ", Config: " + Redacted + "}"
+}
+
+// GoString is String for %#v.
+func (c Context) GoString() string {
+	return c.String()
+}
+
 // WithConfig returns a copy with a middleware's configuration.
 func (c Context) WithConfig(config map[string]any) Context {
 	c.Config = config
