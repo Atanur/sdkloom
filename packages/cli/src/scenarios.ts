@@ -185,13 +185,26 @@ function requestProblems(expected: ExpectedRequest | undefined, received: Receiv
   ].map((problem) => `${label}${problem}`);
 }
 
-function resultProblems(expect: Scenario["expect"], outcome: CallOutcome): string[] {
+/** Which operation a scenario called and with which statuses the server answered, to tell a failure where it happened. */
+function contextOf(scenario: Scenario): string {
+  if (scenario.call.op === "") return "";
+  const statuses = answersOf(scenario).map((answer) => answer.status);
+  return ` (operation ${scenario.call.op}, server responded ${statuses.join(", then ")})`;
+}
+
+function show(value: unknown): string {
+  return JSON.stringify(value ?? null);
+}
+
+function resultProblems(scenario: Scenario, outcome: CallOutcome): string[] {
+  const { expect } = scenario;
+  const where = contextOf(scenario);
   if (expect.error !== undefined) {
-    if (outcome.ok) return [`expected error ${expect.error}, got a result`];
-    return outcome.error === expect.error ? [] : [`expected error ${expect.error}, got ${outcome.error}`];
+    if (outcome.ok) return [`expected error ${expect.error}, got a result ${show(outcome.value)}${where}`];
+    return outcome.error === expect.error ? [] : [`expected error ${expect.error}, got ${outcome.error}: ${outcome.message}${where}`];
   }
-  if (!outcome.ok) return [`expected a result, got ${outcome.error}: ${outcome.message}`];
-  return sameJson(outcome.value ?? null, expect.equals) ? [] : [`expected result ${JSON.stringify(expect.equals)}, got ${JSON.stringify(outcome.value ?? null)}`];
+  if (!outcome.ok) return [`expected a result, got ${outcome.error}: ${outcome.message}${where}`];
+  return sameJson(outcome.value ?? null, expect.equals) ? [] : [`expected result ${show(expect.equals)}, got ${show(outcome.value)}${where}`];
 }
 
 export function judge(scenario: Scenario, observation: Observation): string[] {
@@ -202,7 +215,7 @@ export function judge(scenario: Scenario, observation: Observation): string[] {
     ...requestProblems(scenario.expectRequest, observation.received ?? requests[0]),
     ...counted,
     ...all.flatMap((expected, index) => requestProblems(expected, requests[index], `request ${index + 1}: `)),
-    ...resultProblems(scenario.expect, observation.outcome),
+    ...resultProblems(scenario, observation.outcome),
   ];
 }
 

@@ -10,6 +10,7 @@ import { apiCoverage, renderCoverage, type TestSource } from "../coverage.ts";
 import { listFiles, type Io, type SkippedTest } from "../io.ts";
 import { LANGUAGE_MODULES, languageModule } from "../languages/index.ts";
 import type { ColumnContext, Workspace } from "../languages/types.ts";
+import { evaluateGate, loadGatePolicy, renderGateJson, renderGateSummary, type GateObservation } from "../gate.ts";
 import { loadProject } from "../project.ts";
 import { judge, loadScenarios, observationDifferences, sameJson, type CallOutcome, type LoadedScenario, type Observation } from "../scenarios.ts";
 import { portabilityReport } from "../portability.ts";
@@ -77,9 +78,15 @@ function printMatrix(cases: readonly { readonly id: string; readonly name: strin
     .forEach((line) => io.out(line));
 }
 
-/** Runs the scenarios on every column; returns whether all passed. */
-function runScenarios(root: string, loaded: readonly LoadedScenario[], all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): boolean {
-  if (loaded.length === 0) return true;
+/** The outcome of every cell of a matrix ("<column label>:<id>" → outcome), and whether all passed. */
+interface Cells {
+  readonly passed: boolean;
+  readonly results: ReadonlyMap<string, Outcome>;
+}
+
+/** Runs the scenarios on every column. */
+function runScenarios(root: string, loaded: readonly LoadedScenario[], all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): Cells {
+  if (loaded.length === 0) return { passed: true, results: new Map() };
   const valid = loaded.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
   const results = new Map<string, Outcome>();
   const problems: string[] = [];
@@ -105,7 +112,7 @@ function runScenarios(root: string, loaded: readonly LoadedScenario[], all: read
   problems.forEach((line) => io.out(line));
   const asyncTargets = new Set(columns.filter((column) => column.target.async === true).map((column) => column.target.name));
   printMatrix(loaded, all.flatMap((runtime) => (asyncTargets.has(runtime.target) ? [labelOf(runtime), labelOf(runtime, "async")] : [labelOf(runtime)])), results, io);
-  return everyColumn.every((column) => loaded.every((entry) => results.get(`${label(column)}:${entry.id}`) === "pass"));
+  return { passed: everyColumn.every((column) => loaded.every((entry) => results.get(`${label(column)}:${entry.id}`) === "pass")), results };
 }
 
 function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {
@@ -114,10 +121,9 @@ function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined
   return sameJson(outcome.value, sample.value) ? undefined : `expected ${JSON.stringify(sample.value)}, got ${JSON.stringify(outcome.value)}`;
 }
 
-/** Every model and union sample must decode and re-encode unchanged on every column; returns whether all did. */
-function runSchemaRoundTrip(root: string, all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): boolean {
-  const samples = schemaSamples(ir);
-  if (samples.length === 0) return true;
+/** Every model and union sample must decode and re-encode unchanged on every column. */
+function runSchemaRoundTrip(root: string, all: readonly Runtime[], columns: readonly Column[], samples: readonly SchemaSample[], ir: Ir, io: Io, ws: Workspace): Cells {
+  if (samples.length === 0) return { passed: true, results: new Map() };
   const results = new Map<string, Outcome>();
   const problems: string[] = [];
   for (const column of columns) {
@@ -131,7 +137,7 @@ function runSchemaRoundTrip(root: string, all: readonly Runtime[], columns: read
   problems.forEach((line) => io.out(line));
   io.out("schema round-trip");
   printMatrix(samples.map(({ id }) => ({ id, name: id })), all.map((runtime) => runtime.label), results, io);
-  return [...results.values()].every((outcome) => outcome === "pass");
+  return { passed: [...results.values()].every((outcome) => outcome === "pass"), results };
 }
 
 /** Every author test file, in any language, for the API coverage report. */
@@ -160,8 +166,25 @@ function reportMissing(runtimes: readonly Runtime[], strict: boolean, io: Io): b
   return !strict || missing.length === 0;
 }
 
+/** Author test files that apply to a target: its language's own tests, and the TypeScript tests transpiled into it. */
+function authorTestFiles(target: TargetBuild, sources: readonly TestSource[]): number {
+  const native = languageModule(target.language).testFile;
+  return sources.filter((source) => native.test(source.file) || source.file.endsWith(".test.ts")).length;
+}
+
+/** What one suite run found, for the release gate. */
+export interface SuiteRun {
+  readonly passed: boolean;
+  readonly observed: GateObservation;
+}
+
 /** Builds and writes the SDK, then runs scenarios and tests from the given directories on every runtime version. */
 export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> {
+  return (await runSuiteObserved(io, options)).passed;
+}
+
+/** runSuite, and what it observed: every runtime, scenario cell, author test result and skipped test. */
+export async function runSuiteObserved(io: Io, options: SuiteOptions): Promise<SuiteRun> {
   const ws = workspace();
   try {
     const project = await loadProject(io.cwd);
@@ -172,8 +195,9 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
     const { columns, runtimes } = columnsOf(result.targets, options.container === true ? { container: { projectRoot: io.cwd } } : {});
     const complete = reportMissing(runtimes, options.strict ?? false, io);
     const scenarios = loadScenarios(io.cwd, options.scenariosDir);
-    const scenariosPassed = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws);
-    const schemaPassed = options.full ? runSchemaRoundTrip(io.cwd, runtimes, columns, result.ir, io, ws) : true;
+    const scenarioCells = runScenarios(io.cwd, scenarios, runtimes, columns, result.ir, io, ws);
+    const samples = options.full ? schemaSamples(result.ir) : [];
+    const schemaCells = options.full ? runSchemaRoundTrip(io.cwd, runtimes, columns, samples, result.ir, io, ws) : { passed: true, results: new Map<string, Outcome>() };
     // Informational: Node.js-only APIs keep the TypeScript SDK out of browsers and edge workers.
     if (options.full) result.targets.filter((target) => target.language === "typescript").forEach((target) => portabilityReport(target.files).forEach((line) => io.out(line)));
     const skipped: SkippedTest[] = [];
@@ -181,16 +205,53 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
     const testsPassed = result.targets.map((target) =>
       languageModule(target.language).authorTests({ root: io.cwd, dir: options.testsDir, ir: result.ir, target, runtimes: runtimes.filter((runtime) => runtime.target === target.name), ws, io: testIo }),
     );
-    if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, testSources(io.cwd, options.testsDir))).forEach((line) => io.out(line));
+    const sources = testSources(io.cwd, options.testsDir);
+    if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, sources)).forEach((line) => io.out(line));
     const transpiled = reportSkips(skipped, options.strict ?? false, io);
-    return complete && scenariosPassed && schemaPassed && testsPassed.every(Boolean) && transpiled;
+    const observed: GateObservation = {
+      targets: result.targets.map((target, index) => ({
+        name: target.name,
+        language: target.language,
+        async: target.async === true,
+        runtimes: runtimes.filter((runtime) => runtime.target === target.name).map((runtime) => ({ label: runtime.label, installed: runtime.command !== undefined })),
+        authorTestFiles: authorTestFiles(target, sources),
+        authorTestsPassed: testsPassed[index],
+      })),
+      scenarios: scenarios.map((entry) => entry.id),
+      schemaSamples: samples.map((sample) => sample.id),
+      scenarioResults: scenarioCells.results,
+      schemaResults: schemaCells.results,
+      skippedTests: skipped,
+    };
+    return { passed: complete && scenarioCells.passed && schemaCells.passed && testsPassed.every(Boolean) && transpiled, observed };
   } finally {
     ws.dispose();
   }
 }
 
-export async function testCommand(io: Io, strict = false, container = false): Promise<number> {
+export interface GateOptions {
+  /** The policy file, relative to the project. */
+  readonly policy: string;
+  /** Print the report as one JSON document on stdout; the run's own output goes to stderr. */
+  readonly json: boolean;
+}
+
+/** `sdkloom test --gate`: runs the suite, then holds the run to the policy; the exit code is 1 on any violation. */
+async function gatedTest(io: Io, gate: GateOptions, strict: boolean, container: boolean): Promise<number> {
+  // The policy is read first: a missing or invalid file fails before anything runs.
+  const policy = loadGatePolicy(join(io.cwd, gate.policy), gate.policy);
+  const project = await loadProject(io.cwd);
+  const progress: Io = gate.json ? { ...io, out: io.err } : io;
+  const { passed, observed } = await runSuiteObserved(progress, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict, container });
+  const report = evaluateGate(policy, observed);
+  if (gate.json) io.out(renderGateJson(report));
+  else renderGateSummary(report).forEach((line, index) => (index === 0 || report.ok ? io.out(line) : io.err(line)));
+  return passed && report.ok ? 0 : 1;
+}
+
+export async function testCommand(io: Io, strict = false, container = false, gate?: GateOptions): Promise<number> {
   try {
+    if (gate !== undefined) return await gatedTest(io, gate, strict, container);
     const project = await loadProject(io.cwd);
     const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict, container });
     return passed ? 0 : 1;

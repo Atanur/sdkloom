@@ -6,6 +6,8 @@ declare module "node:test" {
   type TestFn = () => void | Promise<void>;
   export function test(name: string, fn: TestFn): Promise<void>;
   export function after(fn: TestFn): void;
+  export function before(fn: TestFn): void;
+  export function afterEach(fn: TestFn): void;
 }
 
 declare module "node:assert/strict" {
@@ -127,9 +129,11 @@ declare module "node:path" {
 declare module "node:util" {
   export interface ParseArgsOptionConfig {
     readonly type: "string" | "boolean";
+    /** The option may repeat; its value is then an array. */
+    readonly multiple?: boolean;
   }
   export interface ParsedArgs {
-    readonly values: Readonly<Record<string, string | boolean | undefined>>;
+    readonly values: Readonly<Record<string, string | boolean | readonly string[] | undefined>>;
     readonly positionals: readonly string[];
   }
   export function parseArgs(config: {

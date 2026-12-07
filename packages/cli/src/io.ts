@@ -15,6 +15,8 @@ export interface Io {
 /** A test the transpiler skipped, or a whole test file it could not read. */
 export interface SkippedTest {
   readonly language: string;
+  /** The target (a variant is its own target: "python-py27"); the release gate reports skips per target. */
+  readonly target?: string;
   readonly file: string;
   /** The test's name; undefined when the whole file was skipped. */
   readonly test?: string;

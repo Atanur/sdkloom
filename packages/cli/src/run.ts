@@ -31,8 +31,12 @@ const USAGE = [
   "  init [--targets <list>] [--empty]            Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
   "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
-  "  test [--strict] [--container]                Build, run scenarios and your tests on every tested version",
-  "  verify                                       Every check before a release: build, tests, version, packages",
+  "  test [--strict] [--container] [--gate <file>] [--json]",
+  "                                               Build, run scenarios and your tests on every tested version; --gate holds the run to",
+  "                                               a release-gate policy (sdkloom.gate.json): every target, runtime version, scenario",
+  "                                               and test must run with zero skips, or it exits 1; --json prints the gate report",
+  "  verify [--container]                         Every check before a release: build, tests, version, packages (the gate, when",
+  "                                               sdkloom.gate.json exists)",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
@@ -43,15 +47,19 @@ const USAGE = [
   "  compare <language> <path> [--strict]         Compare an existing SDK's public methods with the generated one:",
   "                                               missing, renamed and new methods; --strict exits 1 if the old SDK has any missing",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
-  "  publish [--dry-run] [--yes]                  Package every SDK with an SBOM into dist/ and upload it",
+  "  publish [--dry-run] [--yes] [--target <language>]",
+  "                                               Package every SDK with an SBOM into dist/ and upload it; --target (repeatable)",
+  "                                               limits it to a language or target, e.g. to finish a release that failed half-way;",
+  "                                               dist/publish-state.json records what each registry accepted",
   "  record <operation> [--args <json>] [--config <json>] [--config-file <file>] [--base-url <url>] [--keep <list>] [--redact <list>]",
   "                                               Call the real API once and save the answer as a scenario;",
   "                                               --config-file keeps credentials out of shell history, \"-\" reads stdin;",
   "                                               tokens, cookies and personal data are redacted unless you --keep them:",
   "                                               --keep tokens,cookies,pii,all or a header or field name; --redact adds names",
-  "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>] [--strict]",
+  "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>] [--strict] [--allow-write <ops>]",
   "                                               Call every read operation of a real API and check its answers fit the definition;",
-  "                                               --strict fails when any read operation was skipped",
+  "                                               --strict fails when any read operation was skipped; --allow-write createPet,deletePet",
+  "                                               also runs those write operations for real (sandbox only) with --args '{\"createPet\":{\"body\":{...}}}'",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
   "  import openapi <file.json> [--out <file>]    Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document",
   "  recipe list                                  Show ready-made middleware",
@@ -76,7 +84,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -96,8 +104,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true);
     case "build":
       return buildCommand(io, parsed.values["check"] === true);
-    case "test":
-      return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true);
+    case "test": {
+      const gate = parsed.values["gate"];
+      const json = parsed.values.json === true;
+      if (json && typeof gate !== "string") return usageError("--json prints the release gate report; pass --gate <file> with it", io);
+      return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true, typeof gate === "string" ? { policy: gate, json } : undefined);
+    }
     case "diff": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       const failOn = text("fail-on");
@@ -119,16 +131,20 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "version":
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "verify":
-      return verifyCommand(io);
+      return verifyCommand(io, parsed.values["container"] === true);
     case "doctor":
       return doctorCommand(io);
     case "variants":
       return variantsCommand(subcommand, io);
     case "publish":
-      return publishCommand(io, parsed.values["dry-run"] === true, parsed.values["yes"] === true);
+      return publishCommand(io, {
+        dryRun: parsed.values["dry-run"] === true,
+        yes: parsed.values["yes"] === true,
+        targets: (Array.isArray(parsed.values["target"]) ? (parsed.values["target"] as readonly string[]) : []).flatMap((value) => value.split(",")).filter((value) => value !== ""),
+      });
     case "contract": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
-      return contractCommand(io, { args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), strict: parsed.values["strict"] === true });
+      return contractCommand(io, { args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), strict: parsed.values["strict"] === true, allowWrite: text("allow-write") });
     }
     case "compare":
       return compareCommand(subcommand, target, parsed.values["strict"] === true, io);
