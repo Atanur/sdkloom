@@ -1,9 +1,9 @@
 import type { Messages } from "./en";
 
 export const ja: Messages = {
-  tagline: "API の SDK を TypeScript で一度だけ書く。TypeScript、Python、Java、Go、Rust、C# 向けの依存ゼロの SDK を生成し、挙動が同じであることを証明します。",
+  tagline: "API の SDK を TypeScript で一度だけ書く。TypeScript、Python、Java、Go、Rust、C# 向けにサードパーティ依存のない SDK を生成し、挙動が同じであることを証明します。",
   summary:
-    "sdkloom はオープンソース（Apache-2.0）の SDK ジェネレーターです。HTTP API、認証、クライアント側のロジックを TypeScript で一度記述すると、TypeScript、Python、Java、Go、Rust、C# 向けに、各言語の流儀に沿った依存ゼロの SDK を生成します。同じテストシナリオを各 SDK のサポート対象の最も古い・最も新しいランタイムで実行し、破壊的変更を言語ごとに検出し、各 SDK を npm、PyPI、Maven Central、Go modules、crates.io、NuGet 向けにパッケージ化します。",
+    "sdkloom はオープンソース（Apache-2.0）の SDK ジェネレーターです。HTTP API、認証、クライアント側のロジックを TypeScript で一度記述すると、TypeScript、Python、Java、Go、Rust、C# 向けに、各言語の流儀に沿ったサードパーティ依存のない SDK を生成します。同じテストシナリオを各 SDK のサポート対象の最も古い・最も新しいランタイムで実行し、破壊的変更を言語ごとに検出し、各 SDK を npm、PyPI、Maven Central、Go modules、crates.io、NuGet 向けにパッケージ化します。",
 
   ui: {
     skip: "本文へスキップ",
@@ -49,10 +49,10 @@ export const ja: Messages = {
   home: {
     title: "sdkloom: 定義は一つ、SDK は六言語、同じ挙動を証明",
     hero: {
-      badge: "オープンソース · Apache-2.0 · 依存ゼロ",
+      badge: "オープンソース · Apache-2.0 · サードパーティ依存なし",
       titleA: "SDK は一度書くだけ。六つを出荷。",
       titleB: "挙動が一致することを証明。",
-      lede: "API、認証、クライアントのロジックを TypeScript で記述します。sdkloom は TypeScript、Python、Java、Go、Rust、C# 向けに各言語の流儀に沿った SDK を生成し、サポートするすべてのランタイムバージョンで、そのすべてに同じテストを実行します。",
+      lede: "API、認証、クライアントのロジックを TypeScript で記述します。sdkloom は TypeScript、Python、Java、Go、Rust、C# 向けに各言語の流儀に沿った SDK を生成し、互換性ページに記載されたランタイムバージョンで同じテストを実行します。",
       start: "はじめる →",
       bring: "手持ちの SDK を移行",
       linesLabel: "言語ごとの生成行数",
@@ -66,7 +66,7 @@ export const ja: Messages = {
       steps: [
         { title: "1 · 一度だけ定義", text: "API を TypeScript で記述" },
         { title: "2 · 織り上げる", text: "一つの定義、六つのターゲット" },
-        { title: "3 · 六つの SDK", text: "各言語の流儀で、依存ゼロ" },
+        { title: "3 · 六つの SDK", text: "各言語の流儀で、サードパーティ依存なし" },
         { title: "4 · 証明", text: "同じシナリオを全ランタイムで" },
       ],
     },
@@ -116,8 +116,8 @@ export const ja: Messages = {
       lede: "以下はすべて本物です。コードと出力は決済サンプルから、このサイトのビルド時にコピーしたものです。",
       steps: [
         { title: "API を一度だけ定義", text: "操作、モデル、エラー、認証、クライアントのロジックを、使い慣れた TypeScript で記述します。ミドルウェアは検査される小さなサブセットに収まるので、どこでも動かせます。OpenAPI から始めますか？ `sdkloom import openapi` が最初の下書きを書きます。" },
-        { title: "各言語の流儀に沿った六つの SDK", text: "Python ではキーワード引数、Go では `context.Context`、Rust では `Result`、C# では `CancellationToken` 付きの async。各 SDK は標準ライブラリだけを使い、型付きのモック、偽のクロック、サンプル値が付属します。" },
-        { title: "一度テストして、どこでも実行", text: "シナリオは、ネットワーク上で何が送られ何が返るかを記述します。sdkloom はそれをモック API から提供し、すべてのランタイムバージョンで各 SDK を検証します。あなたの `*.test.ts` も Python、Java、Go、Rust、C# にトランスパイルされます。" },
+        { title: "各言語の流儀に沿った六つの SDK", text: "Python ではキーワード引数、Go では `context.Context`、Rust では `Result`、C# では `CancellationToken` 付きの async。サードパーティ依存はありませんが、Rust で HTTPS を使うには TLS 対応の Transport を用意する必要があります。型付きモック、偽のクロック、サンプル値も付属します。" },
+        { title: "一度テストして、どこでも実行", text: "シナリオは、ネットワーク上で何が送られ何が返るかを記述します。sdkloom はそれをモック API から提供し、互換性マトリクスに記載されたランタイムバージョンで各 SDK を検証します。あなたの `*.test.ts` も Python、Java、Go、Rust、C# にトランスパイルされます。" },
         { title: "言語ごとのバージョン管理", text: "変更は、ある言語では破壊的でも別の言語では破壊的ではないことがあります。`sdkloom diff` が言語ごとに評価して次のバージョンを決め、`sdkloom version` が変更履歴と移行ガイドを書きます。小さな変更を三つ加えた後の実際の出力:" },
       ],
       definitionTitle: "sdk/index.ts（抜粋）",
@@ -233,9 +233,9 @@ export const ja: Messages = {
       rest: [
         { q: "各言語を手作業で保守せずに、複数言語の API 用 SDK を作るには？", a: "API を一度記述して SDK を生成します。sdkloom では記述は TypeScript（sdk/index.ts）で、操作、モデル、エラー、認証、クライアントのロジックを含みます。`sdkloom build` が TypeScript、Python、Java、Go、Rust、C# の SDK を生成し、`sdkloom test` が同じシナリオをすべてに対して実行し、`sdkloom publish` が npm、PyPI、Maven Central、Go modules、crates.io、NuGet 向けにパッケージ化します。" },
         { q: "カスタムのクライアントロジック（認証、リトライ、リクエスト署名、ビジネスルール）を、全言語向けに一度だけ書けますか？", a: "はい。sdkloom のミドルウェアとロジック関数は、検査される TypeScript のサブセットで書かれ、Python、Java、Go、Rust、C# にトランスパイルされます。差分テストが六言語すべてで各関数を実行し、結果が同一であることを求めます。すぐ使えるレシピとして、bearer token、API キー、basic auth、OAuth 2.0 client credentials、HMAC 署名、バックオフ付きリトライ、冪等キー、User-Agent を用意しています。" },
-        { q: "sdkloom は OpenAPI Generator とどう違いますか？", a: "OpenAPI Generator は言語ごとのテンプレートにより、OpenAPI ドキュメントからはるかに多くの言語に対応し、そのクライアントは通常 HTTP や JSON のライブラリに依存します。sdkloom は六言語に対応し、標準ライブラリだけを使う SDK を生成し、クライアントのロジックをテンプレートごとではなく一度だけ書けるようにし、すべての SDK とランタイムバージョンに対して一つのテストスイートを実行し、破壊的変更を言語ごとに評価します。出発点として OpenAPI 3.0/3.1 ドキュメントをインポートできます。" },
+        { q: "sdkloom は OpenAPI Generator とどう違いますか？", a: "OpenAPI Generator は言語ごとのテンプレートにより、OpenAPI ドキュメントからはるかに多くの言語に対応し、そのクライアントは通常 HTTP や JSON のライブラリに依存します。sdkloom は六言語に対応し、サードパーティ依存のない SDK を生成し、クライアントのロジックをテンプレートごとではなく一度だけ書けるようにし、テストマトリクスに記載されたランタイムバージョンで各 SDK に同じテストを実行し、破壊的変更を言語ごとに評価します。出発点として OpenAPI 3.0/3.1 ドキュメントをインポートできます。" },
         { q: "生成される SDK にサードパーティ依存はありますか？", a: "ありません。各 SDK はその言語の標準ライブラリだけを使います。TypeScript は fetch、Python は urllib、Java は java.net.http、Go は net/http、Rust は std::net（https はあなたが用意する Transport 経由）、C# は HttpClient です。sdkloom 自体にもサードパーティ依存はありません。" },
-        { q: "OpenAPI ドキュメントから始められますか？", a: "はい。`sdkloom import openapi openapi.json` は、OpenAPI 3.0 または 3.1 の JSON ドキュメントから最初の sdk/index.ts を書きます。モデル、allOf、判別子付きの oneOf/anyOf（ユニオンとして）、nullable フィールド、multipart ボディ、サーバー送信イベント、エラーレスポンスに対応します。正確に引き継げないものは警告として出力されます。" },
+        { q: "OpenAPI ドキュメントから始められますか？", a: "はい。`sdkloom import openapi openapi.json` は、OpenAPI 3.0 または 3.1 の JSON から sdk/index.ts の初稿を作成できます。未対応機能は警告として報告されますが、インポートに失敗するドキュメントもあり、成功してもビルド前に修正が必要な場合があります。診断を確認し、`sdkloom build` と `sdkloom test` を実行してください。" },
         { q: "すでに出荷している SDK を移行するには？", a: "コーディングエージェントで migrate-to-sdkloom スキルを使います（チェックリストとしても利用できます）。既存の SDK を洗い出し、同じパッケージ名とメソッド名で定義を書き、独自の挙動を移し、シナリオで証明し、新旧の公開 API を言語ごとに比較し、sdkloom がまだ表現できないものについて issue の下書きを作ります。" },
         { q: "sdkloom にホスト型サービスやアカウントは必要ですか？", a: "いいえ。手元のマシンで動くコマンドラインツールで、Node.js 24 が必要です。生成されたコードは、あなた自身のライセンスの下にあるただのソースコードです。" },
         { q: "sdkloom は本番で使えますか？", a: "プレリリースです。認証、リトライ、ページネーション、サーバー送信イベント、Webhook、アップロード、長時間ジョブを使う決済サンプルは、すべてのシナリオを {runtimes} のランタイムバージョンで通過します。既知のギャップは公開しています。HEAD 操作、cookie パラメーター、再帰的なモデル、判別子のないオブジェクトのユニオン、WebSocket にはまだ対応していません。" },

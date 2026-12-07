@@ -1,9 +1,9 @@
 import type { Messages } from "./en";
 
 export const de: Messages = {
-  tagline: "Schreiben Sie das SDK Ihrer API einmal in TypeScript. Erzeugen Sie abhängigkeitsfreie SDKs für TypeScript, Python, Java, Go, Rust und C# und beweisen Sie, dass sie sich gleich verhalten.",
+  tagline: "Schreiben Sie das SDK Ihrer API einmal in TypeScript. Erzeugen Sie SDKs ohne Drittanbieter-Abhängigkeiten für TypeScript, Python, Java, Go, Rust und C# und beweisen Sie, dass sie sich gleich verhalten.",
   summary:
-    "sdkloom ist ein quelloffener (Apache-2.0) SDK-Generator: Sie beschreiben eine HTTP-API, ihre Authentifizierung und ihre clientseitige Logik einmal in TypeScript, und sdkloom erzeugt idiomatische, abhängigkeitsfreie SDKs für TypeScript, Python, Java, Go, Rust und C#, führt dieselben Testszenarien gegen jedes SDK auf der ältesten und der neuesten unterstützten Laufzeit aus, erkennt inkompatible Änderungen pro Sprache und verpackt jedes SDK für npm, PyPI, Maven Central, Go-Module, crates.io und NuGet.",
+    "sdkloom ist ein quelloffener (Apache-2.0) SDK-Generator: Sie beschreiben eine HTTP-API, ihre Authentifizierung und ihre clientseitige Logik einmal in TypeScript, und sdkloom erzeugt idiomatische SDKs ohne Drittanbieter-Abhängigkeiten für TypeScript, Python, Java, Go, Rust und C#, führt dieselben Testszenarien gegen jedes SDK auf der ältesten und der neuesten unterstützten Laufzeit aus, erkennt inkompatible Änderungen pro Sprache und verpackt jedes SDK für npm, PyPI, Maven Central, Go-Module, crates.io und NuGet.",
 
   ui: {
     skip: "Zum Inhalt springen",
@@ -49,10 +49,10 @@ export const de: Messages = {
   home: {
     title: "sdkloom: eine Definition, SDKs in sechs Sprachen, nachweislich identisch",
     hero: {
-      badge: "Open Source · Apache-2.0 · keine Abhängigkeiten",
+      badge: "Open Source · Apache-2.0 · keine Drittanbieter-Abhängigkeiten",
       titleA: "SDK einmal schreiben. Sechs ausliefern. ",
       titleB: "Beweisen, dass sie übereinstimmen.",
-      lede: "Beschreiben Sie API, Authentifizierung und Client-Logik in TypeScript. sdkloom erzeugt idiomatische SDKs für TypeScript, Python, Java, Go, Rust und C# und führt anschließend dieselben Tests gegen jedes einzelne aus, auf jeder Laufzeitversion, die Sie unterstützen.",
+      lede: "Beschreiben Sie API, Authentifizierung und Client-Logik in TypeScript. sdkloom erzeugt idiomatische SDKs für TypeScript, Python, Java, Go, Rust und C# und führt anschließend dieselben Tests gegen jedes einzelne auf den Laufzeitversionen der Kompatibilitätsseite aus.",
       start: "Erste Schritte →",
       bring: "Ihr SDK mitbringen",
       linesLabel: "Erzeugte Zeilen pro Sprache",
@@ -66,7 +66,7 @@ export const de: Messages = {
       steps: [
         { title: "1 · Einmal definieren", text: "Die API in TypeScript beschreiben" },
         { title: "2 · Verweben", text: "Eine Definition, sechs Ziele" },
-        { title: "3 · Sechs SDKs", text: "Idiomatisch, keine Abhängigkeiten" },
+        { title: "3 · Sechs SDKs", text: "Idiomatisch, keine Drittanbieter-Abhängigkeiten" },
         { title: "4 · Beweisen", text: "Dieselben Szenarien, jede Laufzeit" },
       ],
     },
@@ -116,8 +116,8 @@ export const de: Messages = {
       lede: "Alles Folgende ist echt: Code und Ausgaben aus dem Zahlungsbeispiel, beim Bau dieser Website hineinkopiert.",
       steps: [
         { title: "Die API einmal definieren", text: "Operationen, Modelle, Fehler, Authentifizierung und Client-Logik, in TypeScript, das Sie schon kennen. Middleware bleibt in einer kleinen geprüften Teilmenge, damit sie überall laufen kann. Sie starten mit OpenAPI? `sdkloom import openapi` schreibt den ersten Entwurf." },
-        { title: "Sechs idiomatische SDKs erhalten", text: "Schlüsselwortargumente in Python, `context.Context` in Go, `Result` in Rust, async mit `CancellationToken` in C#. Jedes SDK nutzt nur seine Standardbibliothek und bringt typisierte Mocks, eine Fake-Uhr und Beispielwerte mit." },
-        { title: "Einmal testen, überall ausführen", text: "Ein Szenario beschreibt, was über die Leitung geht und was zurückkommt. sdkloom liefert es aus einer Mock-API und prüft jedes SDK auf jeder Laufzeitversion. Ihre `*.test.ts`-Dateien werden ebenfalls nach Python, Java, Go, Rust und C# transpiliert." },
+        { title: "Sechs idiomatische SDKs erhalten", text: "Schlüsselwortargumente in Python, `context.Context` in Go, `Result` in Rust, async mit `CancellationToken` in C#. Die SDKs haben keine Drittanbieter-Abhängigkeiten; Rust-HTTPS benötigt einen von Ihnen bereitgestellten TLS-fähigen Transport. Jedes SDK bringt typisierte Mocks, eine Fake-Uhr und Beispielwerte mit." },
+        { title: "Einmal testen, überall ausführen", text: "Ein Szenario beschreibt, was über die Leitung geht und was zurückkommt. sdkloom liefert es aus einer Mock-API und prüft jedes SDK auf den Laufzeitversionen der Kompatibilitätsmatrix. Ihre `*.test.ts`-Dateien werden ebenfalls nach Python, Java, Go, Rust und C# transpiliert." },
         { title: "Pro Sprache versionieren", text: "Eine Änderung kann eine Sprache brechen und eine andere nicht. `sdkloom diff` bewertet jede und wählt die nächste Version; `sdkloom version` schreibt das Changelog und einen Migrationsleitfaden. Echte Ausgabe nach drei kleinen Änderungen:" },
       ],
       definitionTitle: "sdk/index.ts (Auszug)",
@@ -233,9 +233,9 @@ export const de: Messages = {
       rest: [
         { q: "Wie baue ich SDKs für meine API in mehreren Sprachen, ohne jedes von Hand zu pflegen?", a: "Beschreiben Sie die API einmal und erzeugen Sie die SDKs. Bei sdkloom ist die Beschreibung TypeScript (sdk/index.ts): Operationen, Modelle, Fehler, Authentifizierung und Client-Logik. `sdkloom build` erzeugt SDKs für TypeScript, Python, Java, Go, Rust und C#; `sdkloom test` führt dieselben Szenarien gegen alle aus; `sdkloom publish` verpackt sie für npm, PyPI, Maven Central, Go-Module, crates.io und NuGet." },
         { q: "Kann ich eigene Client-Logik (Authentifizierung, Wiederholungen, Request-Signierung, Geschäftsregeln) einmal für alle Sprachen schreiben?", a: "Ja. sdkloom-Middleware und Logikfunktionen werden in einer geprüften TypeScript-Teilmenge geschrieben und nach Python, Java, Go, Rust und C# transpiliert. Ein Differenztest führt jede in allen sechs Sprachen aus und verlangt identische Ergebnisse. Fertige Rezepte decken Bearer-Tokens, API-Schlüssel, Basic Auth, OAuth-2.0-Client-Credentials, HMAC-Signierung, Wiederholungen mit Backoff, Idempotenzschlüssel und User-Agent ab." },
-        { q: "Wie unterscheidet sich sdkloom vom OpenAPI Generator?", a: "Der OpenAPI Generator deckt über sprachspezifische Templates aus einem OpenAPI-Dokument deutlich mehr Sprachen ab, und seine Clients hängen meist von einer HTTP- oder JSON-Bibliothek ab. sdkloom deckt sechs Sprachen ab, erzeugt SDKs, die nur die Standardbibliothek nutzen, lässt Sie Client-Logik einmal statt pro Template schreiben, führt eine Testsuite gegen jedes SDK und jede Laufzeitversion aus und bewertet inkompatible Änderungen pro Sprache. Zum Einstieg kann es ein OpenAPI-3.0/3.1-Dokument importieren." },
+        { q: "Wie unterscheidet sich sdkloom vom OpenAPI Generator?", a: "Der OpenAPI Generator deckt über sprachspezifische Templates aus einem OpenAPI-Dokument deutlich mehr Sprachen ab, und seine Clients hängen meist von einer HTTP- oder JSON-Bibliothek ab. sdkloom deckt sechs Sprachen ab, erzeugt SDKs ohne Drittanbieter-Abhängigkeiten, lässt Sie Client-Logik einmal statt pro Template schreiben, führt eine Testsuite gegen jedes SDK auf den Laufzeitversionen seiner Testmatrix aus und bewertet inkompatible Änderungen pro Sprache. Zum Einstieg kann es ein OpenAPI-3.0/3.1-Dokument importieren." },
         { q: "Haben die erzeugten SDKs Abhängigkeiten von Drittanbietern?", a: "Nein. Jedes SDK nutzt nur die Standardbibliothek seiner Sprache: fetch in TypeScript, urllib in Python, java.net.http in Java, net/http in Go, std::net in Rust (https über einen von Ihnen bereitgestellten Transport) und HttpClient in C#. Auch sdkloom selbst hat keine Abhängigkeiten von Drittanbietern." },
-        { q: "Kann ich mit einem OpenAPI-Dokument beginnen?", a: "Ja. `sdkloom import openapi openapi.json` schreibt das erste sdk/index.ts aus einem OpenAPI-3.0- oder 3.1-JSON-Dokument: Modelle, allOf, oneOf/anyOf mit Diskriminator als Unions, nullable Felder, Multipart-Bodies, Server-Sent Events und Fehlerantworten. Was sich nicht exakt übernehmen lässt, wird als Warnung ausgegeben." },
+        { q: "Kann ich mit einem OpenAPI-Dokument beginnen?", a: "Ja. `sdkloom import openapi openapi.json` kann aus OpenAPI-3.0- oder 3.1-JSON einen ersten Entwurf für sdk/index.ts erstellen. Nicht unterstützte Funktionen werden als Warnung ausgegeben, manche Dokumente können jedoch beim Import fehlschlagen und ein erfolgreicher Import muss möglicherweise vor dem Build angepasst werden. Prüfen Sie die Diagnosemeldungen und führen Sie danach `sdkloom build` und `sdkloom test` aus." },
         { q: "Wie migriere ich ein SDK, das ich bereits ausliefere?", a: "Nutzen Sie den Skill migrate-to-sdkloom mit Ihrem Coding-Agenten (oder als Checkliste). Er inventarisiert die bestehenden SDKs, schreibt die Definition mit denselben Paket- und Methodennamen, überträgt eigenes Verhalten, belegt es mit Szenarien, vergleicht die alte und die neue öffentliche API pro Sprache und entwirft ein Issue für alles, was sdkloom noch nicht ausdrücken kann." },
         { q: "Braucht sdkloom einen gehosteten Dienst oder ein Konto?", a: "Nein. Es ist ein Kommandozeilenwerkzeug, das auf Ihrem Rechner läuft und Node.js 24 braucht. Der erzeugte Code ist gewöhnlicher Quellcode, der Ihnen gehört, unter Ihrer Lizenz." },
         { q: "Ist sdkloom produktionsreif?", a: "Es ist ein Pre-Release. Das Zahlungsbeispiel, das Authentifizierung, Wiederholungen, Paginierung, Server-Sent Events, Webhooks, Uploads und lang laufende Jobs nutzt, besteht alle seine Szenarien auf {runtimes} Laufzeitversionen. Bekannte Lücken werden offen aufgeführt: noch keine HEAD-Operationen, Cookie-Parameter, rekursive Modelle, Unions von Objekten ohne Diskriminator oder WebSockets." },

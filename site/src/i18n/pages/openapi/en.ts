@@ -3,7 +3,7 @@
 
 export const messages = {
   title: "OpenAPI to SDKs in TypeScript, Python, Java, Go, Rust and C#",
-  description: "Import an OpenAPI 3.0 or 3.1 document and generate zero-dependency SDKs in six languages, with client logic written once and the same tests run against every SDK.",
+  description: "Import an OpenAPI 3.0 or 3.1 document and generate SDKs with no third-party dependencies in six languages, with client logic written once and the same tests run against every SDK.",
   crumbHome: "Home",
   crumb: "OpenAPI",
   kicker: "OpenAPI",
@@ -36,6 +36,12 @@ export const messages = {
     "HEAD operations",
     "oneOf/anyOf without a discriminator whose options share a JSON kind",
     "Bodies other than JSON, multipart and bytes (sent as t.bytes())",
+  ],
+  limitationsTitle: "Known limitations",
+  limitations: [
+    "Real-world specifications can produce import errors or warnings, and a successful import may still need edits before it builds. See [importer coverage and known gaps](https://github.com/Atanur/sdkloom/issues/10).",
+    "Rust's built-in transport supports plain HTTP; HTTPS requires a TLS-capable transport you provide. See [the Rust TLS adapter issue](https://github.com/Atanur/sdkloom/issues/12).",
+    "TLS, redirects, proxies, compression and timeouts are not yet covered across all six SDKs. See [HTTP conformance coverage](https://github.com/Atanur/sdkloom/issues/11).",
   ],
   faqTitle: "OpenAPI questions",
   faq: [

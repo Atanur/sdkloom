@@ -2,7 +2,7 @@ import type { Messages } from "./en";
 
 export const messages: Messages = {
   title: "从 OpenAPI 生成 TypeScript、Python、Java、Go、Rust 和 C# SDK",
-  description: "导入 OpenAPI 3.0 或 3.1 文档，生成六种语言的零依赖 SDK：客户端逻辑只写一次，同一套测试对每个 SDK 运行。",
+  description: "导入 OpenAPI 3.0 或 3.1 文档，生成六种语言的无第三方依赖 SDK：客户端逻辑只写一次，同一套测试对每个 SDK 运行。",
   crumbHome: "首页",
   crumb: "OpenAPI",
   kicker: "OpenAPI",
@@ -34,6 +34,12 @@ export const messages: Messages = {
     "HEAD 操作",
     "不带 discriminator 且选项共享同一 JSON 类型的 oneOf/anyOf",
     "JSON、multipart 和 bytes 之外的请求体（按 t.bytes() 发送）",
+  ],
+  limitationsTitle: "已知限制",
+  limitations: [
+    "真实的 OpenAPI 规范可能在导入时产生错误或警告；即使导入成功，也可能需要修改才能通过构建。请参阅[导入器支持范围与已知缺口](https://github.com/Atanur/sdkloom/issues/10)。",
+    "Rust 内置传输层支持普通 HTTP；HTTPS 需要你提供支持 TLS 的传输层。请参阅[Rust TLS 适配器 issue](https://github.com/Atanur/sdkloom/issues/12)。",
+    "TLS、重定向、代理、压缩和超时尚未在全部六种 SDK 中完成覆盖。请参阅[HTTP 一致性测试](https://github.com/Atanur/sdkloom/issues/11)。",
   ],
   faqTitle: "OpenAPI 常见问题",
   faq: [

@@ -2,7 +2,7 @@ import type { Messages } from "./en";
 
 export const messages: Messages = {
   title: "OpenAPI から TypeScript、Python、Java、Go、Rust、C# の SDK へ",
-  description: "OpenAPI 3.0 または 3.1 のドキュメントをインポートして、6 言語の依存ゼロの SDK を生成します。クライアントのロジックは一度書くだけで、同じテストをすべての SDK に対して実行します。",
+  description: "OpenAPI 3.0 または 3.1 のドキュメントをインポートして、6 言語のサードパーティ依存のない SDK を生成します。クライアントのロジックは一度書くだけで、同じテストをすべての SDK に対して実行します。",
   crumbHome: "ホーム",
   crumb: "OpenAPI",
   kicker: "OpenAPI",
@@ -34,6 +34,12 @@ export const messages: Messages = {
     "HEAD 操作",
     "discriminator がなく、選択肢が同じ JSON の種類を共有する oneOf/anyOf",
     "JSON、multipart、bytes 以外のボディ（t.bytes() として送信）",
+  ],
+  limitationsTitle: "既知の制限",
+  limitations: [
+    "実際の OpenAPI 仕様ではインポート時にエラーや警告が出ることがあり、インポートに成功してもビルド前に修正が必要な場合があります。[インポーターの対応状況と既知の不足](https://github.com/Atanur/sdkloom/issues/10)を参照してください。",
+    "Rust の標準トランスポートは通常の HTTP に対応します。HTTPS には TLS 対応のトランスポートを用意する必要があります。[Rust TLS アダプターの issue](https://github.com/Atanur/sdkloom/issues/12)を参照してください。",
+    "TLS、リダイレクト、プロキシ、圧縮、タイムアウトは、まだ六つすべての SDK で網羅的にテストされていません。[HTTP 適合性テスト](https://github.com/Atanur/sdkloom/issues/11)を参照してください。",
   ],
   faqTitle: "OpenAPI に関するよくある質問",
   faq: [

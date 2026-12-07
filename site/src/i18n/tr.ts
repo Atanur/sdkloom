@@ -1,9 +1,9 @@
 import type { Messages } from "./en";
 
 export const tr: Messages = {
-  tagline: "API SDK'nızı TypeScript ile bir kez yazın. TypeScript, Python, Java, Go, Rust ve C# için bağımlılıksız SDK'lar üretin ve hepsinin aynı davrandığını kanıtlayın.",
+  tagline: "API SDK'nızı TypeScript ile bir kez yazın. TypeScript, Python, Java, Go, Rust ve C# için üçüncü taraf bağımlılığı olmayan SDK'lar üretin ve hepsinin aynı davrandığını kanıtlayın.",
   summary:
-    "sdkloom, açık kaynaklı (Apache-2.0) bir SDK üreticisidir: bir HTTP API'sini, kimlik doğrulamasını ve istemci tarafı mantığını TypeScript ile bir kez tanımlarsınız; sdkloom TypeScript, Python, Java, Go, Rust ve C# için deyimsel, bağımlılıksız SDK'lar üretir, aynı test senaryolarını her SDK'da desteklenen en eski ve en yeni çalışma zamanında koşturur, kırıcı değişiklikleri dil bazında tespit eder ve her SDK'yı npm, PyPI, Maven Central, Go modülleri, crates.io ve NuGet için paketler.",
+    "sdkloom, açık kaynaklı (Apache-2.0) bir SDK üreticisidir: bir HTTP API'sini, kimlik doğrulamasını ve istemci tarafı mantığını TypeScript ile bir kez tanımlarsınız; sdkloom TypeScript, Python, Java, Go, Rust ve C# için üçüncü taraf bağımlılığı olmayan deyimsel SDK'lar üretir, aynı test senaryolarını her SDK'da desteklenen en eski ve en yeni çalışma zamanında koşturur, kırıcı değişiklikleri dil bazında tespit eder ve her SDK'yı npm, PyPI, Maven Central, Go modülleri, crates.io ve NuGet için paketler.",
 
   ui: {
     skip: "İçeriğe geç",
@@ -49,10 +49,10 @@ export const tr: Messages = {
   home: {
     title: "sdkloom: tek tanım, altı dilde SDK, aynı davrandığı kanıtlı",
     hero: {
-      badge: "Açık kaynak · Apache-2.0 · sıfır bağımlılık",
+      badge: "Açık kaynak · Apache-2.0 · üçüncü taraf bağımlılığı yok",
       titleA: "SDK'nızı bir kez yazın. Altısını yayınlayın. ",
       titleB: "Aynı davrandıklarını kanıtlayın.",
-      lede: "API'nizi, kimlik doğrulamanızı ve istemci mantığınızı TypeScript ile tanımlayın. sdkloom TypeScript, Python, Java, Go, Rust ve C# için deyimsel SDK'lar üretir, ardından desteklediğiniz her çalışma zamanı sürümünde hepsine aynı testleri uygular.",
+      lede: "API'nizi, kimlik doğrulamanızı ve istemci mantığınızı TypeScript ile tanımlayın. sdkloom TypeScript, Python, Java, Go, Rust ve C# için deyimsel SDK'lar üretir, ardından uyumluluk sayfasında listelenen çalışma zamanı sürümlerinde hepsine aynı testleri uygular.",
       start: "Başlayın →",
       bring: "SDK'nızı getirin",
       linesLabel: "Dil başına üretilen satır sayısı",
@@ -66,7 +66,7 @@ export const tr: Messages = {
       steps: [
         { title: "1 · Bir kez tanımla", text: "API'yi TypeScript ile anlat" },
         { title: "2 · Dokuma", text: "Tek tanım, altı hedef" },
-        { title: "3 · Altı SDK", text: "Deyimsel, sıfır bağımlılık" },
+        { title: "3 · Altı SDK", text: "Deyimsel, üçüncü taraf bağımlılığı yok" },
         { title: "4 · Kanıtla", text: "Aynı senaryolar, her çalışma zamanı" },
       ],
     },
@@ -116,8 +116,8 @@ export const tr: Messages = {
       lede: "Aşağıdakilerin hepsi gerçek: kod ve çıktılar ödeme örneğinden, bu site derlenirken kopyalandı.",
       steps: [
         { title: "API'yi bir kez tanımlayın", text: "İşlemler, modeller, hatalar, kimlik doğrulama ve istemci mantığı, zaten bildiğiniz TypeScript ile. Middleware küçük, denetlenen bir alt kümede kalır; böylece her yerde çalışabilir. OpenAPI'den mi başlıyorsunuz? `sdkloom import openapi` ilk taslağı yazar." },
-        { title: "Altı deyimsel SDK edinin", text: "Python'da anahtar sözcük argümanları, Go'da `context.Context`, Rust'ta `Result`, C#'ta `CancellationToken` ile async. Her SDK yalnızca standart kütüphanesini kullanır; tipli mock'lar, sahte saat ve örnek değerlerle gelir." },
-        { title: "Bir kez test edin, her yerde çalıştırın", text: "Bir senaryo ağda nelerin gittiğini ve nelerin döndüğünü anlatır. sdkloom onu bir mock API'den sunar ve her SDK'yı her çalışma zamanı sürümünde denetler. `*.test.ts` dosyalarınız da Python, Java, Go, Rust ve C#'a çevrilir." },
+        { title: "Altı deyimsel SDK edinin", text: "Python'da anahtar sözcük argümanları, Go'da `context.Context`, Rust'ta `Result`, C#'ta `CancellationToken` ile async. SDK'larda üçüncü taraf bağımlılığı yoktur; Rust'ta HTTPS için sizin sağladığınız TLS destekli bir aktarım katmanı gerekir. Tipli mock'lar, sahte saat ve örnek değerler de gelir." },
+        { title: "Bir kez test edin, her yerde çalıştırın", text: "Bir senaryo ağda nelerin gittiğini ve nelerin döndüğünü anlatır. sdkloom onu bir mock API'den sunar ve her SDK'yı uyumluluk matrisinde listelenen çalışma zamanı sürümlerinde denetler. `*.test.ts` dosyalarınız da Python, Java, Go, Rust ve C#'a çevrilir." },
         { title: "Dil bazında sürümleme", text: "Bir değişiklik bir dili bozup diğerini bozmayabilir. `sdkloom diff` her birini derecelendirir ve sonraki sürümü seçer; `sdkloom version` değişiklik günlüğünü ve bir geçiş rehberini yazar. Üç küçük değişiklikten sonraki gerçek çıktı:" },
       ],
       definitionTitle: "sdk/index.ts (alıntı)",
@@ -233,9 +233,9 @@ export const tr: Messages = {
       rest: [
         { q: "API'm için birden çok dilde SDK'yı her birini elle sürdürmeden nasıl oluştururum?", a: "API'yi bir kez tanımlayın ve SDK'ları üretin. sdkloom'da tanım TypeScript'tir (sdk/index.ts): işlemler, modeller, hatalar, kimlik doğrulama ve istemci mantığı. `sdkloom build` TypeScript, Python, Java, Go, Rust ve C# SDK'larını üretir; `sdkloom test` aynı senaryoları hepsine karşı çalıştırır; `sdkloom publish` onları npm, PyPI, Maven Central, Go modülleri, crates.io ve NuGet için paketler." },
         { q: "Özel istemci mantığını (kimlik doğrulama, yeniden denemeler, istek imzalama, iş kuralları) her dil için bir kez yazabilir miyim?", a: "Evet. sdkloom middleware ve mantık işlevleri TypeScript'in denetlenen bir alt kümesiyle yazılır ve Python, Java, Go, Rust ve C#'a çevrilir. Bir diferansiyel test her birini altı dilde de çalıştırır ve aynı sonuçları şart koşar. Hazır tarifler bearer token'ları, API anahtarlarını, basic auth'u, OAuth 2.0 client credentials'ı, HMAC imzalamayı, geri çekilmeli yeniden denemeleri, idempotency anahtarlarını ve User-Agent'ı kapsar." },
-        { q: "sdkloom, OpenAPI Generator'dan nasıl farklıdır?", a: "OpenAPI Generator, dil başına şablonlarla bir OpenAPI belgesinden çok daha fazla dili kapsar ve istemcileri genellikle bir HTTP ya da JSON kütüphanesine bağlıdır. sdkloom altı dili kapsar, yalnızca standart kütüphaneyi kullanan SDK'lar üretir, istemci mantığını şablon başına değil bir kez yazmanızı sağlar, her SDK ve çalışma zamanı sürümüne karşı tek bir test takımı çalıştırır ve kırıcı değişiklikleri dil bazında derecelendirir. Başlamak için bir OpenAPI 3.0/3.1 belgesini içe aktarabilir." },
+        { q: "sdkloom, OpenAPI Generator'dan nasıl farklıdır?", a: "OpenAPI Generator, dil başına şablonlarla bir OpenAPI belgesinden çok daha fazla dili kapsar ve istemcileri genellikle bir HTTP ya da JSON kütüphanesine bağlıdır. sdkloom altı dili kapsar, üçüncü taraf bağımlılığı olmayan SDK'lar üretir, istemci mantığını şablon başına değil bir kez yazmanızı sağlar, her SDK'ya test matrisinde listelenen çalışma zamanı sürümlerinde aynı test takımını uygular ve kırıcı değişiklikleri dil bazında derecelendirir. Başlamak için bir OpenAPI 3.0/3.1 belgesini içe aktarabilir." },
         { q: "Üretilen SDK'ların üçüncü taraf bağımlılıkları var mı?", a: "Hayır. Her SDK yalnızca dilinin standart kütüphanesini kullanır: TypeScript'te fetch, Python'da urllib, Java'da java.net.http, Go'da net/http, Rust'ta std::net (https sizin sağladığınız bir Transport ile) ve C#'ta HttpClient. sdkloom'un kendisinin de üçüncü taraf bağımlılığı yoktur." },
-        { q: "Bir OpenAPI belgesinden başlayabilir miyim?", a: "Evet. `sdkloom import openapi openapi.json`, bir OpenAPI 3.0 veya 3.1 JSON belgesinden ilk sdk/index.ts dosyasını yazar: modeller, allOf, birleşim olarak ayırt edicili oneOf/anyOf, null olabilen alanlar, multipart gövdeler, sunucu gönderimli olaylar ve hata yanıtları. Birebir aktaramadığı her şey uyarı olarak yazdırılır." },
+        { q: "Bir OpenAPI belgesinden başlayabilir miyim?", a: "Evet. `sdkloom import openapi openapi.json`, OpenAPI 3.0 veya 3.1 JSON'dan ilk sdk/index.ts taslağını oluşturabilir. Desteklenmeyen özellikleri uyarı olarak bildirir; ancak bazı belgeler içe aktarılamaz ve başarılı bir içe aktarma da derlemeden önce düzenleme gerektirebilir. Tanıları inceleyip `sdkloom build` ve `sdkloom test` komutlarını çalıştırın." },
         { q: "Zaten yayınladığım bir SDK'yı nasıl taşırım?", a: "migrate-to-sdkloom becerisini kodlama ajanınızla (ya da bir kontrol listesi olarak) kullanın. Mevcut SDK'ları envanterler, tanımı aynı paket ve metot adlarıyla yazar, özel davranışı taşır, senaryolarla kanıtlar, eski ve yeni genel API'yi dil bazında karşılaştırır ve sdkloom'un henüz ifade edemediği her şey için bir issue taslağı hazırlar." },
         { q: "sdkloom'un barındırılan bir hizmete veya hesaba ihtiyacı var mı?", a: "Hayır. Makinenizde çalışan bir komut satırı aracıdır ve Node.js 24 gerektirir. Üretilen kod, lisansınız altında sahip olduğunuz düz kaynak koddur." },
         { q: "sdkloom üretime hazır mı?", a: "Sürüm öncesi aşamasındadır. Kimlik doğrulama, yeniden denemeler, sayfalama, sunucu gönderimli olaylar, webhook'lar, yüklemeler ve uzun süren işleri kullanan ödeme örneği, tüm senaryolarını {runtimes} çalışma zamanı sürümünde geçer. Bilinen eksikler açıkça listelenmiştir: henüz HEAD işlemleri, çerez parametreleri, özyinelemeli modeller, ayırt edicisi olmayan nesne birleşimleri veya WebSocket yok." },

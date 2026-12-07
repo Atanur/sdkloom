@@ -2,7 +2,7 @@ import type { Messages } from "./en";
 
 export const messages: Messages = {
   title: "OpenAPI'den TypeScript, Python, Java, Go, Rust ve C# SDK'larına",
-  description: "Bir OpenAPI 3.0 veya 3.1 belgesini içe aktarın ve altı dilde bağımlılıksız SDK'lar üretin: istemci mantığı bir kez yazılır, aynı testler her SDK'ya karşı çalışır.",
+  description: "Bir OpenAPI 3.0 veya 3.1 belgesini içe aktarın ve altı dilde üçüncü taraf bağımlılığı olmayan SDK'lar üretin: istemci mantığı bir kez yazılır, aynı testler her SDK'ya karşı çalışır.",
   crumbHome: "Ana sayfa",
   crumb: "OpenAPI",
   kicker: "OpenAPI",
@@ -34,6 +34,12 @@ export const messages: Messages = {
     "HEAD işlemleri",
     "discriminator içermeyen ve seçenekleri aynı JSON türünü paylaşan oneOf/anyOf",
     "JSON, multipart ve bytes dışındaki gövdeler (t.bytes() olarak gönderilir)",
+  ],
+  limitationsTitle: "Bilinen sınırlamalar",
+  limitations: [
+    "Gerçek OpenAPI belgeleri içe aktarma hataları veya uyarıları üretebilir; başarılı içe aktarma da derleme öncesinde düzenleme gerektirebilir. [İçe aktarıcı kapsamı ve bilinen açıklar](https://github.com/Atanur/sdkloom/issues/10) için issue'ya bakın.",
+    "Rust'ın yerleşik aktarım katmanı düz HTTP'yi destekler; HTTPS için sizin sağladığınız TLS destekli bir aktarım katmanı gerekir. [Rust TLS adaptörü issue'suna](https://github.com/Atanur/sdkloom/issues/12) bakın.",
+    "TLS, yönlendirmeler, proxy'ler, sıkıştırma ve zaman aşımları henüz altı SDK'nın tamamında kapsanmıyor. [HTTP uyumluluk testleri](https://github.com/Atanur/sdkloom/issues/11) için issue'ya bakın.",
   ],
   faqTitle: "OpenAPI soruları",
   faq: [

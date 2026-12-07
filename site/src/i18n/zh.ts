@@ -1,9 +1,9 @@
 import type { Messages } from "./en";
 
 export const zh: Messages = {
-  tagline: "用 TypeScript 只写一次 API SDK。生成适用于 TypeScript、Python、Java、Go、Rust 和 C# 的零依赖 SDK，并证明它们行为一致。",
+  tagline: "用 TypeScript 只写一次 API SDK。生成适用于 TypeScript、Python、Java、Go、Rust 和 C# 的无第三方依赖 SDK，并证明它们行为一致。",
   summary:
-    "sdkloom 是一个开源（Apache-2.0）的 SDK 生成器：你只需用 TypeScript 描述一次 HTTP API、认证方式和客户端逻辑，它就会为 TypeScript、Python、Java、Go、Rust 和 C# 生成地道、零依赖的 SDK，在每个 SDK 支持的最旧和最新运行时上运行同一组测试场景，按语言检测破坏性变更，并将每个 SDK 打包发布到 npm、PyPI、Maven Central、Go modules、crates.io 和 NuGet。",
+    "sdkloom 是一个开源（Apache-2.0）的 SDK 生成器：你只需用 TypeScript 描述一次 HTTP API、认证方式和客户端逻辑，它就会为 TypeScript、Python、Java、Go、Rust 和 C# 生成地道且无第三方依赖的 SDK，在每个 SDK 支持的最旧和最新运行时上运行同一组测试场景，按语言检测破坏性变更，并将每个 SDK 打包到 npm、PyPI、Maven Central、Go modules、crates.io 和 NuGet。",
 
   ui: {
     skip: "跳到正文",
@@ -49,10 +49,10 @@ export const zh: Messages = {
   home: {
     title: "sdkloom：一份定义，六种语言的 SDK，行为一致且经过验证",
     hero: {
-      badge: "开源 · Apache-2.0 · 零依赖",
+      badge: "开源 · Apache-2.0 · 无第三方依赖",
       titleA: "SDK 只写一次，发布六种。",
       titleB: "并证明它们行为一致。",
-      lede: "用 TypeScript 描述你的 API、认证和客户端逻辑。sdkloom 为 TypeScript、Python、Java、Go、Rust 和 C# 生成地道的 SDK，然后在你支持的每个运行时版本上，对每一个 SDK 运行同样的测试。",
+      lede: "用 TypeScript 描述你的 API、认证和客户端逻辑。sdkloom 为 TypeScript、Python、Java、Go、Rust 和 C# 生成地道的 SDK，然后在兼容性页面列出的运行时版本上，对每个 SDK 运行同样的测试。",
       start: "快速开始 →",
       bring: "迁移你的 SDK",
       linesLabel: "各语言生成的代码行数",
@@ -66,7 +66,7 @@ export const zh: Messages = {
       steps: [
         { title: "1 · 定义一次", text: "用 TypeScript 描述 API" },
         { title: "2 · 编织", text: "一份定义，六个目标" },
-        { title: "3 · 六个 SDK", text: "地道，零依赖" },
+        { title: "3 · 六个 SDK", text: "地道，无第三方依赖" },
         { title: "4 · 验证", text: "同样的场景，每个运行时" },
       ],
     },
@@ -116,8 +116,8 @@ export const zh: Messages = {
       lede: "以下全部真实：代码和输出来自支付示例，在构建本站时复制而来。",
       steps: [
         { title: "只定义一次 API", text: "操作、模型、错误、认证和客户端逻辑，都用你熟悉的 TypeScript 编写。中间件限定在一个经过检查的小型子集内，因此可以在任何地方运行。从 OpenAPI 开始？`sdkloom import openapi` 会写出初稿。" },
-        { title: "得到六个地道的 SDK", text: "Python 用关键字参数，Go 用 `context.Context`，Rust 用 `Result`，C# 用带 `CancellationToken` 的 async。每个 SDK 只使用自己的标准库，并附带带类型的 mock、假时钟和示例值。" },
-        { title: "测试一次，处处运行", text: "场景描述网络上发送什么、返回什么。sdkloom 用模拟 API 提供该场景，并在每个运行时版本上检查每个 SDK。你的 `*.test.ts` 文件也会被转译为 Python、Java、Go、Rust 和 C#。" },
+        { title: "得到六个地道的 SDK", text: "Python 用关键字参数，Go 用 `context.Context`，Rust 用 `Result`，C# 用带 `CancellationToken` 的 async。SDK 没有第三方依赖；Rust HTTPS 需要你提供支持 TLS 的传输层。每个 SDK 附带带类型的 mock、假时钟和示例值。" },
+        { title: "测试一次，处处运行", text: "场景描述网络上发送什么、返回什么。sdkloom 用模拟 API 提供该场景，并在兼容性矩阵列出的运行时版本上检查每个 SDK。你的 `*.test.ts` 文件也会被转译为 Python、Java、Go、Rust 和 C#。" },
         { title: "按语言发布版本", text: "一项变更可能破坏一种语言，却不影响另一种。`sdkloom diff` 为每种语言评级并选出下一个版本；`sdkloom version` 写出变更日志和迁移指南。以下是三处小改动之后的真实输出：" },
       ],
       definitionTitle: "sdk/index.ts（节选）",
@@ -233,9 +233,9 @@ export const zh: Messages = {
       rest: [
         { q: "如何为我的 API 构建多种语言的 SDK，而不必手动维护每一种？", a: "只描述一次 API，然后生成 SDK。在 sdkloom 中，描述就是 TypeScript（sdk/index.ts）：操作、模型、错误、认证和客户端逻辑。`sdkloom build` 生成 TypeScript、Python、Java、Go、Rust 和 C# 的 SDK；`sdkloom test` 对全部 SDK 运行同样的场景；`sdkloom publish` 将它们打包发布到 npm、PyPI、Maven Central、Go modules、crates.io 和 NuGet。" },
         { q: "我能把自定义客户端逻辑（认证、重试、请求签名、业务规则）为所有语言只写一次吗？", a: "可以。sdkloom 的中间件和逻辑函数用经过检查的 TypeScript 子集编写，并转译到 Python、Java、Go、Rust 和 C#。差分测试在全部六种语言中运行每一个函数，并要求结果完全一致。现成配方涵盖 bearer token、API 密钥、basic auth、OAuth 2.0 client credentials、HMAC 签名、带退避的重试、幂等键和 User-Agent。" },
-        { q: "sdkloom 与 OpenAPI Generator 有什么不同？", a: "OpenAPI Generator 通过各语言的模板，从 OpenAPI 文档支持多得多的语言，其客户端通常依赖某个 HTTP 或 JSON 库。sdkloom 支持六种语言，生成只使用标准库的 SDK，让你只写一次客户端逻辑而不是每个模板各写一遍，对每个 SDK 和运行时版本运行同一套测试，并按语言为破坏性变更评级。它可以导入 OpenAPI 3.0/3.1 文档作为起点。" },
+        { q: "sdkloom 与 OpenAPI Generator 有什么不同？", a: "OpenAPI Generator 通过各语言的模板，从 OpenAPI 文档支持多得多的语言，其客户端通常依赖某个 HTTP 或 JSON 库。sdkloom 支持六种语言，生成无第三方依赖的 SDK，让你只写一次客户端逻辑而不是每个模板各写一遍，在测试矩阵列出的运行时版本上对每个 SDK 运行同一套测试，并按语言为破坏性变更评级。它可以导入 OpenAPI 3.0/3.1 文档作为起点。" },
         { q: "生成的 SDK 有第三方依赖吗？", a: "没有。每个 SDK 只使用其语言的标准库：TypeScript 用 fetch，Python 用 urllib，Java 用 java.net.http，Go 用 net/http，Rust 用 std::net（https 通过你提供的 Transport），C# 用 HttpClient。sdkloom 本身也没有第三方依赖。" },
-        { q: "我可以从 OpenAPI 文档开始吗？", a: "可以。`sdkloom import openapi openapi.json` 会根据 OpenAPI 3.0 或 3.1 的 JSON 文档写出第一份 sdk/index.ts：模型、allOf、作为联合类型的带判别字段的 oneOf/anyOf、可为空字段、multipart 请求体、服务器发送事件和错误响应。无法完全照搬的内容会以警告形式输出。" },
+        { q: "我可以从 OpenAPI 文档开始吗？", a: "可以。`sdkloom import openapi openapi.json` 可以根据 OpenAPI 3.0 或 3.1 JSON 创建 sdk/index.ts 初稿。它会将已知的不支持功能报告为警告，但有些文档可能无法导入；即使导入成功，也可能需要修改才能通过构建。请检查诊断信息，然后运行 `sdkloom build` 和 `sdkloom test`。" },
         { q: "如何迁移我已经在发布的 SDK？", a: "让你的编程助手使用 migrate-to-sdkloom 技能（或把它当作检查清单）。它会盘点现有 SDK，用相同的包名和方法名编写定义，迁移自定义行为，用场景加以验证，按语言对比新旧公共 API，并为 sdkloom 暂时无法表达的内容起草 issue。" },
         { q: "sdkloom 需要托管服务或账号吗？", a: "不需要。它是在你本机运行的命令行工具，需要 Node.js 24。生成的代码是你拥有的纯源码，适用你自己的许可证。" },
         { q: "sdkloom 可以用于生产环境吗？", a: "它仍处于预发布阶段。支付示例使用了认证、重试、分页、服务器发送事件、Webhook、上传和长时间运行的任务，其全部场景在 {runtimes} 个运行时版本上通过。已知缺口都公开列出：暂不支持 HEAD 操作、cookie 参数、递归模型、没有判别字段的对象联合类型以及 WebSocket。" },

@@ -6,6 +6,7 @@ import Section from "@/components/Section.astro";
 import CodeBlock from "@/components/CodeBlock.astro";
 import Faq from "@/components/Faq.astro";
 import LinkButton from "@/components/LinkButton.astro";
+import Rich from "@/components/Rich.astro";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { tree } from "@/lib/site";
 import { breadcrumbs, faqPage } from "@/lib/schema";
@@ -45,6 +46,15 @@ const faq = m.faq;
         <CardContent><ul class="list-disc space-y-2 pl-5 text-sm text-muted-foreground">{m.warned.map((item) => <li>{item}</li>)}</ul></CardContent>
       </Card>
     </div>
+  </Section>
+  <Section title={m.limitationsTitle}>
+    <Card>
+      <CardContent>
+        <ul class="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          {m.limitations.map((item) => <li><Rich text={item} linkClass="text-brand underline-offset-2 hover:underline" /></li>)}
+        </ul>
+      </CardContent>
+    </Card>
   </Section>
   <Section title={m.faqTitle}><Faq items={faq} /></Section>
 </Base>
