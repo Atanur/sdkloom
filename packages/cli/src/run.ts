@@ -15,6 +15,7 @@ import { recordCommand } from "./commands/record.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
+import { tryCommand } from "./commands/try.ts";
 import { doctorCommand } from "./commands/doctor.ts";
 import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
@@ -32,6 +33,10 @@ const USAGE = [
   "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
   "  test [--strict] [--container]                Build, run scenarios and your tests on every tested version",
+  "  try <openapi-file> [--targets <list>] [--strict] [--json]",
+  "                                               See whether sdkloom can build a useful SDK from an OpenAPI 3.x document (JSON): imports,",
+  "                                               builds and tests it in a temporary workspace and reports per language; changes nothing here;",
+  "                                               --strict also fails when a tested runtime version is not installed; --json prints the report",
   "  verify                                       Every check before a release: build, tests, version, packages",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
@@ -96,6 +101,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return buildCommand(io, parsed.values["check"] === true);
     case "test":
       return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true);
+    case "try":
+      return tryCommand(subcommand, { targets: typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, json: parsed.values.json === true, strict: parsed.values["strict"] === true }, io);
     case "diff": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       const failOn = text("fail-on");
