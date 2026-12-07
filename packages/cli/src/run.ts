@@ -1,6 +1,7 @@
 // Entry point of the sdkloom CLI, kept free of process globals so it can be tested.
 
 import { parseArgs, type ParsedArgs } from "node:util";
+import { adapterCommand } from "./commands/adapter.ts";
 import { buildCommand } from "./commands/build.ts";
 import { compareCommand } from "./commands/compare.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
@@ -10,6 +11,7 @@ import { publishCommand } from "./commands/publish.ts";
 import { contractCommand } from "./commands/contract.ts";
 import { importOpenApiCommand } from "./commands/import-openapi.ts";
 import { initCommand } from "./commands/init.ts";
+import { policyCheckCommand } from "./commands/policy.ts";
 import { kitCheck, kitSources } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { recordCommand } from "./commands/record.ts";
@@ -42,7 +44,13 @@ const USAGE = [
   "                                               builds and tests it in a temporary workspace and reports per language; changes nothing here;",
   "                                               --strict also fails when a tested runtime version is not installed; --json prints the report",
   "  verify [--container]                         Every check before a release: build, tests, version, packages (the gate, when",
-  "                                               sdkloom.gate.json exists)",
+  "                                               sdkloom.gate.json exists; the organization policy, when one applies)",
+  "  policy check [<dir>...] [--policy <file>] [--ci] [--require-approvals] [--approvals <file>] [--json] [--out <file>]",
+  "                                               Hold projects to the organization policy (sdkloom.policy.json, found in the project or a",
+  "                                               parent directory, or named by --policy or $SDKLOOM_POLICY): approved licenses, package",
+  "                                               naming, runtime baselines, API versioning, generated-code provenance and release",
+  "                                               approvals. A local run reports SBOMs and approvals as advisory; --ci enforces them and",
+  "                                               --require-approvals enforces approvals alone; --json prints the audit report, --out saves it",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
@@ -59,7 +67,8 @@ const USAGE = [
   "                                               dist/publish-state.json records what each registry accepted",
   "  record <operation> [--args <json>] [--config <json>] [--config-file <file>] [--base-url <url>] [--keep <list>] [--redact <list>]",
   "                                               Call the real API once and save the answer as a scenario;",
-  "                                               --config-file keeps credentials out of shell history, \"-\" reads stdin;",
+  "                                               --config-file keeps credentials out of shell history and `ps` (\"-\" reads stdin),",
+  "                                               as does the SDKLOOM_CONFIG environment variable; --config <json> does neither;",
   "                                               tokens, cookies and personal data are redacted unless you --keep them:",
   "                                               --keep tokens,cookies,pii,all or a header or field name; --redact adds names",
   "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>] [--strict] [--allow-write <ops>]",
@@ -76,6 +85,8 @@ const USAGE = [
   "  conformance check                            Validate the conformance suite",
   "  conformance run [--strict] [--container]     Run the shared cases on every language target; the report names each target",
   "                                               passed, failed, skipped (runtime missing) or unsupported; --strict fails on skips",
+  "  adapter rust [ureq|reqwest]                  Write a TLS transport crate into adapters/ so the Rust SDK can call https URLs",
+  "                                               (the SDK itself has no dependencies; the adapter is your application's)",
   "  help                                         Show this help",
 ];
 
@@ -92,7 +103,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -162,6 +173,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), keep: text("keep"), redact: text("redact") });
     }
+    case "adapter":
+      return adapterCommand(subcommand, target, io);
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
     default:
@@ -173,6 +186,21 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return kitSources(target, parsed.values["verify"] === true, io);
     case "kit check":
       return kitCheck(target, typeof allowedSources === "string" ? allowedSources : undefined, io);
+    case "policy check": {
+      const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
+      const policy = text("policy");
+      const approvals = text("approvals");
+      const out = text("out");
+      return policyCheckCommand(io, {
+        dirs: parsed.positionals.slice(2),
+        json: parsed.values.json === true,
+        ci: parsed.values["ci"] === true,
+        requireApprovals: parsed.values["require-approvals"] === true,
+        ...(policy === undefined ? {} : { policy }),
+        ...(approvals === undefined ? {} : { approvals }),
+        ...(out === undefined ? {} : { out }),
+      });
+    }
     case "spec check":
       return specCheck(io);
     case "conformance check":

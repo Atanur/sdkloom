@@ -1,5 +1,5 @@
 {
-  "id": "0037-pagination-cursor-in-the-request-body-follows-next-cursor",
+  "id": "0040-pagination-cursor-in-the-request-body-follows-next-cursor",
   "name": "graphqlSearch with all sets variables.after in the JSON body from nextCursor, keeps the other body fields, and stops when it is null",
   "level": "MUST",
   "requirements": [

@@ -10,7 +10,7 @@ export interface Meta {
   readonly deprecated?: string;
 }
 
-/** Options of a type used as a model field: `wire` is the field's JSON name when it differs from its name in code. */
+/** Options of a type used as a model field or a parameter: `wire` is its JSON, path, query or header name when it differs from its name in code. */
 export interface FieldMeta extends Meta {
   readonly wire?: string;
 }
@@ -152,8 +152,9 @@ export const t = {
     <A, B, C, D, E>(a: Type<A>, b: Type<B>, c: Type<C>, d: Type<D>, e: Type<E>, options?: OneOfOptions): Type<A | B | C | D | E>;
   },
   /**
-   * The model field is sent as `name` in JSON while keeping its own name in code (`replyTo` ↔ "reply_to"). For a string,
-   * number, enum, list or map field, `{ wire }` in its options does the same; this wraps any type, models and unions too.
+   * The model field or parameter is sent as `name` while keeping its own name in code (`replyTo` ↔ "reply_to", or a
+   * `perPage` query parameter sent as "per_page"). For a string, number, enum, list or map, `{ wire }` in its options
+   * does the same; this wraps any type, models and unions too.
    */
   wire<T>(name: string, inner: Type<T>): Type<T> {
     return { def: { kind: "wire", wire: name, inner: inner.def } };

@@ -204,6 +204,66 @@
     {
       "errors": [],
       "method": "GET",
+      "name": "listReports",
+      "params": [
+        {
+          "in": "path",
+          "name": "accountId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "wire": "account_id"
+        },
+        {
+          "in": "query",
+          "name": "perPage",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          },
+          "wire": "per_page"
+        },
+        {
+          "in": "query",
+          "name": "sortKeys",
+          "optional": true,
+          "type": {
+            "item": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "kind": "list"
+          },
+          "wire": "sort"
+        },
+        {
+          "in": "header",
+          "name": "requestId",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "wire": "x-request-id"
+        }
+      ],
+      "path": "/accounts/{account_id}/reports",
+      "returns": {
+        "item": {
+          "kind": "ref",
+          "name": "Item"
+        },
+        "kind": "list"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
       "name": "listItems",
       "paginate": {
         "items": "items",

@@ -47,7 +47,10 @@ export type BodyKind = "json" | "bytes" | "stream" | "multipart";
 export type ResultKind = BodyKind | "events";
 
 export interface ParamSpec {
+  /** The name of the argument, in code. */
   readonly name: string;
+  /** The name sent in the path template, query string or header, when it is not `name`. */
+  readonly wire?: string;
   readonly in: "path" | "query" | "header";
 }
 
@@ -148,11 +151,12 @@ async function encodeBody(kind: BodyKind | undefined, value: unknown, encode: Op
 
 async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>, args: Args, options: CallOptions): Promise<HttpRequest> {
   const params = (location: ParamSpec["in"]): readonly ParamSpec[] => spec.params.filter((param) => param.in === location);
-  const pathParams = Object.fromEntries(params("path").map((param) => [param.name, args[param.name] as QueryScalar]));
-  const query = params("query").map((param): [string, QueryValue] => [param.name, args[param.name] as QueryValue]);
+  // Arguments are read under the parameter's name in code and sent under its wire name.
+  const pathParams = Object.fromEntries(params("path").map((param) => [param.wire ?? param.name, args[param.name] as QueryScalar]));
+  const query = params("query").map((param): [string, QueryValue] => [param.wire ?? param.name, args[param.name] as QueryValue]);
   const headerParams = params("header").flatMap((param): [string, string][] => {
     const value = args[param.name];
-    return value === undefined ? [] : [[param.name, String(value)]];
+    return value === undefined ? [] : [[param.wire ?? param.name, String(value)]];
   });
 
   const body = await encodeBody(spec.body, args["body"], spec.encode);

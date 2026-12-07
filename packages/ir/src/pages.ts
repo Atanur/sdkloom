@@ -57,6 +57,11 @@ export function wireName(field: Pick<Field, "name" | "wire">): string {
   return field.wire ?? field.name;
 }
 
+/** The name a parameter goes by in HTTP (path placeholder, query key or header name): its `wire` name, or its own name. */
+export function paramWireName(param: Pick<Param, "name" | "wire">): string {
+  return param.wire ?? param.name;
+}
+
 function refsOf(node: TypeNode): readonly string[] {
   switch (node.kind) {
     case "ref":

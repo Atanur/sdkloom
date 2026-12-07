@@ -116,6 +116,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -125,7 +126,7 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "b677487f3171d04088c4fe3950fe2d2fe5a3acde524e35b8fd4b9d00057a1439"
+          "sha256": "921346ac0d63bf91ca56ed60f60a54b092b4679033ca248ce503a39cfd371dcb"
         },
         {
           "from": [
@@ -139,6 +140,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -182,11 +184,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "Models.cs",
-          "sha256": "70e208a90fd3db367b53443152a82642a57842e4099ed28f96ac0ff27b7cbf2c"
+          "sha256": "1bb406990668804b526d3700e645be3e572f4bafb04fa62b0e9f32283c2b6df5"
         },
         {
           "from": [
@@ -211,7 +214,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "91898febe08aed96e2b7428a4f6fd912d57e386f3d70368af8a03499189d7f50"
+          "sha256": "9d3bcf319b554692559505d745f2728dcbcae7586ef481b38a61a522249d820a"
         },
         {
           "from": [
@@ -329,6 +332,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -350,15 +354,16 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "Testing.cs",
-          "sha256": "a4ac7787e29e89053b13df08a23ed19d4252274d376a01b756875903138ca5c1"
+          "sha256": "2a1574c33f86e475ccdad1338b1229b2b371adeca91a3c7f56d1718815fb92d0"
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -368,7 +373,7 @@
         }
       ],
       "output": {
-        "sha256": "afa919639ce48bced4cbc14c8a97e4e83a6e3f2eb43b3aa58deeb395382a2507"
+        "sha256": "dd44ebdf9c76eadbd222028e089904964236f852a67d278a220ca3eaf96659ad"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -488,7 +493,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "407b54408f73cea70459b01a3a12b2195721fa4048e1fb88a508ed1bc46ad591"
+          "sha256": "70bc0eeb473f9464156cfc06d4eac8b29c6dd9d340ed615f6820f23e4e28079f"
         },
         {
           "from": [
@@ -502,6 +507,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -511,7 +517,7 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "a99a58ece274d26ea4fdd7b7efd26f3fab81a308ec87a1cfce4c8f86d3a5114c"
+          "sha256": "3585c561a85a6335c65bbe73b37b8a6352fa86c43b5b2beb443bffc8bc27ddcd"
         },
         {
           "from": [
@@ -525,6 +531,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -578,11 +585,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "models.go",
-          "sha256": "7fe7132e5388ff5053d41b84c8156219449da9c25e188babd204c0c0796adc68"
+          "sha256": "4a622cbad40482b53a295989ab9d0edf07346be73aded1c078fa0420b71f1e96"
         },
         {
           "from": [
@@ -596,6 +604,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -617,11 +626,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "6b6524ec1a0616d9d517b33a7dba462f36a26659d27de826dac163786de04d6d"
+          "sha256": "bdd99dd5dfec307d58f0733715b3ac175f3c00ad7c31f2e0c664d9af44753a76"
         },
         {
           "from": [
@@ -731,7 +741,7 @@
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -741,7 +751,7 @@
         }
       ],
       "output": {
-        "sha256": "bb6cb89d465666c9a8b59c0e1c245a747933d77d5965afb41792a96cc697cd6e"
+        "sha256": "59cfb7ab691aaca0a4ce511f08529dbc6e4fe88fb350211e62699d4763037fc5"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -991,7 +1001,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "6b07ef7ef68540397045adbbb92123eb80bdaa056377fb981eb73519e7940682"
+          "sha256": "75edafc4f0fbf68c8faa54de676d2fba1ab6910f1eed9317ca8add84d0d67984"
         },
         {
           "from": [
@@ -1012,6 +1022,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1033,6 +1044,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1051,6 +1063,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1072,6 +1085,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1090,6 +1104,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1111,6 +1126,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1129,6 +1145,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1150,6 +1167,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1175,6 +1193,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1196,6 +1215,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1214,6 +1234,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1235,6 +1256,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1253,6 +1275,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1274,6 +1297,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1292,6 +1316,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1313,6 +1338,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1331,6 +1357,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1352,6 +1379,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1370,6 +1398,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1391,6 +1420,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1420,6 +1450,13 @@
         },
         {
           "from": [
+            "ir:operations.listStatements"
+          ],
+          "path": "src/main/java/com/example/payments/ListStatementsParams.java",
+          "sha256": "907d78e582996053a9a6a4f05b9022332ae3828acffbdea7880b9b4169a96506"
+        },
+        {
+          "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
@@ -1430,6 +1467,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1451,6 +1489,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1469,6 +1508,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1490,6 +1530,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1508,6 +1549,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1529,6 +1571,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1547,6 +1590,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1568,6 +1612,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1586,6 +1631,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1607,6 +1653,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1625,6 +1672,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1646,6 +1694,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1664,6 +1713,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1685,6 +1735,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1703,6 +1754,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1724,6 +1776,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1742,6 +1795,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1751,7 +1805,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "ffb99d69cbdfdf2398a9f49a27a8b0a6bef04254dc7fd8adc9189a8f4bc7cf0a"
+          "sha256": "8a92234c5077bc38d2aae1b1df4e10c03cac6ea09190b06082192ddcc8bac770"
         },
         {
           "from": [
@@ -1782,6 +1836,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1803,6 +1858,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1828,6 +1884,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1849,6 +1906,48 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
+          ],
+          "path": "src/main/java/com/example/payments/StatementList.java",
+          "sha256": "2e3e36522a93787e0614f8a51c1dba768f6754c8268e57a9217c0117c23de532"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1867,6 +1966,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1888,6 +1988,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -1915,6 +2016,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -1936,6 +2038,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2295,11 +2398,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "33b4c79d682470927be898b2af12b8ebda2d752578f4183b37b017a4d8e274c6"
+          "sha256": "bae54a831ec9e9b53201a5a859fc9a29ccd4001c829db8ca0d0d223f0437a6b5"
         },
         {
           "from": [
@@ -2313,6 +2417,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2321,11 +2426,11 @@
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "a7b380739d6029847bb5adfc2792c9387efc95488ee635445ea758b43199d708"
+          "sha256": "b2e1b401b6a7aaf39ccddcf6385665f873143ca49607cbac6eb5fe0accf80447"
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -2335,7 +2440,7 @@
         }
       ],
       "output": {
-        "sha256": "c9333b627c4c4d37913e6b94b0e846758f3cb8f8768307a439cecb1675d98cc2"
+        "sha256": "300addf1a49743aea0bdf9088bdd6b6e7dda3b2f433a9573c1a9d2ad3a07afae"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2585,7 +2690,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "5942875a348a4ed0037dfe08253721085a35103bc3414e3049a7e3c4af9c994f"
+          "sha256": "c67429c500e4c915a44664fbefadbb2a2a252d4085067e6728ab5093bdb649d4"
         },
         {
           "from": [
@@ -2606,6 +2711,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2627,6 +2733,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2645,6 +2752,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2666,6 +2774,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2684,6 +2793,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2705,6 +2815,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2723,6 +2834,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2744,6 +2856,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2769,6 +2882,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2790,6 +2904,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2808,6 +2923,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2829,6 +2945,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2847,6 +2964,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2868,6 +2986,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2886,6 +3005,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2907,6 +3027,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2925,6 +3046,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2946,6 +3068,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -2964,6 +3087,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -2985,6 +3109,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3014,6 +3139,13 @@
         },
         {
           "from": [
+            "ir:operations.listStatements"
+          ],
+          "path": "src/main/java/com/example/payments/ListStatementsParams.java",
+          "sha256": "907d78e582996053a9a6a4f05b9022332ae3828acffbdea7880b9b4169a96506"
+        },
+        {
+          "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
@@ -3024,6 +3156,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3045,6 +3178,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3063,6 +3197,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3084,6 +3219,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3102,6 +3238,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3123,6 +3260,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3141,6 +3279,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3162,6 +3301,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3180,6 +3320,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3201,6 +3342,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3219,6 +3361,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3240,6 +3383,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3258,6 +3402,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3279,6 +3424,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3297,6 +3443,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3318,6 +3465,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3336,6 +3484,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3345,7 +3494,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "d0085e2ae90ffe7f56480d4b9dc12ee6f112f840de15dbecb39793106d62714f"
+          "sha256": "33ac58ed80199668c27cfb0902784681d8aee5c822d22a1489c2512818b92cee"
         },
         {
           "from": [
@@ -3376,6 +3525,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3397,6 +3547,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3422,6 +3573,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3443,6 +3595,48 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList"
+          ],
+          "path": "src/main/java/com/example/payments/StatementList.java",
+          "sha256": "2e3e36522a93787e0614f8a51c1dba768f6754c8268e57a9217c0117c23de532"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3461,6 +3655,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3482,6 +3677,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3509,6 +3705,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3530,6 +3727,7 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
@@ -3889,11 +4087,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "33b4c79d682470927be898b2af12b8ebda2d752578f4183b37b017a4d8e274c6"
+          "sha256": "bae54a831ec9e9b53201a5a859fc9a29ccd4001c829db8ca0d0d223f0437a6b5"
         },
         {
           "from": [
@@ -3907,6 +4106,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -3915,11 +4115,11 @@
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "a7b380739d6029847bb5adfc2792c9387efc95488ee635445ea758b43199d708"
+          "sha256": "b2e1b401b6a7aaf39ccddcf6385665f873143ca49607cbac6eb5fe0accf80447"
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -3929,7 +4129,7 @@
         }
       ],
       "output": {
-        "sha256": "cf7e7964eea2d54e0ea614055d0977a9d6c5afb6e42f669d33b1727538032df6"
+        "sha256": "7a6fe024ff7bff636a1bbdcbcb1911df56ba30871f872b2fca474440fa2fe361"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.2.0"
@@ -4074,14 +4274,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "5958ce62b4a755627c96e9e89ad7cc964be50d747c4b7ae8c062b3209c22140e"
+          "sha256": "a287257cccc4a383f3caca84900dd71a2b8b672127132235f40b3df0dc12f17e"
         },
         {
           "from": [
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "f8ca0a0200d533361e1431f2fc9f1f1c30fe5f14d660b936165743856d0f7eaa"
+          "sha256": "c62d402248f40bcb73492be4c5a3bc106e3074885d1368f135ae7caf76254046"
         },
         {
           "from": [],
@@ -4222,6 +4422,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4231,7 +4432,7 @@
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "8450f087d3a067f88fdef850b63ee6ed7a0fa54b9dbbadeb7eb3e2adc5bf9ae1"
+          "sha256": "e495fd0167dab47d31a68ef053817fa792affa8774b6dcae0b41eb53ec95fbfb"
         },
         {
           "from": [
@@ -4245,6 +4446,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4291,11 +4493,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "payments/models.py",
-          "sha256": "946847820e049cb0e9602cedb3a4b8ef296bee9c5f6766203e5e291f96fa5c64"
+          "sha256": "777ec4eae2067e7bcd395af8b0c5b3172fef44d019b560bec853889cd0e7554f"
         },
         {
           "from": [
@@ -4316,6 +4519,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4337,11 +4541,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "payments/testing.py",
-          "sha256": "02540fe03d2976312956e2a71b69b664855eaebee1a731215532af3fd90ace0a"
+          "sha256": "5ca1740c4d0e22348ca559c9649864f55e08a47a4182afa435347fdc5099f512"
         },
         {
           "from": [
@@ -4359,7 +4564,7 @@
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -4369,7 +4574,7 @@
         }
       ],
       "output": {
-        "sha256": "caa34592b16782fd74dfbe67d96d94c16da8773d59d3aa5181b3a160416940b8"
+        "sha256": "4833be7cf53a6aef6a9fd643e358da064fa98b7cab97219f07279ab9ee1efa2a"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -4499,14 +4704,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "38b26b11194dc9b62192e472286afcab7998a8d3ed34c3c97897228dfabfb2ed"
+          "sha256": "d6604775166e480c65376d5ccee79b5c34a0db048350507c36f6266d266f189b"
         },
         {
           "from": [
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "77af2f8b9ebd8a3ae58a9037a6296fb09eaa4cbf8d9310a2035068a5a87158df"
+          "sha256": "caab900deeba809007b6eca819d72e2ac11060f4b7d462acac824b79c7564ad7"
         },
         {
           "from": [],
@@ -4638,6 +4843,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4647,7 +4853,7 @@
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "dccc61e9f5c2387e558e51107c48f0b7eeba6e7bda10928f6cd52657dd07d915"
+          "sha256": "be6eb23ea542b60fc6d442d938025404c30d09cf72e4e11213e4ee8fdbc8c837"
         },
         {
           "from": [
@@ -4661,6 +4867,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4707,11 +4914,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "payments/models.py",
-          "sha256": "dbade1bc506b3210f7f73f50b58389fa702e413da96f0f953c1bb9fdfce9710d"
+          "sha256": "440b0bb2f90fc84fa03d7148115369b5387d4648af6893570758224c8918448e"
         },
         {
           "from": [
@@ -4732,6 +4940,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4753,11 +4962,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "payments/testing.py",
-          "sha256": "9448d66a6fe55083ba4636ca1450330f55e844638986a9918a2077d104df01da"
+          "sha256": "b861b9a779331f2aed8fdbe2899ff393f48c683a252c7df2b64c98799f73ee99"
         },
         {
           "from": [
@@ -4775,7 +4985,7 @@
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -4785,7 +4995,7 @@
         }
       ],
       "output": {
-        "sha256": "f059df04955e76ea1e4b6c41bad51ec2155d5a94033b12079616326cebfc67bf"
+        "sha256": "6f7decb7ad11d0d7dd5ba54f8c48448bc3ce5b3f7b739ef6f92ce9813d1b53e9"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.2.0"
@@ -4927,7 +5137,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "b0661c1dacc245b3f024ab17ad1a6623f331be7f97583017c19c59a81a00d586"
+          "sha256": "a8b1a97301b5c502a63973b3f9c3d186039bbf94decb369981f17d9900e8c3c0"
         },
         {
           "from": [
@@ -4941,6 +5151,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4949,7 +5160,7 @@
             "ir:operations.watchEvents"
           ],
           "path": "src/async_client.rs",
-          "sha256": "deb1241248f2fd97b621ae6961fd31bb64b86b73f6e220b38a9890118905ff6c"
+          "sha256": "78aeb041c04ae2300e15dcedb9679dec76d36d3daf09fc18d80e30fd74815280"
         },
         {
           "from": [
@@ -4963,6 +5174,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -4972,7 +5184,7 @@
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "9bff46a07c48b7a3addbadf1e98db09a69568da689742f63a0623112fa112f57"
+          "sha256": "08a8243722e0c9c9396e3455ed554f55076eab2418d47690e87e40d36abcf9d3"
         },
         {
           "from": [
@@ -5012,6 +5224,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -5033,11 +5246,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "src/mock.rs",
-          "sha256": "40df0af2f3036505b5085cd9504920d10af22ea732bed7cffa8ecc2fd4ab791a"
+          "sha256": "3d26625d58e727b2dd099224fe03af268e15a15e477ffc2454ae1f9a097000a5"
         },
         {
           "from": [
@@ -5056,11 +5270,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "src/models.rs",
-          "sha256": "10514eff77295ba1e1eb0b436a4768c8ed8f1c06a76592ab85b410c0be5a4587"
+          "sha256": "c5c733c717dbdff34f06f8bb253cbf7d46c3f8134dde9b0422f77ecdf2767f92"
         },
         {
           "from": [
@@ -5196,7 +5411,7 @@
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
@@ -5206,7 +5421,7 @@
         }
       ],
       "output": {
-        "sha256": "f3472762c84382ace02964cb81e847f6d5714764469704bb9ea17d87c5b86201"
+        "sha256": "5a44f9f323d608bb96e85c744362b175d4c492a1c13a018721aa45d17da850f5"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -5215,7 +5430,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "3df092b15e15a9ea2e12c387ef62def1ef9613dc5b52fcf09740cbacf755beff",
+          "sha256": "9998f36542252844f03481c20be6b633a2d14085c1a4779b0e7d7af7096d5e48",
           "versions": ">=18"
         },
         {
@@ -5336,7 +5551,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "6f79d50b61333cbb0379e020da2280baec0b892eb4a70b3a3326a4df52621ad1"
+          "sha256": "60095eb49ac8dccb1d4f3b92696cad5fab861c0332758b04736cd51461dfff61"
         },
         {
           "from": [
@@ -5357,6 +5572,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -5366,7 +5582,7 @@
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "8e739594f97a14e78f49bade606abd0d0bc3dcba042f66e58b58dad864a0df95"
+          "sha256": "28cef20c78dfe63b283ebbfa343c0cce060c5817f9b9fefdac55c58af72eb9dc"
         },
         {
           "from": [
@@ -5380,6 +5596,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -5433,18 +5650,19 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "src/models.ts",
-          "sha256": "67eeb8db9fbad3c974d46b2cd23d17749db113afa7b4c8078db7d783ec2c8200"
+          "sha256": "e155394b8d6402ceebb3057c9a4d2d43bd3668d10f89f2a5ba7ca91554516d36"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "e5caf330405c93413a92385af14026e2d0426588679887fb894ea1c8d602c995"
+          "sha256": "2577351419e621a014157e9004aa0e04da71cbe498da8d14db824e44eb15ac77"
         },
         {
           "from": [
@@ -5558,6 +5776,7 @@
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
+            "ir:operations.listStatements",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
@@ -5579,11 +5798,12 @@
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
             "ir:types.Problem",
+            "ir:types.StatementList",
             "ir:types.StoredDocument",
             "ir:types.StringOrStringList"
           ],
           "path": "src/testing.ts",
-          "sha256": "0ebda759d3bd77d39bbac181d2ac4435cc2bacefd658ca065c62ec03ff7403fd"
+          "sha256": "f2eada11c000c9fc2864e0db9e10b0cd70b2a5682e4cae41dbe31f15f0b65dac"
         },
         {
           "from": [
@@ -5594,17 +5814,17 @@
         }
       ],
       "ir": {
-        "sha256": "95c85c8dceb6ea875758292209a02f5665665e3f77cbc4fdb4baf7980030465b"
+        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "becfcd531849363d97e8b67094a7cfe489674eac824d3307da3b640d0189219a",
+          "sha256": "b5051a63b76b0a32d36eb6ff1f32fec50b7c6674744749323a46373c361bad86",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "5136a55ec016d64e4c4ffa86d6af17de74fd838f1c801cb93b5d9faa460ea336"
+        "sha256": "0458df51e47f01637126eae78d633965b33dec935728668a79f92b41838686e7"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

@@ -199,7 +199,7 @@ export const tr: Messages = {
         python: { registry: "PyPI (wheel)", runtimes: "Python 3.8 ve üzeri (3.8 ve 3.15'te test edilir); ayrıca aynı API'ye sahip, isteğe bağlı bir Python 2.7 paketi." },
         java: { registry: "Maven Central", runtimes: "java.net.http ile Java 11 ve üzeri (11 ve 21'de test edilir); ayrıca HttpURLConnection kullanan, isteğe bağlı bir Java 8 paketi." },
         go: { registry: "Go modülleri (sürümü etiketleyin)", runtimes: "Go 1.18 ve üzeri (1.18 ve 1.26'da test edilir)." },
-        rust: { registry: "crates.io", runtimes: "Rust 1.70 ve üzeri (1.70 ve 1.99'da test edilir). Crate, std::net üzerinden düz HTTP konuşur; https için zaten kullandığınız TLS kitaplığıyla oluşturulmuş bir Transport verin." },
+        rust: { registry: "crates.io", runtimes: "Rust 1.70 ve üzeri (1.70 ve 1.99'da test edilir). Crate, std::net üzerinden düz HTTP konuşur; https için `sdkloom adapter rust ureq` (veya `reqwest`) projenize bir TLS Transport yazar, ya da zaten kullandığınız TLS kitaplığıyla oluşturulmuş bir Transport verebilirsiniz; adaptör uygulamanızın bağımlılığıdır, SDK'nın değil." },
         csharp: { registry: "NuGet", runtimes: ".NET 8+ için tek bir netstandard2.1 kitaplığı (.NET 8 ve 10 SDK'larıyla test edilir)." },
       },
     },

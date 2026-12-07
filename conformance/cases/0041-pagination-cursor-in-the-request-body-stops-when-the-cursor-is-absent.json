@@ -1,5 +1,5 @@
 {
-  "id": "0038-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
+  "id": "0041-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
   "name": "a graphqlSearch page without nextCursor is the last one, and its request has no variables.after",
   "level": "MUST",
   "requirements": [

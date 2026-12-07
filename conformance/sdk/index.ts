@@ -109,6 +109,16 @@ export default sdk("Conformance", {
       paginate: page.link(),
       doc: "Query serialization; the Link header names the next page.",
     }),
+    listReports: get("/accounts/{account_id}/reports", {
+      path: { accountId: t.string({ wire: "account_id", doc: "The path template names it account_id." }) },
+      query: {
+        perPage: t.optional(t.int({ wire: "per_page", doc: "Sent as per_page." })),
+        sortKeys: t.optional(t.list(t.string(), { wire: "sort", doc: "Sent as sort, once per key." })),
+      },
+      headers: { requestId: t.optional(t.string({ wire: "x-request-id", doc: "Sent as the x-request-id header." })) },
+      returns: t.list(Item),
+      doc: "Parameters with a name in code and another on the wire.",
+    }),
     listItems: get("/items", {
       query: { limit: t.optional(t.int()), cursor: t.optional(t.string()) },
       returns: ItemPage,

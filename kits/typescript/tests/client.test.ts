@@ -87,6 +87,37 @@ test("builds the request from the arguments and decodes the result", async () =>
   assert.equal(seen[0]?.header("accept"), "application/json");
 });
 
+test("reads each argument under its name in code and sends it under its wire name, in the path, query and headers", async () => {
+  const spec: OperationSpec<unknown> = {
+    name: "listReports",
+    method: "GET",
+    path: "/accounts/{account_id}/reports",
+    params: [
+      { name: "accountId", wire: "account_id", in: "path" },
+      { name: "perPage", wire: "per_page", in: "query" },
+      { name: "sortKeys", wire: "sort", in: "query" },
+      { name: "requestId", wire: "x-request-id", in: "header" },
+      { name: "plain", in: "query" },
+    ],
+    errors: {},
+    use: [],
+  };
+  const seen: HttpRequest[] = [];
+  const transport: Transport = async (request) => {
+    seen.push(request);
+    return new HttpResponse(204, [], new Uint8Array());
+  };
+
+  await callOperation(runtime(transport), spec, { accountId: "a 1", perPage: 5, sortKeys: ["name", "-date"], requestId: "r1", plain: "p", per_page: 99, account_id: "no" });
+  await callOperation(runtime(transport), spec, { accountId: "a2" });
+
+  assert.equal(seen[0]?.url, "https://api.test/v1/accounts/a%201/reports?per_page=5&sort=name&sort=-date&plain=p");
+  assert.equal(seen[0]?.header("x-request-id"), "r1");
+  assert.equal(seen[0]?.header("requestId"), undefined);
+  assert.equal(seen[1]?.url, "https://api.test/v1/accounts/a2/reports");
+  assert.equal(seen[1]?.header("x-request-id"), undefined);
+});
+
 test("sends a JSON body with its content type", async () => {
   const seen: HttpRequest[] = [];
   const spec: OperationSpec<undefined> = { name: "createOrder", method: "POST", path: "/orders", params: [], body: "json", errors: {}, use: [] };

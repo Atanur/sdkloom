@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="https://sdkloom.atanur.dev"><img alt="Website" src="https://img.shields.io/badge/website-sdkloom.atanur.dev-3d4fd6.svg"></a>
   <img alt="SDKs: TypeScript, Python, Java, Go, Rust, C#" src="https://img.shields.io/badge/SDKs-TypeScript%20%7C%20Python%20%7C%20Java%20%7C%20Go%20%7C%20Rust%20%7C%20C%23-555.svg">
-  <img alt="Runtime dependencies: 0" src="https://img.shields.io/badge/runtime%20dependencies-0-success.svg">
+  <img alt="Runtime dependencies: 0 (Rust https needs the adapter, which is your application's dependency)" src="https://img.shields.io/badge/runtime%20dependencies-0%20(Rust%20https%3A%20adapter)-success.svg">
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ sdkloom is an open-source SDK generator (API client generator) for teams that sh
 You describe an HTTP API, its auth and its client-side logic once in TypeScript, or import an OpenAPI 3.0/3.1
 document, and sdkloom:
 
-- **generates idiomatic SDKs** for TypeScript, Python, Java, Go, Rust and C#, each using only its standard library;
+- **generates idiomatic SDKs** for TypeScript, Python, Java, Go, Rust and C#, each using only its standard library (Rust speaks plain HTTP; for https, `sdkloom adapter rust ureq` adds a TLS transport to your project, see below);
 - **transpiles your client logic** (auth, OAuth, request signing, retries, business rules) to every language and checks
   that all six compute the same results;
 - **runs one test suite against every SDK** on the runtimes each kit declares (oldest and newest for most; C# is tested with .NET 8 and 10);
@@ -83,7 +83,7 @@ Moving an SDK you already ship? Give your coding agent the
 sdkloom is an open-source toolchain for SDK authors:
 
 - **Define once** — describe endpoints, types and auth, and write custom client-side logic, in TypeScript using `@sdkloom/core`.
-- **Generate idiomatic SDKs** — TypeScript, Python, Java, Go, Rust and C#, each using only its standard library.
+- **Generate idiomatic SDKs** — TypeScript, Python, Java, Go, Rust and C#, each using only its standard library (Rust: plain HTTP only, an https adapter is one command away).
 - **Test everywhere** — write tests once; sdkloom runs them against every generated SDK and reports a cross-language conformance matrix.
 - **Version safely** — API-surface diffs drive semver bumps, with language-aware breaking-change detection.
 - **Ship** — package, sign (Maven Central), and publish to npm, PyPI, Maven Central, crates.io and NuGet (and tag-ready Go modules) from one command.
@@ -117,6 +117,7 @@ sdkloom test           # scenarios and schema round-trips in every language, you
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
+                       # credentials: --config-file (or "-" for stdin) or the SDKLOOM_CONFIG variable; --config <json> shows up in shell history and `ps`
                        # tokens, cookies and personal data are redacted too, so the scenario is safe to commit;
                        # --keep tokens,cookies,pii,all (or a header/field name) saves them as they are, --redact <names> adds more
 sdkloom contract --base-url https://staging.example.com/v1 --config-file - --args '{"getPet":{"id":"p1"}}'  # settings from stdin
@@ -142,7 +143,9 @@ sdkloom diff --fail-on major --json   # CI gate: exit 1 on a breaking change, pr
 sdkloom diff --baseline dist/api.json # compare with an api.json file instead of a git ref
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
 sdkloom test --gate sdkloom.gate.json --json   # hold the run to the release-gate policy: zero skips, every runtime version; JSON report
-sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists)
+sdkloom policy check       # hold the project to the organization policy (sdkloom.policy.json): licenses, naming, runtime baselines, API versioning, provenance, approvals
+sdkloom policy check --ci --json --out policy-report.json   # CI: enforce SBOMs and release approvals too; print and save the audit report
+sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists; the organization policy, if there is one)
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
 sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
@@ -227,8 +230,11 @@ its versions and what is known about them (end of life, TLS requirements), with 
 SDK uses web-standard APIs only, and `sdkloom test` says so (or lists the Node.js-only calls a custom middleware adds).
 
 Every generated SDK uses only its language's standard library and ships typed mocks, a fake clock and example values
-for your tests. The Rust crate speaks plain HTTP over `std::net`; for https, give it a `Transport` built on a TLS-capable
-library. The C# SDK is one `netstandard2.1` library for .NET 8 and later with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
+for your tests. The Rust crate speaks plain HTTP over `std::net`, which has no TLS, so it cannot call an `https://` server
+(the default server of `sdkloom init` and most real APIs) on its own. `sdkloom adapter rust ureq` (or `reqwest`) writes
+a small crate into `adapters/rust-ureq/` with a `Transport` on that HTTP library; pass it as `Options::transport`. The
+SDK stays dependency-free: ureq or reqwest, and the adapter, are dependencies of your application and need Rust 1.85.
+To use another TLS library, implement `Transport` yourself. The C# SDK is one `netstandard2.1` library for .NET 8 and later with async methods that take a `CancellationToken`; the matrix builds it with the .NET 8 and 10 SDKs.
 
 Python and Rust SDKs can opt in to an async client with `async: true` on the target (`python: { package: "...", async: true }`):
 `Async<Name>Client` with `async def` methods and `async for` pagination and event streams, and `AsyncClient` returning futures
@@ -251,7 +257,13 @@ A model field keeps one name in code and can be sent under another: `replyTo: t.
 `t.wire("reply_to", Model)` for a model, union or list field) is `replyTo` in TypeScript, `reply_to` in Python and Rust,
 `replyTo()` in Java, `ReplyTo` in Go and C#, and `reply_to` in every JSON body, response, mock, schema round-trip and
 `api.json`. Wire names must be unique within a model, and changing one is a breaking change that `sdkloom diff` reports
-(`FIELD-WIRE-CHANGED`). Only model fields can be renamed, not parameters.
+(`FIELD-WIRE-CHANGED`).
+
+Path, query and header parameters work the same way: `query: { perPage: t.optional(t.int({ wire: "per_page" })) }` is
+`perPage` in the method's arguments and `per_page` in the URL; `path: { receiptId: t.string({ wire: "receipt_id" }) }` is
+matched by `/receipts/{receipt_id}`, and `headers: { requestId: t.optional(t.string({ wire: "x-request-id" })) }` is sent
+as the `x-request-id` header. Path-template validation, `api.json` and `sdkloom diff` (`PARAM-WIRE-CHANGED`) use the wire
+name; generated arguments and options use the name in code.
 
 A field that is one of several JSON kinds, such as `"to": "a@example.com"` or `"to": ["a@example.com", "b@example.com"]`,
 is `to: t.oneOf(t.string(), t.list(t.string()))`. The variants must have different JSON kinds (string, number, bool,
@@ -338,6 +350,70 @@ a `oneOf` of options with different JSON kinds in a model field (a string or an 
 then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
 nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
 languages.
+
+### Organization policy
+
+The release gate holds one project's test run to its own matrix. An organization that ships many SDKs also needs rules
+that are defined once and apply to all of them. Write them in `sdkloom.policy.json` and run `sdkloom policy check`:
+
+```json
+{
+  "version": 1,
+  "name": "acme",
+  "licenses": { "allow": ["Apache-2.0", "MIT"], "deny": ["AGPL-3.0-only"] },
+  "naming": { "project": "^[a-z][a-z-]*$", "packages": { "typescript": "^@acme/", "python": "^acme-", "*": "^acme" } },
+  "runtimeBaselines": { "typescript": { "minimum": "18" }, "python": { "minimum": "3.8" } },
+  "apiVersioning": { "required": true, "header": "acme-version", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "semver": true },
+  "provenance": { "lock": true, "sbom": true },
+  "releaseApprovals": { "required": 2, "roles": ["security"] }
+}
+```
+
+Every section is optional (a policy needs at least one), and an unknown key or version is an error, so a typo cannot
+loosen a rule:
+
+| Rule | What it checks | Result ids |
+| --- | --- | --- |
+| `licenses` | `publish.license` is an approved SPDX id; an expression (`MIT OR GPL-3.0-only`) passes when one alternative is entirely approved; `deny` always wins; `required: false` allows no license | `license.approved` |
+| `naming` | the project name and each package name match a regular expression, picked by target (`python-py27`), then language, then `*` | `naming.project`, `naming.package` |
+| `runtimeBaselines` | per target or language, the SDK's supported range reaches the baseline (`minimum`) and the baseline is among the tested versions | `runtime.baseline` |
+| `apiVersioning` | `apiVersions` is declared (`required`), sent in the named `header`, every value matches `pattern`, and the SDK's own version is semantic (`semver`) | `api-versioning.declared`, `.header`, `.pattern`, `.sdk-version` |
+| `provenance` | the generated code is exactly what `sdkloom.lock.json` records (`lock`, default true); each package has an SBOM naming the current lock (`sbom`) | `provenance.lock`, `provenance.sbom` |
+| `releaseApprovals` | `sdkloom.approvals.json` approves this SDK version: `required` distinct people, and every named role | `release.approvals` |
+
+Approvals are recorded next to `sdkloom.config.ts` (or in the file `--approvals` names), by whatever process the
+organization trusts to write it, for example a CI job that reads a protected-environment approval:
+
+```json
+{ "version": 1, "release": "1.4.0", "approvals": [{ "by": "alice", "role": "security" }, { "by": "bob", "role": "platform" }] }
+```
+
+**Defined once, applied everywhere.** The policy is read from, most specific first: `--policy <file>`, the
+`SDKLOOM_POLICY` environment variable (an organization sets it once for every job), then the nearest `sdkloom.policy.json`
+in the project's directory or one of its parents (a workspace or monorepo root holds one for all its projects).
+`sdkloom policy check apps/billing apps/payments libs/*` checks several projects in one run against that one policy; a
+directory that is not a project fails with its reason.
+
+**Local and CI.** A local run needs no release infrastructure: it never publishes and never asks for approvers. The
+generated code must still match the lock, but a missing SBOM (`sdkloom publish --dry-run` writes it) and missing release
+approvals are reported as `advisory` and do not fail the check. `--require-approvals` makes approvals fail the check;
+`--ci` enforces approvals and SBOMs. `sdkloom verify` runs the check the local way when a policy applies.
+
+**Audit report.** `--json` prints one stable document on stdout and `--out <file>` also saves it, for a CI artifact. It is
+sorted and holds no timestamps or machine paths: the same policy and project give the same bytes, and `policy.sha256`
+says exactly which rules were applied. The exit code is 1 when any result is `failed`, never for an `advisory`.
+
+```json
+{ "schemaVersion": 1, "policyVersion": 1, "mode": "ci", "approvalsEnforced": true, "ok": false,
+  "policy": { "name": "acme", "source": "sdkloom.policy.json", "sha256": "…" },
+  "counts": { "passed": 9, "failed": 1, "advisory": 0 },
+  "projects": [ { "path": "apps/billing", "name": "billing", "version": "1.4.0",
+    "results": [ { "rule": "license.approved", "status": "failed", "detail": "GPL-3.0-only is not an approved license (approved: Apache-2.0, MIT)" } ] } ],
+  "violations": [ "apps/billing license.approved: GPL-3.0-only is not an approved license (approved: Apache-2.0, MIT)" ],
+  "advisories": [] }
+```
+
+Statuses are `passed`, `failed` and `advisory`; a rule the policy does not define produces no result.
 
 ### Try an OpenAPI document first
 

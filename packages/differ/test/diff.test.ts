@@ -290,6 +290,30 @@ test("a field sent under another JSON name is a breaking behaviour change", () =
   assert.deepEqual(diffApi(ir(mail("reply_to")), ir(mail("reply_to"))), []);
 });
 
+test("a query parameter or header sent under another name is a breaking behaviour change; a path parameter's wire name is not sent", () => {
+  const list = (wire?: string): SdkOptions => {
+    const named = (name: string): { wire?: string } => (wire === undefined ? {} : { wire: `${wire}${name}` });
+    return {
+      ...BASE,
+      operations: {
+        ...operations,
+        search: get(`/shops/{${wire === undefined ? "shopId" : `${wire}shop`}}/items`, {
+          path: { shopId: t.string(named("shop")) },
+          query: { perPage: t.optional(t.int(named("page"))) },
+          headers: { requestId: t.optional(t.string(named("request"))) },
+        }),
+      },
+    };
+  };
+  const found = diffApi(ir(list()), ir(list("x_"))).filter((change) => change.rule === "PARAM-WIRE-CHANGED");
+
+  assert.deepEqual(found.map((change) => change.path), ["operations.search.params.perPage", "operations.search.params.requestId"]);
+  assert.deepEqual(diffApi(ir(list()), ir(list("x_"))).filter((change) => change.path.endsWith("shopId")), []);
+  assert.deepEqual(found[0]?.bump, { typescript: "major", python: "major", java: "major", go: "major", rust: "major", csharp: "major" });
+  assert.match(found[0]?.message ?? "", /parameter perPage is now sent as x_page instead of perPage/);
+  assert.deepEqual(diffApi(ir(list("x_")), ir(list("x_"))), []);
+});
+
 test("a field that becomes a oneOf is a type change, and its variants are walked for request and response positions", () => {
   const mail = (to: Parameters<typeof model>[1]["to"]): SdkOptions => ({ ...BASE, operations: { ...operations, send: post("/mail", { body: model("Mail", { to }), returns: model("Sent", { to }) }) } });
   const before = ir(mail(t.string()));

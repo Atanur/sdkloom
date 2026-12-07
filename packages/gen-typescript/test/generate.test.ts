@@ -179,6 +179,16 @@ test("models with fields sent under other names get an encoder, and decode and r
   assert.doesNotMatch(models, /function encodeLeaf/);
 });
 
+test("parameters sent under other names: arguments use the names in code, the operation spec the wire names", () => {
+  const client = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/client.ts") ?? "";
+
+  assert.match(client, /params: \[\{ name: "reportId", wire: "report_id", in: "path" \}, \{ name: "perPage", wire: "per_page", in: "query" \}, \{ name: "sortKeys", wire: "sort", in: "query" \}, \{ name: "requestId", wire: "x-request-id", in: "header" \}\]/);
+  assert.match(client, /path: "\/reports\/\{report_id\}"/);
+  assert.match(client, /readonly reportId: string;[\s\S]*?readonly perPage\?: number;[\s\S]*?readonly sortKeys\?: readonly string\[\];[\s\S]*?readonly requestId\?: string;/);
+  // A parameter without a wire name keeps the plain spec entry.
+  assert.match(client, /\{ name: "expand", in: "query" \}/);
+});
+
 test("a oneOf is a union type with a decoder that reads the JSON kind, and an encoder when a variant has renamed fields", () => {
   const models = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/models.ts") ?? "";
 

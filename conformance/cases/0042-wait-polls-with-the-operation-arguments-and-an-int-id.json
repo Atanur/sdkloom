@@ -1,6 +1,6 @@
 {
-  "id": "0040-wait-leaves-out-an-optional-argument-that-was-not-set",
-  "name": "startJobAndWait polls getJob without ref when the job was started without it",
+  "id": "0042-wait-polls-with-the-operation-arguments-and-an-int-id",
+  "name": "startJobAndWait starts the job, then polls getJob with the same owner, repo and ref and the job's int id until it is completed",
   "level": "MUST",
   "requirements": [
     "SDKL-WAIT-001"
@@ -10,18 +10,23 @@
     "op": "startJob",
     "args": {
       "owner": "acme",
-      "repo": "widgets"
+      "repo": "widgets",
+      "ref": "main"
     },
     "wait": true
   },
   "expectRequests": [
     {
       "method": "POST",
-      "path": "/repos/acme/widgets/jobs"
+      "path": "/repos/acme/widgets/jobs?ref=main"
     },
     {
       "method": "GET",
-      "path": "/repos/acme/widgets/jobs/4242"
+      "path": "/repos/acme/widgets/jobs/4242?ref=main"
+    },
+    {
+      "method": "GET",
+      "path": "/repos/acme/widgets/jobs/4242?ref=main"
     }
   ],
   "respond": [
@@ -30,6 +35,13 @@
       "json": {
         "id": 4242,
         "status": "queued"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": 4242,
+        "status": "in_progress"
       }
     },
     {

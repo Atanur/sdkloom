@@ -1,7 +1,7 @@
 // <module>/client.py: the client class, its raw variant and one OperationSpec per operation.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
@@ -66,7 +66,7 @@ export function parameters(ir: Ir, operation: Operation): { params: Param[]; arg
     ...named.map((param): Param => (param.optional ? [snake(param.name), pyType(param.type), "UNSET"] : [snake(param.name), pyType(param.type)])),
     ["options", "Optional[CallOptions]", "None"],
   ];
-  const all = [...operation.params.map((param) => `${str(param.name)}: ${snake(param.name)}`), ...(operation.body === undefined ? [] : [`"body": ${bodyValue(ir, operation)}`])];
+  const all = [...operation.params.map((param) => `${str(paramWireName(param))}: ${snake(param.name)}`), ...(operation.body === undefined ? [] : [`"body": ${bodyValue(ir, operation)}`])];
   const call = [...path.map((param) => snake(param.name)), ...(operation.body === undefined ? [] : ["body"]), ...named.map((param) => `${snake(param.name)}=${snake(param.name)}`), "options=options"];
   return { params: [["self"], ...positional, "*", ...keywords], args: `{${all.join(", ")}}`, call: call.join(", ") };
 }
@@ -86,7 +86,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     body.line(`name=${str(operation.name)},`);
     body.line(`method=${str(operation.method)},`);
     body.line(`path=${str(operation.path)},`);
-    body.line(`params=(${operation.params.map((param) => `ParamSpec(${str(param.name)}, ${str(param.in)}), `).join("")}),`);
+    body.line(`params=(${operation.params.map((param) => `ParamSpec(${str(paramWireName(param))}, ${str(param.in)}), `).join("")}),`);
     if (operation.body !== undefined) body.line(`body=${str(kind(operation.body) ?? "json")},`);
     if (result !== undefined) body.line(`result=${str(result)},`);
     if (result === "json" && operation.returns !== undefined) body.line(`decode=${decoder(ir, operation.returns, `operations.${operation.name}.returns`)},`);

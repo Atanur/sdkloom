@@ -175,9 +175,10 @@ export function extract(definition: SdkDef): Extraction {
         const path = `operations.${operation}.${key}.${name}`;
         const inner = unwrap(type.def);
         if (inner.nullable) fail(`${path}: parameters cannot be nullable; use t.optional`);
-        if (inner.wire !== undefined) fail(`${path}: a wire name is only allowed on model fields`);
         const doc = fieldMeta(inner.def).doc;
-        return { name, in: location, type: toNode(inner.def, path), optional: inner.optional, ...(doc === undefined ? {} : { doc }) };
+        // A parameter keeps the name it is sent under in `wire` when that is not its name in code.
+        const wire = inner.wire === undefined || inner.wire === name ? {} : { wire: inner.wire };
+        return { name, ...wire, in: location, type: toNode(inner.def, path), optional: inner.optional, ...(doc === undefined ? {} : { doc }) };
       }),
     );
 

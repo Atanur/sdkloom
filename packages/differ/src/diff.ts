@@ -2,7 +2,7 @@
 // A change can break one language and not another: path parameters are positional in Python and Java but named in
 // TypeScript, and Java exposes optional fields as Optional<T>, so making one required changes its accessor type.
 
-import { wireName, type Field, type Ir, type NamedType, type Operation, type Pagination, type Param, type Stability, type TypeNode } from "@sdkloom/ir";
+import { paramWireName, wireName, type Field, type Ir, type NamedType, type Operation, type Pagination, type Param, type Stability, type TypeNode } from "@sdkloom/ir";
 
 export const LANGUAGES = ["typescript", "python", "java", "go", "rust", "csharp"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -433,6 +433,11 @@ class Differ {
   }
 
   private paramType(path: string, before: Param, after: Param | undefined): void {
+    // A path parameter's wire name only matches the path template, so it never reaches the server.
+    if (after !== undefined && before.in !== "path" && after.in !== "path" && paramWireName(before) !== paramWireName(after)) {
+      // The wire name is behaviour: the query parameter or header would be sent under another name.
+      this.add("PARAM-WIRE-CHANGED", `${path}.params.${before.name}`, `parameter ${before.name} is now sent as ${paramWireName(after)} instead of ${paramWireName(before)}`, all("major"));
+    }
     if (after !== undefined) {
       this.typeChanged("PARAM-TYPE-CHANGED", `${path}.params.${before.name}`, before.type, after.type, true, false, (old, now) => `parameter ${before.name} is now ${describe(now)} instead of ${describe(old)}`);
     }

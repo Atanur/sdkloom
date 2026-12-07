@@ -37,9 +37,12 @@
     "0034-middleware-reads-client-config",
     "0035-middleware-operation-runs-after-sdk-wide",
     "0036-middleware-runs-on-every-page-request",
-    "0037-pagination-cursor-in-the-request-body-follows-next-cursor",
-    "0038-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
-    "0039-wait-polls-with-the-operation-arguments-and-an-int-id",
-    "0040-wait-leaves-out-an-optional-argument-that-was-not-set"
+    "0037-path-parameter-is-substituted-for-its-wire-name-placeholder",
+    "0038-query-parameters-are-sent-under-their-wire-names",
+    "0039-header-parameter-is-sent-under-its-wire-name",
+    "0040-pagination-cursor-in-the-request-body-follows-next-cursor",
+    "0041-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
+    "0042-wait-polls-with-the-operation-arguments-and-an-int-id",
+    "0043-wait-leaves-out-an-optional-argument-that-was-not-set"
   ]
 }

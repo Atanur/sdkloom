@@ -1,7 +1,7 @@
 // src/client.rs: Options, Client, one method per operation, RawClient, params structs, specs and error names.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorModels, bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
 import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
@@ -137,9 +137,9 @@ function args(operation: Operation): string[] {
   const body = kind === undefined ? "None" : kind === "json" ? "Some(body.to_json().to_json_string().into_bytes())" : kind === "multipart" ? "Some(body.to_body())" : "Some(body.to_vec())";
   return [
     "Args {",
-    `    path: vec![${path.map((param) => `(${str(param.name)}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
-    `    query: vec![${query.map((param) => `(${str(param.name)}, ${value(param)})`).join(", ")}],`,
-    `    headers: vec![${headers.map((param) => `(${str(param.name)}, ${value(param)})`).join(", ")}],`,
+    `    path: vec![${path.map((param) => `(${str(paramWireName(param))}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
+    `    query: vec![${query.map((param) => `(${str(paramWireName(param))}, ${value(param)})`).join(", ")}],`,
+    `    headers: vec![${headers.map((param) => `(${str(paramWireName(param))}, ${value(param)})`).join(", ")}],`,
     `    body: ${body},`,
     "}",
   ];
@@ -308,7 +308,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub server: Option<String>,");
     doc(body, ["Replaces the server's URL, e.g. for a proxy or a test server."]);
     body.line("pub base_url: Option<String>,");
-    doc(body, ["Sends requests; HTTP/1.1 over std::net when None (http only: give a TLS transport for https)."]);
+    doc(body, ["Sends requests; HTTP/1.1 over std::net when None (http only: https needs a TLS transport, see `sdkloom adapter rust`)."]);
     body.line("pub transport: Option<Arc<dyn Transport>>,");
     doc(body, ["Limits each call; DEFAULT_TIMEOUT_MS when None."]);
     body.line("pub timeout_ms: Option<i64>,");

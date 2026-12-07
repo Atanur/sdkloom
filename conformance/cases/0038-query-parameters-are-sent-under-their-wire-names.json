@@ -1,0 +1,31 @@
+{
+  "id": "0038-query-parameters-are-sent-under-their-wire-names",
+  "name": "perPage is sent as per_page and sortKeys as sort, repeated once per key, in definition order",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-006"
+  ],
+  "config": {},
+  "call": {
+    "op": "listReports",
+    "args": {
+      "sortKeys": [
+        "name",
+        "-date"
+      ],
+      "perPage": 5,
+      "accountId": "a1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/accounts/a1/reports?per_page=5&sort=name&sort=-date"
+  },
+  "respond": {
+    "status": 200,
+    "json": []
+  },
+  "expect": {
+    "equals": []
+  }
+}

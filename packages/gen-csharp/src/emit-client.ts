@@ -2,7 +2,7 @@
 // exception class per declared error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorModels, bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
 import { describeArgument, emitRedactedToString, propertyName } from "./emit-models.ts";
 import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
@@ -139,8 +139,8 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
   const all = [...parameters, "CallOptions? options = null", "CancellationToken cancellationToken = default"];
   writer.line(`public async ${returns} ${methodName(operation)}(${all.join(", ")})`).line("{").indent((fn) => {
     if (named(operation).length > 0) fn.line(`var named = parameters ?? new ${paramsType(operation)}();`);
-    const value = (param: Operation["params"][number]): string => `P(${str(param.name)}, ${paramEncoder(ir, param, `named.${pascal(param.name)}`)})`;
-    const path = operation.params.filter((param) => param.in === "path").map((param) => `P(${str(param.name)}, ${encoder(ir, param.type, pathParamName(param.name))})`);
+    const value = (param: Operation["params"][number]): string => `P(${str(paramWireName(param))}, ${paramEncoder(ir, param, `named.${pascal(param.name)}`)})`;
+    const path = operation.params.filter((param) => param.in === "path").map((param) => `P(${str(paramWireName(param))}, ${encoder(ir, param.type, pathParamName(param.name))})`);
     const query = operation.params.filter((param) => param.in === "query").map(value);
     const headers = operation.params.filter((param) => param.in === "header").map(value);
     const kind = kindOf(operation.body);

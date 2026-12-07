@@ -1,7 +1,7 @@
 // client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { emitRedactedString, errorType, formatArgument } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
@@ -124,9 +124,9 @@ function emitArgs(writer: CodeWriter, ir: Ir, operation: Operation): void {
   const query = operation.params.filter((param) => param.in === "query");
   const headers = operation.params.filter((param) => param.in === "header");
   writer.line(`args := ${RUNTIME}.Args{`).indent((args) => {
-    args.line(`Path: map[string]any{${path.map((param) => `${str(param.name)}: ${encode(ir, param.type, local(param.name))}`).join(", ")}},`);
-    if (query.length > 0) args.line(`Query: []${RUNTIME}.QueryParam{${query.map((param) => `{Name: ${str(param.name)}, Value: ${paramValue(ir, param)}}`).join(", ")}},`);
-    if (headers.length > 0) args.line(`Headers: []${RUNTIME}.QueryParam{${headers.map((param) => `{Name: ${str(param.name)}, Value: ${paramValue(ir, param)}}`).join(", ")}},`);
+    args.line(`Path: map[string]any{${path.map((param) => `${str(paramWireName(param))}: ${encode(ir, param.type, local(param.name))}`).join(", ")}},`);
+    if (query.length > 0) args.line(`Query: []${RUNTIME}.QueryParam{${query.map((param) => `{Name: ${str(paramWireName(param))}, Value: ${paramValue(ir, param)}}`).join(", ")}},`);
+    if (headers.length > 0) args.line(`Headers: []${RUNTIME}.QueryParam{${headers.map((param) => `{Name: ${str(paramWireName(param))}, Value: ${paramValue(ir, param)}}`).join(", ")}},`);
     const body = kindOf(operation.body);
     if (body === "json") args.line(`Body: ${encode(ir, operation.body as TypeNode, "body")},`);
     else if (body !== undefined) args.line("Body: body,");

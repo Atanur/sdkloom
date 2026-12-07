@@ -1,0 +1,30 @@
+{
+  "id": "0039-header-parameter-is-sent-under-its-wire-name",
+  "name": "requestId is sent as the x-request-id header",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-006"
+  ],
+  "config": {},
+  "call": {
+    "op": "listReports",
+    "args": {
+      "accountId": "a1",
+      "requestId": "req-1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/accounts/a1/reports",
+    "headers": {
+      "x-request-id": "req-1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": []
+  },
+  "expect": {
+    "equals": []
+  }
+}
