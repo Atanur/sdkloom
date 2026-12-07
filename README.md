@@ -300,8 +300,9 @@ parameters with other names (Stripe's `v0`) are ignored and any `v1` may match. 
 in Go) that takes the raw body, the headers and the secret, compares in constant time and returns the decoded payload or
 fails with `WebhookSignatureError`. To rotate a webhook secret without downtime, pass the current and the previous secret
 (a list in TypeScript, Python, Rust, Java and C#; `secret, previous...` in Go): the webhook is accepted when any of them signed it.
-Asymmetric signatures (Ed25519, RSA, ECDSA) are not supported yet: only Go, Java and C# have them in their standard
-libraries, and every SDK must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
+Asymmetric signatures (Ed25519, RSA, ECDSA) are not supported yet: RSA and ECDSA are in the standard libraries of Go, Java
+and C# only (Ed25519 only in Go and newer Java), Python, Rust and the synchronous TypeScript kit have none, and every SDK
+must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
 
 Business rules the SDK should offer on their own (a fee, a label, a check) are `logic()` functions:
 `logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int() }, (input) => …)` in the
