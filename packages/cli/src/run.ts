@@ -51,9 +51,11 @@ const USAGE = [
   "                                               Package every SDK with an SBOM into dist/ and upload it; --target (repeatable)",
   "                                               limits it to a language or target, e.g. to finish a release that failed half-way;",
   "                                               dist/publish-state.json records what each registry accepted",
-  "  record <operation> [--args <json>] [--config <json>] [--config-file <file>] [--base-url <url>]",
+  "  record <operation> [--args <json>] [--config <json>] [--config-file <file>] [--base-url <url>] [--keep <list>] [--redact <list>]",
   "                                               Call the real API once and save the answer as a scenario;",
-  "                                               --config-file keeps credentials out of shell history, \"-\" reads stdin",
+  "                                               --config-file keeps credentials out of shell history, \"-\" reads stdin;",
+  "                                               tokens, cookies and personal data are redacted unless you --keep them:",
+  "                                               --keep tokens,cookies,pii,all or a header or field name; --redact adds names",
   "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>] [--strict] [--allow-write <ops>]",
   "                                               Call every read operation of a real API and check its answers fit the definition;",
   "                                               --strict fails when any read operation was skipped; --allow-write createPet,deletePet",
@@ -82,7 +84,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -148,7 +150,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return compareCommand(subcommand, target, parsed.values["strict"] === true, io);
     case "record": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
-      return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url") });
+      return recordCommand(io, { operation: subcommand, args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), keep: text("keep"), redact: text("redact") });
     }
     case "serve":
       return serveCommand(io, typeof parsed.values["port"] === "string" ? parsed.values["port"] : undefined);
