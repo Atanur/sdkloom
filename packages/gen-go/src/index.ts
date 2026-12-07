@@ -3,3 +3,4 @@ export { configFields, kindOf, paramsType, resultType, signature } from "./emit-
 export { emitHarness } from "./emit-harness.ts";
 export { decoder, encode, encoderFunc, exported, fieldType, goType, local } from "./names.ts";
 export { webhookFunction } from "./emit-webhooks.ts";
+export { README_LANGUAGE } from "./emit-readme.ts";
