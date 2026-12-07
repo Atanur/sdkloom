@@ -601,6 +601,63 @@
       "path": "/payments/{id}/evidence",
       "stability": "beta",
       "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listStatements",
+      "params": [
+        {
+          "in": "path",
+          "name": "accountId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "wire": "account_id"
+        },
+        {
+          "in": "query",
+          "name": "perPage",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          },
+          "wire": "per_page"
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "optional": true,
+          "type": {
+            "kind": "enum",
+            "values": [
+              "asc",
+              "desc"
+            ]
+          },
+          "wire": "sort_order"
+        },
+        {
+          "in": "header",
+          "name": "requestId",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          },
+          "wire": "x-request-id"
+        }
+      ],
+      "path": "/accounts/{account_id}/statements",
+      "returns": {
+        "kind": "ref",
+        "name": "StatementList"
+      },
+      "stability": "stable",
+      "use": []
     }
   ],
   "servers": [
@@ -1167,6 +1224,26 @@
             "type": {
               "kind": "primitive",
               "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "StatementList",
+      "type": {
+        "fields": [
+          {
+            "name": "statements",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
             }
           }
         ],

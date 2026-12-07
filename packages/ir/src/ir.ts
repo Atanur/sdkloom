@@ -88,7 +88,10 @@ export type ParamLocation = "path" | "query" | "header";
 export type Stability = "stable" | "beta" | "experimental";
 
 export interface Param {
+  /** The name in code, in every language's own casing (`perPage`). */
   readonly name: string;
+  /** The name sent over HTTP when it differs from `name` (`per_page`, `X-Request-Id`, `{receipt_id}`); see paramWireName(). */
+  readonly wire?: string;
   readonly in: ParamLocation;
   readonly type: TypeNode;
   readonly optional: boolean;

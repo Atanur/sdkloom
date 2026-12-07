@@ -247,7 +247,13 @@ A model field keeps one name in code and can be sent under another: `replyTo: t.
 `t.wire("reply_to", Model)` for a model, union or list field) is `replyTo` in TypeScript, `reply_to` in Python and Rust,
 `replyTo()` in Java, `ReplyTo` in Go and C#, and `reply_to` in every JSON body, response, mock, schema round-trip and
 `api.json`. Wire names must be unique within a model, and changing one is a breaking change that `sdkloom diff` reports
-(`FIELD-WIRE-CHANGED`). Only model fields can be renamed, not parameters.
+(`FIELD-WIRE-CHANGED`).
+
+Path, query and header parameters work the same way: `query: { perPage: t.optional(t.int({ wire: "per_page" })) }` is
+`perPage` in the method's arguments and `per_page` in the URL; `path: { receiptId: t.string({ wire: "receipt_id" }) }` is
+matched by `/receipts/{receipt_id}`, and `headers: { requestId: t.optional(t.string({ wire: "x-request-id" })) }` is sent
+as the `x-request-id` header. Path-template validation, `api.json` and `sdkloom diff` (`PARAM-WIRE-CHANGED`) use the wire
+name; generated arguments and options use the name in code.
 
 A field that is one of several JSON kinds, such as `"to": "a@example.com"` or `"to": ["a@example.com", "b@example.com"]`,
 is `to: t.oneOf(t.string(), t.list(t.string()))`. The variants must have different JSON kinds (string, number, bool,

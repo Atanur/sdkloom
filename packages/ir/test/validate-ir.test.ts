@@ -180,6 +180,51 @@ test("matches path placeholders with path parameters", () => {
   );
 });
 
+test("a path placeholder names a path parameter by its wire name", () => {
+  const route = (path: string, param: Loose = {}): string[] =>
+    issuesAfter((ir) => {
+      ir.operations[0].path = path;
+      ir.operations[0].params[0] = { name: "id", in: "path", type: STRING, optional: false, ...param };
+    });
+
+  assert.deepEqual(route("/orders/{order_id}", { name: "orderId", wire: "order_id" }), []);
+  assert.deepEqual(route("/orders/{orderId}", { name: "orderId", wire: "order_id" }), ["operations[0].params[0]: path parameter orderId does not appear in the path (as {order_id})", "operations[0].path: {orderId} has no path parameter"]);
+  assert.deepEqual(route("/orders/{+file_key}", { name: "fileKey", wire: "file_key", type: { kind: "primitive", name: "int" } }), ["operations[0].params[0]: {+file_key} spans path segments, so fileKey must be a string"]);
+  assert.deepEqual(route("/orders/{id}", { wire: "" }), ["operations[0].params[0].wire: must be a non-empty string"]);
+  assert.deepEqual(route("/orders/{a}", { name: "id", wire: "{a}" }).slice(0, 1), ["operations[0].params[0].wire: cannot contain braces or start with +"]);
+});
+
+test("parameters of a location are sent under unique names, a header's case aside", () => {
+  const params = (list: Loose[]): string[] =>
+    issuesAfter((ir) => {
+      ir.operations[0].params.push(...list);
+    });
+  const query = (name: string, wire?: string): Loose => ({ name, in: "query", type: STRING, optional: true, ...(wire === undefined ? {} : { wire }) });
+  const header = (name: string, wire?: string): Loose => ({ name, in: "header", type: STRING, optional: true, ...(wire === undefined ? {} : { wire }) });
+
+  assert.deepEqual(params([query("perPage", "per_page"), query("limit")]), []);
+  assert.deepEqual(params([query("a", "b"), query("b", "a")]), []);
+  assert.deepEqual(params([query("perPage", "limit"), query("limit")]), ["operations[0].params[2].name: query parameter name limit is already used by perPage"]);
+  assert.deepEqual(params([query("limit"), query("count", "limit")]), ["operations[0].params[2].wire: query parameter name limit is already used by limit"]);
+  assert.deepEqual(params([header("requestId", "X-Request-Id"), header("trace", "x-request-id")]), ["operations[0].params[2].wire: header parameter name x-request-id is already used by requestId"]);
+  assert.deepEqual(params([query("limit", "limit"), header("limit", "x-limit")]), []);
+  assert.deepEqual(params([query("page", "")]), ["operations[0].params[1].wire: must be a non-empty string"]);
+});
+
+test("a parameter's wire name is part of the API surface", () => {
+  const surface = (wire?: string): unknown =>
+    apiSurface(
+      ((): Loose => {
+        const ir = validIr();
+        ir.operations[0].params.push({ name: "perPage", in: "query", type: STRING, optional: true, ...(wire === undefined ? {} : { wire }) });
+        return ir;
+      })() as never,
+    );
+
+  assert.notEqual(JSON.stringify(surface()), JSON.stringify(surface("per_page")));
+  assert.match(JSON.stringify(surface("per_page")), /"wire":"per_page"/);
+});
+
 test("requires paths to start with a slash", () => {
   assert.deepEqual(
     issuesAfter((ir) => {

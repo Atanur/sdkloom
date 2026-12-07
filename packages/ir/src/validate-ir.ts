@@ -83,7 +83,9 @@ function checkTypes(value: unknown, context: TypeContext): void {
 }
 
 function checkParams(operation: Record<string, unknown>, path: string, context: TypeContext): void {
-  const pathParams: { readonly name: string; readonly path: string; readonly type: unknown }[] = [];
+  const pathParams: { readonly name: string; readonly wire: string; readonly path: string; readonly type: unknown }[] = [];
+  // The first parameter of a location sent under each name; only clashes that involve a wire name are reported here (plain duplicates have their own message).
+  const sentAs = new Map<string, { readonly name: string; readonly renamed: boolean }>();
   const trackers = new Map(LOCATIONS.map((location) => [location, createDuplicateTracker(`${location} parameter`, context.report)]));
 
   listAt(operation["params"], `${path}.params`, context.report).forEach((param, index) => {
@@ -97,13 +99,24 @@ function checkParams(operation: Record<string, unknown>, path: string, context: 
     checkOneOf(location, LOCATIONS, `${paramPath}.in`, context.report);
     if (!isNonEmptyString(name)) context.report(`${paramPath}.name`, "must be a non-empty string");
     else trackers.get(location as ParamLocation)?.(name, `${paramPath}.name`);
+    const renamed = "wire" in param;
+    if (renamed && !isNonEmptyString(param["wire"])) context.report(`${paramPath}.wire`, "must be a non-empty string");
+    const wire = isNonEmptyString(param["wire"]) ? param["wire"] : name;
+    if (location === "path" && renamed && isNonEmptyString(wire) && /[{}]|^\+/.test(wire)) context.report(`${paramPath}.wire`, "cannot contain braces or start with +");
+    if (isNonEmptyString(name) && isNonEmptyString(wire) && isNonEmptyString(location)) {
+      // A header name is case-insensitive.
+      const key = `${location}:${location === "header" ? wire.toLowerCase() : wire}`;
+      const owner = sentAs.get(key);
+      if (owner === undefined) sentAs.set(key, { name, renamed });
+      else if (renamed || owner.renamed) context.report(`${paramPath}.${renamed ? "wire" : "name"}`, `${location} parameter name ${wire} is already used by ${owner.name}`);
+    }
 
     checkTypeNode(param["type"], `${paramPath}.type`, context);
     checkBoolean(param, "optional", paramPath, context.report);
     checkOptionalText(param, "doc", paramPath, context.report);
     if (location === "path" && isNonEmptyString(name)) {
       if (param["optional"] === true) context.report(`${paramPath}.optional`, "path parameters cannot be optional");
-      pathParams.push({ name, path: paramPath, type: param["type"] });
+      pathParams.push({ name, wire: isNonEmptyString(param["wire"]) ? param["wire"] : name, path: paramPath, type: param["type"] });
     }
   });
 
@@ -113,17 +126,18 @@ function checkParams(operation: Record<string, unknown>, path: string, context: 
   const found = [...route.matchAll(PLACEHOLDER)].map((match) => match[1] ?? "");
   const reserved = new Set(found.filter((name) => name.startsWith("+")).map((name) => name.slice(1)));
   const placeholders = new Set(found.map((name) => name.replace(/^\+/, "")));
+  // The path template names a parameter by its wire name, the name it is sent under.
   pathParams
-    .filter((param) => reserved.has(param.name))
+    .filter((param) => reserved.has(param.wire))
     .filter((param) => !(isRecord(param.type) && param.type["kind"] === "primitive" && param.type["name"] === "string"))
-    .forEach((param) => context.report(param.path, `{+${param.name}} spans path segments, so ${param.name} must be a string`));
-  const declared = new Set(pathParams.map((param) => param.name));
+    .forEach((param) => context.report(param.path, `{+${param.wire}} spans path segments, so ${param.name} must be a string`));
+  const declared = new Set(pathParams.map((param) => param.wire));
   [...placeholders]
     .filter((name) => !declared.has(name))
     .forEach((name) => context.report(`${path}.path`, `{${name}} has no path parameter`));
   pathParams
-    .filter((param) => !placeholders.has(param.name))
-    .forEach((param) => context.report(param.path, `path parameter ${param.name} does not appear in the path`));
+    .filter((param) => !placeholders.has(param.wire))
+    .forEach((param) => context.report(param.path, `path parameter ${param.name} does not appear in the path${param.wire === param.name ? "" : ` (as {${param.wire}})`}`));
 }
 
 function checkErrors(value: unknown, path: string, context: TypeContext): void {

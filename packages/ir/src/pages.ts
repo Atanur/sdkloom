@@ -1,6 +1,6 @@
 // What a paginated operation's iterator yields, shared by the generators.
 
-import type { Field, Ir, NamedType, Operation, TypeNode } from "./ir.ts";
+import type { Field, Ir, NamedType, Operation, Param, TypeNode } from "./ir.ts";
 
 /** The item type of a paginated operation and the page field that holds the items (undefined: the result is the list). */
 export function pagedItems(ir: Ir, operation: Operation): { readonly item: TypeNode; readonly field: string | undefined } {
@@ -20,6 +20,11 @@ export function pagedItems(ir: Ir, operation: Operation): { readonly item: TypeN
 /** The JSON name of a model field: its `wire` name, or its own name. */
 export function wireName(field: Pick<Field, "name" | "wire">): string {
   return field.wire ?? field.name;
+}
+
+/** The name a parameter goes by in HTTP (path placeholder, query key or header name): its `wire` name, or its own name. */
+export function paramWireName(param: Pick<Param, "name" | "wire">): string {
+  return param.wire ?? param.name;
 }
 
 function refsOf(node: TypeNode): readonly string[] {

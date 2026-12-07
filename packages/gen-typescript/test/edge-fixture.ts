@@ -63,6 +63,13 @@ export const edgeDefinition = sdk("Edge", {
     uploadToBox: post("/boxes/{id}/files", { path: { id: t.string() }, body: t.multipart(), returns: Box }),
     // A {+name} path parameter spans segments.
     getByKey: get("/stored/{+key}", { path: { key: t.string() }, returns: Shape }),
+    // Parameters with a name in code and another on the wire, in every location.
+    getReport: get("/reports/{report_id}", {
+      path: { reportId: t.string({ wire: "report_id" }) },
+      query: { perPage: t.optional(t.int({ wire: "per_page" })), sortKeys: t.optional(t.list(t.string(), { wire: "sort" })) },
+      headers: { requestId: t.optional(t.string({ wire: "x-request-id" })) },
+      returns: Shape,
+    }),
     // Event streams: typed data (a union) and text data, with a path parameter.
     watchShapes: get("/boxes/{id}/shapes/events", { path: { id: t.string() }, events: Shape }),
     watchLog: get("/log", { events: t.string() }),

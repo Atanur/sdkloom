@@ -258,11 +258,31 @@ test("a field's wire name comes from its options or from t.wire, and is only kep
   );
 });
 
-test("rejects wire names outside model fields, two wire names on one field and clashing JSON names", () => {
+test("a parameter's wire name comes from its options or from t.wire, in every location, and is only kept when it differs", () => {
+  const def = sdk("A", {
+    servers: { prod: "https://a.example.com" },
+    operations: {
+      list: get("/shops/{shop_id}/items", {
+        path: { shopId: t.string({ wire: "shop_id" }) },
+        query: { perPage: t.optional(t.int({ wire: "per_page" })), tags: t.optional(t.wire("tag", t.list(t.string()))), page: t.int({ wire: "page" }) },
+        headers: { requestId: t.optional(t.string({ wire: "x-request-id" })), trace: t.wire("x-trace", t.string({ doc: "Trace id." })) },
+      }),
+    },
+  });
+  const params = extract(def).ir.operations[0]?.params ?? [];
+
+  assert.deepEqual(
+    params.map((param) => [param.in, param.name, param.wire, param.optional]),
+    [["path", "shopId", "shop_id", false], ["query", "perPage", "per_page", true], ["query", "tags", "tag", true], ["query", "page", undefined, false], ["header", "requestId", "x-request-id", true], ["header", "trace", "x-trace", false]],
+  );
+  assert.equal(params[5]?.doc, "Trace id.");
+});
+
+test("rejects wire names outside model fields and parameters, two wire names on one field and clashing JSON names", () => {
   const ops = (body: ReturnType<typeof model>) => ({ send: post("/mail", { body }) });
   const wrap = (operations: Record<string, ReturnType<typeof post>>) => sdk("A", { servers: { prod: "https://a.example.com" }, operations });
 
-  assert.throws(() => extract(wrap({ ping: get("/ping", { query: { q: t.string({ wire: "Q" }) } }) })), /operations\.ping\.query\.q: a wire name is only allowed on model fields/);
+  assert.throws(() => extract(wrap({ ping: get("/ping", { query: { q: t.wire("a", t.string({ wire: "b" })) } }) })), /a field cannot have two wire names \(b and a\)/);
   assert.throws(() => extract(wrap({ ping: get("/ping", { returns: t.wire("x", t.string()) }) })), /operations\.ping\.returns: a wire name is only allowed on model fields/);
   assert.throws(() => extract(wrap(ops(model("Mail", { a: t.wire("x", t.string({ wire: "y" })) })))), /a field cannot have two wire names \(y and x\)/);
   assert.throws(() => extract(wrap(ops(model("Mail", { a: t.string({ wire: "b" }), b: t.string() })))), /types\[0\]\.type\.fields\[1\]\.name: JSON name b is already used by field a/);

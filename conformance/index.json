@@ -36,6 +36,9 @@
     "0033-middleware-sdk-wide-runs-for-every-operation",
     "0034-middleware-reads-client-config",
     "0035-middleware-operation-runs-after-sdk-wide",
-    "0036-middleware-runs-on-every-page-request"
+    "0036-middleware-runs-on-every-page-request",
+    "0037-path-parameter-is-substituted-for-its-wire-name-placeholder",
+    "0038-query-parameters-are-sent-under-their-wire-names",
+    "0039-header-parameter-is-sent-under-its-wire-name"
   ]
 }

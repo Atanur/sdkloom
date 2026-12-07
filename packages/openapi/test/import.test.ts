@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { extract, type SdkDef } from "@sdkloom/core";
 import { importOpenApi, OpenApiError } from "@sdkloom/openapi";
-import { camel, key, pascal, unique } from "../src/names.ts";
+import { camel, key, parameterName, pascal, unique } from "../src/names.ts";
 
 const SHOP = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "examples", "openapi-shop", "openapi.json"), "utf8")) as unknown;
 
@@ -40,7 +40,7 @@ test("the shop document imports to a definition that sdkloom accepts", async () 
   assert.match(source, /const Card = model\("Card", \{ last4: t\.string\(\) \}\)/);
   assert.match(source, /discount: t\.optional\(t\.nullable\(t\.number\(\)\)\)/);
   assert.match(source, /detail: t\.optional\(t\.nullable\(t\.string\(\)\)\)/);
-  assert.match(source, /"x-request-id": t\.optional\(t\.string\(\)\)/);
+  assert.match(source, /xRequestId: t\.optional\(t\.wire\("x-request-id", t\.string\(\)\)\)/);
   assert.match(source, /errors: \{ 422: \{ name: "UnprocessableEntity", type: Problem \} \}/);
   assert.match(source, /deprecated: "Deprecated in the OpenAPI document\."/);
   assert.match(source, /returns: t\.bytes\(\)/);
@@ -158,7 +158,7 @@ test("bodies, responses, errors, parameters and security schemes", async () => {
 
   assert.equal(ir.doc, "Files API.");
   assert.match(source, /servers: \{ mainAPI: "https:\/\/one\.test", server2: "https:\/\/two\.test", mainAPI2: "https:\/\/\{v\}\.test" \}/);
-  assert.match(source, /path: \{ name: t\.string\(\{ doc: "File name\." \}\) \}, headers: \{ "x-trace": t\.string\(\) \}, body: t\.bytes\(\), returns: t\.bytes\(\), errors: \{ 409: "Conflict", 418: \{ name: "Http418", type: PutFilesByNameError418 \} \}/);
+  assert.match(source, /path: \{ name: t\.string\(\{ doc: "File name\." \}\) \}, headers: \{ xTrace: t\.wire\("x-trace", t\.string\(\)\) \}, body: t\.bytes\(\), returns: t\.bytes\(\), errors: \{ 409: "Conflict", 418: \{ name: "Http418", type: PutFilesByNameError418 \} \}/);
   assert.match(source, /body: PostFilesByNameRequest, events: t\.string\(\)/);
   assert.match(source, /deleteFilesByName: del\("\/files\/\{name\}", \{ path: \{ name: t\.string\(\{ doc: "File name\." \}\) \} \}\)/);
   assert.match(source, /recipe add apiKeyHeader` and add it to `use` with apiKeyHeader: "x-api-key"\./);
@@ -216,6 +216,46 @@ test("names: identifiers from free text", () => {
   assert.equal(unique("b", taken), "b");
 });
 
+test("names: a parameter with punctuation gets a camelCase name in code, a plain one is kept", () => {
+  assert.equal(parameterName("per_page"), "perPage");
+  assert.equal(parameterName("x-request-id"), "xRequestId");
+  assert.equal(parameterName("page[size]"), "pageSize");
+  assert.equal(parameterName("limit"), "limit");
+  assert.equal(parameterName("userID"), "userID");
+  assert.equal(parameterName("$"), "$");
+});
+
+test("parameters: snake_case and header wire names become camelCase names in code and stay the wire names", async () => {
+  const { source } = importOpenApi(
+    document({
+      "/repos/{repo_id}/issues": {
+        get: {
+          parameters: [
+            { name: "repo_id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "per_page", in: "query", schema: { type: "integer" } },
+            { name: "perPage", in: "query", schema: { type: "integer" } },
+            { name: "sort_by", in: "query", schema: { type: "string" } },
+            { name: "X-Request-Id", in: "header", required: true, schema: { type: "string" } },
+          ],
+          responses: ok({ type: "array", items: { type: "string" } }),
+        },
+      },
+    }),
+  );
+  assert.match(source, /path: \{ repoId: t\.wire\("repo_id", t\.int\(\)\) \}/);
+  assert.match(source, /sortBy: t\.optional\(t\.wire\("sort_by", t\.string\(\)\)\)/);
+  assert.match(source, /headers: \{ xRequestId: t\.wire\("x-request-id", t\.string\(\)\) \}/);
+  // perPage is taken by a plain parameter, so per_page keeps its own name instead of clashing.
+  assert.match(source, /perPage: t\.optional\(t\.int\(\)\)/);
+  assert.match(source, /per_page: t\.optional\(t\.int\(\)\)/);
+  const ir = await load(source);
+  const params = ir.operations[0]?.params ?? [];
+  assert.deepEqual(
+    params.map((param) => [param.in, param.name, param.wire]),
+    [["path", "repoId", "repo_id"], ["query", "per_page", undefined], ["query", "perPage", undefined], ["query", "sortBy", "sort_by"], ["header", "xRequestId", "x-request-id"]],
+  );
+});
+
 test("review fixes: no code from comments, single-part allOf, self-containing lists, bare mapping names, header case, __proto__", async () => {
   assert.throws(() => importOpenApi({ openapi: "3.0.0\nimport('x')", paths: {} }), /only OpenAPI 3\.0 and 3\.1/);
   const schemas = {
@@ -240,7 +280,7 @@ test("review fixes: no code from comments, single-part allOf, self-containing li
   assert.match(source, /tree: t\.optional\(t\.list\(t\.map\(t\.string\(\)\)\)\)/);
   assert.match(source, /union\("Pet", "kind", \{ dog: Dog \}\)/);
   assert.match(source, /\["__proto__"\]: t\.optional\(t\.string\(\)\)/);
-  assert.match(source, /headers: \{ "x-id": t\.optional\(t\.string\(\)\) \}/);
+  assert.match(source, /headers: \{ xId: t\.optional\(t\.wire\("x-id", t\.string\(\)\)\) \}/);
   assert.ok(warnings.some((warning) => /Tree refers back to itself/.test(warning)), warnings.join("; "));
 });
 
