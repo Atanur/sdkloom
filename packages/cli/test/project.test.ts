@@ -99,7 +99,7 @@ test("a failing scenario is reported with its reason", async () => {
   rmSync(file);
 
   assert.equal(result.code, 1);
-  assert.ok(result.out.some((line) => /^typescript@[\d.]+ 0002-wrong-name: expected result/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^typescript@[\d.]+ 0002-wrong-name: wire response: expected result/.test(line)), result.out.join("\n"));
 });
 
 test("build reports definition errors clearly", async () => {

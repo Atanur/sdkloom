@@ -20,8 +20,8 @@ test("expectRequest.query is compared with the parsed query, apart from the path
 
 test("a wrong or missing query value fails with both queries shown", () => {
   const expected = scenario({ method: "GET", path: "/repos", query: { per_page: "30" } });
-  assert.deepEqual(judge(expected, observed("/repos?per_page=10")), ['expected query {"per_page":"30"}, got {"per_page":"10"}']);
-  assert.deepEqual(judge(expected, observed("/repos")), ['expected query {"per_page":"30"}, got {}']);
+  assert.deepEqual(judge(expected, observed("/repos?per_page=10")), ['request: expected query {"per_page":"30"}, got {"per_page":"10"}']);
+  assert.deepEqual(judge(expected, observed("/repos")), ['request: expected query {"per_page":"30"}, got {}']);
 });
 
 test("an extra query parameter fails, and a repeated one is compared as a comma list", () => {
@@ -32,7 +32,7 @@ test("an extra query parameter fails, and a repeated one is compared as a comma 
 
 test("the path is compared without the query string when query is given", () => {
   const expected = scenario({ method: "GET", path: "/repos", query: {} });
-  assert.deepEqual(judge(expected, observed("/orgs?x=1")), ["expected path /repos, got /orgs", 'expected query {}, got {"x":"1"}']);
+  assert.deepEqual(judge(expected, observed("/orgs?x=1")), ["request: expected path /repos, got /orgs", 'request: expected query {}, got {"x":"1"}']);
 });
 
 test("without query, path still holds the whole target", () => {
@@ -51,19 +51,19 @@ const errorScenario = (error: string | undefined, respond: Scenario["respond"] =
 test("a failure names the operation, the status served, the expected SDK error and what was observed", () => {
   const expected = errorScenario("NotFound");
 
-  assert.deepEqual(judge(expected, { outcome: { ok: true, value: { id: 1 } } }), ['expected error NotFound, got a result {"id":1} (operation getRepo, server responded 404)']);
-  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "Invalid", message: "bad body" } }), ["expected error NotFound, got Invalid: bad body (operation getRepo, server responded 404)"]);
+  assert.deepEqual(judge(expected, { outcome: { ok: true, value: { id: 1 } } }), ['sdk result: expected error NotFound, got a result {"id":1} (operation getRepo, server responded 404)']);
+  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "Invalid", message: "bad body" } }), ["sdk result: expected error NotFound, got Invalid: bad body (operation getRepo, server responded 404)"]);
   assert.deepEqual(judge(expected, { outcome: { ok: false, error: "NotFound", message: "no repo" } }), []);
 });
 
 test("a result mismatch names the operation and every status served in order", () => {
   const expected = errorScenario(undefined, [{ status: 503 }, { status: 200 }]);
 
-  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "ApiError", message: "unavailable" } }), ["expected a result, got ApiError: unavailable (operation getRepo, server responded 503, then 200)"]);
-  assert.deepEqual(judge(expected, { outcome: { ok: true, value: { id: 2 } } }), ['expected result {"id":1}, got {"id":2} (operation getRepo, server responded 503, then 200)']);
+  assert.deepEqual(judge(expected, { outcome: { ok: false, error: "ApiError", message: "unavailable" } }), ["sdk result: expected a result, got ApiError: unavailable (operation getRepo, server responded 503, then 200)"]);
+  assert.deepEqual(judge(expected, { outcome: { ok: true, value: { id: 2 } } }), ['wire response: expected result {"id":1}, got {"id":2} (operation getRepo, server responded 503, then 200)']);
 });
 
 test("a webhook or logic case has no operation to name", () => {
   const webhook: Scenario = { id: "w", name: "w", call: { op: "", args: {} }, respond: { status: 200 }, expect: { equals: true } };
-  assert.deepEqual(judge(webhook, { outcome: { ok: true, value: false } }), ["expected result true, got false"]);
+  assert.deepEqual(judge(webhook, { outcome: { ok: true, value: false } }), ["wire response: expected result true, got false"]);
 });

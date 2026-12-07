@@ -308,6 +308,14 @@ output says which rule it breaks. Native tests run as well: `tests/python/test_*
 `tests/rust/*.rs` (integration tests) and `tests/csharp/*.cs` (public static methods of `*Tests` classes). `testMiddleware()`
 from `@sdkloom/core` tests one middleware on its own.
 
+A scenario says which layer of the call it asserts. `expectRequest` is the request the SDK sent. `expect.wire` is the
+result re-encoded as the JSON an HTTP body carries, under the API's own names (`reply_to`); `expect.decoded` is the
+result as the SDK hands it to its user, under the field names of the definition (`replyTo`), so a response with wire
+aliases can be checked for decoding to the right fields. Give `wire`, `decoded` or both, or `error` instead. `equals` is the
+older name of `wire` and still works. When a scenario fails, each problem starts with the layer: `request:`,
+`wire response:`, `decoded result:` (or `sdk result:` for an error). `decoded` is reported by the TypeScript SDK today;
+other languages show `n/a` for that scenario unless the wire layer fails, and `sdkloom test --strict` fails on it.
+
 See [examples/payments](examples/payments): its middleware and tests exist only in TypeScript, and the same scenarios
 pass in all six languages.
 
