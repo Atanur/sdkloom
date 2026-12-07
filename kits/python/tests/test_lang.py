@@ -8,7 +8,10 @@ import unittest
 
 import support  # noqa: E402,F401 - puts the kit on the path
 
-from sdkloom_runtime.lang import js_btoa, js_div, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_mod, js_number, js_pow, js_random_uuid, js_same, js_str  # noqa: E402
+from sdkloom_runtime.lang import (  # noqa: E402
+    js_btoa, js_div, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_index_of, js_len, js_mod, js_number, js_pow, js_random_uuid, js_same, js_slice,
+    js_sort_numbers, js_sort_strings, js_str, js_trim,
+)
 
 INF = float("inf")  # math.inf needs Python 3.5
 
@@ -102,3 +105,37 @@ class HelpersTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StringMethodTests(unittest.TestCase):
+    smile = "\U0001F600"
+
+    def test_positions_count_utf16_code_units_like_javascript(self):
+        text = "a" + self.smile + "bc"
+        self.assertEqual(js_len(text), 5)
+        self.assertEqual(js_index_of(text, "c"), 4)
+        self.assertEqual(js_index_of(text, "nope"), -1)
+        self.assertEqual(js_index_of(text, ""), 0)
+        self.assertEqual(js_slice(text, 3), "bc")
+        self.assertEqual(js_slice(text, 0, 1), "a")
+
+    def test_slice_clamps_and_counts_from_the_end_like_javascript(self):
+        self.assertEqual(js_slice("hello", -3, -1), "ll")
+        self.assertEqual(js_slice("hello", 2, 1), "")
+        self.assertEqual(js_slice("hello", -100, 100), "hello")
+        self.assertEqual(js_slice("hello", 1), "ello")
+
+    def test_trim_strips_exactly_the_javascript_white_space(self):
+        self.assertEqual(js_trim("\u00a0\ufeff\u2028 x y \u3000\t\n"), "x y")
+        # U+180E and U+200B are not white space in JavaScript.
+        self.assertEqual(js_len(js_trim("\u180e\u200bx\u200b\u180e")), 5)
+
+    def test_sorts_strings_by_utf16_code_units_and_numbers_by_value(self):
+        self.assertEqual(js_sort_strings(["b", "\uff61", self.smile, "a", "B"]), ["B", "a", "b", self.smile, "\uff61"])
+        original = ["b", "a"]
+        js_sort_strings(original)
+        self.assertEqual(original, ["b", "a"])
+        self.assertEqual(js_sort_numbers([10, 9, 1.5, -2], False), [-2, 1.5, 9, 10])
+        self.assertEqual(js_sort_numbers([10, 9, 1.5, -2], True), [10, 9, 1.5, -2])
+        self.assertRaises(TypeError, js_sort_numbers, [1, "2"], False)
+        self.assertRaises(TypeError, js_sort_strings, ["a", 1])

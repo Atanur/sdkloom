@@ -24,7 +24,7 @@ _INF = float("inf")
 _NAN = float("nan")
 
 # @block       lang.js
-# @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+# @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source, and the string and array methods split, indexOf, slice, trim, case mapping, replace, join and toSorted (UTF-16 positions, JavaScript white space).
 # @versions    >=2.7
 # @source      [1] https://tc39.es/ecma262/multipage/abstract-operations.html#sec-tostring
 # @quote       [1] "The abstract operation ToString takes argument arg (an ECMAScript language value) and returns either a normal completion containing a String or a throw completion."
@@ -36,7 +36,13 @@ _NAN = float("nan")
 # @quote       [4] "The sign of the result is the sign of the dividend."
 # @source      [5] https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa
 # @quote       [5] "The string contained a character that did not fit in a single byte."
-# @retrieved   2026-12-05
+# @source      [6] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/slice
+# @quote       [6] "The slice() method of String values extracts a section of this string and returns it as a new string, without modifying the original string."
+# @source      [7] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/trim
+# @quote       [7] "The trim() method of String values removes whitespace from both ends of this string and returns a new string, without modifying the original string."
+# @source      [8] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted
+# @quote       [8] "The toSorted() method of Array instances is the copying version of the sort() method."
+# @retrieved   2026-12-07
 # @tests       tests/test_lang.py
 # @requirement SDKL-XPILE-001
 _MAX_PLAIN = 1e21
@@ -169,6 +175,94 @@ def js_get(value, name):
     if isinstance(value, dict):
         return value.get(name)
     return None
+
+
+# String and array methods. JavaScript counts string positions in UTF-16 code units, Python in code points: positions are
+# converted here, so an astral character (an emoji) counts as two, like in JavaScript.
+# What String.prototype.trim removes: white space and line terminators.
+_JS_SPACE = "\t\n\x0b\x0c\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+try:  # Python 2.7 has unichr
+    _chr = unichr  # type: ignore  # noqa: F821
+except NameError:  # pragma: no cover
+    _chr = chr
+
+
+def _units(text):
+    # type: (str) -> list
+    """The UTF-16 code units of text; a TypeError when it is not a string."""
+    if not is_text(text):
+        raise TypeError(js_str(text) + " is not a string")
+    units = []
+    for char in text:
+        code = ord(char)
+        if code > 0xFFFF:
+            code -= 0x10000
+            units.append(0xD800 + (code >> 10))
+            units.append(0xDC00 + (code & 0x3FF))
+        else:
+            units.append(code)
+    return units
+
+
+def _from_units(units):
+    # type: (list) -> str
+    chars = []
+    index = 0
+    while index < len(units):
+        unit = units[index]
+        following = units[index + 1] if index + 1 < len(units) else 0
+        if 0xD800 <= unit < 0xDC00 and 0xDC00 <= following < 0xE000:
+            chars.append(_chr(0x10000 + ((unit - 0xD800) << 10) + (following - 0xDC00)))
+            index += 2
+        else:
+            chars.append(_chr(unit))
+            index += 1
+    return "".join(chars)
+
+
+def js_len(text):
+    # type: (str) -> int
+    """text.length: the number of UTF-16 code units."""
+    return len(_units(text))
+
+
+def js_index_of(text, search):
+    # type: (str, str) -> int
+    """text.indexOf(search): the position in UTF-16 code units of the first match, -1 without one."""
+    found = text.find(search)
+    return -1 if found < 0 else len(_units(text[:found]))
+
+
+def js_slice(text, start, end=None):
+    # type: (str, int, Any) -> str
+    """text.slice(start, end): negative positions count from the end, both are kept inside the text."""
+    units = _units(text)
+    size = len(units)
+    first = max(size + start, 0) if start < 0 else min(start, size)
+    last = size if end is None else (max(size + end, 0) if end < 0 else min(end, size))
+    return _from_units(units[first:last])
+
+
+def js_trim(text):
+    # type: (str) -> str
+    """text.trim(): strips JavaScript's white space and line terminators from both ends."""
+    return text.strip(_JS_SPACE)
+
+
+def js_sort_strings(items):
+    # type: (list) -> list
+    """items.toSorted() for strings: a new list in UTF-16 code unit order; anything else but a string fails."""
+    return sorted(items, key=_units)
+
+
+def js_sort_numbers(items, descending):
+    # type: (list, bool) -> list
+    """items.toSorted((a, b) => a - b), or (a, b) => b - a when descending: a new list; anything else but a number fails."""
+    for item in items:
+        if isinstance(item, bool) or not isinstance(item, (float,) + integer_types):
+            raise TypeError(js_str(item) + " is not a number")
+    return sorted(items, reverse=descending)
 # @end
 
 # @block       middleware.helpers

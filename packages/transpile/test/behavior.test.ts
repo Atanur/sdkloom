@@ -12,6 +12,7 @@ import { HttpRequest, HttpResponse } from "../../../kits/typescript/src/http.ts"
 import { createState } from "../../../kits/typescript/src/context.ts";
 import { hmacSha256Base64, hmacSha256Hex, randomUUID } from "../../../kits/typescript/src/helpers.ts";
 import { pythonName, transpileMiddleware } from "../src/index.ts";
+import { STRING_SAMPLES } from "./samples/strings.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- middleware here is written exactly as an SDK author would */
 type Fn = (req: any, next: any, ctx: any) => Promise<any>;
@@ -238,6 +239,8 @@ const SAMPLES: readonly Sample[] = [
     answers: [{ status: 200 }],
     sendAnswers: [],
   },
+  // String and array methods (SL-T014 to SL-T016) on hostile text, and a request signature built from them.
+  ...STRING_SAMPLES.map((sample) => ({ name: sample.name, fn: sample.fn, config: sample.config, values: sample.values, runs: 1, advanceBetweenRuns: 0, answers: [{ status: 200 }], sendAnswers: [] })),
 ];
 
 interface Observed {
@@ -312,7 +315,7 @@ function pythonProgram(): string {
     "from sdkloom_runtime.context import Context, OperationInfo, SdkInfo, State",
     "from sdkloom_runtime.http import HttpRequest, HttpResponse",
     "from sdkloom_runtime.compat import json_loads",
-    "from sdkloom_runtime.lang import js_btoa, js_div, js_encode_uri_component, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_message, js_mod, js_number, js_pow, js_random_uuid, js_same, js_str",
+    "from sdkloom_runtime.lang import js_btoa, js_div, js_encode_uri_component, js_get, js_hmac_sha256_base64, js_hmac_sha256_hex, js_index_of, js_len, js_message, js_mod, js_number, js_pow, js_random_uuid, js_same, js_slice, js_sort_numbers, js_sort_strings, js_str, js_trim",
     "from sdkloom_runtime.testing import FakeClock",
     "",
     functions,

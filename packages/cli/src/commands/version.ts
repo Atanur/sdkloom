@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { bumpOf, changelogEntry, migrationGuide, nextVersion, type Bump } from "@sdkloom/differ";
 import { buildInMemory, writeBuild } from "../build.ts";
 import type { Io } from "../io.ts";
-import { CONFIG_FILE, loadProject } from "../project.ts";
+import { CONFIG_FILE, loadProject, releaseTags } from "../project.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 import { compare, reportChanges } from "./diff.ts";
 
@@ -54,7 +54,7 @@ export async function versionCommand(io: Io, requested: string | undefined, date
     const result = buildInMemory(await loadProject(io.cwd));
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
-    io.out(`version ${current} → ${next}. Next: commit, then tag v${next}`);
+    io.out(`version ${current} → ${next}. Next: commit, then tag ${releaseTags(next, comparison.project.workspaceSdk)[0] ?? `v${next}`}`);
     return 0;
   } catch (error: unknown) {
     io.err(messageOf(error));

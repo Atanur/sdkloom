@@ -174,21 +174,38 @@ export interface Middleware {
   readonly doc?: string;
 }
 
+/** The HMAC hash functions a webhook may be signed with. */
+export type HmacAlgorithm = "sha1" | "sha256" | "sha512";
+
 /**
- * How a webhook's sender signs it, with HMAC-SHA256. `signed` is the signed text: `{body}` is the raw body and any
- * other `{name}` the value of header `name`. The signature header may hold several signatures separated by `separator`,
- * each starting with `prefix`. With `timestamp`, the header's value (seconds since 1970) must be within
- * `toleranceSeconds` of now. The secret is text, or base64 after `secretPrefix` is removed.
+ * A composite signature header: `key=value` parameters joined by `separator`, as Stripe sends `t=1492774577,v1=5257...,v0=6ffb...`.
+ * The values of the parameters named `signatureKey` are the signatures (several may be present, other names are ignored);
+ * `signed` may use any parameter as `{@name}` and `timestamp.key` names the timestamp parameter.
+ */
+export interface CompositeSignature {
+  readonly separator: string;
+  readonly signatureKey: string;
+}
+
+/**
+ * How a webhook's sender signs it, with HMAC (SHA-256 unless `algorithm` says otherwise). `signed` is the signed text:
+ * `{body}` is the raw body, `{name}` the value of header `name` and `{@name}` the value of the parameter `name` of a
+ * composite header. The signature header may hold several signatures separated by `separator`, each starting with
+ * `prefix`, or be a `composite` header (then there is no `separator` or `prefix`). With `timestamp`, the header's (or
+ * the composite parameter's) value (seconds since 1970) must be within `toleranceSeconds` of now. The secret is text, or
+ * base64 after `secretPrefix` is removed. Verifiers take one secret or a list of them (secret rotation).
  */
 export interface HmacSignature {
   readonly kind: "hmac";
-  readonly algorithm: "sha256";
+  readonly algorithm: HmacAlgorithm;
   readonly header: string;
   readonly encoding: "hex" | "base64";
   readonly prefix?: string;
   readonly separator?: string;
+  readonly composite?: CompositeSignature;
   readonly signed: string;
-  readonly timestamp?: { readonly header: string; readonly toleranceSeconds: number };
+  /** The timestamp is in header `header`, or in the parameter `key` of a composite signature header. */
+  readonly timestamp?: { readonly header?: string; readonly key?: string; readonly toleranceSeconds: number };
   readonly secret: "text" | "base64";
   readonly secretPrefix?: string;
 }

@@ -21,20 +21,24 @@ function literal(value: unknown): string {
 export function emitWebhooks(ir: Ir, header: string, style: PythonStyle): string {
   const writer = preamble(python().line(header), style);
   writer.line("import time");
-  typingImport(writer, style, "Any, Optional, Union").line();
+  typingImport(writer, style, "Any, Optional, Sequence, Union").line();
   writer.line("from ._runtime.compat import json_loads");
   writer.line("from ._runtime.models import as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.webhooks import WebhookSignatureError, verify_webhook  # noqa: F401");
   writer.line("from .models import *  # noqa: F401,F403").line();
   for (const hook of ir.webhooks ?? []) {
-    const { kind: _kind, algorithm: _algorithm, ...signature } = hook.signature;
+    const { kind: _kind, algorithm, ...rest } = hook.signature;
+    // SHA-256 is the kit's default.
+    const signature = algorithm === "sha256" ? rest : { algorithm, ...rest };
     const constant = `_${snake(hook.name).toUpperCase()}_SIGNATURE`;
     writer.line().line(`${constant} = ${literal(signature)}`).line();
-    const params = [["body", "Union[bytes, str]"], ["headers", "Any"], ["secret", "str"], ["now", "Optional[int]", "None"]] as const;
+    const params = [["body", "Union[bytes, str]"], ["headers", "Any"], ["secret", "Union[str, Sequence[str]]"], ["now", "Optional[int]", "None"]] as const;
     writer.line().line(def(style, webhookFunction(hook), params, pyType(hook.payload))).indent((fn) => {
       docstring(fn, [
         ...(hook.doc === undefined ? [] : [hook.doc, ""]),
         `Verifies a ${hook.name} webhook and reads its body. Pass the raw body, exactly as received, and the request headers.`,
+        "The secret is one string, or a list of the current and previous secrets while the sender rotates it:",
+        "the webhook is accepted when any of them signed it.",
         "",
         "Raises WebhookSignatureError when the signature does not match the secret or the webhook is too old,",
         "and DecodeError when the body does not match the payload type.",

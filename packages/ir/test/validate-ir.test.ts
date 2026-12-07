@@ -480,8 +480,49 @@ test("a webhook names a payload type and an HMAC-SHA256 signature whose signed t
     "webhooks[0].signature.signed: must include {body}",
   ]);
   assert.deepEqual(hook({ signed: "{Body}.{body}", timestamp: { header: "webhook-timestamp", toleranceSeconds: 0 } }), [
-    "webhooks[0].signature.signed: {Body} is not {body} or a lower-case header name",
+    "webhooks[0].signature.signed: {Body} is not {body}, {@parameter} or a lower-case header name",
     "webhooks[0].signature.timestamp.toleranceSeconds: must be a positive integer",
+  ]);
+});
+
+test("a webhook signature may use SHA-1, SHA-256 or SHA-512 and no other algorithm", () => {
+  const hook = (algorithm: string): string[] => issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: { kind: "hmac", algorithm, header: "x-signature", encoding: "hex", signed: "{body}", secret: "text" } }];
+  });
+
+  for (const algorithm of ["sha1", "sha256", "sha512"]) assert.deepEqual(hook(algorithm), [], algorithm);
+  assert.deepEqual(hook("md5"), ["webhooks[0].signature.algorithm: must be one of sha1, sha256, sha512"]);
+});
+
+test("a composite signature header names its signature parameter, takes its timestamp from a parameter and signs {@parameter}", () => {
+  const stripe = { kind: "hmac", algorithm: "sha256", header: "stripe-signature", encoding: "hex", composite: { separator: ",", signatureKey: "v1" }, signed: "{@t}.{body}", timestamp: { key: "t", toleranceSeconds: 300 }, secret: "text" };
+  const hook = (change: Loose = {}): string[] => issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: { ...stripe, ...change } }];
+  });
+
+  assert.deepEqual(hook(), []);
+  assert.deepEqual(hook({ composite: { separator: "", signatureKey: "v 1" } }), [
+    'webhooks[0].signature.composite.separator: must be a non-empty string without "="',
+    "webhooks[0].signature.composite.signatureKey: must be a parameter name (letters, digits, - and _)",
+  ]);
+  assert.deepEqual(hook({ separator: " ", prefix: "v1," }), [
+    "webhooks[0].signature.prefix: does not apply to a composite signature header",
+    "webhooks[0].signature.separator: does not apply to a composite signature header",
+  ]);
+  assert.deepEqual(hook({ timestamp: { header: "x-time", toleranceSeconds: 300 } }), [
+    "webhooks[0].signature.timestamp.header: a composite signature header carries its timestamp as a parameter: use key",
+    "webhooks[0].signature.timestamp.key: must be the name of a parameter of the composite header",
+  ]);
+  assert.deepEqual(hook({ signed: "{@t y}.{body}" }), ["webhooks[0].signature.signed: {@t y} is not {@parameter}"]);
+  // Without a composite header, {@t} and a timestamp key have nothing to refer to.
+  const { composite: _composite, ...plain } = stripe;
+  const unrelated = issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: plain }];
+  });
+  assert.deepEqual(unrelated, [
+    "webhooks[0].signature.signed: {@t} needs a composite signature header",
+    "webhooks[0].signature.timestamp.header: must be a lower-case header name",
+    "webhooks[0].signature.timestamp.key: only applies to a composite signature header",
   ]);
 });
 

@@ -5,7 +5,7 @@ use super::http::path_segment;
 use super::json::{number_string, Json};
 
 // @block       lang.js
-// @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+// @summary     String(value), Number(text), btoa(text), encodeURIComponent(text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source, and the string and array methods split, indexOf, slice, trim, case mapping, replace, join and toSorted (UTF-16 positions, JavaScript white space).
 // @versions    >=1.70
 // @source      [1] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
 // @quote       [1] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
@@ -15,7 +15,13 @@ use super::json::{number_string, Json};
 // @quote       [3] "The sign of the result is the sign of the dividend."
 // @source      [4] https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa
 // @quote       [4] "The string contained a character that did not fit in a single byte."
-// @retrieved   2026-12-05
+// @source      [5] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/slice
+// @quote       [5] "The slice() method of String values extracts a section of this string and returns it as a new string, without modifying the original string."
+// @source      [6] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/trim
+// @quote       [6] "The trim() method of String values removes whitespace from both ends of this string and returns a new string, without modifying the original string."
+// @source      [7] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted
+// @quote       [7] "The toSorted() method of Array instances is the copying version of the sort() method."
+// @retrieved   2026-12-07
 // @tests       tests/lang.rs
 // @requirement SDKL-XPILE-001
 
@@ -244,6 +250,122 @@ pub fn to_list(value: &Json) -> Result<Vec<Json>, Error> {
     }
 }
 
+
+// String and array methods. JavaScript counts string positions in UTF-16 code units, Rust in bytes: positions are
+// converted here, so an astral character (an emoji) counts as two, like in JavaScript.
+
+/// text.length: the number of UTF-16 code units.
+pub fn js_length(text: &str) -> i64 {
+    text.encode_utf16().count() as i64
+}
+
+/// text.split(separator) with a separator that is not empty: every piece, also empty ones.
+pub fn js_split(text: &str, separator: &str) -> Vec<Json> {
+    text.split(separator).map(|part| Json::String(part.to_string())).collect()
+}
+
+/// text.startsWith(prefix).
+pub fn js_starts_with(text: &str, prefix: &str) -> bool {
+    text.starts_with(prefix)
+}
+
+/// text.endsWith(suffix).
+pub fn js_ends_with(text: &str, suffix: &str) -> bool {
+    text.ends_with(suffix)
+}
+
+/// text.includes(search).
+pub fn js_includes(text: &str, search: &str) -> bool {
+    text.contains(search)
+}
+
+/// text.indexOf(search): the position in UTF-16 code units of the first match, -1 without one.
+pub fn js_index_of(text: &str, search: &str) -> i64 {
+    match text.find(search) {
+        Some(at) => js_length(&text[..at]),
+        None => -1,
+    }
+}
+
+/// text.slice(start, end): negative positions count from the end, both are kept inside the text; no end is the end of the text.
+pub fn js_slice(text: &str, start: i64, end: Option<i64>) -> String {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let size = units.len() as i64;
+    let clamp = |position: i64| if position < 0 { (size + position).max(0) } else { position.min(size) };
+    let from = clamp(start);
+    let to = end.map(clamp).unwrap_or(size);
+    if from >= to {
+        return String::new();
+    }
+    String::from_utf16_lossy(&units[from as usize..to as usize])
+}
+
+/// text.toLowerCase().
+pub fn js_lower(text: &str) -> String {
+    text.to_lowercase()
+}
+
+/// text.toUpperCase().
+pub fn js_upper(text: &str) -> String {
+    text.to_uppercase()
+}
+
+/// text.trim().
+pub fn js_trim(text: &str) -> String {
+    text.trim_matches(js_space).to_string()
+}
+
+/// text.replace(search, replacement) with literal text: the first match only.
+pub fn js_replace_first(text: &str, search: &str, replacement: &str) -> String {
+    text.replacen(search, replacement, 1)
+}
+
+/// text.replaceAll(search, replacement) with literal text.
+pub fn js_replace_all(text: &str, search: &str, replacement: &str) -> String {
+    text.replace(search, replacement)
+}
+
+fn string_items(items: &[Json]) -> Result<Vec<&str>, Error> {
+    items
+        .iter()
+        .map(|item| match item {
+            Json::String(text) => Ok(text.as_str()),
+            other => Err(type_error("a string", other)),
+        })
+        .collect()
+}
+
+/// items.join(separator) for an array of strings.
+pub fn js_join(items: &[Json], separator: &str) -> Result<String, Error> {
+    Ok(string_items(items)?.join(separator))
+}
+
+/// items.toSorted() for strings: a new list in UTF-16 code unit order; anything else but a string fails.
+pub fn js_sort_strings(items: &[Json]) -> Result<Vec<Json>, Error> {
+    string_items(items)?;
+    let mut sorted = items.to_vec();
+    sorted.sort_by(|left, right| match (left, right) {
+        (Json::String(a), Json::String(b)) => a.encode_utf16().cmp(b.encode_utf16()),
+        _ => std::cmp::Ordering::Equal,
+    });
+    Ok(sorted)
+}
+
+/// items.toSorted((a, b) => a - b), or (a, b) => b - a when descending: a new list; anything else but a number fails.
+pub fn js_sort_numbers(items: &[Json], descending: bool) -> Result<Vec<Json>, Error> {
+    let mut keyed: Vec<(f64, Json)> = Vec::with_capacity(items.len());
+    for item in items {
+        match item {
+            Json::Number(text) => keyed.push((text.parse::<f64>().unwrap_or(f64::NAN), item.clone())),
+            other => return Err(type_error("a number", other)),
+        }
+    }
+    keyed.sort_by(|left, right| {
+        let order = left.0.partial_cmp(&right.0).unwrap_or(std::cmp::Ordering::Equal);
+        if descending { order.reverse() } else { order }
+    });
+    Ok(keyed.into_iter().map(|(_, item)| item).collect())
+}
 // @end
 
 // @block       middleware.helpers

@@ -52,6 +52,17 @@ const FROM_JSON: Readonly<Partial<Record<Type["base"], string>>> = {
   map: "Js.ToObject",
 };
 
+const CSHARP_STRING_METHODS: Readonly<Partial<Record<Builtin, string>>> = {
+  "string.split": "Split",
+  "string.startsWith": "StartsWith",
+  "string.endsWith": "EndsWith",
+  "string.includes": "Includes",
+  "string.indexOf": "IndexOf",
+  "string.slice": "Slice",
+  "string.replace": "ReplaceFirst",
+  "string.replaceAll": "ReplaceAll",
+};
+
 /** A C# string literal; everything outside printable ASCII is a \u escape. */
 export function csharpString(text: string): string {
   let out = '"';
@@ -160,9 +171,18 @@ class CSharpEmitter {
         this.line(depth, `for (${init}; ${this.expr(statement.test)}; ${update})`);
         return this.body(statement.body, depth);
       }
-      case "forOf":
-        this.line(depth, `foreach (var ${csharpName(statement.name)} in Js.ToList(${this.expr(statement.iterable)}))`);
-        return this.body(statement.body, depth);
+      case "forOf": {
+        const name = csharpName(statement.name);
+        if (this.checked.declarations.get(statement)?.base !== "string") {
+          this.line(depth, `foreach (var ${name} in Js.ToList(${this.expr(statement.iterable)}))`);
+          return this.body(statement.body, depth);
+        }
+        this.line(depth, `foreach (var ${name}__raw in Js.ToList(${this.expr(statement.iterable)}))`);
+        this.line(depth, "{");
+        this.line(depth + 1, `var ${name} = Js.ToStr(${name}__raw);`);
+        this.block(statement.body, depth + 1);
+        return this.line(depth, "}");
+      }
       case "while":
         this.line(depth, `while (${this.expr(statement.test)})`);
         return this.body(statement.body, depth);
@@ -244,7 +264,7 @@ class CSharpEmitter {
 
   private args(expr: Extract<Expr, { kind: "call" }>, builtin: Builtin): string[] {
     const strings = STRING_PARAMS[builtin] ?? [];
-    return expr.args.map((arg, index) => (strings.includes(index) ? this.text(arg) : this.expr(arg)));
+    return expr.args.map((arg, index) => (arg.kind === "compare" ? "" : strings.includes(index) ? this.text(arg) : this.expr(arg)));
   }
 
   expr(expr: Expr): string {
@@ -291,6 +311,8 @@ class CSharpEmitter {
         return `Json.Object(${expr.entries.map((entry) => `(${csharpString(entry.key)}, ${this.json(entry.value)})`).join(", ")})`;
       case "array":
         return `Json.Array(${expr.items.map((item) => this.json(item)).join(", ")})`;
+      case "compare":
+        throw new Error(`internal: a comparison is only read by toSorted (line ${expr.line})`);
     }
   }
 
@@ -363,6 +385,10 @@ class CSharpEmitter {
         return `((long)${this.expr(expr.object)}.Status)`;
       case "json.get":
         return `Js.Get(${this.expr(expr.object)}, ${csharpString(expr.name)})`;
+      case "string.length":
+        return `((long)${this.expr(expr.object)}.Length)`;
+      case "list.length":
+        return `Js.Count(${this.expr(expr.object)})`;
       case "error.message":
         return `Js.Message(${this.expr(expr.object)})`;
       default:
@@ -447,6 +473,27 @@ class CSharpEmitter {
         return `Url.PathSegment(${args[0] ?? ""})`;
       case "JSON.parse":
         return `Json.Parse(${args.join(", ")})`;
+      case "string.split":
+      case "string.startsWith":
+      case "string.endsWith":
+      case "string.includes":
+      case "string.indexOf":
+      case "string.slice":
+      case "string.replace":
+      case "string.replaceAll":
+        return `Js.${CSHARP_STRING_METHODS[builtin]}(${[target(), ...args].join(", ")})`;
+      case "string.toLowerCase":
+        return `Js.Lower(${target()})`;
+      case "string.toUpperCase":
+        return `Js.Upper(${target()})`;
+      case "string.trim":
+        return `Js.Trim(${target()})`;
+      case "list.join":
+        return `Js.Join(${target()}, ${args[0] ?? ""})`;
+      case "list.toSorted": {
+        const direction = expr.args[0]?.kind === "compare" ? expr.args[0].direction : undefined;
+        return direction === undefined ? `Js.SortStrings(${target()})` : `Js.SortNumbers(${target()}, ${direction === "desc"})`;
+      }
       case "randomUUID":
         return "Js.RandomUuid()";
       case "hmacSha256Hex":
