@@ -221,7 +221,7 @@ test("a parameter's wire name is part of the API surface", () => {
       })() as never,
     );
 
-  assert.notEqual(JSON.stringify(surface()), JSON.stringify(surface("per_page")));
+  assert.notStrictEqual(JSON.stringify(surface()), JSON.stringify(surface("per_page")));
   assert.match(JSON.stringify(surface("per_page")), /"wire":"per_page"/);
 });
 
