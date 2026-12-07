@@ -2,6 +2,7 @@
 
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,6 +21,36 @@ for (const [path, text] of output.files) {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
 }
+test("the generated SDK with secrets type-checks with strict settings", () => {
+  const repo = join(import.meta.dirname, "..", "..", "..");
+  writeFileSync(
+    join(root, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: {
+        strict: true,
+        noEmit: true,
+        target: "es2022",
+        lib: ["es2022"],
+        module: "nodenext",
+        moduleResolution: "nodenext",
+        types: [],
+        allowImportingTsExtensions: true,
+        erasableSyntaxOnly: true,
+        verbatimModuleSyntax: true,
+        exactOptionalPropertyTypes: true,
+        noUncheckedIndexedAccess: true,
+        noUnusedLocals: true,
+        noImplicitReturns: true,
+      },
+      files: [join(repo, "types", "node.d.ts")],
+      include: ["src/**/*.ts"],
+    }),
+  );
+  const result = spawnSync(join(repo, "node_modules", ".bin", "tsc"), ["-p", join(root, "tsconfig.json")], { encoding: "utf8" });
+
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
+});
+
 const sdk: any = await import(pathToFileURL(join(root, "src", "index.ts")).href);
 const testing: any = await import(pathToFileURL(join(root, "src", "testing.ts")).href);
 

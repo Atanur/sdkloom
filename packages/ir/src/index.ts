@@ -32,4 +32,4 @@ export { apiSurface } from "./api-surface.ts";
 export { JSON_KINDS, kindOfVariant, oneOfName, variantKind, variantLabel, type JsonKind } from "./one-of.ts";
 export { validateIr } from "./validate-ir.ts";
 export { needsWire, pagedItems, wireName, wireTypes } from "./pages.ts";
-export { holdsSecret, REDACTED, secretFields } from "./secrets.ts";
+export { holdsSecret } from "./secrets.ts";
