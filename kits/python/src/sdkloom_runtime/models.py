@@ -147,10 +147,16 @@ def as_number(value, path):
     return value
 
 
+_INT64_LIMIT = 2 ** 63
+
+
 def as_integer(value, path):
     # type: (Any, str) -> int
-    if _is_number(value) and float(value).is_integer():
-        return int(value)
+    """A whole JSON number that fits 64 bits (-2**63 to 2**63 - 1), as the exact int: no digit goes through a float."""
+    if _is_number(value) and (isinstance(value, integer_types) or float(value).is_integer()):
+        number = int(value)
+        if -_INT64_LIMIT <= number < _INT64_LIMIT:
+            return number
     raise _mismatch(path, "an integer", value)
 
 

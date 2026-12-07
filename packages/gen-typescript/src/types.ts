@@ -12,6 +12,7 @@ const TS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   datetime: "string",
   decimal: "string",
   int: "number",
+  int64: "bigint",
   number: "number",
   bool: "boolean",
   bytes: "Uint8Array",
@@ -25,6 +26,7 @@ const JSON_DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: "asString",
   decimal: "asDecimal",
   int: "asInteger",
+  int64: "asInt64",
   number: "asNumber",
   bool: "asBoolean",
 };
@@ -35,6 +37,7 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: quote("2026-01-01T00:00:00Z"),
   decimal: quote("1.00"),
   int: "1",
+  int64: "1n",
   number: "1.5",
   bool: "true",
 };

@@ -735,3 +735,22 @@ test("a oneOf has two or more variants of different JSON kinds and is only the t
   assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Card" }, { kind: "map", value: STRING }]), ["types[4].type.variants[2]: variants 1 and 2 are both a JSON object, so a value could not be told apart"]);
   assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Nope" }]), ["types[4].type.variants[1]: unknown type Nope"]);
 });
+
+test("int64 is a primitive; it is not a oneOf variant and not a logic input or result", () => {
+  const int64 = { kind: "primitive", name: "int64" };
+  const field = (name: string, type: Loose): Loose => ({ name, type, optional: false, nullable: false });
+
+  assert.deepEqual(issuesAfter((ir) => ir["types"].push({ name: "Counter", type: { kind: "object", fields: [field("id", int64)] } })), []);
+  assert.deepEqual(issuesAfter((ir) => (ir["operations"][0]["params"].push({ name: "n", in: "query", type: int64, optional: true }))), []);
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir["types"].push({ name: "Either", type: { kind: "oneOf", variants: [STRING, int64] } });
+      ir["types"].push({ name: "Holder", type: { kind: "object", fields: [field("value", { kind: "ref", name: "Either" })] } });
+    }),
+    ["types[4].type.variants[1]: int64 cannot be a oneOf variant: it has no single JSON kind"],
+  );
+  assert.deepEqual(issuesAfter((ir) => (ir["logic"] = [{ name: "next", input: [field("id", int64)], returns: int64 }])), [
+    "logic[0].input[0]: a logic input is a required int, number, string or bool",
+    "logic[0].returns: a logic function returns an int, number, string or bool",
+  ]);
+});

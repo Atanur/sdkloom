@@ -47,6 +47,22 @@ func TestDecodersCheckTypesAndNamePaths(t *testing.T) {
 	}
 }
 
+func TestInt64KeepsEveryDigitAndRefusesWhatDoesNotFit(t *testing.T) {
+	object, _ := AsObject(parse(t, `{"max":9223372036854775807,"min":-9223372036854775808,"over":9223372036854775808,"under":-9223372036854775809}`), "$")
+
+	if max, err := Required(object, "max", "$", AsInteger); err != nil || max != 9223372036854775807 {
+		t.Fatalf("the largest int64 stays exact, got %d %v", max, err)
+	}
+	if min, err := Required(object, "min", "$", AsInteger); err != nil || min != -9223372036854775808 {
+		t.Fatalf("the smallest int64 stays exact, got %d %v", min, err)
+	}
+	for _, name := range []string{"over", "under"} {
+		if _, err := Required(object, name, "$", AsInteger); err == nil {
+			t.Fatalf("%s does not fit 64 bits and must be a decode error", name)
+		}
+	}
+}
+
 func TestOptionalAndNullableFields(t *testing.T) {
 	object, _ := AsObject(parse(t, `{"a":null,"b":"x"}`), "$")
 

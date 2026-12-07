@@ -1,13 +1,15 @@
 // Canonical JSON: object keys sorted at every level, 2-space indentation, trailing newline.
 // Rejects anything JSON cannot represent exactly, so the same value always gives the same bytes.
 
+import { stringifyLossless } from "./lossless-json.ts";
+
 function isPlainObject(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
 
 function normalize(value: unknown, path: string): unknown {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "bigint") return value;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw new Error(`${path}: numbers must be finite`);
     return value;
@@ -27,5 +29,5 @@ function normalize(value: unknown, path: string): unknown {
 }
 
 export function canonicalJson(value: unknown): string {
-  return `${JSON.stringify(normalize(value, "$"), null, 2)}\n`;
+  return `${stringifyLossless(normalize(value, "$"), 2)}\n`;
 }

@@ -82,6 +82,9 @@ public class JsonTest {
     public void numbersIntegersAndDecimals() {
         assertEquals(3L, Decode.integer(new BigDecimal("3.0"), "$"));
         assertThrows(DecodeException.class, () -> Decode.integer(new BigDecimal("3.5"), "$"));
+        assertEquals(Long.MAX_VALUE, Decode.integer(new BigDecimal("9223372036854775807"), "$"));
+        assertEquals(Long.MIN_VALUE, Decode.integer(new BigDecimal("-9223372036854775808"), "$"));
+        assertThrows(DecodeException.class, () -> Decode.integer(new BigDecimal("9223372036854775808"), "$"));
         assertEquals(1.5, Decode.number(new BigDecimal("1.5"), "$"));
         assertEquals(new BigDecimal("10.50"), Decode.decimal("10.50", "$"));
         assertThrows(DecodeException.class, () -> Decode.decimal("ten", "$"));

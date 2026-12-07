@@ -34,6 +34,15 @@ fn decoders_check_types_and_name_paths() {
 }
 
 #[test]
+fn int64_keeps_every_digit_and_refuses_what_does_not_fit() {
+    let object = parse(r#"{"max":9223372036854775807,"min":-9223372036854775808,"over":9223372036854775808,"under":-9223372036854775809}"#);
+    assert_eq!(required(&object, "max", "$", as_integer).unwrap(), i64::MAX);
+    assert_eq!(required(&object, "min", "$", as_integer).unwrap(), i64::MIN);
+    assert!(required(&object, "over", "$", as_integer).is_err());
+    assert!(required(&object, "under", "$", as_integer).is_err());
+}
+
+#[test]
 fn optional_nullable_and_extra_fields() {
     let object = parse(r#"{"a":null,"b":"x"}"#);
     assert_eq!(optional(&object, "missing", "$", as_string).unwrap(), None);

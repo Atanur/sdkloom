@@ -2,6 +2,11 @@
 // sdkloom has zero third-party dependencies, so @types/node is intentionally not installed.
 // Extend this file when a new built-in API is needed.
 
+interface JSON {
+  /** A JSON text that JSON.stringify writes as it is (Node.js 21+): a number with all its digits. */
+  rawJSON(text: string): object;
+}
+
 declare module "node:test" {
   type TestFn = () => void | Promise<void>;
   export interface TestContext {

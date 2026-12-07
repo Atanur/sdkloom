@@ -19,6 +19,7 @@ import { attempt, columnsOf, context, labelOf, observeScenarios, workspace, type
 import { schemaSamples, type SchemaSample } from "../schema.ts";
 import { reportSkips } from "../transpiled-tests.ts";
 import { messageOf, reportBuilt } from "./build.ts";
+import { stringifyLossless } from "@sdkloom/codegen";
 
 
 function printMatrix(cases: readonly { readonly id: string; readonly name: string }[], columns: readonly string[], results: ReadonlyMap<string, Outcome>, io: Io): void {
@@ -52,7 +53,7 @@ function runScenarios(root: string, loaded: readonly LoadedScenario[], all: read
 function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {
   if (outcome === undefined) return "the SDK reported nothing";
   if (!outcome.ok) return `${outcome.error}: ${outcome.message}`;
-  return sameJson(outcome.value, sample.value) ? undefined : `expected ${JSON.stringify(sample.value)}, got ${JSON.stringify(outcome.value)}`;
+  return sameJson(outcome.value, sample.value) ? undefined : `expected ${stringifyLossless(sample.value)}, got ${stringifyLossless(outcome.value)}`;
 }
 
 /** Every model and union sample must decode and re-encode unchanged on every column. */

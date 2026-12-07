@@ -38,6 +38,8 @@ export class Schemas {
   readonly #taken = new Set<string>(["model", "union", "t", "sdk", "get", "post", "put", "patch", "del", "page"]);
   /** Component schemas used as variants of a discriminated union: their models leave the discriminator out. */
   readonly #variantTags = new Map<string, string>();
+  /** How many integer schemas declare format int64: they are imported as t.int(), see `summary`. */
+  #int64Schemas = 0;
 
   constructor(components: Readonly<Record<string, Json>>, diagnostics: Diagnostics, modelNames: ReadonlyMap<string, string> = new Map()) {
     this.#components = components;
@@ -57,6 +59,15 @@ export class Schemas {
 
   #warn(code: Parameters<Diagnostics["add"]>[0], location: string, message: string, fragment?: Json): void {
     this.#diagnostics.add(code, location, message, fragment);
+  }
+
+  /** Warnings about the document as a whole, known once every schema has been read. */
+  get summary(): string[] {
+    return this.#int64Schemas === 0
+      ? []
+      : [
+          `${this.#int64Schemas} integer schema${this.#int64Schemas === 1 ? "" : "s"} with format int64 imported as t.int(): the TypeScript SDK refuses a value beyond 2^53 for it; change ids and counters that can be that large to t.int64() (a bigint in TypeScript, a 64-bit integer in every other language)`,
+        ];
   }
 
   /** The `{ doc: … }` options of a schema with a description, as code ("" without one). */
@@ -125,6 +136,7 @@ export class Schemas {
         }
         return `t.string(${doc})`;
       case "integer":
+        if (schema["format"] === "int64") this.#int64Schemas += 1;
         return `t.int(${doc})`;
       case "number":
         return `t.number(${doc})`;

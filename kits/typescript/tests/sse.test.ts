@@ -1,7 +1,7 @@
 // @requirement SDKL-SSE-001
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DecodeError } from "../src/models.ts";
+import { asInt64, asObject, DecodeError } from "../src/models.ts";
 import { decodeEvents, encodeEvents, parseEvents, type ServerSentEvent } from "../src/sse.ts";
 
 async function* chunksOf(...parts: string[]): AsyncGenerator<Uint8Array> {
@@ -79,4 +79,13 @@ test("encodeEvents writes what parseEvents reads back", async () => {
     { event: "created", id: "1", data: '{"amount":"10.00","note":"two\\nlines"}' },
     { event: "message", id: "1", data: "first line\nsecond line" },
   ]);
+});
+
+test("decodeEvents keeps a 64-bit integer in the event data exact", async () => {
+  const events = (async function* (): AsyncGenerator<ServerSentEvent<string>> {
+    yield { event: "message", id: "", data: '{"id":9223372036854775807}' };
+  })();
+  const decoded = await all(decodeEvents(events, (value, path) => asInt64(asObject(value, path)["id"], `${path}.id`)));
+
+  assert.deepEqual(decoded.map((event) => event.data), [9223372036854775807n]);
 });

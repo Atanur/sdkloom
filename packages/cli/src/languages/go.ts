@@ -13,6 +13,7 @@ import { translateAll, writeTranslated } from "../transpiled-tests.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { harnessCase, type CallOutcome, type Observation } from "../scenarios.ts";
 import type { ColumnContext, LanguageModule, SuiteContext } from "./types.ts";
+import { parseLossless, stringifyLossless } from "@sdkloom/codegen";
 
 /** Native Go tests live in <tests>/go/. */
 const GO_TESTS = "go";
@@ -63,9 +64,9 @@ function harness(column: ColumnContext): readonly string[] {
 }
 
 function runHarness(column: ColumnContext, plan: unknown): unknown {
-  const result = spawnCommand(harness(column), [], { input: JSON.stringify(plan), timeout: RUN_TIMEOUT_MS });
+  const result = spawnCommand(harness(column), [], { input: stringifyLossless(plan), timeout: RUN_TIMEOUT_MS });
   if (result.status !== 0) throw new Error(`the Go harness failed: ${`${result.stderr}`.trim().split("\n").at(-1) ?? ""}`);
-  return JSON.parse(result.stdout) as unknown;
+  return parseLossless(result.stdout);
 }
 
 function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {

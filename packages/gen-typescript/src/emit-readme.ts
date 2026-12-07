@@ -113,6 +113,20 @@ function emitOperations(writer: CodeWriter, ir: Ir): void {
   writer.line().line("Every method takes optional `CallOptions` last and resolves to the decoded result. `client.raw` has the same operations resolving to `{ data, response }`, so the HTTP status and headers are available.").line();
 }
 
+/** Whether the definition uses t.int64() anywhere: a model field, a parameter, a body, a result, an event or a webhook. */
+function usesInt64(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(usesInt64);
+  if (typeof value !== "object" || value === null) return false;
+  const node = value as Readonly<Record<string, unknown>>;
+  return (node["kind"] === "primitive" && node["name"] === "int64") || Object.values(node).some(usesInt64);
+}
+
+function emitInt64(writer: CodeWriter, ir: Ir): void {
+  if (!usesInt64([ir.types, ir.operations, ir.webhooks])) return;
+  writer.line("## 64-bit integers").line();
+  writer.line("Fields and parameters the definition declares as `int64` are `bigint` in this SDK, so a value beyond 2^53 keeps every digit: write `9007199254740993n`, not a number. A plain `number` is exact only up to `Number.MAX_SAFE_INTEGER`. The SDK reads the response text itself to keep those digits, and writes a `bigint` as a JSON number; `JSON.stringify` cannot, so turn a decoded model into text with the SDK (or a replacer that returns `String(value)`) when you serialize it yourself.").line();
+}
+
 function emitPagination(writer: CodeWriter, ir: Ir, plan: ReadmePlan, info: PackageInfo): void {
   const paginated = ir.operations.filter((operation) => operation.paginate !== undefined);
   if (paginated.length === 0) return;
@@ -177,6 +191,7 @@ export function emitReadme(ir: Ir, info: PackageInfo): string {
   markdownTable(["Name", "URL"], ir.servers.map((server) => [`${server.name}${server.name === ir.defaultServer ? " (default)" : ""}`, server.url])).forEach((line) => writer.line(line));
   writer.line();
   emitOperations(writer, ir);
+  emitInt64(writer, ir);
   emitPagination(writer, ir, plan, info);
   emitErrors(writer, ir, plan, info);
   emitTesting(writer, info, plan);

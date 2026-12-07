@@ -43,6 +43,10 @@
     "0040-pagination-cursor-in-the-request-body-follows-next-cursor",
     "0041-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
     "0042-wait-polls-with-the-operation-arguments-and-an-int-id",
-    "0043-wait-leaves-out-an-optional-argument-that-was-not-set"
+    "0043-wait-leaves-out-an-optional-argument-that-was-not-set",
+    "0044-int64-in-a-response-keeps-every-digit",
+    "0045-int64-in-a-request-body-is-sent-with-every-digit",
+    "0046-int64-in-a-path-and-a-query-is-sent-with-every-digit",
+    "0047-int64-in-a-decoded-result-keeps-every-digit"
   ]
 }

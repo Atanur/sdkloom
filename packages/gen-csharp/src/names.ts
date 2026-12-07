@@ -98,6 +98,7 @@ const CS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   datetime: "string",
   decimal: "decimal",
   int: "long",
+  int64: "long",
   number: "double",
   bool: "bool",
   bytes: "byte[]",
@@ -130,7 +131,7 @@ export function csType(ir: Ir, node: TypeNode): string {
 
 /** long, double, bool and decimal: nullable as T?, read with .Value. */
 export function isValueType(node: TypeNode): boolean {
-  return node.kind === "primitive" && ["int", "number", "bool", "decimal"].includes(node.name);
+  return node.kind === "primitive" && ["int", "int64", "number", "bool", "decimal"].includes(node.name);
 }
 
 type Presence = Pick<Field, "type" | "optional" | "nullable">;
@@ -159,6 +160,7 @@ const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: "Decode.String",
   decimal: "Decode.Decimal",
   int: "Decode.Integer",
+  int64: "Decode.Integer",
   number: "Decode.Number",
   bool: "Decode.Boolean",
 };
@@ -214,7 +216,7 @@ export function encoder(ir: Ir, node: TypeNode, value: string, depth = 0): strin
   const item = `item${depth}`;
   switch (node.kind) {
     case "primitive":
-      if (node.name === "int") return `Json.Int(${value})`;
+      if (node.name === "int" || node.name === "int64") return `Json.Int(${value})`;
       if (node.name === "number") return `Json.Float(${value})`;
       if (node.name === "bool") return `Json.Bool(${value})`;
       if (node.name === "decimal") return `Encode.Decimal(${value})`;
@@ -258,6 +260,7 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: str("2026-01-01T00:00:00Z"),
   decimal: "1.00m",
   int: "1L",
+  int64: "1L",
   number: "1.5",
   bool: "true",
 };

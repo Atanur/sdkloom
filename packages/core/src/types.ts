@@ -117,7 +117,14 @@ function oneOf(...args: readonly (Type<unknown> | OneOfOptions)[]): Type<never> 
 
 export const t = {
   string: primitive<string>("string"),
+  /** A whole number that stays exact in JavaScript up to 2^53 (Number.MAX_SAFE_INTEGER); use `int64` for ids and counters that can exceed that. */
   int: primitive<number>("int"),
+  /**
+   * A signed 64-bit integer (-2^63 to 2^63-1) that is never rounded: `bigint` in TypeScript, `int64` in Go, `long` in
+   * Java and C#, `i64` in Rust and `int` in Python. It travels as a JSON number; the TypeScript SDK reads its digits
+   * from the response text instead of going through a double.
+   */
+  int64: primitive<bigint>("int64"),
   number: primitive<number>("number"),
   bool: primitive<boolean>("bool"),
   /** Exact decimal, carried as a string ("10.50") so no precision is lost. */

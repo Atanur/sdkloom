@@ -1,5 +1,6 @@
 // sdkloom TypeScript kit: reading a stream of server-sent events.
 
+import { parseJson } from "./http.ts";
 import { DecodeError, encodeJson, type Decoder } from "./models.ts";
 
 // @block       sse.parse
@@ -69,7 +70,7 @@ export async function* parseEvents(chunks: AsyncIterable<Uint8Array>): AsyncGene
   yield* drain(true);
 }
 
-/** Events whose data is read with the decoder after JSON.parse, or kept as text when there is no decoder. */
+/** Events whose data is read with the decoder after parseJson (JSON.parse that keeps 64-bit integers exact), or kept as text when there is no decoder. */
 export async function* decodeEvents<T>(events: AsyncIterable<ServerSentEvent<string>>, decode: Decoder<T> | undefined): AsyncGenerator<ServerSentEvent<T>, void, undefined> {
   for await (const event of events) {
     if (decode === undefined) {
@@ -78,7 +79,7 @@ export async function* decodeEvents<T>(events: AsyncIterable<ServerSentEvent<str
     }
     let value: unknown;
     try {
-      value = JSON.parse(event.data) as unknown;
+      value = parseJson(event.data);
     } catch (error: unknown) {
       throw new DecodeError("$", `the event data is not JSON: ${error instanceof Error ? error.message : String(error)}`);
     }

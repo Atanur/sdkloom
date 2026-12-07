@@ -329,6 +329,7 @@ class Importer {
     const body = lines.join("\n");
     const used = CORE_NAMES.filter((name) => name === "sdk" || new RegExp(`(^|[^.\\w])${name}[(.]`, "m").test(body));
     const source = body.replace("\n\n", `\n\nimport { ${used.join(", ")} } from "@sdkloom/core";\n`);
+    this.#schemas.summary.forEach((message) => this.#diagnostics.add("int64-as-int", "document", message));
     return source;
   }
 }

@@ -1,0 +1,36 @@
+{
+  "id": "0044-int64-in-a-response-keeps-every-digit",
+  "name": "a 64-bit integer in a response keeps every digit: 9007199254740993 and 9223372036854775807 are not rounded",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-006"
+  ],
+  "config": {},
+  "call": {
+    "op": "getLedger",
+    "args": {
+      "id": 1
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/ledgers/1"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": 9007199254740992,
+      "balance": 9223372036854776000,
+      "floor": -9223372036854776000,
+      "owner": "ada"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": 9007199254740992,
+      "balance": 9223372036854776000,
+      "floor": -9223372036854776000,
+      "owner": "ada"
+    }
+  }
+}

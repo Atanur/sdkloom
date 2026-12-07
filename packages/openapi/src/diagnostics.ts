@@ -41,6 +41,7 @@ const CODES = {
   "allof-first-part": { lossy: true, suggestion: "give a part of the allOf its properties" },
   "overlay-unused": { lossy: false, suggestion: "the overlay names something the document no longer has; rename or remove the entry" },
   "overlay-field-ref": { lossy: false, suggestion: "a field of a $ref type has no description of its own; document the referenced model instead" },
+  "int64-as-int": { lossy: false, suggestion: "change ids and counters that can exceed 2^53 to t.int64()" },
 } as const satisfies Readonly<Record<string, CodeInfo>>;
 
 export type DiagnosticCode = keyof typeof CODES;

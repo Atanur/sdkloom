@@ -38,6 +38,11 @@ const NewProfile = model("NewProfile", profileFields);
 
 const StoredFile = model("StoredFile", { key: t.string(), size: t.int() });
 
+// 64-bit integers: JavaScript numbers hold integers exactly only up to 2^53, so the TypeScript SDK reads t.int64() as a
+// bigint and every other SDK as its own 64-bit integer. 9007199254740993 (2^53 + 1) and 9223372036854775807 (2^63 - 1)
+// must come back with every digit.
+const Ledger = model("Ledger", { id: t.int64(), balance: t.int64(), floor: t.int64(), owner: t.string() });
+
 const ItemPage = model("ItemPage", {
   items: t.list(Item),
   nextCursor: t.optional(t.nullable(t.string())),
@@ -97,6 +102,13 @@ export default sdk("Conformance", {
     }),
     tagItem: put("/items/{id}/tag", { path: id, use: [opStamp], returns: Item, doc: "Has operation middleware that runs after the SDK-wide one." }),
     getFile: get("/files/{+key}", { path: { key: t.string({ doc: "Slashes stay slashes; each segment is encoded." }) }, returns: StoredFile, doc: "Reserved expansion in a path." }),
+    getLedger: get("/ledgers/{id}", {
+      path: { id: t.int64() },
+      query: { since: t.optional(t.int64()) },
+      returns: Ledger,
+      doc: "64-bit integers in a path, a query and a response.",
+    }),
+    createLedger: post("/ledgers", { body: Ledger, returns: Ledger, doc: "64-bit integers in a request body and a response." }),
     createProfile: post("/profiles", { body: NewProfile, returns: Profile, doc: "Fields with wire names." }),
     searchItems: get("/items/search", {
       query: {

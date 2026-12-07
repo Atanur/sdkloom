@@ -126,6 +126,55 @@
       "use": []
     },
     {
+      "errors": [],
+      "method": "GET",
+      "name": "getLedger",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "int64"
+          }
+        },
+        {
+          "in": "query",
+          "name": "since",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int64"
+          }
+        }
+      ],
+      "path": "/ledgers/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Ledger"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "Ledger"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "createLedger",
+      "params": [],
+      "path": "/ledgers",
+      "returns": {
+        "kind": "ref",
+        "name": "Ledger"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
       "body": {
         "kind": "ref",
         "name": "NewProfile"
@@ -713,6 +762,50 @@
                 "in_progress",
                 "completed"
               ]
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Ledger",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int64"
+            }
+          },
+          {
+            "name": "balance",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int64"
+            }
+          },
+          {
+            "name": "floor",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int64"
+            }
+          },
+          {
+            "name": "owner",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
             }
           }
         ],

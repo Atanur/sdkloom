@@ -34,7 +34,7 @@ export function emitWebhooks(ir: Ir, header: string): string {
       .indent((fn) => {
         fn.line(`verifyWebhook(${constant}, body, headers, secret, options.nowSeconds ?? Math.floor(Date.now() / 1000));`);
         fn.line('const text = typeof body === "string" ? body : new TextDecoder().decode(body);');
-        fn.line(`return (${decoderExpr(hook.payload, `webhooks.${hook.name}.payload`)})(JSON.parse(text) as unknown, "$");`);
+        fn.line(`return (${decoderExpr(hook.payload, `webhooks.${hook.name}.payload`)})(parseJson(text), "$");`);
       })
       .line("}")
       .line();
@@ -42,11 +42,12 @@ export function emitWebhooks(ir: Ir, header: string): string {
   const text = body.toString();
   const typeNames = ir.types.map((named) => named.name);
   const writer = createCodeWriter().line(header).line();
+  if (hooks.length > 0) writer.line('import { parseJson } from "./runtime/http.ts";');
   writer.line('import { verifyWebhook, type WebhookHeaders, type WebhookSignature } from "./runtime/webhooks.ts";');
   const decoders = usedNames(text, typeNames.map((name) => `decode${name}`));
   const types = usedNames(text, typeNames);
   if (decoders.length + types.length > 0) writer.line(`import { ${[...decoders, ...types.map((name) => `type ${name}`)].join(", ")} } from "./models.ts";`);
-  const helpers = usedNames(text, ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString"]);
+  const helpers = usedNames(text, ["asArray", "asBoolean", "asDecimal", "asEnum", "asInt64", "asInteger", "asMap", "asNumber", "asObject", "asString"]);
   if (helpers.length > 0) writer.line(`import { ${helpers.join(", ")} } from "./runtime/models.ts";`);
   writer.line();
   text.split("\n").forEach((line) => writer.line(line));

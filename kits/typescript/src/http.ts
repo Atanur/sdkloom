@@ -90,7 +90,7 @@ export class HttpRequest {
 // @end
 
 // @block       http.response
-// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it.
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it. JSON integers beyond 2^53 are read as bigint so no digit is lost.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder
 // @quote       [1] "A decoder takes an array of bytes as input and returns a JavaScript string."
@@ -109,6 +109,47 @@ export async function collectBytes(body: RequestBody): Promise<Uint8Array> {
     return offset + chunk.length;
   }, 0);
   return result;
+}
+
+const LONG_DIGITS = /\d{16}/;
+const UNSAFE_INTEGER = /^-?[1-9]\d{15,}$/;
+const NUMBER_TOKEN = /-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+
+/** The JSON text with every integer outside Number's safe range written as a string "<mark><digits>". */
+function markUnsafeIntegers(text: string, mark: string): string {
+  let marked = "";
+  let copied = 0;
+  let at = 0;
+  while (at < text.length) {
+    const code = text.charCodeAt(at);
+    if (code === 0x22) {
+      // A string: skip to its closing quote, past escapes.
+      at += 1;
+      while (at < text.length && text.charCodeAt(at) !== 0x22) at += text.charCodeAt(at) === 0x5c ? 2 : 1;
+      at += 1;
+    } else if (code === 0x2d || (code >= 0x30 && code <= 0x39)) {
+      NUMBER_TOKEN.lastIndex = at;
+      const token = NUMBER_TOKEN.exec(text)?.[0] ?? text[at] ?? "";
+      if (UNSAFE_INTEGER.test(token) && !Number.isSafeInteger(Number(token))) {
+        marked += `${text.slice(copied, at)}"${mark}${token}"`;
+        copied = at + token.length;
+      }
+      at += token.length;
+    } else {
+      at += 1;
+    }
+  }
+  return marked + text.slice(copied);
+}
+
+/**
+ * JSON.parse that keeps every digit of an integer outside the safe range (beyond +-2^53): such a value comes back as a
+ * bigint instead of a rounded number. Every other value is what JSON.parse returns, so safe integers stay numbers.
+ */
+export function parseJson(text: string): unknown {
+  if (!LONG_DIGITS.test(text)) return JSON.parse(text) as unknown;
+  const mark = `sdkloom-int-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}:`;
+  return JSON.parse(markUnsafeIntegers(text, mark), (_key: string, value: unknown) => (typeof value === "string" && value.startsWith(mark) ? BigInt(value.slice(mark.length)) : value)) as unknown;
 }
 
 export class HttpResponse {
@@ -160,7 +201,7 @@ export class HttpResponse {
 
   async json(): Promise<unknown> {
     const text = await this.text();
-    return text === "" ? undefined : (JSON.parse(text) as unknown);
+    return text === "" ? undefined : parseJson(text);
   }
 }
 // @end
@@ -181,7 +222,7 @@ export class HttpResponse {
 // @retrieved   2026-12-05
 // @tests       tests/http.test.ts
 // @requirement SDKL-HTTP-002
-export type QueryScalar = string | number | boolean;
+export type QueryScalar = string | number | bigint | boolean;
 export type QueryValue = QueryScalar | readonly QueryScalar[] | undefined;
 
 const PLACEHOLDER = /\{([^{}]+)\}/g;

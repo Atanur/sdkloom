@@ -10,13 +10,28 @@ import { join } from "node:path";
 const read = async () => {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks).toString("utf8");
 };
 
-const plan = await read();
-const sdk = await import(pathToFileURL(join(plan.sdk, "index.js")).href);
-const models = await import(pathToFileURL(join(plan.sdk, "models.js")).href);
-const { encodeJson } = await import(pathToFileURL(join(plan.sdk, "runtime", "models.js")).href);
+// The plan holds 64-bit integers that a double would round, so it is read with the SDK's own parseJson (which keeps
+// them as bigint); where the SDK is comes from the plan, hence the plain parse first.
+const planText = await read();
+const location = JSON.parse(planText).sdk;
+const sdk = await import(pathToFileURL(join(location, "index.js")).href);
+const models = await import(pathToFileURL(join(location, "models.js")).href);
+const { encodeJson } = await import(pathToFileURL(join(location, "runtime", "models.js")).href);
+const { parseJson } = await import(pathToFileURL(join(location, "runtime", "http.js")).href);
+const plan = parseJson(planText);
+
+/** JSON text where a bigint is a JSON number with all its digits (JSON.stringify throws on it). `replacer` runs first. */
+const dump = (value, replacer = (_key, item) => item) => {
+  const mark = `harness-int-${Math.random().toString(36).slice(2)}:`;
+  const text = JSON.stringify(value, (key, item) => {
+    const replaced = replacer(key, item);
+    return typeof replaced === "bigint" ? `${mark}${replaced}` : replaced;
+  });
+  return text.replace(new RegExp(`"${mark}(-?\\d+)"`, "g"), "$1");
+};
 
 /**
  * A value of this type as the JSON it is sent as: models with fields sent under other names have an encode<Name>.
@@ -41,7 +56,7 @@ const fromWire = (value, node) => {
 const wire = (value, node) => {
   if (value === undefined || value === null) return null;
   if (value instanceof Uint8Array) return new TextDecoder().decode(value);
-  return JSON.parse(new TextDecoder().decode(encodeJson(toWire(value, node))));
+  return parseJson(new TextDecoder().decode(encodeJson(toWire(value, node))));
 };
 
 /**
@@ -51,7 +66,7 @@ const wire = (value, node) => {
 const decoded = (value) => {
   if (value === undefined || value === null) return null;
   if (value instanceof Uint8Array) return new TextDecoder().decode(value);
-  return JSON.parse(JSON.stringify(value, (_key, item) => (item instanceof Uint8Array ? new TextDecoder().decode(item) : typeof item === "bigint" ? Number(item) : item)));
+  return parseJson(dump(value, (_key, item) => (item instanceof Uint8Array ? new TextDecoder().decode(item) : item)));
 };
 
 const failure = (error) => (error instanceof Error ? { ok: false, error: error.name, message: error.message } : { ok: false, error: String(error), message: "" });
@@ -97,7 +112,7 @@ async function scenario(item) {
       requests.push({ method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
       const json = answer.json;
       response.writeHead(answer.status, { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(answer.headers ?? {}) });
-      response.end(answer.text ?? (json === undefined ? "" : JSON.stringify(json)));
+      response.end(answer.text ?? (json === undefined ? "" : dump(json)));
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -163,4 +178,4 @@ function roundTrip(item) {
 
 const results = [];
 for (const item of plan.cases) results.push(plan.mode === "roundtrip" ? roundTrip(item) : await scenario(item));
-process.stdout.write(JSON.stringify(results));
+process.stdout.write(dump(results));

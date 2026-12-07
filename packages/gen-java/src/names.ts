@@ -55,6 +55,7 @@ const JAVA_TYPE: Readonly<Record<PrimitiveName, string>> = {
   datetime: "String",
   decimal: "BigDecimal",
   int: "Long",
+  int64: "Long",
   number: "Double",
   bool: "Boolean",
   bytes: "byte[]",
@@ -68,6 +69,7 @@ const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: "Decode.STRING",
   decimal: "Decode.DECIMAL",
   int: "Decode.INTEGER",
+  int64: "Decode.INTEGER",
   number: "Decode.NUMBER",
   bool: "Decode.BOOLEAN",
 };
@@ -78,6 +80,7 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: str("2026-01-01T00:00:00Z"),
   decimal: 'new BigDecimal("1.00")',
   int: "1L",
+  int64: "1L",
   number: "1.5",
   bool: "true",
 };

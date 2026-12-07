@@ -7,6 +7,7 @@ import { wireName, type Field, type Ir, type Operation, type TypeNode } from "@s
 import type { Io } from "../io.ts";
 import { loadProject, type Project } from "../project.ts";
 import { messageOf } from "./build.ts";
+import { stringifyLossless } from "@sdkloom/codegen";
 
 /** Ask the fake server for a specific status, e.g. a declared error: `x-sdkloom-status: 404`. */
 export const STATUS_HEADER = "x-sdkloom-status";
@@ -23,6 +24,7 @@ const PRIMITIVE: Readonly<Record<string, unknown>> = {
   datetime: "2026-01-01T00:00:00Z",
   decimal: "1.00",
   int: 1,
+  int64: 1,
   number: 1.5,
   bool: true,
 };
@@ -82,7 +84,7 @@ function reply(response: ServerResponse, status: number, body?: unknown, binary 
     response.end(new TextEncoder().encode(String(body)));
   } else {
     response.writeHead(status, { "content-type": "application/json" });
-    response.end(JSON.stringify(body));
+    response.end(stringifyLossless(body));
   }
 }
 
