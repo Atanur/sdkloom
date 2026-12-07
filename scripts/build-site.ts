@@ -151,9 +151,12 @@ export function parseCounts(line: string): Counts {
   return { cases, passed, failed, na, notRun };
 }
 
-/** `API coverage: 15/16 operations, 5/5 declared errors` as numbers; undefined for a line in another shape. */
+/**
+ * `API coverage: 15/16 operations, 5/5 error statuses, 2/2 error bodies` (or the older `…, 5/5 declared errors`) as numbers;
+ * undefined for a line in another shape. `errors` is the error statuses.
+ */
 export function parseCoverage(line: string): { readonly operations: readonly [number, number]; readonly errors: readonly [number, number] } | undefined {
-  const match = line.match(/^API coverage: (\d+)\/(\d+) operations, (\d+)\/(\d+) declared errors$/);
+  const match = line.match(/^API coverage: (\d+)\/(\d+) operations, (\d+)\/(\d+) (?:declared errors|error statuses(?:, \d+\/\d+ error bodies)?)$/);
   if (match === null) return undefined;
   const [a, b, c, d] = match.slice(1).map(Number) as [number, number, number, number];
   return { operations: [a, b], errors: [c, d] };
