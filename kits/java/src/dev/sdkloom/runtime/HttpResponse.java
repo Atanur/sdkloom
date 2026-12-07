@@ -60,6 +60,12 @@ public final class HttpResponse {
         return new String(body, StandardCharsets.UTF_8);
     }
 
+    /** The status and headers with the value of credential headers hidden, and the size of the body, never its bytes. */
+    @Override
+    public String toString() {
+        return "HttpResponse{status=" + status + ", headers=" + Headers.describe(headers) + ", body=" + body.length + " bytes}";
+    }
+
     /** The body parsed as JSON, or null for an empty body. Throws DecodeException for invalid JSON. */
     public Object json() {
         String text = text();

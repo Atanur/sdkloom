@@ -75,5 +75,12 @@ public final class Context {
     public Context withConfig(Map<String, Object> newConfig) {
         return new Context(newConfig, operation, clock, state, emitter, send, sdk);
     }
+
+    /** The operation, not the configuration: it holds secrets such as API keys. */
+    @Override
+    public String toString() {
+        return "Context{operation=" + (operation == null ? null : operation.name()) + ", config=" + Headers.REDACTED + "}";
+    }
 }
+
 // @end
