@@ -290,12 +290,18 @@ generator in Python, an `EventStream` (Iterable, Closeable) in Java, `Next`/`Eve
 `Result` in Rust and an `IAsyncEnumerable` in C#. Typed data is read as JSON; `events: t.string()` keeps it as text.
 
 Webhooks the API sends are declared under `webhooks:` with `webhook({ payload, signature: hmacSignature({...}) })`:
-which header carries the HMAC-SHA256 signature, how it is encoded, what text is signed (`"{webhook-id}.{webhook-timestamp}.{body}"`
-for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may be. Every SDK then has a verify function
+which header carries the HMAC signature (SHA-256, or `algorithm: "sha1"` / `"sha512"`), how it is encoded, what text is signed
+(`"{webhook-id}.{webhook-timestamp}.{body}"` for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may be.
+A composite header such as Stripe's `stripe-signature: t=...,v1=...` is described with `composite: { separator: ",", signatureKey: "v1" }`,
+`signed: "{@t}.{body}"` (`{@name}` is a parameter of that header) and `timestamp: { key: "t", toleranceSeconds: 300 }`;
+parameters with other names (Stripe's `v0`) are ignored and any `v1` may match. Every SDK then has a verify function
 (`verifyPaymentEventsWebhook` in TypeScript, `verify_payment_events_webhook` in Python and Rust,
 `PaymentsWebhooks.verifyPaymentEvents` in Java, `PaymentsWebhooks.VerifyPaymentEvents` in C#, `VerifyPaymentEventsWebhook`
 in Go) that takes the raw body, the headers and the secret, compares in constant time and returns the decoded payload or
-fails with `WebhookSignatureError`. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
+fails with `WebhookSignatureError`. To rotate a webhook secret without downtime, pass the current and the previous secret
+(a list in TypeScript, Python, Rust, Java and C#; `secret, previous...` in Go): the webhook is accepted when any of them signed it.
+Asymmetric signatures (Ed25519, RSA, ECDSA) are not supported yet: only Go, Java and C# have them in their standard
+libraries, and every SDK must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
 
 Business rules the SDK should offer on their own (a fee, a label, a check) are `logic()` functions:
 `logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int() }, (input) => …)` in the

@@ -11,8 +11,9 @@ export function webhookFunction(hook: Webhook): string {
 }
 
 function signatureLiteral(hook: Webhook): string {
-  const { kind: _kind, algorithm: _algorithm, ...signature } = hook.signature;
-  return JSON.stringify(signature);
+  const { kind: _kind, algorithm, ...signature } = hook.signature;
+  // SHA-256 is the kit's default.
+  return JSON.stringify(algorithm === "sha256" ? signature : { algorithm, ...signature });
 }
 
 export function emitWebhooks(ir: Ir, header: string): string {
@@ -24,11 +25,12 @@ export function emitWebhooks(ir: Ir, header: string): string {
     docComment(body, [
       ...(hook.doc === undefined ? [] : [hook.doc, ""]),
       `Verifies a ${hook.name} webhook and reads its body. Pass the raw body, exactly as received, and the request headers.`,
+      "The secret is one string, or a list of the current and previous secrets while the sender rotates it: the webhook is accepted when any of them signed it.",
       "@throws {WebhookSignatureError} when the signature does not match the secret or the webhook is too old",
       "@throws {DecodeError} when the body does not match the payload type",
     ]);
     body
-      .line(`export function ${webhookFunction(hook)}(body: Uint8Array | string, headers: WebhookHeaders, secret: string, options: { readonly nowSeconds?: number } = {}): ${tsType(hook.payload)} {`)
+      .line(`export function ${webhookFunction(hook)}(body: Uint8Array | string, headers: WebhookHeaders, secret: string | readonly string[], options: { readonly nowSeconds?: number } = {}): ${tsType(hook.payload)} {`)
       .indent((fn) => {
         fn.line(`verifyWebhook(${constant}, body, headers, secret, options.nowSeconds ?? Math.floor(Date.now() / 1000));`);
         fn.line('const text = typeof body === "string" ? body : new TextDecoder().decode(body);');

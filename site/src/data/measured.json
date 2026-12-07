@@ -2,19 +2,19 @@
   "measuredOn": "2026-12-06",
   "definitionLines": 237,
   "testLines": 119,
-  "generatedLines": 30439,
-  "ratio": 128,
+  "generatedLines": 31658,
+  "ratio": 134,
   "scenarios": 29,
   "columns": 18,
   "runtimes": 14,
   "checks": 486,
   "lines": {
-    "typescript": 3166,
-    "python": 3593,
-    "java": 8205,
-    "go": 5131,
-    "rust": 5430,
-    "csharp": 4914
+    "typescript": 3402,
+    "python": 3689,
+    "java": 8373,
+    "go": 5343,
+    "rust": 5759,
+    "csharp": 5092
   },
   "code": {
     "definition": "import { get, middleware, model, sdk, t } from \"@sdkloom/core\";\n\nconst Payment = model(\n  \"Payment\",\n  {\n    id: t.string({ doc: \"Payment id, e.g. pay_123.\" }),\n    amount: t.decimal({ doc: \"Amount in the currency's main unit, e.g. 10.50.\" }),\n    currency: t.enum(CURRENCIES),\n    status: t.enum([\"pending\", \"succeeded\", \"failed\", \"refunded\"]),\n    method: PaymentMethod,\n    description: t.optional(t.nullable(t.string({ doc: \"Free text shown on the receipt.\" }))),\n    metadata: t.optional(t.map(t.string())),\n    createdAt: t.datetime(),\n  },\n  { doc: \"A payment.\" },\n);\n\nconst bearer = middleware(\"bearer\", { config: { apiKey: t.secret({ doc: \"Secret API key.\" }) } }, async (req, next, ctx) =>\n  next(req.withHeader(\"authorization\", `Bearer ${ctx.config.apiKey}`)),\n);\n\nexport default sdk(\"Payments\", {\n  servers: { production: \"https://api.payments.example.com/v1\", sandbox: \"…\" },\n  use: [timing, bearer, retry],\n  operations: {\n    getPayment: get(\"/payments/{id}\", { path: id, returns: Payment, errors: { 404: \"PaymentNotFound\" }, doc: \"Returns one payment.\" }),\n    // … 15 more operations, webhooks and logic functions\n  },\n});",

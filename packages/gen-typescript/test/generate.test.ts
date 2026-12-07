@@ -116,7 +116,7 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 23);
+  assert.equal(first.blocks.length, 24);
 });
 
 test("rejects bytes inside JSON models", () => {

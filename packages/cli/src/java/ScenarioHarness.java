@@ -63,8 +63,15 @@ public final class ScenarioHarness {
         try {
             Map<String, String> headers = new LinkedHashMap<>();
             asMap(hook.get("headers")).forEach((name, value) -> headers.put(name, String.valueOf(value)));
-            Method verify = Class.forName((String) hook.get("class")).getMethod((String) hook.get("verify"), byte[].class, Map.class, String.class, long.class);
-            Object value = verify.invoke(null, String.valueOf(hook.get("body")).getBytes(StandardCharsets.UTF_8), headers, hook.get("secret"), ((BigDecimal) hook.get("now")).longValueExact());
+            // The secret is one string, or a list of them (rotation).
+            Object secret = hook.get("secret");
+            if (secret instanceof List) {
+                List<String> secrets = new ArrayList<>();
+                ((List<?>) secret).forEach((item) -> secrets.add(String.valueOf(item)));
+                secret = secrets;
+            }
+            Method verify = Class.forName((String) hook.get("class")).getMethod((String) hook.get("verify"), byte[].class, Map.class, secret instanceof List ? List.class : String.class, long.class);
+            Object value = verify.invoke(null, String.valueOf(hook.get("body")).getBytes(StandardCharsets.UTF_8), headers, secret, ((BigDecimal) hook.get("now")).longValueExact());
             outcome.put("ok", true);
             outcome.put("value", value);
         } catch (Exception error) {
