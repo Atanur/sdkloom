@@ -6,6 +6,11 @@
 // with the arguments and body the caller gives in --args, so point those runs at a sandbox or a disposable account.
 // Opted-in writes are checked like reads (the answer must decode, extra answer fields are listed) and also on the way
 // out: the body that left the SDK must not carry fields the definition lacks, nor leave out fields it requires.
+//
+// With --openapi <file> the definition is the OpenAPI document (with --overlay, --tags, --operations and --models as in
+// `sdkloom import openapi`) instead of the project's, and the check is a drift check: besides answers that do not decode,
+// fields the live API sends that the document does not describe count as drift and fail the run. --json prints the
+// results for scripts.
 
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,6 +20,7 @@ import { readConfig } from "../config-input.ts";
 import type { Io } from "../io.ts";
 import { loadProject } from "../project.ts";
 import { messageOf } from "./build.ts";
+import { openApiProject } from "./contract-openapi.ts";
 
 export interface ContractOptions {
   /** Arguments per operation, as JSON: { "getPayment": { "id": "pay_1" } }. */
@@ -28,6 +34,16 @@ export interface ContractOptions {
   readonly strict?: boolean;
   /** Write operations to run for real, comma separated, in this order: --allow-write createPet,deletePet. Without it nothing is written. */
   readonly allowWrite?: string | undefined;
+  /** An OpenAPI document (JSON) to check against the live API instead of the project's definition: a drift check. */
+  readonly openapi?: string | undefined;
+  /** An overlay for the document, as for `import openapi`. */
+  readonly overlay?: string | undefined;
+  /** Subset of the document to check, as for `import openapi`. */
+  readonly tags?: string | undefined;
+  readonly operations?: string | undefined;
+  readonly models?: string | undefined;
+  /** Print the results as JSON instead of text. */
+  readonly json?: boolean;
 }
 
 interface WireRequest {
@@ -217,6 +233,18 @@ async function checkOperation(check: Check, access: Access, operation: Operation
   }
 }
 
+/** The JSON the --json flag prints; bumped when its shape changes. */
+export const CONTRACT_SCHEMA_VERSION = 1;
+
+/** Against an OpenAPI document, fields the API sends beyond it are drift, not a note. */
+function asDrift(results: readonly ContractResult[]): readonly ContractResult[] {
+  return results.map((result): ContractResult =>
+    result.status === "ok" && result.unknownFields.length > 0
+      ? { operation: result.operation, access: result.access, status: "differs", message: `the API also sends ${result.unknownFields.join(", ")} (not in the OpenAPI document)` }
+      : result,
+  );
+}
+
 function report(io: Io, results: readonly ContractResult[]): void {
   for (const result of results) {
     const label = result.access === "write" ? `${result.operation} (write)` : result.operation;
@@ -235,18 +263,28 @@ function report(io: Io, results: readonly ContractResult[]): void {
 }
 
 export async function contractCommand(io: Io, options: ContractOptions): Promise<number> {
+  let cleanup: (() => void) | undefined;
   try {
     if (options.baseUrl === undefined) throw new Error("name the API to check: sdkloom contract --base-url https://staging.example.com/v1");
-    const project = await loadProject(io.cwd);
+    let dir = io.cwd;
+    if (options.openapi !== undefined) {
+      const scratch = openApiProject(options.openapi, options, io.cwd);
+      if (!scratch.ok) throw new Error(scratch.message);
+      dir = scratch.dir;
+      cleanup = scratch.cleanup;
+    } else if (options.overlay !== undefined || options.tags !== undefined || options.operations !== undefined || options.models !== undefined) {
+      throw new Error("--overlay, --tags, --operations and --models select what to check in an OpenAPI document; pass --openapi <file> with them");
+    }
+    const project = await loadProject(dir);
     const result = buildInMemory(project);
     const typescript = result.targets.find((target) => target.language === "typescript");
     if (typescript === undefined) throw new Error("sdkloom contract calls the API through the TypeScript SDK; add targets.typescript");
     const allArgs = jsonObject(options.args, "--args");
     const writes = writeOperations(result.ir, options.allowWrite, allArgs);
     const config = readConfig(io.cwd, options.config, options.configFile);
-    writeBuild(io.cwd, result);
+    writeBuild(dir, result);
 
-    const sdk = (await import(`${pathToFileURL(join(io.cwd, typescript.outDir, "src", "index.ts")).href}?contract=${Date.now()}`)) as Record<string, unknown>;
+    const sdk = (await import(`${pathToFileURL(join(dir, typescript.outDir, "src", "index.ts")).href}?contract=${Date.now()}`)) as Record<string, unknown>;
     const real = (sdk["fetchTransport"] as () => Transport)();
     const exchanges: Exchange[] = [];
     const recording: Transport = async (request, sendOptions) => {
@@ -266,29 +304,50 @@ export async function contractCommand(io: Io, options: ContractOptions): Promise
       last: () => exchanges.at(-1),
     };
     if (writes.length > 0) io.out(`contract: writing for real: ${writes.map((operation) => `${operation.method} ${operation.name}`).join(", ")} (opted in with --allow-write); use a sandbox or a disposable account`);
-    const results: ContractResult[] = [];
+    const checked: ContractResult[] = [];
     for (const operation of readOperations(result.ir)) {
       const args = allArgs[operation.name];
-      results.push(await checkOperation(check, "read", operation, isRecord(args) ? args : undefined));
+      checked.push(await checkOperation(check, "read", operation, isRecord(args) ? args : undefined));
     }
     for (const operation of writes) {
       const args = allArgs[operation.name];
-      results.push(await checkOperation(check, "write", operation, isRecord(args) ? args : undefined));
+      checked.push(await checkOperation(check, "write", operation, isRecord(args) ? args : undefined));
     }
-    report(io, results);
+    const results = options.openapi === undefined ? checked : asDrift(checked);
     // Nothing checked is not a pass: every operation was skipped, or there is none to read.
-    if (!results.some((entry) => entry.status === "ok")) {
-      io.err(`no ${writes.length === 0 ? "read " : ""}operation was checked; pass --args for the operations that need them`);
-      return 1;
-    }
     const skipped = results.filter((entry) => entry.status === "skipped").map((entry) => entry.operation);
-    if (options.strict === true && skipped.length > 0) {
-      io.err(`--strict: ${skipped.length} read operation${skipped.length === 1 ? " was" : "s were"} not checked: ${skipped.join(", ")}; pass --args for them`);
-      return 1;
+    const problem = !results.some((entry) => entry.status === "ok")
+      ? `no ${writes.length === 0 ? "read " : ""}operation was checked; pass --args for the operations that need them`
+      : options.strict === true && skipped.length > 0
+        ? `--strict: ${skipped.length} read operation${skipped.length === 1 ? " was" : "s were"} not checked: ${skipped.join(", ")}; pass --args for them`
+        : undefined;
+    const code = problem !== undefined || results.some((entry) => entry.status === "differs" || entry.status === "failed") ? 1 : 0;
+    if (options.json === true) io.out(JSON.stringify(jsonReport(options, results, code, problem), null, 2));
+    else {
+      if (options.openapi !== undefined) io.out(`drift check: ${options.openapi} against the live API`);
+      report(io, results);
     }
-    return results.some((entry) => entry.status === "differs" || entry.status === "failed") ? 1 : 0;
+    if (problem !== undefined) io.err(problem);
+    return code;
   } catch (error: unknown) {
     io.err(messageOf(error));
     return 1;
+  } finally {
+    cleanup?.();
   }
+}
+
+/** `ok` is the exit decision (0), so a script reading it and one reading the exit status agree. */
+function jsonReport(options: ContractOptions, results: readonly ContractResult[], code: number, problem: string | undefined): Record<string, unknown> {
+  const count = (status: ContractResult["status"]): number => results.filter((result) => result.status === status).length;
+  return {
+    schemaVersion: CONTRACT_SCHEMA_VERSION,
+    command: "contract",
+    source: options.openapi ?? "definition",
+    ok: code === 0,
+    drift: count("differs") + count("failed"),
+    skipped: count("skipped"),
+    ...(problem === undefined ? {} : { error: problem }),
+    results,
+  };
 }

@@ -56,7 +56,8 @@ export interface Answer {
 /** A request the API sent to the SDK's user: the SDK verifies its signature at `now` and reads its body. */
 export interface WebhookCase {
   readonly name: string;
-  readonly secret: string;
+  /** One secret, or the current and previous ones (rotation). */
+  readonly secret: string | readonly string[];
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
   /** Seconds since 1970. */

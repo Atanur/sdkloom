@@ -53,5 +53,44 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", Js.HmacSha256Hex("Jefe", "what do ya want for nothing?"));
             Check.Equal("W9zBRr9gdU5qBCQmCJV1x1oAPwidJzmDnexYuWTsOEM=", Js.HmacSha256Base64("Jefe", "what do ya want for nothing?"));
         }
+            public static void StringPositionsCountUtf16UnitsLikeJavaScript()
+        {
+            var text = "a\U0001F600bc";
+            Check.Equal(5L, (long)text.Length);
+            Check.Equal(4L, Js.IndexOf(text, "c"));
+            Check.Equal(-1L, Js.IndexOf(text, "nope"));
+            Check.Equal(0L, Js.IndexOf(text, ""));
+            Check.Equal("bc", Js.Slice(text, 3));
+            Check.Equal("a", Js.Slice(text, 0, 1));
+            Check.Equal("ll", Js.Slice("hello", -3, -1));
+            Check.Equal("", Js.Slice("hello", 2, 1));
+            Check.Equal("hello", Js.Slice("hello", -100, 100));
+        }
+
+        public static void TrimStripsExactlyTheJavaScriptWhiteSpace()
+        {
+            Check.Equal("x y", Js.Trim("\u00a0\ufeff\u2028 x y \u3000\t\n"));
+            // U+180E and U+200B are not white space in JavaScript.
+            Check.Equal(5, Js.Trim("\u180e\u200bx\u200b\u180e").Length);
+        }
+
+        public static void SplitKeepsEveryPieceAndReplaceChangesTheFirstMatchOnly()
+        {
+            Check.Equal("[\"a\",\"\",\"b\",\"\"]", Js.Split("a,,b,", ",").ToJsonString());
+            Check.Equal("[\"\"]", Js.Split("", ",").ToJsonString());
+            Check.Throws<SdkException>(() => Js.Split("a", ""));
+            Check.Equal("MixEd-Case e", Js.ReplaceFirst("Mixed-Case e", "e", "E"));
+            Check.Equal("ba", Js.ReplaceAll("aaa", "aa", "b"));
+        }
+
+        public static void SortsStringsByUtf16UnitsAndNumbersByValue()
+        {
+            Check.Equal("[\"B\",\"a\",\"b\",\"\U0001F600\",\"\uff61\"]", Js.SortStrings(Json.Array("b", "\uff61", "\U0001F600", "a", "B")).ToJsonString());
+            Check.Equal("[-2,1.5,9,10]", Js.SortNumbers(Json.Parse("[10,9,1.5,-2]"), false).ToJsonString());
+            Check.Equal("[10,9,1.5,-2]", Js.SortNumbers(Json.Parse("[10,9,1.5,-2]"), true).ToJsonString());
+            Check.Throws<SdkException>(() => Js.SortNumbers(Json.Array(1L, "2"), false));
+            Check.Throws<SdkException>(() => Js.Join(Json.Array("a", 1L), ","));
+            Check.Equal("a|b", Js.Join(Json.Array("a", "b"), "|"));
+        }
     }
 }

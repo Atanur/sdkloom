@@ -1,20 +1,36 @@
 // An OpenAPI 3.0/3.1 document (JSON) as an sdkloom definition: the TypeScript source of sdk/index.ts.
 
+import { acknowledge, Diagnostics, type Diagnostic } from "./diagnostics.ts";
 import { camel, commentText, key, parameterName, pascal, str, unique } from "./names.ts";
+import { EMPTY_SELECTION, mergeSelections, OpenApiError, parseOverlay, prepare, type Overlay, type Selection } from "./prepare.ts";
 import { isRecord, Schemas, type Json, type Schema } from "./schemas.ts";
+
+export { OpenApiError };
+
+export interface ImportOptions {
+  /** An overlay (parsed JSON, see ./prepare.ts) applied to the document: renames, docs, exclusions, a default subset. */
+  readonly overlay?: unknown;
+  /** Operations to keep, added to the overlay's own selection; without any selection every operation is kept. */
+  readonly select?: Partial<Selection>;
+}
+
+/** How much of the document the definition covers. */
+export interface ImportSummary {
+  readonly operations: { readonly total: number; readonly selected: number };
+  /** Component schemas of the document, and the models and unions the definition declares (only those the kept operations use). */
+  readonly models: { readonly total: number; readonly declared: number };
+  /** Overlay entries that matched something in the document. */
+  readonly overlayApplied: number;
+}
 
 export interface ImportResult {
   /** The definition, ready to save as sdk/index.ts. */
   readonly source: string;
   /** What could not be carried over exactly, e.g. a recursive schema or a cookie parameter. */
   readonly warnings: readonly string[];
-}
-
-export class OpenApiError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "OpenApiError";
-  }
+  /** The same, machine-readable: a code, where, whether it is lossy, a fix, and the source fragment. */
+  readonly diagnostics: readonly Diagnostic[];
+  readonly summary: ImportSummary;
 }
 
 /** What a definition may use from @sdkloom/core; only the used ones are imported. */
@@ -68,23 +84,29 @@ function serverUrl(server: Schema): string {
 class Importer {
   readonly #document: Schema;
   readonly #schemas: Schemas;
-  readonly #warnings: string[] = [];
+  readonly #diagnostics: Diagnostics;
   readonly #operationNames = new Set<string>();
 
-  constructor(document: Schema) {
+  constructor(document: Schema, diagnostics: Diagnostics, modelNames: ReadonlyMap<string, string>) {
     this.#document = document;
+    this.#diagnostics = diagnostics;
     const components = isRecord(document["components"]) ? document["components"] : {};
-    this.#schemas = new Schemas(isRecord(components["schemas"]) ? components["schemas"] : {});
+    this.#schemas = new Schemas(isRecord(components["schemas"]) ? components["schemas"] : {}, diagnostics, modelNames);
   }
 
-  #warn(message: string): void {
-    this.#warnings.push(message);
+  /** How many component schemas the definition declares as models or unions. */
+  get declared(): number {
+    return this.#schemas.declarations.length;
+  }
+
+  #warn(code: Parameters<Diagnostics["add"]>[0], location: string, message: string, fragment?: Json): void {
+    this.#diagnostics.add(code, location, message, fragment);
   }
 
   #servers(): string[] {
     const servers = Array.isArray(this.#document["servers"]) ? this.#document["servers"].filter(isRecord) : [];
     if (servers.length === 0) {
-      this.#warn("no servers; added production at https://api.example.com, change it");
+      this.#warn("no-servers", "servers", "no servers; added production at https://api.example.com, change it");
       return [`production: ${str("https://api.example.com")}`];
     }
     const taken = new Set<string>();
@@ -98,7 +120,7 @@ class Importer {
         : raw.startsWith("//")
           ? `https:${raw}`
           : `https://api.example.com${raw.startsWith("/") ? "" : "/"}${raw}`;
-      if (url !== raw) this.#warn(`server ${name} is relative (${raw}); used ${url}, change the host`);
+      if (url !== raw) this.#warn("relative-server", `servers.${name}`, `server ${name} is relative (${raw}); used ${url}, change the host`, server);
       return `${key(name)}: ${str(url)}`;
     });
   }
@@ -122,7 +144,7 @@ class Importer {
                 ? "oauthClientCredentials"
                 : undefined;
       if (recipe === undefined) {
-        this.#warn(`security scheme ${commentText(name)} (${commentText(String(scheme["type"]))}) has no recipe; write a middleware for it`);
+        this.#warn("security-scheme-unsupported", `securitySchemes.${name}`, `security scheme ${commentText(name)} (${commentText(String(scheme["type"]))}) has no recipe; write a middleware for it`, scheme);
         return [];
       }
       const detail = recipe === "apiKeyHeader" ? ` with apiKeyHeader: ${str(String(scheme["name"]).toLowerCase())}` : "";
@@ -144,7 +166,7 @@ class Importer {
       for (const entry of list) {
         const parameter = resolve(this.#document, entry);
         if (parameter === undefined) {
-          this.#warn(`${name}: a parameter ${commentText(JSON.stringify(entry))} could not be resolved; left out`);
+          this.#warn("parameter-unresolved", name, `${name}: a parameter ${commentText(JSON.stringify(entry))} could not be resolved; left out`, entry);
           continue;
         }
         // Header names are case-insensitive: X-Id and x-id are one header.
@@ -154,7 +176,7 @@ class Importer {
     }
     for (const [, template] of path.matchAll(/\{\+?([^}]+)\}/g)) {
       if (template !== undefined && !byKey.has(`path:${template}`)) {
-        this.#warn(`${name}: path parameter ${template} is not declared; added it as a string`);
+        this.#warn("path-parameter-undeclared", name, `${name}: path parameter ${template} is not declared; added it as a string`);
         byKey.set(`path:${template}`, { name: template, in: "path", schema: { type: "string" } });
       }
     }
@@ -169,7 +191,7 @@ class Importer {
       const where = String(parameter["in"]);
       const paramName = String(parameter["name"]);
       if (where === "cookie") {
-        this.#warn(`${name}: cookie parameter ${paramName} is not supported; left out`);
+        this.#warn("cookie-parameter", name, `${name}: cookie parameter ${paramName} is not supported; left out`, parameter);
         continue;
       }
       const group = groups[where === "header" ? "headers" : where];
@@ -199,7 +221,7 @@ class Importer {
     if (json !== undefined) return `body: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, "body")}`;
     if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return "body: t.multipart()";
     if (types.length > 0 && !types.some((type) => /octet-stream|^image\/|^audio\/|^video\/|^application\/pdf/i.test(type))) {
-      this.#warn(`${name}: a ${types.join(", ")} body is sent as raw bytes (t.bytes()); encode it yourself or use a middleware`);
+      this.#warn("body-raw-bytes", name, `${name}: a ${types.join(", ")} body is sent as raw bytes (t.bytes()); encode it yourself or use a middleware`, body);
     }
     return types.length > 0 ? "body: t.bytes()" : undefined;
   }
@@ -226,6 +248,10 @@ class Importer {
     } else if (types.length > 0) {
       parts.push("returns: t.bytes()");
     }
+    const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status));
+    if (ignored.length > 0) {
+      this.#warn("response-ignored", name, `${name}: the ${ignored.map(([status]) => status).join(", ")} response${ignored.length === 1 ? " is" : "s are"} not used`, Object.fromEntries(ignored));
+    }
     const errors = Object.entries(responses)
       .filter(([status]) => /^[45]\d\d$/.test(status))
       .map(([status, value]) => {
@@ -251,10 +277,13 @@ class Importer {
         if (!isRecord(entry) || ["parameters", "summary", "description", "servers", "$ref"].includes(method)) continue;
         const call = METHODS[method];
         if (call === undefined) {
-          this.#warn(`${method.toUpperCase()} ${path}: sdkloom has no ${method.toUpperCase()} operations; left out`);
+          this.#warn("method-unsupported", `${method.toUpperCase()} ${path}`, `${method.toUpperCase()} ${path}: sdkloom has no ${method.toUpperCase()} operations; left out`, entry);
           continue;
         }
         const name = this.#operationName(entry, method, path);
+        if (isRecord(entry["callbacks"]) && Object.keys(entry["callbacks"]).length > 0) {
+          this.#warn("callbacks-ignored", name, `${name}: callbacks (${Object.keys(entry["callbacks"]).join(", ")}) are not part of the SDK; left out`, entry["callbacks"]);
+        }
         const doc = text(entry["summary"]) ?? text(entry["description"]);
         const spec = [
           ...this.#parameters(path, pathItem, entry, name),
@@ -269,12 +298,16 @@ class Importer {
     return operations;
   }
 
-  run(): ImportResult {
+  run(): string {
     const info = isRecord(this.#document["info"]) ? this.#document["info"] : {};
     const title = text(info["title"]) ?? "Api";
     const servers = this.#servers();
     const security = this.#security();
     const operations = this.#operations();
+    const webhooks = this.#document["webhooks"];
+    if (isRecord(webhooks) && Object.keys(webhooks).length > 0) {
+      this.#warn("webhooks-ignored", "webhooks", `webhooks (${Object.keys(webhooks).join(", ")}) are not part of the SDK; left out`, webhooks);
+    }
     const doc = text(info["description"]) ?? title;
     const lines = [
       `// Imported from an OpenAPI ${String(this.#document["openapi"])} document by \`sdkloom import openapi\`. It is your definition now:`,
@@ -296,16 +329,33 @@ class Importer {
     const body = lines.join("\n");
     const used = CORE_NAMES.filter((name) => name === "sdk" || new RegExp(`(^|[^.\\w])${name}[(.]`, "m").test(body));
     const source = body.replace("\n\n", `\n\nimport { ${used.join(", ")} } from "@sdkloom/core";\n`);
-    return { source, warnings: [...this.#schemas.warnings, ...this.#warnings] };
+    return source;
   }
 }
 
 /** Reads an OpenAPI 3.0 or 3.1 document (already parsed from JSON) into an sdkloom definition. */
-export function importOpenApi(document: unknown): ImportResult {
+export function importOpenApi(document: unknown, options: ImportOptions = {}): ImportResult {
   if (!isRecord(document)) throw new OpenApiError("an OpenAPI document is a JSON object");
   const version = document["openapi"];
   if (typeof version !== "string" || !/^3\.[01]\.\d+$/.test(version)) {
     throw new OpenApiError(`only OpenAPI 3.0 and 3.1 are supported; this document says ${JSON.stringify(document["openapi"] ?? document["swagger"] ?? null)}`);
   }
-  return new Importer(document).run();
+  const overlay: Overlay = options.overlay === undefined ? parseOverlay({}) : parseOverlay(options.overlay);
+  const diagnostics = new Diagnostics();
+  const selection = mergeSelections(overlay.select, { ...EMPTY_SELECTION, ...options.select });
+  const prepared = prepare(document, overlay, selection, diagnostics);
+  const importer = new Importer(prepared.document, diagnostics, prepared.modelNames);
+  const source = importer.run();
+  const components = isRecord(prepared.document["components"]) ? prepared.document["components"] : {};
+  const list = acknowledge(diagnostics.list, overlay.acknowledge);
+  return {
+    source,
+    warnings: list.map((diagnostic) => diagnostic.message),
+    diagnostics: list,
+    summary: {
+      operations: prepared.operations,
+      models: { total: isRecord(components["schemas"]) ? Object.keys(components["schemas"]).length : 0, declared: importer.declared },
+      overlayApplied: prepared.applied,
+    },
+  };
 }

@@ -99,4 +99,43 @@ public class JsTest {
         assertEquals("{\"\u00e9\":1}", new HttpRequest("POST", "https://a.example").withBody(Js.utf8("{\"\u00e9\":1}")).text());
         assertEquals("", new HttpRequest("GET", "https://a.example").text());
     }
+    private static final String SMILE = "\uD83D\uDE00";
+
+    @Test
+    public void stringPositionsCountUtf16UnitsLikeJavaScript() {
+        String text = "a" + SMILE + "bc";
+        assertEquals(5, text.length());
+        assertEquals("bc", Js.slice(text, 3));
+        assertEquals("a", Js.slice(text, 0, 1));
+        assertEquals("ll", Js.slice("hello", -3, -1));
+        assertEquals("", Js.slice("hello", 2, 1));
+        assertEquals("hello", Js.slice("hello", -100, 100));
+        assertEquals("ello", Js.slice("hello", 1));
+    }
+
+    @Test
+    public void trimStripsExactlyTheJavaScriptWhiteSpace() {
+        assertEquals("x y", Js.trim("\u00a0\ufeff\u2028 x y \u3000\t\n"));
+        // U+180E and U+200B are not white space in JavaScript.
+        assertEquals(5, Js.trim("\u180e\u200bx\u200b\u180e").length());
+    }
+
+    @Test
+    public void splitKeepsEveryPieceAndReplaceChangesTheFirstMatchOnly() {
+        assertEquals(Arrays.<Object>asList("a", "", "b", ""), Js.split("a,,b,", ","));
+        assertEquals(Arrays.<Object>asList(""), Js.split("", ","));
+        assertThrows(IllegalStateException.class, () -> Js.split("a", ""));
+        assertEquals("MixEd-Case e", Js.replaceFirst("Mixed-Case e", "e", "E"));
+        assertEquals("Mixed", Js.replaceFirst("Mixed", "zzz", "y"));
+    }
+
+    @Test
+    public void sortsStringsByUtf16UnitsAndNumbersByValue() {
+        assertEquals(Arrays.<Object>asList("B", "a", "b", SMILE, "\uff61"), Js.sortStrings(Arrays.<Object>asList("b", "\uff61", SMILE, "a", "B")));
+        assertEquals(Arrays.<Object>asList(-2L, 1.5, 9L, 10L), Js.sortNumbers(Arrays.<Object>asList(10L, 9L, 1.5, -2L), false));
+        assertEquals(Arrays.<Object>asList(10L, 9L, 1.5, -2L), Js.sortNumbers(Arrays.<Object>asList(10L, 9L, 1.5, -2L), true));
+        assertThrows(IllegalStateException.class, () -> Js.sortNumbers(Arrays.<Object>asList(1L, "2"), false));
+        assertThrows(IllegalStateException.class, () -> Js.join(Arrays.<Object>asList("a", 1L), ","));
+        assertEquals("a|b", Js.join(Arrays.<Object>asList("a", "b"), "|"));
+    }
 }

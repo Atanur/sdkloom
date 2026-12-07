@@ -11,12 +11,17 @@ export function webhookFunction(name: string): string {
 function signature(hook: Webhook): string {
   const spec = hook.signature;
   const fields: [string, string | undefined][] = [
+    // The kit reads an empty algorithm as SHA-256.
+    ["Algorithm", spec.algorithm === "sha256" ? undefined : str(spec.algorithm)],
     ["Header", str(spec.header)],
     ["Encoding", str(spec.encoding)],
     ["Prefix", spec.prefix === undefined ? undefined : str(spec.prefix)],
     ["Separator", spec.separator === undefined ? undefined : str(spec.separator)],
+    ["CompositeSeparator", spec.composite === undefined ? undefined : str(spec.composite.separator)],
+    ["SignatureKey", spec.composite === undefined ? undefined : str(spec.composite.signatureKey)],
     ["Signed", str(spec.signed)],
-    ["TimestampHeader", spec.timestamp === undefined ? undefined : str(spec.timestamp.header)],
+    ["TimestampHeader", spec.timestamp?.header === undefined ? undefined : str(spec.timestamp.header)],
+    ["TimestampKey", spec.timestamp?.key === undefined ? undefined : str(spec.timestamp.key)],
     ["ToleranceSeconds", spec.timestamp === undefined ? undefined : String(spec.timestamp.toleranceSeconds)],
     ["Secret", str(spec.secret)],
     ["SecretPrefix", spec.secretPrefix === undefined ? undefined : str(spec.secretPrefix)],
@@ -39,15 +44,16 @@ export function emitWebhooks(ir: Ir, header: string, pkg: string, module: string
     doc(writer, [
       ...(hook.doc === undefined ? [] : [hook.doc, ""]),
       `${name} verifies a ${hook.name} webhook and reads its body. Pass the raw body, exactly as received, and the request headers.`,
+      "While the sender rotates its secret, pass the previous secrets after the current one: the webhook is accepted when any of them signed it.",
       "It returns *WebhookSignatureError when the signature does not match the secret or the webhook is too old or too new,",
       "and *DecodeError when the body does not match the payload type.",
     ]);
-    writer.line(`func ${name}(body []byte, headers http.Header, secret string) (${type}, error) {`).indent((fn) => fn.line(`return ${name}At(body, headers, secret, time.Now().Unix())`));
+    writer.line(`func ${name}(body []byte, headers http.Header, secret string, previous ...string) (${type}, error) {`).indent((fn) => fn.line(`return ${name}At(body, headers, secret, time.Now().Unix(), previous...)`));
     writer.line("}").line();
     doc(writer, [`${name}At is ${name} with the current time, in Unix seconds, given.`]);
-    writer.line(`func ${name}At(body []byte, headers http.Header, secret string, nowSeconds int64) (${type}, error) {`).indent((fn) => {
+    writer.line(`func ${name}At(body []byte, headers http.Header, secret string, nowSeconds int64, previous ...string) (${type}, error) {`).indent((fn) => {
       fn.line(`var zero ${type}`);
-      fn.line(`if err := ${RUNTIME}.VerifyWebhook(${variable}, body, headers, secret, nowSeconds); err != nil {`).indent((branch) => branch.line("return zero, err")).line("}");
+      fn.line(`if err := ${RUNTIME}.VerifyWebhook(${variable}, body, headers, secret, nowSeconds, previous...); err != nil {`).indent((branch) => branch.line("return zero, err")).line("}");
       fn.line(`value, err := ${RUNTIME}.ParseJSON(body)`);
       fn.line("if err != nil {").indent((branch) => branch.line(`return zero, &${RUNTIME}.DecodeError{Path: "$", Message: err.Error()}`)).line("}");
       fn.line(`return ${decoder(ir, hook.payload, `webhooks.${hook.name}.payload`)}(value, "$")`);

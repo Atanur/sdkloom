@@ -73,11 +73,20 @@ const USAGE = [
   "                                               tokens, cookies and personal data are redacted unless you --keep them:",
   "                                               --keep tokens,cookies,pii,all or a header or field name; --redact adds names",
   "  contract --base-url <url> [--args <json>] [--config <json>] [--config-file <file>] [--strict] [--allow-write <ops>]",
+  "           [--openapi <file.json> [--overlay <file>] [--tags <list>] [--operations <list>] [--models <list>]] [--json]",
   "                                               Call every read operation of a real API and check its answers fit the definition;",
   "                                               --strict fails when any read operation was skipped; --allow-write createPet,deletePet",
-  "                                               also runs those write operations for real (sandbox only) with --args '{\"createPet\":{\"body\":{...}}}'",
+  "                                               also runs those write operations for real (sandbox only) with --args '{\"createPet\":{\"body\":{...}}}';",
+  "                                               --openapi checks an OpenAPI document instead of the project's definition: a drift",
+  "                                               check, where fields the API sends beyond the document fail the run; --json prints it",
   "  serve [--port 4010]                          Run a fake API with example data for every operation",
-  "  import openapi <file.json> [--out <file>]    Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document",
+  "  import openapi <file.json> [--out <file>] [--overlay <file>] [--tags <list>] [--operations <list>] [--models <list>]",
+  "                 [--strict] [--json] [--diagnostics <file>] [--checklist <file>] [--dry-run] [--force]",
+  "                                               Write an sdkloom definition (sdk/index.ts) from an OpenAPI 3.x document;",
+  "                                               --overlay keeps your renames, docs and exclusions across re-imports (--force replaces",
+  "                                               the earlier import); --tags, --operations or --models keep a subset and only the",
+  "                                               schemas it uses; --strict fails when anything is omitted or approximated;",
+  "                                               --json, --diagnostics and --checklist report what was; --dry-run writes no definition",
   "  recipe list                                  Show ready-made middleware",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
@@ -109,7 +118,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
+      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
       allowPositionals: true,
       strict: true,
     });
@@ -176,7 +185,20 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       });
     case "contract": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
-      return contractCommand(io, { args: text("args"), config: text("config"), configFile: text("config-file"), baseUrl: text("base-url"), strict: parsed.values["strict"] === true, allowWrite: text("allow-write") });
+      return contractCommand(io, {
+        args: text("args"),
+        config: text("config"),
+        configFile: text("config-file"),
+        baseUrl: text("base-url"),
+        strict: parsed.values["strict"] === true,
+        allowWrite: text("allow-write"),
+        openapi: text("openapi"),
+        overlay: text("overlay"),
+        tags: text("tags"),
+        operations: text("operations"),
+        models: text("models"),
+        json: parsed.values.json === true,
+      });
     }
     case "compare":
       return compareCommand(subcommand, target, parsed.values["strict"] === true, io);
@@ -223,7 +245,26 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "recipe add":
       return recipeAdd(target, io);
     case "import openapi":
-      return importOpenApiCommand(target, typeof parsed.values["out"] === "string" ? parsed.values["out"] : undefined, io);
+    {
+      const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
+      return importOpenApiCommand(
+        target,
+        {
+          out: text("out"),
+          overlay: text("overlay"),
+          tags: text("tags"),
+          operations: text("operations"),
+          models: text("models"),
+          strict: parsed.values["strict"] === true,
+          json: parsed.values.json === true,
+          diagnostics: text("diagnostics"),
+          checklist: text("checklist"),
+          dryRun: parsed.values["dry-run"] === true,
+          force: parsed.values["force"] === true,
+        },
+        io,
+      );
+    }
     default:
       return usageError(`unknown command: ${[command, subcommand].filter((part) => part !== undefined).join(" ")}`, io);
   }

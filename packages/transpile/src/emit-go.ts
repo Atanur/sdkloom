@@ -162,11 +162,18 @@ class GoEmitter {
         this.line(depth + 1, "}");
         return this.line(depth, "}");
       }
-      case "forOf":
-        this.line(depth, `for _, ${goName(statement.name)} := range sdkruntime.Iterate(${this.expr(statement.iterable)}) {`);
-        this.line(depth + 1, `_ = ${goName(statement.name)}`);
+      case "forOf": {
+        const name = goName(statement.name);
+        if (this.checked.declarations.get(statement)?.base === "string") {
+          this.line(depth, `for _, ${name}__raw := range sdkruntime.Iterate(${this.expr(statement.iterable)}) {`);
+          this.line(depth + 1, `${name} := sdkruntime.ToStr(${name}__raw)`);
+        } else {
+          this.line(depth, `for _, ${name} := range sdkruntime.Iterate(${this.expr(statement.iterable)}) {`);
+        }
+        this.line(depth + 1, `_ = ${name}`);
         this.loop(statement.body, depth + 1);
         return this.line(depth, "}");
+      }
       case "while":
         this.line(depth, `for ${this.expr(statement.test)} {`);
         this.loop(statement.body, depth + 1);
@@ -275,7 +282,7 @@ class GoEmitter {
 
   private args(expr: Extract<Expr, { kind: "call" }>, builtin: Builtin): string[] {
     const strings = STRING_PARAMS[builtin] ?? [];
-    return expr.args.map((arg, index) => (strings.includes(index) ? this.text(arg) : this.expr(arg)));
+    return expr.args.map((arg, index) => (arg.kind === "compare" ? "" : strings.includes(index) ? this.text(arg) : this.expr(arg)));
   }
 
   /** A typed immediately-called function: Go has no conditional expression. */
@@ -324,6 +331,8 @@ class GoEmitter {
         return `map[string]any{${expr.entries.map((entry) => `${JSON.stringify(entry.key)}: ${this.expr(entry.value)}`).join(", ")}}`;
       case "array":
         return `[]any{${expr.items.map((item) => this.expr(item)).join(", ")}}`;
+      case "compare":
+        throw new Error(`internal: a comparison is only read by toSorted (line ${expr.line})`);
     }
   }
 
@@ -421,6 +430,10 @@ class GoEmitter {
         return `int64(${this.expr(expr.object)}.Status)`;
       case "json.get":
         return `sdkruntime.Must(sdkruntime.JsGet(${this.expr(expr.object)}, ${JSON.stringify(expr.name)}))`;
+      case "string.length":
+        return `sdkruntime.JsLength(${this.expr(expr.object)})`;
+      case "list.length":
+        return `int64(len(${this.expr(expr.object)}))`;
       case "error.message":
         return `sdkruntime.JsMessage(${this.expr(expr.object)})`;
       default:
@@ -505,6 +518,34 @@ class GoEmitter {
         return `sdkruntime.PathSegment(${args.join(", ")})`;
       case "JSON.parse":
         return `sdkruntime.Must(sdkruntime.ParseJSON([]byte(${args.join(", ")})))`;
+      case "string.split":
+        return `sdkruntime.JsSplit(${target()}, ${args[0] ?? ""})`;
+      case "string.startsWith":
+        return `sdkruntime.JsStartsWith(${target()}, ${args[0] ?? ""})`;
+      case "string.endsWith":
+        return `sdkruntime.JsEndsWith(${target()}, ${args[0] ?? ""})`;
+      case "string.includes":
+        return `sdkruntime.JsIncludes(${target()}, ${args[0] ?? ""})`;
+      case "string.indexOf":
+        return `sdkruntime.JsIndexOf(${target()}, ${args[0] ?? ""})`;
+      case "string.slice":
+        return args.length === 1 ? `sdkruntime.JsSliceFrom(${target()}, ${args[0] ?? ""})` : `sdkruntime.JsSlice(${target()}, ${args[0] ?? ""}, ${args[1] ?? ""})`;
+      case "string.toLowerCase":
+        return `sdkruntime.JsLower(${target()})`;
+      case "string.toUpperCase":
+        return `sdkruntime.JsUpper(${target()})`;
+      case "string.trim":
+        return `sdkruntime.JsTrim(${target()})`;
+      case "string.replace":
+        return `sdkruntime.JsReplaceFirst(${target()}, ${args[0] ?? ""}, ${args[1] ?? ""})`;
+      case "string.replaceAll":
+        return `sdkruntime.JsReplaceAll(${target()}, ${args[0] ?? ""}, ${args[1] ?? ""})`;
+      case "list.join":
+        return `sdkruntime.Must(sdkruntime.JsJoin(${target()}, ${args[0] ?? ""}))`;
+      case "list.toSorted": {
+        const direction = expr.args[0]?.kind === "compare" ? expr.args[0].direction : undefined;
+        return direction === undefined ? `sdkruntime.Must(sdkruntime.JsSortStrings(${target()}))` : `sdkruntime.Must(sdkruntime.JsSortNumbers(${target()}, ${direction === "desc"}))`;
+      }
       case "randomUUID":
         return "sdkruntime.RandomUUID()";
       case "hmacSha256Hex":

@@ -123,10 +123,14 @@ class JavaEmitter {
         this.block(statement.body, depth + 1);
         return this.line(depth, "}");
       }
-      case "forOf":
-        this.line(depth, `for (Object ${javaName(statement.name)} : Js.iterate(${this.expr(statement.iterable)})) {`);
+      case "forOf": {
+        const name = javaName(statement.name);
+        const strings = this.checked.declarations.get(statement)?.base === "string";
+        this.line(depth, `for (Object ${strings ? `${name}$item` : name} : Js.iterate(${this.expr(statement.iterable)})) {`);
+        if (strings) this.line(depth + 1, `final String ${name} = (String) ${name}$item;`);
         this.block(statement.body, depth + 1);
         return this.line(depth, "}");
+      }
       case "while":
         this.line(depth, `while (${this.expr(statement.test)}) {`);
         this.block(statement.body, depth + 1);
@@ -166,7 +170,7 @@ class JavaEmitter {
 
   private args(expr: Extract<Expr, { kind: "call" }>, builtin: Builtin): string[] {
     const strings = STRING_PARAMS[builtin] ?? [];
-    return expr.args.map((arg, index) => (strings.includes(index) && this.type(arg).base !== "string" ? this.text(arg) : this.expr(arg)));
+    return expr.args.map((arg, index) => (arg.kind === "compare" ? "" : strings.includes(index) && this.type(arg).base !== "string" ? this.text(arg) : this.expr(arg)));
   }
 
   expr(expr: Expr): string {
@@ -209,6 +213,8 @@ class JavaEmitter {
         return `Js.map(${expr.entries.flatMap((entry) => [this.expr({ kind: "string", line: expr.line, value: entry.key }), this.expr(entry.value)]).join(", ")})`;
       case "array":
         return `Js.list(${expr.items.map((item) => this.expr(item)).join(", ")})`;
+      case "compare":
+        throw new Error(`internal: a comparison is only read by toSorted (line ${expr.line})`);
     }
   }
 
@@ -266,6 +272,10 @@ class JavaEmitter {
         return `((long) ${this.expr(expr.object)}.status())`;
       case "json.get":
         return `Js.get(${this.expr(expr.object)}, ${JSON.stringify(expr.name)})`;
+      case "string.length":
+        return `((long) ${this.expr(expr.object)}.length())`;
+      case "list.length":
+        return `((long) ${this.expr(expr.object)}.size())`;
       case "error.message":
         return `String.valueOf(${this.expr(expr.object)}.getMessage())`;
       default:
@@ -342,6 +352,32 @@ class JavaEmitter {
         return `Js.encodeURIComponent(${args.join(", ")})`;
       case "JSON.parse":
         return `Json.parse(${args.join(", ")})`;
+      case "string.split":
+        return `Js.split(${target()}, ${args[0] ?? ""})`;
+      case "string.startsWith":
+      case "string.endsWith":
+        return `${target()}.${method}(${args[0] ?? ""})`;
+      case "string.includes":
+        return `${target()}.contains(${args[0] ?? ""})`;
+      case "string.indexOf":
+        return `((long) ${target()}.indexOf(${args[0] ?? ""}))`;
+      case "string.slice":
+        return `Js.slice(${[target(), ...args].join(", ")})`;
+      case "string.toLowerCase":
+      case "string.toUpperCase":
+        return `${target()}.${method}(java.util.Locale.ROOT)`;
+      case "string.trim":
+        return `Js.trim(${target()})`;
+      case "string.replace":
+        return `Js.replaceFirst(${target()}, ${args[0] ?? ""}, ${args[1] ?? ""})`;
+      case "string.replaceAll":
+        return `${target()}.replace(${args[0] ?? ""}, ${args[1] ?? ""})`;
+      case "list.join":
+        return `Js.join(${target()}, ${args[0] ?? ""})`;
+      case "list.toSorted": {
+        const direction = expr.args[0]?.kind === "compare" ? expr.args[0].direction : undefined;
+        return direction === undefined ? `Js.sortStrings(${target()})` : `Js.sortNumbers(${target()}, ${direction === "desc"})`;
+      }
       case "randomUUID":
         return "Js.randomUUID()";
       case "hmacSha256Hex":
