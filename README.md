@@ -117,9 +117,18 @@ sdkloom test           # scenarios and schema round-trips in every language, you
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
+                       # tokens, cookies and personal data are redacted too, so the scenario is safe to commit;
+                       # --keep tokens,cookies,pii,all (or a header/field name) saves them as they are, --redact <names> adds more
 sdkloom contract --base-url https://staging.example.com/v1 --config-file - --args '{"getPet":{"id":"p1"}}'  # settings from stdin
                        # every read operation against a real API: answers must fit the definition; extra fields are listed;
                        # add --strict in CI: it exits 1 when any read operation was skipped (no --args for it)
+sdkloom contract --base-url https://sandbox.example.com/v1 --config-file ./sandbox.json \
+  --args '{"createPet":{"body":{"name":"Rex"}},"deletePet":{"id":"p1"}}' --allow-write createPet,deletePet
+                       # read-only by default: POST, PUT, PATCH and DELETE never run unless named in --allow-write, in the order
+                       # named, with the path/query arguments and "body" from --args. They really write: use a sandbox or a
+                       # disposable account. A bad name or missing --args stops the run before anything is sent. Writes are
+                       # checked like reads (the answer must decode, extra answer fields are listed) plus the request: the body
+                       # the SDK sent must not carry fields the definition lacks nor leave out fields it requires
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
 sdkloom try openapi.json              # import, build and test an OpenAPI document in a temporary workspace; --json for scripts
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
@@ -132,10 +141,20 @@ sdkloom diff [--behavior]  # API changes since the last tag, per language, and t
 sdkloom diff --fail-on major --json   # CI gate: exit 1 on a breaking change, print the report for scripts (--sarif for code scanners)
 sdkloom diff --baseline dist/api.json # compare with an api.json file instead of a git ref
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
-sdkloom verify             # build --check, tests, version check, packaging — everything before a release
+sdkloom test --gate sdkloom.gate.json --json   # hold the run to the release-gate policy: zero skips, every runtime version; JSON report
+sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists)
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
+sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
 ```
+
+`publish --yes` checks everything first (metadata, a token per registry, signatures) and uploads nothing unless every
+target that still has to be uploaded is ready. Registries never accept a version twice, so a release that fails
+half-way (npm accepted it, PyPI did not) is finished, not redone: `publish` records each registry's answer in
+`dist/publish-state.json`, a target recorded as published to the same registry is skipped, and a failed run ends by
+printing the exact command that retries only what failed, e.g. `sdkloom publish --yes --target python`. If you uploaded
+a target by other means, leave it out with `--target`. Delete `dist/publish-state.json` only if nothing of that
+release is on a registry.
 
 A change can break one language and not another: reordering path parameters breaks Python and Java (positional) but
 not TypeScript (named); making a response field required breaks Java (its accessor stops returning `Optional`); an
@@ -162,6 +181,39 @@ could not be transpiled for a language. Every skipped test is listed at the end 
 0002-payment-not-…  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
 4 cases · 56 passed · 0 failed · 0 n/a · 0 not run
 ```
+
+### Release gate
+
+By default a missing runtime, a skipped test or a test the transpiler could not translate leaves the run green. To make
+a release stricter, commit a policy next to `sdkloom.config.ts`. It names every target and runtime version a release must
+run on, so the matrix is reviewed like any other change:
+
+```json
+{
+  "version": 1,
+  "targets": { "typescript": ["18", "24"], "python": ["3.8", "3.15"], "java": ["11", "21"] },
+  "require": { "scenarios": true, "authorTests": true, "zeroSkips": true }
+}
+```
+
+`sdkloom test --gate sdkloom.gate.json` (and `sdkloom verify`, when the file exists) fails when a required target or
+runtime version is missing or not installed, a scenario or schema round-trip did not pass on any required version (and
+on its async client), a target has no author tests or they fail, an author test is skipped or unsupported, or the
+policy and the project disagree (a configured target or tested version the policy leaves out, or a required one the
+project does not have). An unknown key or version, or a missing file, is an error, never a looser gate. `--json` prints
+one stable document on stdout (the run's own output goes to stderr):
+
+```json
+{ "schemaVersion": 1, "policyVersion": 1, "ok": false,
+  "counts": { "passed": 23, "failed": 0, "skipped": 0, "unsupported": 1, "not installed": 2 },
+  "entries": [ { "kind": "runtime", "target": "python", "runtime": "python@3.8", "status": "not installed" } ],
+  "violations": [ "runtime python python@3.8: not installed" ] }
+```
+
+Every entry has one status: `passed`, `failed`, `not installed` (the version is not here, and no container ran it),
+`unsupported` (the policy requires something the project or kit does not have, or the transpiler rejected a test's syntax
+with an `SL-` diagnostic) or `skipped` (it could have run but has no result). This repository's own gate is
+`npm run verify`: the kit tests run with `--strict`, and each example carries its policy in `examples/<name>/sdkloom.gate.json`.
 
 Older versions are never dropped; they are separate packages the author opts into, with the same API and version:
 

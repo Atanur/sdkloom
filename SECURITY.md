@@ -70,6 +70,38 @@ fetches nothing. `sdkloom test` runs offline: Go with `GOPROXY=off`, cargo `--of
 **No telemetry.** sdkloom has no telemetry, no analytics and no update checks, and the generated SDKs contact only the
 API you configured. (sdkloom sets `DOTNET_CLI_TELEMETRY_OPTOUT` for the `dotnet` commands it runs.)
 
+### What `sdkloom record` saves
+
+A recorded scenario is often committed, so `record` writes it safe by default. Values of `t.secret` config fields are
+replaced by `recorded-secret` everywhere. On top of that, unless you opt in:
+
+- request and response headers that carry credentials (`authorization`, `proxy-authorization`, `x-api-key`, anything
+  named like a token, secret, password or session) are dropped, except one that holds a known `t.secret` value, which is
+  masked. This is what removes an OAuth bearer token fetched by a middleware such as `oauthClientCredentials`;
+- `cookie` and `set-cookie` headers are dropped;
+- in JSON (the response body, the expected result, the request body and `--args`), every string under a credential field
+  (`access_token`, `refresh_token`, `id_token`, `client_secret`, `password`, `api_key`, ...) or a personal-data field
+  (`email`, `phone`, `address`, `first_name`, `last_name`, `birth_date`, `ssn`, `iban`, ...) is replaced by `[redacted]`
+  (an email by `redacted@example.com`), and so is any JWT, `Bearer ...`, `sk_live_...`, `ghp_...`, email address or
+  national-id-shaped string, whatever its field is called. Numbers and booleans are left alone so the SDK still decodes the
+  body, and the scenario still replays;
+- credential and personal-data query parameters in the request path are redacted.
+
+`record` prints what it redacted (names only, never values) before it writes the file, and warns that free text, ids and
+URL paths are saved as they are: a bare `name` field, a customer id or an address inside a longer sentence are not
+recognised, so read the scenario before you commit it.
+
+You choose otherwise per run:
+
+```sh
+sdkloom record getPet --keep tokens            # keep tokens (headers, fields, token-shaped values); also cookies, pii, or all
+sdkloom record getPet --keep authorization,email   # keep single headers or fields by name
+sdkloom record getPet --redact nickname,x-tenant   # redact more names; it wins over --keep
+```
+
+`--keep` is the opt-in: it saves what it names exactly as the API sent it, and `record` warns when you use it. It never
+un-masks a `t.secret` config value.
+
 ## Supply chain
 
 - **No runtime dependencies.** sdkloom and the SDKs it generates have zero third-party runtime dependencies: the
