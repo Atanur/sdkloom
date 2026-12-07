@@ -30,11 +30,12 @@ export function validateIndex(value: unknown, caseIds: ReadonlySet<string>): str
   });
 }
 
-/** Shape: { "<language>": { "<case id>": "<reason>" } }. */
-export function validateNotApplicable(value: unknown, caseIds: ReadonlySet<string>): string[] {
+/** Shape: { "<language>": { "<case id>": "<reason>" } }. With `languages`, a language the suite does not cover is reported, so a typo cannot silently mark nothing. */
+export function validateNotApplicable(value: unknown, caseIds: ReadonlySet<string>, languages?: ReadonlySet<string>): string[] {
   if (!isRecord(value)) return ["$: must be an object"];
   return collect((report) => {
     for (const [language, entries] of Object.entries(value)) {
+      if (languages !== undefined && !languages.has(language)) report(language, `unknown language (expected one of ${[...languages].join(", ")})`);
       if (!isRecord(entries)) {
         report(language, "must be an object");
         continue;

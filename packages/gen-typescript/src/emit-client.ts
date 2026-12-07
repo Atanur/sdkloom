@@ -24,7 +24,7 @@ export function hasArgs(operation: Operation): boolean {
   return operation.params.length > 0 || operation.body !== undefined;
 }
 
-function fieldType(field: Field): string {
+export function fieldType(field: Field): string {
   return `${tsType(field.type)}${field.nullable ? " | null" : ""}`;
 }
 
@@ -43,7 +43,7 @@ export function configFields(ir: Ir): Field[] {
 }
 
 /** The result type a caller sees: void for operations without a result. */
-function returnType(operation: Operation): string {
+export function returnType(operation: Operation): string {
   const type = resultType(operation.returns);
   return type === "undefined" ? "void" : type;
 }
@@ -234,7 +234,7 @@ function operationDoc(operation: Operation): string[] {
   ];
 }
 
-function signature(operation: Operation): string {
+export function signature(operation: Operation): string {
   return hasArgs(operation) ? `args: ${argsName(operation)}, options?: CallOptions` : "options?: CallOptions";
 }
 

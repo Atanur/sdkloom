@@ -1,0 +1,70 @@
+{
+  "id": "0023-pagination-offset-skips-by-item-count",
+  "name": "listEvents with all asks for offset 0, then offset 2, and stops on a short page",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "listEvents",
+    "args": {
+      "limit": 2
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/events?limit=2"
+    },
+    {
+      "method": "GET",
+      "path": "/events?limit=2&offset=2"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "events": [
+          {
+            "id": "e1",
+            "type": "a"
+          },
+          {
+            "id": "e2",
+            "type": "b"
+          }
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "events": [
+          {
+            "id": "e3",
+            "type": "c"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "e1",
+        "type": "a"
+      },
+      {
+        "id": "e2",
+        "type": "b"
+      },
+      {
+        "id": "e3",
+        "type": "c"
+      }
+    ]
+  }
+}

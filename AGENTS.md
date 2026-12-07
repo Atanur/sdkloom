@@ -21,6 +21,7 @@ npm install
 npm run check:pr                           # quick pull request checks (tests changed, typecheck, Node-only unit tests)
 npm run verify                             # the full gate: typecheck, tests (80% coverage), kit/spec/conformance checks, examples
 node packages/cli/src/main.ts help         # the sdkloom command
+node packages/cli/src/main.ts conformance run [--strict] [--container]   # the shared cases on all six targets; skipped and n/a targets are named, --strict fails on skips
 node scripts/kit-tests.ts <language>       # one kit's tests (--container for missing runtimes)
 cd examples/payments && node ../../packages/cli/src/main.ts test
 ```

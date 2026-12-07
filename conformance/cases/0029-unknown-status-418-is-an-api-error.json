@@ -1,0 +1,25 @@
+{
+  "id": "0029-unknown-status-418-is-an-api-error",
+  "name": "a status the definition does not declare (418) is the generic ApiError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 418,
+    "json": {
+      "code": "teapot",
+      "message": "Short and stout."
+    }
+  },
+  "expect": {
+    "error": "ApiError"
+  }
+}

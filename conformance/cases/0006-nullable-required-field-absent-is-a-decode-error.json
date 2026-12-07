@@ -1,0 +1,26 @@
+{
+  "id": "0006-nullable-required-field-absent-is-a-decode-error",
+  "name": "a required nullable field that is absent is a DecodeError: absent is only allowed when optional",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-003"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open"
+    }
+  },
+  "expect": {
+    "error": "DecodeError"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "0031-unknown-status-with-a-text-body-is-an-api-error",
+  "name": "an undeclared error status whose body is not JSON is an ApiError too",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 502,
+    "headers": {
+      "content-type": "text/plain"
+    },
+    "text": "Bad Gateway"
+  },
+  "expect": {
+    "error": "ApiError"
+  }
+}

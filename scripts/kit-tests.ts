@@ -23,8 +23,13 @@ function lines(language: KitLanguage): { readonly label: string; readonly profil
 
 const CONTAINER = process.argv.includes("--container") ? { container: { projectRoot: join(import.meta.dirname, "..") } } : {};
 
+const STRICT = process.argv.includes("--strict");
+/** Every runtime version that was not installed (and not run in a container), for --strict. */
+const NOT_RUN: string[] = [];
+
 function available(language: KitLanguage, label: string, profile: KitProfile): Runtime[] {
   const runtimes = runtimesFor(language, label, profile, CONTAINER);
+  runtimes.filter((runtime) => runtime.command === undefined).forEach((runtime) => NOT_RUN.push(runtime.label));
   runtimes.filter((runtime) => runtime.image !== undefined).forEach((runtime) => console.log(`${runtime.label} runs in ${runtime.image ?? ""}`));
   runtimes.filter((runtime) => runtime.command === undefined).forEach((runtime) => console.log(`${runtime.label} not run: not installed; ${runtime.hint}`));
   return installed(runtimes);
@@ -170,4 +175,5 @@ const which = process.argv[2];
 const KIT_TESTS: Readonly<Record<KitLanguage, () => boolean>> = { python: pythonKit, java: javaKit, go: goKit, rust: rustKit, csharp: csharpKit };
 const chosen = Object.entries(KIT_TESTS).filter(([language]) => which === undefined || which.startsWith("--") || which === language);
 const passed = chosen.map(([, run]) => run()).every(Boolean);
-process.exitCode = passed ? 0 : 1;
+if (STRICT && NOT_RUN.length > 0) console.error(`--strict: ${NOT_RUN.length} runtime version${NOT_RUN.length === 1 ? "" : "s"} did not run: ${NOT_RUN.join(", ")}`);
+process.exitCode = passed && !(STRICT && NOT_RUN.length > 0) ? 0 : 1;

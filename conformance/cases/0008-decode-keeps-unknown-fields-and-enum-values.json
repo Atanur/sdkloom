@@ -1,0 +1,34 @@
+{
+  "id": "0008-decode-keeps-unknown-fields-and-enum-values",
+  "name": "an unknown field and an unknown enum value are kept, never an error",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "archived",
+      "deletedAt": null,
+      "color": "red"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "archived",
+      "deletedAt": null,
+      "color": "red"
+    }
+  }
+}

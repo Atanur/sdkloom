@@ -87,7 +87,7 @@ test("test runs the scenarios and the author's tests", async () => {
   assert.ok(passedIn(result.out, "Pet", "typescript"), result.out.join("\n"));
   assert.ok(result.out.some((line) => /^2 cases · \d+ passed · 0 failed · 0 n\/a · \d+ not run$/.test(line)), result.out.join("\n"));
   assert.ok(result.out.some((line) => /# pass 2/.test(line)), result.out.join("\n"));
-  assert.ok(result.out.includes("API coverage: 1/3 operations, 1/1 declared errors"), result.out.join("\n"));
+  assert.ok(result.out.includes("API coverage: 1/3 operations, 1/1 error statuses, 0/0 error bodies"), result.out.join("\n"));
   assert.ok(result.out.includes("  untested operations: createPet, listPets"), result.out.join("\n"));
 });
 
@@ -99,7 +99,7 @@ test("a failing scenario is reported with its reason", async () => {
   rmSync(file);
 
   assert.equal(result.code, 1);
-  assert.ok(result.out.some((line) => /^typescript@[\d.]+ 0002-wrong-name: expected result/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^typescript@[\d.]+ 0002-wrong-name: wire response: expected result/.test(line)), result.out.join("\n"));
 });
 
 test("build reports definition errors clearly", async () => {

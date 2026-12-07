@@ -33,3 +33,14 @@ export { JSON_KINDS, kindOfVariant, oneOfName, variantKind, variantLabel, type J
 export { validateIr } from "./validate-ir.ts";
 export { needsWire, pagedItems, wireName, wireTypes } from "./pages.ts";
 export { holdsSecret } from "./secrets.ts";
+export {
+  envVariable,
+  middlewareOptions,
+  nameWords,
+  readmePlan,
+  type ExampleArg,
+  type ExampleCall,
+  type ExampleConfig,
+  type ExampleLiteral,
+  type ReadmePlan,
+} from "./readme.ts";

@@ -134,9 +134,11 @@ work around the generator.
    }
    ```
 
-   `expect` is `{ "equals": <decoded result> }` or `{ "error": "<ErrorName>" }`; an operation without `returns` gives
-   `"equals": null`. The query string is part of `expectRequest.path`. Fields the server sends that the definition does
-   not declare are kept in the decoded result, so put them in `equals`. A scenario is the same for every language:
+   `expect` is `{ "wire": <result as JSON> }`, `{ "decoded": <result under the SDK's field names> }`, both, or
+   `{ "error": "<ErrorName>" }`; `equals` is the older name of `wire`. `wire` is the result re-encoded under the API's names
+   (`reply_to`), `decoded` is what the SDK's user sees (`replyTo`; reported by the TypeScript SDK, `n/a` elsewhere). An operation without `returns` gives
+   `"wire": null`. The query string is part of `expectRequest.path`. Fields the server sends that the definition does
+   not declare are kept in the result, so put them in `wire`. A scenario is the same for every language:
    it cannot expect a value that differs per language, such as a User-Agent with the language in it.
 2. Port the old SDK's unit tests to `tests/*.test.ts` with `mockClient()` from
    `../generated/typescript/src/testing.ts`; they are transpiled to Python, Java, Go, Rust and C#. A test that uses something

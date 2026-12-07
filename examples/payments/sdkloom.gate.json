@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "targets": {
+    "typescript": [
+      "18",
+      "24"
+    ],
+    "python": [
+      "3.8",
+      "3.15"
+    ],
+    "python-py27": [
+      "2.7"
+    ],
+    "java": [
+      "11",
+      "21"
+    ],
+    "java-jdk8": [
+      "8"
+    ],
+    "go": [
+      "1.18",
+      "1.26"
+    ],
+    "rust": [
+      "1.70",
+      "1.99"
+    ],
+    "csharp": [
+      "8",
+      "10"
+    ]
+  },
+  "require": {
+    "scenarios": true,
+    "authorTests": true,
+    "zeroSkips": true
+  }
+}

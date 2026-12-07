@@ -1,0 +1,73 @@
+{
+  "id": "0010-wire-aliases-are-sent",
+  "name": "createProfile sends displayName, homePage, previousNames and mailingAddress under their wire names, nested ones too",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-005"
+  ],
+  "config": {},
+  "call": {
+    "op": "createProfile",
+    "args": {
+      "body": {
+        "display_name": "Ada",
+        "home_page": "https://example.com",
+        "previous_names": [
+          "Ada L.",
+          "A. Lovelace"
+        ],
+        "mailing_address": {
+          "street": "1 Main St",
+          "postal_code": "12345"
+        }
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/profiles",
+    "json": {
+      "display_name": "Ada",
+      "home_page": "https://example.com",
+      "previous_names": [
+        "Ada L.",
+        "A. Lovelace"
+      ],
+      "mailing_address": {
+        "street": "1 Main St",
+        "postal_code": "12345"
+      }
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "id": "p1",
+      "display_name": "Ada",
+      "home_page": "https://example.com",
+      "previous_names": [
+        "Ada L.",
+        "A. Lovelace"
+      ],
+      "mailing_address": {
+        "street": "1 Main St",
+        "postal_code": "12345"
+      }
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "p1",
+      "display_name": "Ada",
+      "home_page": "https://example.com",
+      "previous_names": [
+        "Ada L.",
+        "A. Lovelace"
+      ],
+      "mailing_address": {
+        "street": "1 Main St",
+        "postal_code": "12345"
+      }
+    }
+  }
+}

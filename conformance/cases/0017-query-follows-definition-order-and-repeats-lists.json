@@ -1,0 +1,32 @@
+{
+  "id": "0017-query-follows-definition-order-and-repeats-lists",
+  "name": "query parameters follow the definition's order, whatever order the caller gave; a list repeats the name",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-002"
+  ],
+  "config": {},
+  "call": {
+    "op": "searchItems",
+    "args": {
+      "archived": false,
+      "limit": 5,
+      "tags": [
+        "red",
+        "blue"
+      ],
+      "q": "widget"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/search?q=widget&tags=red&tags=blue&limit=5&archived=false"
+  },
+  "respond": {
+    "status": 200,
+    "json": []
+  },
+  "expect": {
+    "equals": []
+  }
+}

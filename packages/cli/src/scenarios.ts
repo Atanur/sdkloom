@@ -84,8 +84,25 @@ export interface Scenario {
   readonly expectRequests?: readonly ExpectedRequest[];
   /** One answer, or answers in order (the last repeats). */
   readonly respond: Answer | readonly Answer[];
-  readonly expect: { readonly equals?: unknown; readonly error?: string };
+  readonly expect: Expectation;
 }
+
+/**
+ * What a scenario asserts about the SDK call's result, layer by layer:
+ * - `wire`: the result re-encoded as the JSON an HTTP body carries, under the API's own names (`reply_to`);
+ * - `decoded`: the result as the SDK hands it to its user, under the SDK's field names as the definition spells them (`replyTo`);
+ * - `error`: the call fails with this error name (instead of either result layer).
+ * `equals` is the older name of `wire`. `wire` and `decoded` may be given together; both are compared when present.
+ */
+export interface Expectation {
+  readonly equals?: unknown;
+  readonly wire?: unknown;
+  readonly decoded?: unknown;
+  readonly error?: string;
+}
+
+/** The layers of a call a scenario can fail on; every problem `judge` returns is prefixed with one of these. */
+export type Layer = "request" | "wire response" | "decoded result" | "sdk result";
 
 /** The answers a harness serves, in order; the last one repeats. */
 export function answersOf(scenario: Scenario): readonly Answer[] {
@@ -125,6 +142,12 @@ export interface Observation {
   /** Every request, in order (harnesses that serve several answers report them). */
   readonly requests?: readonly Received[];
   readonly outcome: CallOutcome;
+  /**
+   * The call's result as the SDK hands it to its user (JSON of the decoded value, SDK field names), for a scenario that
+   * asserts `expect.decoded`. A sibling of `outcome`, not part of it: async runs are compared by `outcome`. Absent when
+   * the call failed or this language's harness does not report it.
+   */
+  readonly decoded?: unknown;
 }
 
 export function loadScenarios(root: string, dir: string): LoadedScenario[] {
@@ -185,24 +208,62 @@ function requestProblems(expected: ExpectedRequest | undefined, received: Receiv
   ].map((problem) => `${label}${problem}`);
 }
 
-function resultProblems(expect: Scenario["expect"], outcome: CallOutcome): string[] {
-  if (expect.error !== undefined) {
-    if (outcome.ok) return [`expected error ${expect.error}, got a result`];
-    return outcome.error === expect.error ? [] : [`expected error ${expect.error}, got ${outcome.error}`];
-  }
-  if (!outcome.ok) return [`expected a result, got ${outcome.error}: ${outcome.message}`];
-  return sameJson(outcome.value ?? null, expect.equals) ? [] : [`expected result ${JSON.stringify(expect.equals)}, got ${JSON.stringify(outcome.value ?? null)}`];
+/** The layer a result is asserted in: `wire`, or its older name `equals`. */
+function wireExpectation(expect: Expectation): { readonly value: unknown } | undefined {
+  if ("wire" in expect) return { value: expect.wire };
+  if ("equals" in expect) return { value: expect.equals };
+  return undefined;
 }
 
+/** Which operation a scenario called and with which statuses the server answered, to tell a failure where it happened. */
+function contextOf(scenario: Scenario): string {
+  if (scenario.call.op === "") return "";
+  const statuses = answersOf(scenario).map((answer) => answer.status);
+  return ` (operation ${scenario.call.op}, server responded ${statuses.join(", then ")})`;
+}
+
+function show(value: unknown): string {
+  return JSON.stringify(value ?? null);
+}
+
+function resultProblems(scenario: Scenario, observation: Observation): string[] {
+  const { expect } = scenario;
+  const { outcome } = observation;
+  const where = contextOf(scenario);
+  const sdk = (problem: string): string => `sdk result: ${problem}${where}`;
+  if (expect.error !== undefined) {
+    if (outcome.ok) return [sdk(`expected error ${expect.error}, got a result ${show(outcome.value)}`)];
+    return outcome.error === expect.error ? [] : [sdk(`expected error ${expect.error}, got ${outcome.error}: ${outcome.message}`)];
+  }
+  if (!outcome.ok) return [sdk(`expected a result, got ${outcome.error}: ${outcome.message}`)];
+  const wire = wireExpectation(expect);
+  return [
+    ...(wire === undefined || sameJson(outcome.value ?? null, wire.value) ? [] : [`wire response: expected result ${show(wire.value)}, got ${show(outcome.value)}${where}`]),
+    // A harness that did not report the decoded result is not a failure here: see unobservedLayers.
+    ...(!("decoded" in expect) || !("decoded" in observation) || sameJson(observation.decoded ?? null, expect.decoded)
+      ? []
+      : [`decoded result: expected result ${show(expect.decoded)}, got ${show(observation.decoded)}${where}`]),
+  ];
+}
+
+/**
+ * The layers a scenario asserts that this observation cannot judge: `decoded` when the language's harness does not
+ * report the decoded result. They are neither passes nor failures, so the caller shows them as not applicable.
+ */
+export function unobservedLayers(scenario: Scenario, observation: Observation): Layer[] {
+  return "decoded" in scenario.expect && observation.outcome.ok && !("decoded" in observation) ? ["decoded result"] : [];
+}
+
+/** What went wrong, one line each, each starting with the layer that failed: `request`, `wire response`, `decoded result` or `sdk result`. */
 export function judge(scenario: Scenario, observation: Observation): string[] {
   const all = scenario.expectRequests ?? [];
   const requests = observation.requests ?? (observation.received === undefined ? [] : [observation.received]);
-  const counted = all.length === 0 || requests.length === all.length ? [] : [`expected ${all.length} requests, got ${requests.length}`];
+  const counted = all.length === 0 || requests.length === all.length ? [] : [`request: expected ${all.length} requests, got ${requests.length}`];
   return [
-    ...requestProblems(scenario.expectRequest, observation.received ?? requests[0]),
+    ...requestProblems(scenario.expectRequest, observation.received ?? requests[0], "request: "),
     ...counted,
     ...all.flatMap((expected, index) => requestProblems(expected, requests[index], `request ${index + 1}: `)),
-    ...resultProblems(scenario.expect, observation.outcome),
+    ...resultProblems(scenario, observation),
   ];
 }
 

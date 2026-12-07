@@ -1,0 +1,84 @@
+{
+  "id": "0020-pagination-cursor-follows-next-cursor",
+  "name": "listItems with all follows nextCursor page by page and stops when it is null",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "listItems",
+    "args": {
+      "limit": 2
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items?limit=2"
+    },
+    {
+      "method": "GET",
+      "path": "/items?limit=2&cursor=c+2"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "items": [
+          {
+            "id": "i1",
+            "name": "Widget",
+            "status": "open",
+            "deletedAt": null
+          },
+          {
+            "id": "i2",
+            "name": "Widget",
+            "status": "open",
+            "deletedAt": null
+          }
+        ],
+        "nextCursor": "c 2"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "items": [
+          {
+            "id": "i3",
+            "name": "Widget",
+            "status": "open",
+            "deletedAt": null
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      },
+      {
+        "id": "i2",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      },
+      {
+        "id": "i3",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  }
+}

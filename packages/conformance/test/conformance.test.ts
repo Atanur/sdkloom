@@ -98,25 +98,30 @@ test("validates the response status", () => {
   );
 });
 
-test("requires exactly one of expect.equals and expect.error", () => {
-  assert.deepEqual(
-    caseIssues((value) => {
-      value.expect = {};
-    }),
-    ["expect: must have exactly one of equals or error"],
-  );
-  assert.deepEqual(
-    caseIssues((value) => {
-      value.expect = { equals: 1, error: "X" };
-    }),
-    ["expect: must have exactly one of equals or error"],
-  );
-  assert.deepEqual(
-    caseIssues((value) => {
-      value.expect = { error: "" };
-    }),
-    ["expect.error: must be a non-empty string"],
-  );
+const NEEDS_A_LAYER = "expect: must have an error, or a result in wire and/or decoded (equals is the older name of wire), not both";
+
+test("requires an error or a result layer in expect, not both", () => {
+  assert.deepEqual(caseIssues((value) => (value.expect = {})), [NEEDS_A_LAYER]);
+  for (const layer of ["equals", "wire", "decoded"]) {
+    assert.deepEqual(caseIssues((value) => (value.expect = { [layer]: 1, error: "X" })), [NEEDS_A_LAYER], layer);
+  }
+  assert.deepEqual(caseIssues((value) => (value.expect = { error: "" })), ["expect.error: must be a non-empty string"]);
+});
+
+test("expect may assert the wire result, the decoded result, or both", () => {
+  for (const expect of [{ equals: { id: "a b" } }, { wire: { id: "a b" } }, { decoded: { id: "a b" } }, { wire: { full_name: "Ada" }, decoded: { fullName: "Ada" } }, { equals: { id: 1 }, decoded: { id: 1 } }]) {
+    assert.deepEqual(caseIssues((value) => (value.expect = expect)), [], JSON.stringify(expect));
+  }
+});
+
+test("a result layer may be null: an operation without a result", () => {
+  for (const layer of ["equals", "wire", "decoded"]) {
+    assert.deepEqual(caseIssues((value) => (value.expect = { [layer]: null })), [], layer);
+  }
+});
+
+test("equals and wire are the same layer and cannot both be given", () => {
+  assert.deepEqual(caseIssues((value) => (value.expect = { equals: 1, wire: 1 })), ["expect: has both equals and wire, which are the same layer: use wire"]);
 });
 
 test("validateIndex accepts an index that lists every case once", () => {
@@ -169,4 +174,10 @@ test("renderMatrix shows each case per language with a summary", () => {
 
 test("renderMatrix handles an empty suite", () => {
   assert.equal(renderMatrix({ cases: [], languages: ["ts"], results: new Map() }), "0 cases\n");
+});
+
+test("validateNotApplicable reports a language the suite does not cover", () => {
+  const issues = validateNotApplicable({ pyton: { "0001-a": "typo" } }, new Set(["0001-a"]), new Set(["python", "go"]));
+
+  assert.deepEqual(issues, ["pyton: unknown language (expected one of python, go)"]);
 });
