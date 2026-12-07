@@ -10,6 +10,7 @@ import { publishCommand } from "./commands/publish.ts";
 import { contractCommand } from "./commands/contract.ts";
 import { importOpenApiCommand } from "./commands/import-openapi.ts";
 import { initCommand } from "./commands/init.ts";
+import { policyCheckCommand } from "./commands/policy.ts";
 import { kitCheck, kitSources } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { recordCommand } from "./commands/record.ts";
@@ -42,7 +43,13 @@ const USAGE = [
   "                                               builds and tests it in a temporary workspace and reports per language; changes nothing here;",
   "                                               --strict also fails when a tested runtime version is not installed; --json prints the report",
   "  verify [--container]                         Every check before a release: build, tests, version, packages (the gate, when",
-  "                                               sdkloom.gate.json exists)",
+  "                                               sdkloom.gate.json exists; the organization policy, when one applies)",
+  "  policy check [<dir>...] [--policy <file>] [--ci] [--require-approvals] [--approvals <file>] [--json] [--out <file>]",
+  "                                               Hold projects to the organization policy (sdkloom.policy.json, found in the project or a",
+  "                                               parent directory, or named by --policy or $SDKLOOM_POLICY): approved licenses, package",
+  "                                               naming, runtime baselines, API versioning, generated-code provenance and release",
+  "                                               approvals. A local run reports SBOMs and approvals as advisory; --ci enforces them and",
+  "                                               --require-approvals enforces approvals alone; --json prints the audit report, --out saves it",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
@@ -93,7 +100,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -174,6 +181,21 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return kitSources(target, parsed.values["verify"] === true, io);
     case "kit check":
       return kitCheck(target, typeof allowedSources === "string" ? allowedSources : undefined, io);
+    case "policy check": {
+      const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
+      const policy = text("policy");
+      const approvals = text("approvals");
+      const out = text("out");
+      return policyCheckCommand(io, {
+        dirs: parsed.positionals.slice(2),
+        json: parsed.values.json === true,
+        ci: parsed.values["ci"] === true,
+        requireApprovals: parsed.values["require-approvals"] === true,
+        ...(policy === undefined ? {} : { policy }),
+        ...(approvals === undefined ? {} : { approvals }),
+        ...(out === undefined ? {} : { out }),
+      });
+    }
     case "spec check":
       return specCheck(io);
     case "conformance check":
