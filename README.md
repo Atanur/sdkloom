@@ -221,8 +221,10 @@ target must pass on and the zero-skips rule; a path relative to the workspace ro
 SDK's name in `sdks`, so one default names every package. Settings layer, lowest first: `defaults`, the SDK's entry in
 the manifest, the SDK's own `sdkloom.config.ts`. Objects merge key by key, strings, numbers and lists replace, and
 `null` removes an inherited value (`"python": null` leaves the target out of that SDK). An entry may also set `version`
-and `source`, so a config file can be as small as `{ name, version }`. Paths in settings are relative to the SDK's
-directory, except `gate`, which is relative to the file that names it.
+and `source`, so a config file can be as small as `{ name }`; `sdkloom version` rewrites the version in the SDK's own
+`sdkloom.config.ts`, so keep a version there if you want that command to bump it. Paths in settings are relative to the
+SDK's directory, except `gate`, which is relative to the file that names it. A shared `gate` is enforced as written: an
+SDK that lacks a target the policy lists fails `verify`, so give that SDK an entry-level `gate` of its own.
 
 The layers apply wherever a config is read, so `cd sdks/pets && sdkloom build` and `sdkloom build --sdk pets` from the
 root build the same thing. Each SDK needs a directory of its own; a manifest whose SDKs share or nest directories, or

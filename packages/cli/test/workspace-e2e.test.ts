@@ -191,3 +191,21 @@ test("a workspace run is limited to the five commands: others ignore a manifest"
   assert.equal(result.err.some((line) => line.startsWith("[")), false);
   assert.ok(!result.out.some((line) => line.startsWith("▶")));
 });
+
+test("a TypeScript manifest written with defineWorkspace builds the same SDKs", async () => {
+  const manifest = at("sdkloom.workspace.json");
+  const original = readFileSync(manifest, "utf8");
+  rmSync(manifest);
+  writeFileSync(
+    at("sdkloom.workspace.ts"),
+    `import { defineWorkspace } from "@sdkloom/core";\n\nexport default defineWorkspace({\n  defaults: { targets: { typescript: { package: "@acme/{name}-ts" } } },\n  sdks: { pets: { root: "sdks/pets" } },\n});\n`,
+  );
+
+  const result = await sdkloom(root, "build");
+  rmSync(at("sdkloom.workspace.ts"));
+  writeFileSync(manifest, original);
+
+  assert.equal(result.code, 0, result.err.join("\n"));
+  assert.equal(result.out.at(-1), "workspace build passed: 1 SDK");
+  assert.equal(packageName("pets"), "@acme/pets-ts");
+});
