@@ -116,7 +116,7 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 23);
+  assert.equal(first.blocks.length, 24);
 });
 
 test("rejects bytes inside JSON models", () => {
@@ -226,4 +226,18 @@ test("int64 is a bigint: decoded with asInt64, exampled as 1n, mocked with 0n an
   assert.match(client, /id: bigint/);
   assert.match(files.get("README.md") ?? "", /## 64-bit integers\n\nFields and parameters the definition declares as `int64` are `bigint`/);
   assert.doesNotMatch(generateTypeScript(input()).files.get("README.md") ?? "", /64-bit integers/);
+});
+
+test("a cursor in the request body copies the body objects on the way to it", () => {
+  const client = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/client.ts") ?? "";
+
+  assert.match(client, /queryShapesAll\(args: QueryShapesArgs, options\?: CallOptions\)/);
+  assert.match(client, /\{ \.\.\.params, body: \{ \.\.\.params\.body, filter: \{ \.\.\.params\.body\.filter, after: cursor \} \} \}/);
+});
+
+test("AndWait polls with the path parameters and optional query of the first call and an int id", () => {
+  const client = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/client.ts") ?? "";
+
+  assert.match(client, /async startRunAndWait\(args: StartRunArgs, options\?: CallOptions\): Promise<Run>/);
+  assert.match(client, /this\.getRun\(\{ owner: args\["owner"\], repo: args\["repo"\], runId: current\["id"\], \.\.\.\(args\["ref"\] === undefined \? \{\} : \{ ref: args\["ref"\] \}\) \}, options\)/);
 });

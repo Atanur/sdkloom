@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, get, logic, middleware, model, post, sdk, t, union } from "../src/index.ts";
+import { extract, get, logic, middleware, model, page, poll, post, sdk, t, union } from "../src/index.ts";
 
 const Card = model("Card", { last4: t.string() });
 const Bank = model("Bank", { iban: t.string() }, { deprecated: "Use Card." });
@@ -336,4 +336,44 @@ test("t.int64() is the int64 primitive in a model field, a parameter and a body"
       { name: "floor", type: int64, optional: true, nullable: false },
     ],
   });
+});
+
+test("page.cursor sets a query parameter, or a body field named by a dotted path", () => {
+  assert.deepEqual(page.cursor({ items: "data", next: "next", param: "cursor" }), { kind: "cursor", items: "data", next: "next", param: "cursor" });
+  assert.deepEqual(page.cursor({ items: "data", next: "next", body: "variables.after" }), { kind: "cursor", items: "data", next: "next", param: "variables.after", in: "body" });
+});
+
+test("poll keeps the id parameter and defaults the timing", () => {
+  assert.deepEqual(poll({ poll: "getRun", param: "runId", from: "id", field: "status", done: ["completed"] }), {
+    poll: "getRun",
+    param: "runId",
+    from: "id",
+    field: "status",
+    done: ["completed"],
+    intervalMs: 1000,
+    timeoutMs: 600_000,
+  });
+});
+
+test("a body cursor and a poll over several path parameters and an int id reach the IR", () => {
+  const Request = model("Request", { query: t.string(), variables: model("Variables", { after: t.optional(t.string()) }) });
+  const Page = model("RequestPage", { items: t.list(t.string()), next: t.optional(t.string()) });
+  const Run = model("Run", { id: t.int(), status: t.string() });
+  const { ir } = extract(
+    sdk("Runs", {
+      servers: { production: "https://api.example.com" },
+      operations: {
+        search: post("/search", { body: Request, returns: Page, paginate: page.cursor({ items: "items", next: "next", body: "variables.after" }) }),
+        startRun: post("/repos/{owner}/{repo}/runs", {
+          path: { owner: t.string(), repo: t.string() },
+          returns: Run,
+          wait: poll({ poll: "getRun", param: "runId", from: "id", field: "status", done: ["completed"] }),
+        }),
+        getRun: get("/repos/{owner}/{repo}/runs/{runId}", { path: { owner: t.string(), repo: t.string(), runId: t.int() }, returns: Run }),
+      },
+    }),
+  );
+
+  assert.deepEqual(ir.operations.find((operation) => operation.name === "search")?.paginate, { kind: "cursor", items: "items", next: "next", param: "variables.after", in: "body" });
+  assert.equal(ir.operations.find((operation) => operation.name === "startRun")?.wait?.param, "runId");
 });

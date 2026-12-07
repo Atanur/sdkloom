@@ -1,6 +1,8 @@
 // @requirement SDKL-XPILE-001
 // @requirement SDKL-HELP-001
-use sdkruntime::runtime::lang::{js_btoa, js_div, js_get, js_number, js_pow, js_rem, js_same, js_str};
+use sdkruntime::runtime::lang::{
+    js_btoa, js_div, js_get, js_index_of, js_join, js_length, js_number, js_pow, js_rem, js_replace_first, js_same, js_slice, js_sort_numbers, js_sort_strings, js_split, js_str, js_trim,
+};
 use sdkruntime::runtime::Json;
 
 #[test]
@@ -71,4 +73,47 @@ fn middleware_helpers_make_uuids_and_hmacs_and_read_request_bodies() {
     let request = sdkruntime::runtime::Request::new("POST", "https://a.example").with_body(Some("{\"\u{e9}\":1}".as_bytes().to_vec()));
     assert_eq!(request.text(), "{\"\u{e9}\":1}");
     assert_eq!(sdkruntime::runtime::Request::new("GET", "https://a.example").text(), "");
+}
+
+fn strings(items: &[&str]) -> Vec<Json> {
+    items.iter().map(|item| Json::str(item)).collect()
+}
+
+#[test]
+fn string_positions_count_utf16_units_like_javascript() {
+    let text = "a\u{1F600}bc";
+    assert_eq!(js_length(text), 5);
+    assert_eq!(js_index_of(text, "c"), 4);
+    assert_eq!(js_index_of(text, "nope"), -1);
+    assert_eq!(js_index_of(text, ""), 0);
+    assert_eq!(js_slice(text, 3, None), "bc");
+    assert_eq!(js_slice(text, 0, Some(1)), "a");
+    assert_eq!(js_slice("hello", -3, Some(-1)), "ll");
+    assert_eq!(js_slice("hello", 2, Some(1)), "");
+    assert_eq!(js_slice("hello", -100, Some(100)), "hello");
+}
+
+#[test]
+fn trim_strips_exactly_the_javascript_white_space() {
+    assert_eq!(js_trim("\u{a0}\u{feff}\u{2028} x y \u{3000}\t\n"), "x y");
+    // U+180E and U+200B are not white space in JavaScript.
+    assert_eq!(js_length(&js_trim("\u{180e}\u{200b}x\u{200b}\u{180e}")), 5);
+}
+
+#[test]
+fn split_keeps_every_piece_and_replace_changes_the_first_match_only() {
+    assert_eq!(js_split("a,,b,", ","), strings(&["a", "", "b", ""]));
+    assert_eq!(js_split("", ","), strings(&[""]));
+    assert_eq!(js_replace_first("Mixed-Case e", "e", "E"), "MixEd-Case e");
+}
+
+#[test]
+fn sorts_strings_by_utf16_units_and_numbers_by_value() {
+    assert_eq!(js_sort_strings(&strings(&["b", "\u{ff61}", "\u{1F600}", "a", "B"])).unwrap(), strings(&["B", "a", "b", "\u{1F600}", "\u{ff61}"]));
+    let numbers = vec![Json::int(10), Json::int(9), Json::from(1.5), Json::int(-2)];
+    assert_eq!(js_sort_numbers(&numbers, false).unwrap(), vec![Json::int(-2), Json::from(1.5), Json::int(9), Json::int(10)]);
+    assert_eq!(js_sort_numbers(&numbers, true).unwrap(), numbers);
+    assert!(js_sort_numbers(&[Json::int(1), Json::str("2")], false).is_err());
+    assert!(js_join(&[Json::str("a"), Json::int(1)], ",").is_err());
+    assert_eq!(js_join(&strings(&["a", "b"]), "|").unwrap(), "a|b");
 }

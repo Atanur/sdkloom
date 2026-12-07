@@ -9,7 +9,7 @@ using System.Threading;
 namespace Sdkloom.Runtime
 {
     // @block       lang.js
-    // @summary     String(value), Number(text), btoa(text), randomUUID(), hmacSha256Hex and hmacSha256Base64 (UTF-8 key and text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source.
+    // @summary     String(value), Number(text), btoa(text), randomUUID(), hmacSha256Hex and hmacSha256Base64 (UTF-8 key and text), ===, /, **, the % remainder, error.message and JSON field reads with JavaScript's results, so transpiled middleware behaves like its TypeScript source, and the string and array methods split, indexOf, slice, trim, case mapping, replace, join and toSorted (UTF-16 positions, JavaScript white space).
     // @versions    >=3
     // @source      [1] https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-tostring
     // @quote       [1] "The abstract operation Number::toString takes arguments x (a Number) and radix (an integer in the inclusive interval from 2 to 36) and returns a String."
@@ -21,7 +21,13 @@ namespace Sdkloom.Runtime
     // @quote       [4] "The string contained a character that did not fit in a single byte."
     // @source      [5] https://learn.microsoft.com/en-us/dotnet/api/system.guid.newguid
     // @quote       [5] "Initializes a new instance of the Guid structure."
-    // @retrieved   2026-12-05
+    // @source      [6] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/slice
+    // @quote       [6] "The slice() method of String values extracts a section of this string and returns it as a new string, without modifying the original string."
+    // @source      [7] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/trim
+    // @quote       [7] "The trim() method of String values removes whitespace from both ends of this string and returns a new string, without modifying the original string."
+    // @source      [8] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted
+    // @quote       [8] "The toSorted() method of Array instances is the copying version of the sort() method."
+    // @retrieved   2026-12-07
     // @tests       tests/LangTests.cs
     // @requirement SDKL-XPILE-001
 
@@ -206,6 +212,91 @@ namespace Sdkloom.Runtime
 
         /// <summary>hmacSha256Base64(key, text): HMAC-SHA256 of UTF-8 text with a UTF-8 key, in Base64.</summary>
         public static string HmacSha256Base64(string key, string text) => Convert.ToBase64String(HmacSha256(key, text));
+
+        /// <summary>text.split(separator) with a separator that is not empty: every piece, also empty ones.</summary>
+        public static Json Split(string text, string separator)
+        {
+            if (separator.Length == 0)
+            {
+                throw new SdkException("split needs a separator that is not empty");
+            }
+
+            return Json.Array(text.Split(new[] { separator }, StringSplitOptions.None).Select(part => Json.Str(part)));
+        }
+
+        /// <summary>text.startsWith(prefix), comparing code units (never the current culture).</summary>
+        public static bool StartsWith(string text, string prefix) => text.StartsWith(prefix, StringComparison.Ordinal);
+
+        /// <summary>text.endsWith(suffix), comparing code units.</summary>
+        public static bool EndsWith(string text, string suffix) => text.EndsWith(suffix, StringComparison.Ordinal);
+
+        /// <summary>text.includes(search), comparing code units.</summary>
+        public static bool Includes(string text, string search) => text.IndexOf(search, StringComparison.Ordinal) >= 0;
+
+        /// <summary>text.indexOf(search): the position in UTF-16 code units of the first match, -1 without one.</summary>
+        public static long IndexOf(string text, string search) => text.IndexOf(search, StringComparison.Ordinal);
+
+        /// <summary>text.slice(start): from start to the end.</summary>
+        public static string Slice(string text, long start) => Slice(text, start, text.Length);
+
+        /// <summary>text.slice(start, end): negative positions count from the end, both are kept inside the text; positions are UTF-16 code units.</summary>
+        public static string Slice(string text, long start, long end)
+        {
+            long size = text.Length;
+            var from = start < 0 ? Math.Max(size + start, 0) : Math.Min(start, size);
+            var to = end < 0 ? Math.Max(size + end, 0) : Math.Min(end, size);
+            return from >= to ? "" : text.Substring((int)from, (int)(to - from));
+        }
+
+        /// <summary>text.toLowerCase(), culture-independent.</summary>
+        public static string Lower(string text) => text.ToLowerInvariant();
+
+        /// <summary>text.toUpperCase(), culture-independent.</summary>
+        public static string Upper(string text) => text.ToUpperInvariant();
+
+        /// <summary>text.trim(): strips JavaScript's white space and line terminators from both ends.</summary>
+        public static string Trim(string text)
+        {
+            var start = 0;
+            var end = text.Length;
+            while (start < end && IsSpace(text[start]))
+            {
+                start++;
+            }
+
+            while (end > start && IsSpace(text[end - 1]))
+            {
+                end--;
+            }
+
+            return text.Substring(start, end - start);
+        }
+
+        /// <summary>text.replace(search, replacement) with literal text: the first match only.</summary>
+        public static string ReplaceFirst(string text, string search, string replacement)
+        {
+            var at = text.IndexOf(search, StringComparison.Ordinal);
+            return at < 0 ? text : text.Substring(0, at) + replacement + text.Substring(at + search.Length);
+        }
+
+        /// <summary>text.replaceAll(search, replacement) with literal text.</summary>
+        public static string ReplaceAll(string text, string search, string replacement) => text.Replace(search, replacement);
+
+        /// <summary>items.length of an array.</summary>
+        public static long Count(Json items) => ToList(items).Count;
+
+        /// <summary>items.join(separator) for an array of strings.</summary>
+        public static string Join(Json items, string separator) => string.Join(separator, ToList(items).Select(ToStr));
+
+        /// <summary>items.toSorted() for strings: a new list in UTF-16 code unit order; anything else but a string fails.</summary>
+        public static Json SortStrings(Json items) => Json.Array(ToList(items).Select(ToStr).OrderBy(text => text, StringComparer.Ordinal).Select(text => Json.Str(text)));
+
+        /// <summary>items.toSorted((a, b) => a - b), or (a, b) => b - a when descending: a new list; anything else but a number fails.</summary>
+        public static Json SortNumbers(Json items, bool descending)
+        {
+            var keyed = ToList(items).Select(item => item.Kind == JsonKind.Number ? item : throw TypeError("a number", item)).ToList();
+            return Json.Array(descending ? keyed.OrderByDescending(item => ToDouble(item)) : keyed.OrderBy(item => ToDouble(item)));
+        }
     }
 
     // @end

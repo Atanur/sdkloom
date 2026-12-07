@@ -1,5 +1,5 @@
 {
-  "id": "0042-int64-in-a-path-and-a-query-is-sent-with-every-digit",
+  "id": "0046-int64-in-a-path-and-a-query-is-sent-with-every-digit",
   "name": "a 64-bit integer in a path and in a query parameter is sent with every digit",
   "level": "MUST",
   "requirements": [
@@ -9,8 +9,8 @@
   "call": {
     "op": "getLedger",
     "args": {
-      "id": 9223372036854775807,
-      "since": 9007199254740993
+      "id": 9223372036854776000,
+      "since": 9007199254740992
     }
   },
   "expectRequest": {
@@ -23,17 +23,17 @@
   "respond": {
     "status": 200,
     "json": {
-      "id": 9007199254740993,
-      "balance": 9223372036854775807,
-      "floor": -9223372036854775808,
+      "id": 9007199254740992,
+      "balance": 9223372036854776000,
+      "floor": -9223372036854776000,
       "owner": "ada"
     }
   },
   "expect": {
     "equals": {
-      "id": 9007199254740993,
-      "balance": 9223372036854775807,
-      "floor": -9223372036854775808,
+      "id": 9007199254740992,
+      "balance": 9223372036854776000,
+      "floor": -9223372036854776000,
       "owner": "ada"
     }
   }

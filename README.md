@@ -133,6 +133,8 @@ sdkloom contract --base-url https://sandbox.example.com/v1 --config-file ./sandb
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
 sdkloom try openapi.json              # import, build and test an OpenAPI document in a temporary workspace; --json for scripts
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
+sdkloom import openapi openapi.json --overlay sdk/openapi.overlay.json --force --strict   # re-import keeping your overlay; fail on lossy constructs
+sdkloom contract --openapi openapi.json --base-url https://staging.example.com/v1          # drift check: the live API against the document
 ```
 
 Releasing:
@@ -148,6 +150,7 @@ sdkloom policy check --ci --json --out policy-report.json   # CI: enforce SBOMs 
 sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists; the organization policy, if there is one)
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
+sdkloom diff --sdk pets    # in a workspace root (sdkloom.workspace.json), build/test/verify/diff/publish run for every SDK; --sdk picks some
 sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
 ```
 
@@ -184,6 +187,54 @@ could not be transpiled for a language. Every skipped test is listed at the end 
 0002-payment-not-…  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
 4 cases · 56 passed · 0 failed · 0 n/a · 0 not run
 ```
+
+### Workspaces: a portfolio of SDKs
+
+A team that maintains several APIs keeps one SDK project per API (each with its own `sdkloom.config.ts`, `sdk/`,
+`tests/`, `scenarios/`, `api.json` and `dist/`) under one root, and lists them in `sdkloom.workspace.json`
+(or `sdkloom.workspace.ts` with `export default defineWorkspace({ ... })` from `@sdkloom/core`):
+
+```json
+{
+  "defaults": {
+    "targets": { "typescript": { "package": "@acme/{name}" }, "python": { "package": "acme-{name}" } },
+    "publish": { "license": "Apache-2.0", "homepage": "https://acme.example", "authors": ["Acme"] },
+    "gate": "policy/release-gate.json"
+  },
+  "sdks": {
+    "pets":   { "root": "sdks/pets" },
+    "orders": { "root": "sdks/orders", "targets": { "python": null }, "publish": { "license": "MIT" } },
+    "billing": { "root": "sdks/billing", "version": "3.0.0", "source": "api/index.ts" }
+  }
+}
+```
+
+In the workspace root `sdkloom build`, `test`, `verify`, `diff` and `publish` run for every SDK, one after the other,
+exactly as they would inside that SDK's directory. `--sdk pets` (repeatable, or `--sdk pets,orders`) runs just those.
+Every line an SDK prints starts with `[<sdk>]`, and a failing SDK never stops the others: the run ends with a `✓`/`✗`
+line per SDK, repeats each failure's error lines (they name the target or runtime, e.g. `[orders] python@3.12: …`) and
+exits 1 if anything failed. `--json`, `--sarif` and `--baseline` describe one SDK, so they need `--sdk <name>` (or a
+workspace of one SDK) and then print nothing else. `publish --yes` checks and uploads each SDK on its own; the command
+that retries a half-released SDK names it: `sdkloom publish --yes --sdk pets --target python`.
+
+**Defaults** are the settings every SDK inherits: `targets` (the target matrix), `publish` (package metadata), `source`,
+`tests`, `scenarios` and `gate` (an organization policy in the `sdkloom.gate.json` format: the runtime versions every
+target must pass on and the zero-skips rule; a path relative to the workspace root). In a string, `{name}` becomes the
+SDK's name in `sdks`, so one default names every package. Settings layer, lowest first: `defaults`, the SDK's entry in
+the manifest, the SDK's own `sdkloom.config.ts`. Objects merge key by key, strings, numbers and lists replace, and
+`null` removes an inherited value (`"python": null` leaves the target out of that SDK). An entry may also set `version`
+and `source`, so a config file can be as small as `{ name }`; `sdkloom version` rewrites the version in the SDK's own
+`sdkloom.config.ts`, so keep a version there if you want that command to bump it. Paths in settings are relative to the
+SDK's directory, except `gate`, which is relative to the file that names it. A shared `gate` is enforced as written: an
+SDK that lacks a target the policy lists fails `verify`, so give that SDK an entry-level `gate` of its own.
+An organization `sdkloom.policy.json` kept at the workspace root applies to every SDK without being named: `policy check`
+and `verify` look for it in the project and its parent directories.
+
+The layers apply wherever a config is read, so `cd sdks/pets && sdkloom build` and `sdkloom build --sdk pets` from the
+root build the same thing. Each SDK needs a directory of its own; a manifest whose SDKs share or nest directories, or
+that has an unknown setting, is refused before anything runs. Because versions are independent, `diff`, `verify` and
+`sdkloom version` compare an SDK with the git tag `<sdk>/v<version>` (for example `pets/v1.2.0`), then `v<version>`,
+then HEAD; the whole portfolio can live in one repository.
 
 ### Release gate
 
@@ -249,6 +300,10 @@ leave `items` out when the operation returns the list) on the operation; every S
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 
+A cursor can also travel in the request body, as in a GraphQL `POST` whose cursor is `variables.after`:
+`paginate: page.cursor({ items, next, body: "variables.after" })`. The path names fields of the body model, every field
+before the last a required model and the last an optional string; each call sends a copy of the body with the cursor set.
+
 A model field keeps one name in code and can be sent under another: `replyTo: t.string({ wire: "reply_to" })` (or
 `t.wire("reply_to", Model)` for a model, union or list field) is `replyTo` in TypeScript, `reply_to` in Python and Rust,
 `replyTo()` in Java, `ReplyTo` in Go and C#, and `reply_to` in every JSON body, response, mock, schema round-trip and
@@ -285,6 +340,10 @@ pointer per variant and `MarshalJSON`/`UnmarshalJSON` in Go, and an enum in Rust
 Long-running work is declared with `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done:
 ["succeeded", "failed"] })` on the operation that starts it; every SDK then also has `<operation>AndWait`, which starts
 the work and polls on the client's clock (instant with the fake clock in tests) until it is done or `timeoutMs` passes.
+The id (`param`) is read from the result and may be a string or an int. Any other parameter of the poll operation that
+the starting operation has too, with the same name, location and type (a repository's `owner` and `repo`, say), is passed
+on from the arguments of the first call, so `poll({ poll: "getWorkflowRun", param: "runId", from: "id", ... })` works for
+`GET /repos/{owner}/{repo}/actions/runs/{runId}`.
 
 File uploads use `body: t.multipart()`: callers build the form with the SDK's `MultipartForm` (`.field(name,
 value)`, `.file(name, filename, contentType, bytes)`), sent as multipart/form-data.
@@ -302,12 +361,19 @@ generator in Python, an `EventStream` (Iterable, Closeable) in Java, `Next`/`Eve
 `Result` in Rust and an `IAsyncEnumerable` in C#. Typed data is read as JSON; `events: t.string()` keeps it as text.
 
 Webhooks the API sends are declared under `webhooks:` with `webhook({ payload, signature: hmacSignature({...}) })`:
-which header carries the HMAC-SHA256 signature, how it is encoded, what text is signed (`"{webhook-id}.{webhook-timestamp}.{body}"`
-for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may be. Every SDK then has a verify function
+which header carries the HMAC signature (SHA-256, or `algorithm: "sha1"` / `"sha512"`), how it is encoded, what text is signed
+(`"{webhook-id}.{webhook-timestamp}.{body}"` for Standard Webhooks, `"{body}"` for GitHub-style) and how old a timestamp may be.
+A composite header such as Stripe's `stripe-signature: t=...,v1=...` is described with `composite: { separator: ",", signatureKey: "v1" }`,
+`signed: "{@t}.{body}"` (`{@name}` is a parameter of that header) and `timestamp: { key: "t", toleranceSeconds: 300 }`;
+parameters with other names (Stripe's `v0`) are ignored and any `v1` may match. Every SDK then has a verify function
 (`verifyPaymentEventsWebhook` in TypeScript, `verify_payment_events_webhook` in Python and Rust,
 `PaymentsWebhooks.verifyPaymentEvents` in Java, `PaymentsWebhooks.VerifyPaymentEvents` in C#, `VerifyPaymentEventsWebhook`
 in Go) that takes the raw body, the headers and the secret, compares in constant time and returns the decoded payload or
-fails with `WebhookSignatureError`. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
+fails with `WebhookSignatureError`. To rotate a webhook secret without downtime, pass the current and the previous secret
+(a list in TypeScript, Python, Rust, Java and C#; `secret, previous...` in Go): the webhook is accepted when any of them signed it.
+Asymmetric signatures (Ed25519, RSA, ECDSA) are not supported yet: RSA and ECDSA are in the standard libraries of Go, Java
+and C# only (Ed25519 only in Go and newer Java), Python, Rust and the synchronous TypeScript kit have none, and every SDK
+must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
 
 Business rules the SDK should offer on their own (a fee, a label, a check) are `logic()` functions:
 `logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int() }, (input) => …)` in the
@@ -355,6 +421,64 @@ a `oneOf` of options with different JSON kinds in a model field (a string or an 
 then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
 nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
 languages.
+
+### Overlays, subsets, diagnostics and drift
+
+Importing is a starting point, and the next version of the document should not erase what you changed. Keep those changes
+in an overlay, a JSON file of its own that `import openapi --overlay <file>` applies to the document before importing it,
+so importing a newer document again with the same overlay gives the same names, docs and exclusions. A plain re-import
+refuses to overwrite `sdk/index.ts`; `--force` replaces it with the new import, which is why your changes belong in the
+overlay and not in the generated file.
+
+```json
+{
+  "info": { "title": "Zoo Keeper" },
+  "operations": {
+    "listAnimals": { "name": "animals", "doc": "Every animal we keep" },
+    "GET /animals/{id}": { "name": "animal", "deprecated": true },
+    "checkHealth": { "exclude": true }
+  },
+  "models": { "Animal": { "name": "Creature", "doc": "Something that lives here", "fields": { "name": "What the keepers call it" } } },
+  "select": { "tags": ["animals"] },
+  "acknowledge": ["cookie-parameter:getAnimal"]
+}
+```
+
+Operations are found by `operationId` or by `METHOD /path`, models by their component schema name. An entry that matches
+nothing in the new document (the operation was renamed upstream, say) is reported as an `overlay-unused` diagnostic, and a
+mistake in the overlay itself (an unknown key, a wrong type) is an error, so a typo is never ignored silently. Field
+descriptions apply to fields of a plain type; a field of a `$ref` type has none of its own. sdkloom definitions have no
+default values yet, so an overlay cannot add them.
+
+**Subsets.** `--tags a,b`, `--operations getPet,"GET /pets"` and `--models Pet` keep only some operations (an operation
+is kept when it matches any of them; `--models` keeps the operations that use a model, directly or through other
+models). Only the models the kept operations use are written, transitively, so a focused SDK stays small. `select` in the
+overlay is the same list kept in the file; the command line adds to it, and `exclude` wins over both. A selection that
+matches nothing is an error.
+
+**Diagnostics.** Everything the importer could not carry over exactly is a diagnostic with a stable `code`, a
+`location`, whether it is `lossy` (omitted or approximated: a cookie parameter, a HEAD operation, a recursive schema, a
+free-form object, a `oneOf` without a discriminator, a non-string enum, a schema of several types, responses other than the first 2xx and explicit 4xx/5xx statuses, webhooks, callbacks, `const`/`not`/`patternProperties`/`if`…), a `suggestion` and the `fragment` of the document
+it is about:
+
+```sh
+sdkloom import openapi openapi.json --json                          # print the report as JSON instead of text
+sdkloom import openapi openapi.json --diagnostics report.json       # also save it (works with the text output)
+sdkloom import openapi openapi.json --checklist review.md           # a Markdown review checklist with the fragments
+sdkloom import openapi openapi.json --dry-run --strict --json       # CI: report and fail, write nothing
+```
+
+`--strict` exits 1, and writes no definition, when any lossy diagnostic is left. To accept one, add it to the overlay's
+`acknowledge` list (a code, or `code:location`); it then stays in the report as acknowledged and no longer fails
+`--strict`. The report is `{ "schemaVersion": 1, "command": "import openapi", "input", "ok", "strict", "written",
+"summary": { "operations": { "total", "selected" }, "models": { "total", "declared" }, "overlayApplied" }, "diagnostics": [ … ] }`.
+
+**Drift.** `sdkloom contract --openapi openapi.json --base-url <url>` calls every read operation of the live API
+through a definition imported from the document (with the same `--overlay`, `--tags`, `--operations` and `--models`), in a
+temporary project, so no project is needed. An answer that does not decode, a missing required field, or a field the
+API sends that the document does not describe is drift: the run exits 1. `--args`, `--config` and `--allow-write` work
+as for the project's own contract check, and `--json` prints the results (`schemaVersion`, `source`, `drift`, `ok`,
+`results`).
 
 ### Organization policy
 

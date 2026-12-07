@@ -133,12 +133,15 @@ function emitWebhook(writer: CodeWriter, ir: Ir, pkg: string): void {
   writer.line("func webhook(hook map[string]any) (any, error) {").indent((fn) => {
     fn.line("headers := http.Header{}");
     fn.line('for name, value := range hook["headers"].(map[string]any) {').indent((loop) => loop.line(`headers.Set(name, ${RUNTIME}.ToStr(value))`)).line("}");
-    fn.line(`body, secret, now := []byte(${RUNTIME}.ToStr(hook["body"])), ${RUNTIME}.ToStr(hook["secret"]), ${RUNTIME}.ToInt64(hook["now"])`);
-    fn.line("_, _, _ = body, secret, now");
+    fn.line(`body, now := []byte(${RUNTIME}.ToStr(hook["body"])), ${RUNTIME}.ToInt64(hook["now"])`);
+    // The secret is one string, or a list of them (rotation): the first, then the previous ones.
+    fn.line("secrets := []string{}");
+    fn.line('if list, ok := hook["secret"].([]any); ok {').indent((branch) => branch.line(`for _, item := range list {`).indent((loop) => loop.line(`secrets = append(secrets, ${RUNTIME}.ToStr(item))`)).line("}")).line("} else {").indent((branch) => branch.line(`secrets = append(secrets, ${RUNTIME}.ToStr(hook["secret"]))`)).line("}");
+    fn.line("_, _, _ = body, secrets, now");
     fn.line('switch hook["name"] {');
     (ir.webhooks ?? []).forEach((hook) => {
       fn.line(`case ${str(hook.name)}:`).indent((branch) => {
-        branch.line(`decoded, err := ${pkg}.${webhookFunction(hook.name)}At(body, headers, secret, now)`);
+        branch.line(`decoded, err := ${pkg}.${webhookFunction(hook.name)}At(body, headers, secrets[0], now, secrets[1:]...)`);
         branch.line("if err != nil {").indent((inner) => inner.line("return nil, err")).line("}");
         branch.line(`return ${encode(ir, hook.payload, "decoded", `${pkg}.`)}, nil`);
       });

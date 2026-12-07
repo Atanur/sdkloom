@@ -76,7 +76,7 @@ declare module "node:crypto" {
     digest(encoding: "hex" | "base64" | "base64url"): string;
   }
   export function createHash(algorithm: "sha256" | "sha1" | "md5" | "sha512"): Hash;
-  export function createHmac(algorithm: "sha256", key: string | Uint8Array): Hash;
+  export function createHmac(algorithm: "sha256" | "sha1" | "sha512", key: string | Uint8Array): Hash;
   export function randomUUID(): string;
 }
 

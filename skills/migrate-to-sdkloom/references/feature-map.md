@@ -30,6 +30,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Multipart upload | `body: t.multipart()`; callers build a `MultipartForm` |
 | Server-sent events | `events: EventModel` (or `t.string()` to keep raw text) |
 | Cursor pagination | `paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" })` |
+| Cursor in a JSON body (GraphQL `variables.after`) | `paginate: page.cursor({ items: "items", next: "nextCursor", body: "variables.after" })` |
 | `has_more` pagination (last item's id is the cursor) | `paginate: page.after({ items: "data", more: "has_more", param: "after", id: "id" })` |
 | Offset pagination | `paginate: page.offset({ items: "events", param: "offset", limit: "limit" })` |
 | Link header pagination | `paginate: page.link({ items })`, or `page.link()` when the operation returns the list |
@@ -68,6 +69,7 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Interceptor / hook that edits requests | `middleware("name", { config }, async (req, next, ctx) => …)` in the subset |
 | Logging / metrics hooks | `ctx.emit("event.name", { … })`; callers subscribe in every language |
 | Caching a token between calls | `ctx.state.get/set(key, value, { ttlMs })` |
+| Parsing or normalising text in a middleware (split a token or path, trim and lower-case header names, sort a query string) | `split`, `join`, `slice`, `indexOf`, `startsWith`, `trim`, `toLowerCase`, `replace`, `toSorted` in the subset (SL-T014 to SL-T016); the feature map in `spec/subset.md` lists what each unlocks and what stays outside (`Date`, SHA-256, `atob`, regular expressions, decimals) |
 | Helper functions with business rules | `logic("feeCents", { input: {…}, returns: t.int() }, (input) => …)` in `logic: [...]` |
 | Async client in Python or Rust (aiohttp, httpx, tokio) | `async: true` on the target: `Async<Name>Client` (asyncio) or `AsyncClient` (futures); the standard library has no async HTTP, so each call runs the blocking client on a thread; not in the py27 variant |
 | Webhook signature check | `webhooks: { name: webhook({ payload, signature: hmacSignature({ … }) }) }` |

@@ -480,8 +480,49 @@ test("a webhook names a payload type and an HMAC-SHA256 signature whose signed t
     "webhooks[0].signature.signed: must include {body}",
   ]);
   assert.deepEqual(hook({ signed: "{Body}.{body}", timestamp: { header: "webhook-timestamp", toleranceSeconds: 0 } }), [
-    "webhooks[0].signature.signed: {Body} is not {body} or a lower-case header name",
+    "webhooks[0].signature.signed: {Body} is not {body}, {@parameter} or a lower-case header name",
     "webhooks[0].signature.timestamp.toleranceSeconds: must be a positive integer",
+  ]);
+});
+
+test("a webhook signature may use SHA-1, SHA-256 or SHA-512 and no other algorithm", () => {
+  const hook = (algorithm: string): string[] => issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: { kind: "hmac", algorithm, header: "x-signature", encoding: "hex", signed: "{body}", secret: "text" } }];
+  });
+
+  for (const algorithm of ["sha1", "sha256", "sha512"]) assert.deepEqual(hook(algorithm), [], algorithm);
+  assert.deepEqual(hook("md5"), ["webhooks[0].signature.algorithm: must be one of sha1, sha256, sha512"]);
+});
+
+test("a composite signature header names its signature parameter, takes its timestamp from a parameter and signs {@parameter}", () => {
+  const stripe = { kind: "hmac", algorithm: "sha256", header: "stripe-signature", encoding: "hex", composite: { separator: ",", signatureKey: "v1" }, signed: "{@t}.{body}", timestamp: { key: "t", toleranceSeconds: 300 }, secret: "text" };
+  const hook = (change: Loose = {}): string[] => issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: { ...stripe, ...change } }];
+  });
+
+  assert.deepEqual(hook(), []);
+  assert.deepEqual(hook({ composite: { separator: "", signatureKey: "v 1" } }), [
+    'webhooks[0].signature.composite.separator: must be a non-empty string without "="',
+    "webhooks[0].signature.composite.signatureKey: must be a parameter name (letters, digits, - and _)",
+  ]);
+  assert.deepEqual(hook({ separator: " ", prefix: "v1," }), [
+    "webhooks[0].signature.prefix: does not apply to a composite signature header",
+    "webhooks[0].signature.separator: does not apply to a composite signature header",
+  ]);
+  assert.deepEqual(hook({ timestamp: { header: "x-time", toleranceSeconds: 300 } }), [
+    "webhooks[0].signature.timestamp.header: a composite signature header carries its timestamp as a parameter: use key",
+    "webhooks[0].signature.timestamp.key: must be the name of a parameter of the composite header",
+  ]);
+  assert.deepEqual(hook({ signed: "{@t y}.{body}" }), ["webhooks[0].signature.signed: {@t y} is not {@parameter}"]);
+  // Without a composite header, {@t} and a timestamp key have nothing to refer to.
+  const { composite: _composite, ...plain } = stripe;
+  const unrelated = issuesAfter((ir) => {
+    ir["webhooks"] = [{ name: "orderEvents", payload: { kind: "ref", name: "Order" }, signature: plain }];
+  });
+  assert.deepEqual(unrelated, [
+    "webhooks[0].signature.signed: {@t} needs a composite signature header",
+    "webhooks[0].signature.timestamp.header: must be a lower-case header name",
+    "webhooks[0].signature.timestamp.key: only applies to a composite signature header",
   ]);
 });
 
@@ -528,10 +569,70 @@ test("a long-running operation polls an operation that returns the same model, b
   assert.deepEqual(lro({ from: "missing", field: "missing", done: [], intervalMs: 0 }), [
     "operations[2].wait.done: must list the field values that mean the work is finished",
     "operations[2].wait.field: must name a required string or enum field of the result",
-    "operations[2].wait.from: must name a required string field of the result",
+    "operations[2].wait.from: must name a required string or int field of the result",
     "operations[2].wait.intervalMs: must be a positive integer",
   ]);
-  assert.deepEqual(lro({}, [{ name: "id", in: "query", type: STRING, optional: false }]), ["operations[2].wait.param: must be the only required parameter of getExport, a path parameter", "operations[3].path: {id} has no path parameter"]);
+  assert.deepEqual(lro({}, [{ name: "id", in: "query", type: STRING, optional: false }]), ["operations[2].wait.param: must be a required path parameter of getExport", "operations[3].path: {id} has no path parameter"]);
+});
+
+/** startRun(owner, repo) returns Run { id: int, status }; getRun(owner, repo, runId: int) polls it. */
+function pollIr(change: { readonly wait?: Loose; readonly poll?: Loose[]; readonly start?: Loose[]; readonly runId?: Loose } = {}): string[] {
+  const text = { kind: "primitive", name: "string" };
+  const int = { kind: "primitive", name: "int" };
+  const path = (name: string, type: Loose = text): Loose => ({ name, in: "path", type, optional: false });
+  return issuesAfter((ir) => {
+    ir["types"].push({ name: "Run", type: { kind: "object", fields: [{ name: "id", type: int, optional: false, nullable: false }, { name: "status", type: text, optional: false, nullable: false }] } });
+    const wait = { poll: "getRun", param: "runId", from: "id", field: "status", done: ["completed"], intervalMs: 1000, timeoutMs: 60000, ...change.wait };
+    ir["operations"].push({ name: "startRun", method: "POST", path: "/repos/{owner}/{repo}/runs", params: change.start ?? [path("owner"), path("repo")], returns: { kind: "ref", name: "Run" }, errors: [], stability: "stable", use: [], wait });
+    ir["operations"].push({ name: "getRun", method: "GET", path: "/repos/{owner}/{repo}/runs/{runId}", params: change.poll ?? [path("owner"), path("repo"), path("runId", change.runId?.["type"] ?? int)], returns: { kind: "ref", name: "Run" }, errors: [], stability: "stable", use: [] });
+  });
+}
+
+test("a long-running operation can poll with several path parameters and a numeric id", () => {
+  assert.deepEqual(pollIr(), []);
+  const text = { kind: "primitive", name: "string" };
+  assert.deepEqual(pollIr({ runId: { type: text } }), ["operations[2].wait.param: has a different type than field id of the result"]);
+  assert.deepEqual(pollIr({ start: [{ name: "owner", in: "path", type: text, optional: false }] }).length, 2);
+  assert.deepEqual(pollIr({ start: [{ name: "owner", in: "path", type: text, optional: false }] })[0], "operations[2].path: {repo} has no path parameter");
+  assert.deepEqual(
+    pollIr({ start: [{ name: "owner", in: "path", type: text, optional: false }, { name: "repo", in: "path", type: { kind: "primitive", name: "int" }, optional: false }] }),
+    ["operations[2].wait.param: getRun also needs required parameter repo, which the operation must have too, with the same location and type"],
+  );
+  assert.deepEqual(pollIr({ wait: { param: "owner" } }), ["operations[2].wait.param: getRun also needs required parameter runId, which the operation must have too, with the same location and type", "operations[2].wait.param: has a different type than field id of the result"]);
+});
+
+/** An IR with createSearch(body: SearchRequest { query, variables: Variables { first, after? } }) paginated through a body cursor. */
+function bodyCursor(param: string, change: (ir: Loose) => void = () => {}): string[] {
+  return withPages({ kind: "cursor", items: "data", next: "next", param, in: "body" }, (ir) => {
+    const text = (name: string, optional = false): Loose => ({ name, type: STRING, optional, nullable: false });
+    ir["types"].push({ name: "Variables", type: { kind: "object", fields: [text("first"), text("after", true)] } });
+    ir["types"].push({ name: "SearchRequest", type: { kind: "object", fields: [text("query"), { name: "variables", type: { kind: "ref", name: "Variables" }, optional: false, nullable: false }] } });
+    ir["operations"][2]["method"] = "POST";
+    ir["operations"][2]["params"] = [];
+    ir["operations"][2]["body"] = { kind: "ref", name: "SearchRequest" };
+    change(ir);
+  });
+}
+
+test("a cursor can live in an optional string field of a required model inside the request body", () => {
+  const at = (message: string): string => `operations[2].paginate.param: ${message}`;
+  assert.deepEqual(bodyCursor("variables.after"), []);
+  assert.deepEqual(bodyCursor("variables.first"), [at("must name an optional string field of the request body")]);
+  assert.deepEqual(bodyCursor("variables.nope"), [at("variables.nope is not a field of the request body")]);
+  assert.deepEqual(bodyCursor("query.after"), [at("query must be a required model field, to hold the cursor")]);
+  assert.deepEqual(bodyCursor(""), [at("must be the dotted path of a body field")]);
+  assert.deepEqual(
+    bodyCursor("variables.after", (ir) => {
+      ir["types"][ir["types"].length - 1]["type"]["fields"][1]["optional"] = true;
+    }),
+    [at("variables must be a required model field, to hold the cursor")],
+  );
+  assert.deepEqual(
+    bodyCursor("variables.after", (ir) => {
+      delete ir["operations"][2]["body"];
+    }),
+    ["operations[2].paginate: a cursor in the body needs an operation whose body is a model"],
+  );
 });
 
 test("multipart is only allowed as an operation body", () => {

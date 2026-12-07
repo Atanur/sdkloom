@@ -1,7 +1,7 @@
 // src/client.rs: Options, Client, one method per operation, RawClient, params structs, specs and error names.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, paramWireName, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
 import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
@@ -188,7 +188,17 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
   const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
   if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
   const { declaration, call } = signature(operation);
-  const pollArgs = [`&current.${snake(wait.from)}`, ...(poll.params.some((param) => param.in !== "path") ? [`&${paramsType(poll)}::default()`] : [])];
+  const retained = retainedPollParams(operation, poll, wait);
+  const taken = retained.find((param) => param.in === "path" && ["self", "first", "done", "current", "params"].includes(pathParamName(param.name)));
+  if (taken !== undefined) throw new Error(`operations.${operation.name}.wait: parameter ${taken.name} would shadow a variable of ${name}_and_wait; rename it`);
+  // The poll operation's path parameters in its own order (the id from the result, the rest from this call's arguments), then its query and header parameters.
+  const pollPath = poll.params.filter((param) => param.in === "path").map((param) => {
+    if (param.name !== wait.param) return pathParamName(param.name);
+    return param.type.kind === "primitive" && param.type.name === "int" ? `current.${snake(wait.from)}` : `&current.${snake(wait.from)}`;
+  });
+  const pollNamed = retained.filter((param) => param.in !== "path").map((param) => `${snake(param.name)}: params.${snake(param.name)}.clone()`);
+  const pollParams = poll.params.some((param) => param.in !== "path") ? [`&${paramsType(poll)}${pollNamed.length === 0 ? "::default()" : ` { ${pollNamed.join(", ")}, ..${paramsType(poll)}::default() }`}`] : [];
+  const pollArgs = [...pollPath, ...pollParams];
   doc(writer, [
     `${name}, then ${snake(wait.poll)} every ${wait.intervalMs} ms until ${snake(wait.field)} is ${wait.done.join(" or ")}; the finished result.`,
     "",
@@ -200,6 +210,16 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
     fn.line(`wait_until(first, |current| self.${snake(wait.poll)}(${pollArgs.join(", ")}), |current| done.contains(&current.${snake(wait.field)}.as_str()), self.runtime.clock.as_ref(), ${wait.intervalMs}, ${wait.timeoutMs})`);
   });
   writer.line("}").line();
+}
+
+/** The request body with the cursor set: each model on the path to it is rebuilt by struct update syntax, the rest is cloned. */
+function withCursorModel(models: readonly string[], path: readonly string[]): string {
+  const nest = (prefix: string, index: number): string => {
+    const field = snake(path[index] as string);
+    const value = index === path.length - 1 ? "Some(cursor)" : nest(`${prefix}.${field}`, index + 1);
+    return `${rustType({ kind: "ref", name: models[index] as string })} { ${field}: ${value}, ..${prefix}.clone() }`;
+  };
+  return nest("current", 0);
 }
 
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination): void {
@@ -236,8 +256,11 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     writer.line("}").line();
     return;
   }
+  // A cursor in the body walks the request body; any other pagination walks the query and header parameters.
+  const bodyPath = paginate.kind === "cursor" ? bodyCursorPath(paginate) : undefined;
+  const state = bodyPath !== undefined && operation.body !== undefined ? { type: rustType(operation.body), first: "body.clone()", fetch: call.replace(/\bbody\b/, "current") } : { type: params, first: "params.clone()", fetch: call.replace(/\bparams\b/, "current") };
   writer.line(`pub fn ${name}_all<'a>(${borrowed}) -> Pager<'a, ${rustType(item)}> {`).indent((fn) => {
-    fn.line(`Pager::new(params.clone(), move |current: &${params}| self.${name}(${call.replace(/\bparams\b/, "current")}), |current: &${params}, page: ${resultType(operation)}| {`).indent((step) => {
+    fn.line(`Pager::new(${state.first}, move |current: &${state.type}| self.${name}(${state.fetch}), |current: &${state.type}, page: ${resultType(operation)}| {`).indent((step) => {
       const param = snake(paginate.param);
       if (paginate.kind === "after") {
         step.line(`let next = match ${items}.last() {`).indent((arms) => {
@@ -251,7 +274,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
         const read = `page.${snake(paginate.next)}`;
         const cursor = next.optional && next.nullable ? `${read}.clone().flatten()` : next.optional || next.nullable ? `${read}.clone()` : `Some(${read}.clone())`;
         step.line(`let next = match ${cursor} {`).indent((arms) => {
-          arms.line(`Some(cursor) if !cursor.is_empty() => Some(${params} { ${param}: Some(cursor), ..current.clone() }),`);
+          arms.line(`Some(cursor) if !cursor.is_empty() => Some(${bodyPath === undefined ? `${params} { ${param}: Some(cursor), ..current.clone() }` : withCursorModel(bodyCursorModels(ir, operation, bodyPath), bodyPath)}),`);
           arms.line("_ => None,");
         });
         step.line("};");

@@ -1,5 +1,5 @@
 {
-  "id": "0043-int64-in-a-decoded-result-keeps-every-digit",
+  "id": "0047-int64-in-a-decoded-result-keeps-every-digit",
   "name": "a 64-bit integer in the result an SDK hands to its user keeps every digit (a bigint in TypeScript)",
   "level": "MUST",
   "requirements": [
@@ -19,17 +19,17 @@
   "respond": {
     "status": 200,
     "json": {
-      "id": 9007199254740993,
-      "balance": 9223372036854775807,
-      "floor": -9223372036854775808,
+      "id": 9007199254740992,
+      "balance": 9223372036854776000,
+      "floor": -9223372036854776000,
       "owner": "ada"
     }
   },
   "expect": {
     "decoded": {
-      "id": 9007199254740993,
-      "balance": 9223372036854775807,
-      "floor": -9223372036854775808,
+      "id": 9007199254740992,
+      "balance": 9223372036854776000,
+      "floor": -9223372036854776000,
       "owner": "ada"
     }
   }

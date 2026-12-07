@@ -44,7 +44,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "64b6267c950f8835a5357360f6b5672517a927bd7940aabfd7d410cfd9af9365",
+          "sha256": "b4f24d690da387d55d245c9cb9b3bc333d2b479462d64f3dc5ec0bd5465f02fd",
           "versions": ">=3"
         },
         {
@@ -99,7 +99,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "49488bd96fd86c0d7ed4fd120804d24d7e27a6258901181de6cc63716756707c",
+          "sha256": "672f1a743e6139119ad7d06e2e3eb8debc89498c7198dd4dddec4945162ce4be",
           "versions": ">=3"
         }
       ],
@@ -206,7 +206,7 @@
             "ir:webhooks.paymentEvents"
           ],
           "path": "PaymentsWebhooks.cs",
-          "sha256": "584ab321b736e75eafc74976aed1ffd79f09043f65e7acfbee7bd2ce6534d72f"
+          "sha256": "2d6b39bcc5c08f3573eab4ed419ec4676e723ed6cfcf7b27ca4efde90122306d"
         },
         {
           "from": [
@@ -258,7 +258,7 @@
             "block:lang.js"
           ],
           "path": "Runtime/Lang.cs",
-          "sha256": "658372b53c3bd5ffb0fae16577e21ff4a74cdbb065c78897116a57e0ce95f73a"
+          "sha256": "e7755f8b23cfefe3633c9329ce0726b76e9d0391b7f6684de2feadb22031025d"
         },
         {
           "from": [
@@ -318,7 +318,7 @@
             "block:webhooks.verify"
           ],
           "path": "Runtime/Webhooks.cs",
-          "sha256": "aa273b9a78d2ac3d68858a653de5526ce87fe3c1438215bf59a3eb8fff2c12e9"
+          "sha256": "8f02da2d57d4b8fe141da19c818fb38cc99efeb5857b71f0de583a376d136cf2"
         },
         {
           "from": [
@@ -368,12 +368,12 @@
       "kits": [
         {
           "name": "csharp",
-          "sha256": "e3ba78cb8c76527420dc57bdea5ed7cd752f4ed9fdd525c1dda0dd880bc3bdaa",
+          "sha256": "ccfbcb697577173a7efe36418e2294827b63530dcd00222c9b2d8ec2df69644b",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "dd44ebdf9c76eadbd222028e089904964236f852a67d278a220ca3eaf96659ad"
+        "sha256": "d4ce22f0a303b749bdffbe4b5244faa9dcb93d51fd3d7ea1ef04094200f83efd"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -422,7 +422,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "ab5762585de2a6a475b76d0113d11e729c6b3d3dfbb8bc067dc65a46cb0b7031",
+          "sha256": "3232feb97d353be037ca351df0f6c1fb0cfef6d8c1e1f22e49acebd1dc527835",
           "versions": ">=1.18"
         },
         {
@@ -482,7 +482,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "c20a18caeae5949939e37e295dd49d00d46ebac3e4d73a990788195c7f7efd56",
+          "sha256": "760a9fec316d97b67fb990eb53568ee834c269953458e4dcde18607f9d2f060d",
           "versions": ">=1.18"
         }
       ],
@@ -678,7 +678,7 @@
             "block:middleware.helpers"
           ],
           "path": "sdkruntime/lang.go",
-          "sha256": "cc47272e0c0a39f4f1a0dea69a25c3a0d56c6c912a6a6558a55907806083e232"
+          "sha256": "7f35d9871a1febfc9429e0001739159161f9d3da04a93ffeb1281433ef97d610"
         },
         {
           "from": [
@@ -730,14 +730,14 @@
             "block:webhooks.verify"
           ],
           "path": "sdkruntime/webhooks.go",
-          "sha256": "89e36a3172a6eff0563af0a914424240fd6e5e411c362bceb496e7de6a10a0ab"
+          "sha256": "eab3df5a34295d1131fbcdb4b2635dc2efdcd118d86c92ce12c6e0ccba2f8ce5"
         },
         {
           "from": [
             "ir:webhooks.paymentEvents"
           ],
           "path": "webhooks.go",
-          "sha256": "dae0a1f20a27213a199bde4e01e071769d909e6c38a2d3856ea27ab0c76526dd"
+          "sha256": "11dcf6d9637166b7f2d2b2037e51a13514b03d82aa8fe43ceb2dd30876bac309"
         }
       ],
       "ir": {
@@ -746,12 +746,12 @@
       "kits": [
         {
           "name": "go",
-          "sha256": "1e9b4e50c856094c91b4239c9febd897f8d04a448efbbe5ac02497fe46e4d520",
+          "sha256": "502b8787e31a6a8fa1ef08d97a663a4f31f985504ca2d31677e9a2cdcdcf9873",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "59cfb7ab691aaca0a4ce511f08529dbc6e4fe88fb350211e62699d4763037fc5"
+        "sha256": "cd0ad1ed875d442e1ae1f493fa58a89a2094e6a83ab60e85d438707726df8dba"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -880,7 +880,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "c3acf32405b796f424562a1cc2b4837f0d8bea566c93eceb18786b6286acf713",
+          "sha256": "370bbfa67bbb3453227fd9efef550e85cb919d4cbc264380902f0723f6ba6a54",
           "versions": ">=8"
         },
         {
@@ -990,7 +990,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "f8c6e5c812082c731e3a0fcc0f5fccb4837392abb02877cab45a495f22c11de1",
+          "sha256": "f901e92516441d885adab2b02831062fd9b7a18b7d57fe712a461a2415966f94",
           "versions": ">=8"
         }
       ],
@@ -1822,7 +1822,7 @@
             "ir:webhooks.paymentEvents"
           ],
           "path": "src/main/java/com/example/payments/PaymentsWebhooks.java",
-          "sha256": "38a206635c5cd05f29b4bb3e2500740e48eaf4642671f332046cfac7181ecc34"
+          "sha256": "6d1309cd81dc76159466ceef2367d2b19cba99b103cf978cf1b788d4dd47a16b"
         },
         {
           "from": [
@@ -2183,7 +2183,7 @@
             "block:lang.js"
           ],
           "path": "src/main/java/com/example/payments/runtime/Js.java",
-          "sha256": "6b8f5a291293b4bfbad06cd086480720c7972eb51ecf08a14d973a24c8743cc8"
+          "sha256": "d6e2740dd7ebb7d957e3c13cd4b42cfbcc81b2dd00f25e80b44fe014cd850897"
         },
         {
           "from": [
@@ -2379,7 +2379,7 @@
             "block:webhooks.verify"
           ],
           "path": "src/main/java/com/example/payments/runtime/Webhooks.java",
-          "sha256": "182daa474618cf34eb1a0fcd61bcfaa3ff86262bb4a9832ad22eaa2b8fca3ec3"
+          "sha256": "eb25c0529ec27ee83294399f88b2ac0253bd589190541c3724d81a94c12813ac"
         },
         {
           "from": [
@@ -2435,12 +2435,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "74fc933430ef1254a3be4885b09627d1f57852a70749f063c0e6f6693a6a2bbe",
+          "sha256": "3dd55ae8c1458d91d9a76d98b98189287716b4648c5bb0a05de62ef53649eba0",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "300addf1a49743aea0bdf9088bdd6b6e7dda3b2f433a9573c1a9d2ad3a07afae"
+        "sha256": "1fc342175c15924f5babd117ebec51b451e8e08c9589724dc83c9a376e09bf9e"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2569,7 +2569,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "c3acf32405b796f424562a1cc2b4837f0d8bea566c93eceb18786b6286acf713",
+          "sha256": "370bbfa67bbb3453227fd9efef550e85cb919d4cbc264380902f0723f6ba6a54",
           "versions": ">=8"
         },
         {
@@ -2679,7 +2679,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "f8c6e5c812082c731e3a0fcc0f5fccb4837392abb02877cab45a495f22c11de1",
+          "sha256": "f901e92516441d885adab2b02831062fd9b7a18b7d57fe712a461a2415966f94",
           "versions": ">=8"
         }
       ],
@@ -3511,7 +3511,7 @@
             "ir:webhooks.paymentEvents"
           ],
           "path": "src/main/java/com/example/payments/PaymentsWebhooks.java",
-          "sha256": "38a206635c5cd05f29b4bb3e2500740e48eaf4642671f332046cfac7181ecc34"
+          "sha256": "6d1309cd81dc76159466ceef2367d2b19cba99b103cf978cf1b788d4dd47a16b"
         },
         {
           "from": [
@@ -3865,7 +3865,7 @@
             "block:lang.js"
           ],
           "path": "src/main/java/com/example/payments/runtime/Js.java",
-          "sha256": "6b8f5a291293b4bfbad06cd086480720c7972eb51ecf08a14d973a24c8743cc8"
+          "sha256": "d6e2740dd7ebb7d957e3c13cd4b42cfbcc81b2dd00f25e80b44fe014cd850897"
         },
         {
           "from": [
@@ -4068,7 +4068,7 @@
             "block:webhooks.verify"
           ],
           "path": "src/main/java/com/example/payments/runtime/Webhooks.java",
-          "sha256": "182daa474618cf34eb1a0fcd61bcfaa3ff86262bb4a9832ad22eaa2b8fca3ec3"
+          "sha256": "eb25c0529ec27ee83294399f88b2ac0253bd589190541c3724d81a94c12813ac"
         },
         {
           "from": [
@@ -4124,12 +4124,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "89733ce40c0e2aac0b682c90bd52aac93dcf698c1ffdfc9325f06e99bdef4e97",
+          "sha256": "e7319af7049575d7bfcbade42623752648b2cabb73137172cdf3471487d462a3",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "7a6fe024ff7bff636a1bbdcbcb1911df56ba30871f872b2fca474440fa2fe361"
+        "sha256": "b0cd1e7fea62afbe4cfb8e7593b4f71b0555cefa9ff52cbe6bfa10299bf96ba3"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.2.0"
@@ -4198,7 +4198,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "4c008be0be332e721cffae61da8da533bccb9c77ca08a861cdc5b10ebbfd141d",
+          "sha256": "67d2331ce968ebb404601ae4607af5596ff7ee1667b377721772cfb1e4b5cee7",
           "versions": ">=2.7"
         },
         {
@@ -4263,7 +4263,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "7f85e53e681dd38c506887fe66acef112de4cb78ad82e69c563a5d7f0e8bc984",
+          "sha256": "2f1fbd4d2716ae638b501fb87a25389a81cecc9c1d53fdc9b1eaf15275d5771a",
           "versions": ">=2.7"
         }
       ],
@@ -4341,7 +4341,7 @@
             "block:middleware.helpers"
           ],
           "path": "payments/_runtime/lang.py",
-          "sha256": "f7a3292ffc6d237067bc71cd8b6e9189a8e31e2b36122fe4b20890e01ceed1e9"
+          "sha256": "04b716504c98e89c8c3682da65892e1632af5904490f9b664087a93e9070b7b7"
         },
         {
           "from": [
@@ -4408,7 +4408,7 @@
             "block:webhooks.verify"
           ],
           "path": "payments/_runtime/webhooks.py",
-          "sha256": "acb9c6a5349e6d2ac63c5a584d945155d8c8618119fa76dd4bfd078d08ede1ec"
+          "sha256": "50739680ae2f9911c9c7009d8029281d9354cd7311c41d340d99cd0f19e4cd5a"
         },
         {
           "from": [
@@ -4465,7 +4465,7 @@
             "ir:logic.formatAmount"
           ],
           "path": "payments/logic.py",
-          "sha256": "d42cff244755f5825ec94513aec075b3472eee705a63c4bcef3a00ab5a40d4b0"
+          "sha256": "342c49e0118e235336534e14ebb9f0cf7ce2971aa42b942cb3283720d01d240b"
         },
         {
           "from": [
@@ -4474,7 +4474,7 @@
             "middleware:timing"
           ],
           "path": "payments/middleware.py",
-          "sha256": "c13bd06a996e53fa460f7327600821c445ce74ae0977206e5090d0e871bee320"
+          "sha256": "2ca1802deee06e86b4b56a8cdd18f44317c061be03f261dccdb0c18f5a9c257c"
         },
         {
           "from": [
@@ -4553,7 +4553,7 @@
             "ir:webhooks.paymentEvents"
           ],
           "path": "payments/webhooks.py",
-          "sha256": "fe90b27b193cacca824fdb78f45295fe5b3e5669216f766ccf6d3994fd2cbf68"
+          "sha256": "7a24f38bffacb239bd70dd1da11a7c72cc65cdc600d9abaf4091ed546db238f7"
         },
         {
           "from": [
@@ -4569,12 +4569,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "5ca0f6daad591edd61062d09088c223863f0832961a67503b4e924dbc7ee1b08",
+          "sha256": "13a2f1ef52436c12876f5225aa2f13a70833c5a7989d309516b2116cef6e72ea",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "5f1bdb197ec13a076d1ed235136c34e3c99c6092e7419f4e9991af7c6bb23ffc"
+        "sha256": "dbccc59a0cb4f0fd40fb9a49529149bca73db6c6264a67c701428fcf688bbc61"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -4628,7 +4628,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "4c008be0be332e721cffae61da8da533bccb9c77ca08a861cdc5b10ebbfd141d",
+          "sha256": "67d2331ce968ebb404601ae4607af5596ff7ee1667b377721772cfb1e4b5cee7",
           "versions": ">=2.7"
         },
         {
@@ -4693,7 +4693,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "7f85e53e681dd38c506887fe66acef112de4cb78ad82e69c563a5d7f0e8bc984",
+          "sha256": "2f1fbd4d2716ae638b501fb87a25389a81cecc9c1d53fdc9b1eaf15275d5771a",
           "versions": ">=2.7"
         }
       ],
@@ -4762,7 +4762,7 @@
             "block:middleware.helpers"
           ],
           "path": "payments/_runtime/lang.py",
-          "sha256": "1b31f6d5d6df446938432d716cddaf301179b9f80cc8c4d196ccbe2a8fbb8656"
+          "sha256": "0f5f4f42b438cae6928177bcc96f0fccb35b942530f8131e596d9bdbf3b9bc79"
         },
         {
           "from": [
@@ -4829,7 +4829,7 @@
             "block:webhooks.verify"
           ],
           "path": "payments/_runtime/webhooks.py",
-          "sha256": "37ec81f74685746e4ac953e47131039c4d2133ed0a88cf9177a653405e103e5c"
+          "sha256": "063cf1ac0dcd6af734346e11a3dddfd9aa74bbf08907a4ca39cf15e39199039b"
         },
         {
           "from": [
@@ -4886,7 +4886,7 @@
             "ir:logic.formatAmount"
           ],
           "path": "payments/logic.py",
-          "sha256": "d1a1c26602fba33cd048c16f16415971b9ea1a8a798fe0ae4ddfed8c1d8e3987"
+          "sha256": "9fadb5962af5ac24f0f5672698bad3ef713b3484b20608c14b3e812c663c496c"
         },
         {
           "from": [
@@ -4895,7 +4895,7 @@
             "middleware:timing"
           ],
           "path": "payments/middleware.py",
-          "sha256": "53d9d576d95cfb5d0dd07a6d1f3d786ee43fff061e30e56b31a2bac1f3e335c7"
+          "sha256": "dcd1cfa3f463968eb96349686f9119c5d45cbf14d2274a5019a9f121df58fddb"
         },
         {
           "from": [
@@ -4974,7 +4974,7 @@
             "ir:webhooks.paymentEvents"
           ],
           "path": "payments/webhooks.py",
-          "sha256": "3216c03a4fafe9e4c6f5e5451d00eb25dc4ab002e5b94ec7b36c55cd02aa166a"
+          "sha256": "26e352135fc6dfb6e73eee8fad190d06f6b563ea61a251903529841aa2e81394"
         },
         {
           "from": [
@@ -4990,12 +4990,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "cea75264a921ca11d7def02c94988c029abf2982668d749bbe4c9dbfaf82cf44",
+          "sha256": "04c979343776612ea626ea2ced25773ccbb560bffeeb4722ef23a9371bf57df5",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "3daba2c8cc3094fbe52f1203fa5924e37e76e80886ca5a9128b6d7a27a746b57"
+        "sha256": "63d85225cfb404b7504f0acbb4557135d8a9bc3bccfa0f109af91235c39456f3"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.2.0"
@@ -5020,6 +5020,11 @@
         {
           "id": "context.create",
           "sha256": "3dc83765cff8b5cba4bc42b7e50a7f323bea89aabfc909f379a69e78f37df633",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "crypto.hmac_sha1_sha512",
+          "sha256": "62084e11b1c6a9f07cf88cb9d2b567c37422e7443b387e386f35c01dce10a59e",
           "versions": ">=1.70"
         },
         {
@@ -5059,7 +5064,7 @@
         },
         {
           "id": "lang.js",
-          "sha256": "b16151f86c8b886de4f88049f9a34dbf9c0c663d94fc0279fdaebce6d7b61e2a",
+          "sha256": "bd3da2c5dfee3b7af757ad99b61471276aabf7b1ce14b9585c053eec24c75dbf",
           "versions": ">=1.70"
         },
         {
@@ -5119,7 +5124,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "790226b4e07d11a10d1c14e66c72b68e86455e9cd57bed6f7eb2ba9131c77767",
+          "sha256": "03e0cd1245b56699db41b3f80a6b7f7b09206e4807dcbfd2242056c98d384bd6",
           "versions": ">=1.70"
         }
       ],
@@ -5301,10 +5306,11 @@
         },
         {
           "from": [
+            "block:crypto.hmac_sha1_sha512",
             "block:crypto.hmac_sha256"
           ],
           "path": "src/runtime/crypto.rs",
-          "sha256": "454c3d776fbafdf39477e972986add04e8f50305347e4c0d4bf973991fb76f68"
+          "sha256": "8d55d78dbb0ae712b1f5c2ababa32027f3c2836cf855e206d6312dcbf88b2fc8"
         },
         {
           "from": [
@@ -5335,12 +5341,12 @@
             "block:middleware.helpers"
           ],
           "path": "src/runtime/lang.rs",
-          "sha256": "7b16e89a0618d3910b0ef5664a80eba2965206189e169220ce70e7ddfa7453eb"
+          "sha256": "82acf168488e8aef0e21cad254cc87a072d043f730cb6c443fcff4eace98fcef"
         },
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "e7dde9eedb94996398e2a2383abb37aa8f97c2b3301241c2f72d7e03bd1945e0"
+          "sha256": "b8ff40a6e23b1208a24290922532155332c632116c357f600729d2dcea4e5193"
         },
         {
           "from": [
@@ -5400,14 +5406,14 @@
             "block:webhooks.verify"
           ],
           "path": "src/runtime/webhooks.rs",
-          "sha256": "89ebeff890fb20bcbaa61694f3b56c2677ada3e37f69984f410ebfe475f4d9ad"
+          "sha256": "43f59cf0aa9760a4e35ae912f458fec5ea885474de5d205b7fa461ad4eaf6f59"
         },
         {
           "from": [
             "ir:webhooks.paymentEvents"
           ],
           "path": "src/webhooks.rs",
-          "sha256": "a7305435bc840444b6d9ce8d21ac6c0032fe2692946ea09c82fef02577273be2"
+          "sha256": "eb68be292c1cabb9c199a2047542b3587cd6146725aa649f8b24b28a7aeda5b5"
         }
       ],
       "ir": {
@@ -5416,12 +5422,12 @@
       "kits": [
         {
           "name": "rust",
-          "sha256": "7413c53b76ab3da9460fbbc00fcbd5b684c50bdfef1b0c034ba3b2492868dc66",
+          "sha256": "f1c5775a0a8177716fdac44fb2a72eb1bddf0f75fca0af38dc9c071c56e40e4d",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "5a44f9f323d608bb96e85c744362b175d4c492a1c13a018721aa45d17da850f5"
+        "sha256": "4d0fcf28594993e70d6c1aba220a9d39ad1087b2161843e053f43dd58e02ed0d"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -5439,8 +5445,13 @@
           "versions": ">=18"
         },
         {
+          "id": "crypto.hmac_sha1_sha512",
+          "sha256": "8138b50f5461dcc81b623b2a29647700f76645fe711ac8978543b6b5a8f99c33",
+          "versions": ">=18"
+        },
+        {
           "id": "crypto.hmac_sha256",
-          "sha256": "12c57eb4725ae581fbe510d29d150d80230c3abb2f21a0e9a7b64847f0dc70ac",
+          "sha256": "0f264eeee5997a6b32e7d90ed1b75533497cbadb29bb197c69e6a2842c40355e",
           "versions": ">=18"
         },
         {
@@ -5540,7 +5551,7 @@
         },
         {
           "id": "webhooks.verify",
-          "sha256": "6c01e085cc4b331c5552c70f40832708ec785a95e3c7b2b9a19ca12c20c8898c",
+          "sha256": "ccddeddcaad4ac88df9284bfe88738bab43818729d115cd19d27d7007142af08",
           "versions": ">=18"
         }
       ],
@@ -5758,11 +5769,12 @@
         },
         {
           "from": [
+            "block:crypto.hmac_sha1_sha512",
             "block:crypto.hmac_sha256",
             "block:webhooks.verify"
           ],
           "path": "src/runtime/webhooks.ts",
-          "sha256": "4fab2ec285efc4aaf847271ccafee06af15b17d56fa6e0f1e7d60cc89b9c849c"
+          "sha256": "f96b89bb9e51f6dd5c35e7def9711da93488b7e5ba3e75238ab5e250cf9b0bd0"
         },
         {
           "from": [
@@ -5810,7 +5822,7 @@
             "ir:webhooks.paymentEvents"
           ],
           "path": "src/webhooks.ts",
-          "sha256": "ed30efcd2a6f3201bf585e721230cb818bc75f07407cde191cb9694fd4700374"
+          "sha256": "90e523cb395c7b1807d4e934897d33a5e99cfaf3a836fa2aa28188ea32a3c4da"
         }
       ],
       "ir": {
@@ -5819,12 +5831,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "bdf7885e479c538a94a649d2f7dc6b5f6e72ce7749145145ae36135d823b13ac",
+          "sha256": "d9b311bab5f2be902e4c30a212edf6768bf73a1f6f4ec603faaf709693e0fa45",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "4f8bfc3e5194b33c1269d40f07486540728fb7b846c205d564f37ad5ff684014"
+        "sha256": "50c38c3bdbaae6d8265d597bd52cbe00ceb9c671a1e629e022411470353aa69d"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

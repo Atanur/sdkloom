@@ -37,6 +37,24 @@ test("a case may expect an error instead of a value", () => {
   );
 });
 
+function webhookCase(change: (webhook: Loose) => void = () => {}): string[] {
+  return caseIssues((value) => {
+    delete value.call;
+    delete value.expectRequest;
+    delete value.respond;
+    value.webhook = { name: "paymentEvents", secret: "whsec_a", headers: { "webhook-id": "msg_1" }, body: "{}", now: 1764928800 };
+    change(value.webhook);
+  });
+}
+
+test("a webhook case has one secret or a non-empty list of them (rotation)", () => {
+  assert.deepEqual(webhookCase(), []);
+  assert.deepEqual(webhookCase((webhook) => { webhook.secret = ["whsec_new", "whsec_old"]; }), []);
+  assert.deepEqual(webhookCase((webhook) => { webhook.secret = []; }), ["webhook.secret: must be a string, or a non-empty list of strings"]);
+  assert.deepEqual(webhookCase((webhook) => { webhook.secret = ["whsec_new", 7]; }), ["webhook.secret: must be a string, or a non-empty list of strings"]);
+  assert.deepEqual(webhookCase((webhook) => { delete webhook.secret; }), ["webhook.secret: must be a string, or a non-empty list of strings"]);
+});
+
 test("rejects a value that is not an object", () => {
   assert.deepEqual(validateCase("case"), ["$: must be an object"]);
 });

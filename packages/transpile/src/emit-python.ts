@@ -12,6 +12,7 @@ const KEYWORDS = new Set([
   "abs", "bool", "dict", "float", "int", "len", "list", "max", "min", "pow", "print", "round", "str",
   "js_btoa", "js_div", "js_get", "js_message", "js_mod", "js_number", "js_pow", "js_same", "js_str",
   "json_loads", "js_encode_uri_component", "js_hmac_sha256_hex", "js_hmac_sha256_base64", "js_random_uuid", "sys",
+  "js_index_of", "js_len", "js_slice", "js_sort_numbers", "js_sort_strings", "js_trim",
 ]);
 
 /** getOrder → get_order; keywords and the module names the output imports get a trailing underscore. */
@@ -21,7 +22,10 @@ export function pythonName(name: string): string {
 }
 
 /** Names the emitted code needs from the runtime's lang module and the standard library. */
-export const PYTHON_HELPERS = ["js_btoa", "js_div", "js_encode_uri_component", "js_get", "js_hmac_sha256_base64", "js_hmac_sha256_hex", "js_mod", "js_number", "js_pow", "js_random_uuid", "js_same", "js_str"] as const;
+export const PYTHON_HELPERS = [
+  "js_btoa", "js_div", "js_encode_uri_component", "js_get", "js_hmac_sha256_base64", "js_hmac_sha256_hex", "js_index_of", "js_len", "js_mod",
+  "js_number", "js_pow", "js_random_uuid", "js_same", "js_slice", "js_sort_numbers", "js_sort_strings", "js_str", "js_trim",
+] as const;
 
 class PythonEmitter {
   private readonly lines: string[] = [];
@@ -146,7 +150,7 @@ class PythonEmitter {
 
   private args(expr: Extract<Expr, { kind: "call" }>, builtin: Builtin): string[] {
     const strings = STRING_PARAMS[builtin] ?? [];
-    return expr.args.map((arg, index) => (strings.includes(index) && this.type(arg).base === "json" ? this.text(arg) : this.expr(arg)));
+    return expr.args.map((arg, index) => (arg.kind === "compare" ? "" : strings.includes(index) && this.type(arg).base === "json" ? this.text(arg) : this.expr(arg)));
   }
 
   expr(expr: Expr): string {
@@ -187,6 +191,8 @@ class PythonEmitter {
         return `{${expr.entries.map((entry) => `${JSON.stringify(entry.key)}: ${this.expr(entry.value)}`).join(", ")}}`;
       case "array":
         return `[${expr.items.map((item) => this.expr(item)).join(", ")}]`;
+      case "compare":
+        throw new Error(`internal: a comparison is only read by toSorted (line ${expr.line})`);
     }
   }
 
@@ -228,6 +234,10 @@ class PythonEmitter {
         return `${pythonName(this.checked.fn.params[2])}.sdk.${expr.name}`;
       case "json.get":
         return `js_get(${object()}, ${JSON.stringify(expr.name)})`;
+      case "string.length":
+        return `js_len(${object()})`;
+      case "list.length":
+        return `len(${object()})`;
       case "error.message":
         return `js_message(${object()})`;
       default:
@@ -302,6 +312,34 @@ class PythonEmitter {
         return `js_encode_uri_component(${args.join(", ")})`;
       case "JSON.parse":
         return `json_loads(${args.join(", ")})`;
+      case "string.split":
+        return `${target()}.split(${args[0] ?? ""})`;
+      case "string.startsWith":
+        return `${target()}.startswith(${args[0] ?? ""})`;
+      case "string.endsWith":
+        return `${target()}.endswith(${args[0] ?? ""})`;
+      case "string.includes":
+        return `(${args[0] ?? ""} in ${target()})`;
+      case "string.indexOf":
+        return `js_index_of(${target()}, ${args[0] ?? ""})`;
+      case "string.slice":
+        return `js_slice(${[target(), ...args].join(", ")})`;
+      case "string.toLowerCase":
+        return `${target()}.lower()`;
+      case "string.toUpperCase":
+        return `${target()}.upper()`;
+      case "string.trim":
+        return `js_trim(${target()})`;
+      case "string.replace":
+        return `${target()}.replace(${args[0] ?? ""}, ${args[1] ?? ""}, 1)`;
+      case "string.replaceAll":
+        return `${target()}.replace(${args[0] ?? ""}, ${args[1] ?? ""})`;
+      case "list.join":
+        return `${args[0] ?? ""}.join(${target()})`;
+      case "list.toSorted": {
+        const direction = expr.args[0]?.kind === "compare" ? expr.args[0].direction : undefined;
+        return direction === undefined ? `js_sort_strings(${target()})` : `js_sort_numbers(${target()}, ${direction === "desc" ? "True" : "False"})`;
+      }
       case "randomUUID":
         return "js_random_uuid()";
       case "hmacSha256Hex":

@@ -106,13 +106,15 @@ export interface ErrorResponse {
 
 /**
  * How an operation's pages chain. cursor: each page names the next in its `next` field, sent back as query parameter
- * `param`; the last page has no cursor (absent, null or ""). offset: query parameter `param` advances by the number of
+ * `param`, or, when `in` is "body", as the field of the request body that the dotted path `param` names (field names,
+ * outermost first, e.g. "variables.after" for a GraphQL cursor); the last page has no cursor (absent, null or "").
+ * offset: query parameter `param` advances by the number of
  * items; an empty page, or one shorter than query parameter `limit` when that is set, is the last. after: the page's
  * bool field `more` says another page follows, which is fetched with query parameter `param` set to field `id` of the
  * page's last item (Stripe style `has_more` and `starting_after`).
  */
 export type Pagination =
-  | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string }
+  | { readonly kind: "cursor"; readonly items: string; readonly next: string; readonly param: string; readonly in?: "body" }
   | { readonly kind: "offset"; readonly items: string; readonly param: string; readonly limit?: string }
   | { readonly kind: "after"; readonly items: string; readonly more: string; readonly param: string; readonly id: string }
   /** The response's Link header names the next page (rel="next"); items is the list field, or absent when the result is the list. */
@@ -145,9 +147,10 @@ export interface Operation {
 }
 
 /**
- * How to wait for a long-running operation: call `poll` with path parameter `param` set to field `from` of the result,
- * every `intervalMs`, until field `field` of the result is one of `done`; give up after `timeoutMs`. The operation and
- * `poll` return the same model.
+ * How to wait for a long-running operation: call `poll` with path parameter `param` set to field `from` of the result
+ * (a string or an int, like the parameter), every `intervalMs`, until field `field` of the result is one of `done`; give
+ * up after `timeoutMs`. Every other parameter of `poll` that the operation has too (same name, location and type) is
+ * passed on from the operation's own arguments (see retainedPollParams). The operation and `poll` return the same model.
  */
 export interface Wait {
   readonly poll: string;
@@ -171,21 +174,38 @@ export interface Middleware {
   readonly doc?: string;
 }
 
+/** The HMAC hash functions a webhook may be signed with. */
+export type HmacAlgorithm = "sha1" | "sha256" | "sha512";
+
 /**
- * How a webhook's sender signs it, with HMAC-SHA256. `signed` is the signed text: `{body}` is the raw body and any
- * other `{name}` the value of header `name`. The signature header may hold several signatures separated by `separator`,
- * each starting with `prefix`. With `timestamp`, the header's value (seconds since 1970) must be within
- * `toleranceSeconds` of now. The secret is text, or base64 after `secretPrefix` is removed.
+ * A composite signature header: `key=value` parameters joined by `separator`, as Stripe sends `t=1492774577,v1=5257...,v0=6ffb...`.
+ * The values of the parameters named `signatureKey` are the signatures (several may be present, other names are ignored);
+ * `signed` may use any parameter as `{@name}` and `timestamp.key` names the timestamp parameter.
+ */
+export interface CompositeSignature {
+  readonly separator: string;
+  readonly signatureKey: string;
+}
+
+/**
+ * How a webhook's sender signs it, with HMAC (SHA-256 unless `algorithm` says otherwise). `signed` is the signed text:
+ * `{body}` is the raw body, `{name}` the value of header `name` and `{@name}` the value of the parameter `name` of a
+ * composite header. The signature header may hold several signatures separated by `separator`, each starting with
+ * `prefix`, or be a `composite` header (then there is no `separator` or `prefix`). With `timestamp`, the header's (or
+ * the composite parameter's) value (seconds since 1970) must be within `toleranceSeconds` of now. The secret is text, or
+ * base64 after `secretPrefix` is removed. Verifiers take one secret or a list of them (secret rotation).
  */
 export interface HmacSignature {
   readonly kind: "hmac";
-  readonly algorithm: "sha256";
+  readonly algorithm: HmacAlgorithm;
   readonly header: string;
   readonly encoding: "hex" | "base64";
   readonly prefix?: string;
   readonly separator?: string;
+  readonly composite?: CompositeSignature;
   readonly signed: string;
-  readonly timestamp?: { readonly header: string; readonly toleranceSeconds: number };
+  /** The timestamp is in header `header`, or in the parameter `key` of a composite signature header. */
+  readonly timestamp?: { readonly header?: string; readonly key?: string; readonly toleranceSeconds: number };
   readonly secret: "text" | "base64";
   readonly secretPrefix?: string;
 }
