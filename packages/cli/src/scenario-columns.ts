@@ -11,7 +11,7 @@ import type { Io } from "./io.ts";
 import type { TargetBuild } from "./kits.ts";
 import { languageModule } from "./languages/index.ts";
 import type { ColumnContext, Workspace } from "./languages/types.ts";
-import { judge, observationDifferences, type LoadedScenario, type Observation, type Scenario } from "./scenarios.ts";
+import { judge, observationDifferences, unobservedLayers, type LoadedScenario, type Observation, type Scenario } from "./scenarios.ts";
 import { installed, runtimesFor, type InstalledRuntime, type Runtime, type RuntimeOptions } from "./runtimes.ts";
 
 export function workspace(): Workspace & { readonly dispose: () => void } {
@@ -108,7 +108,9 @@ export function observeScenarios(
       // An async run must also match the blocking run of the same scenario, not only the scenario's expectations.
       const found = observation === undefined ? ["the harness reported nothing"] : [...judge(scenario, observation), ...(before === undefined ? [] : observationDifferences(before, observation))];
       found.forEach((problem) => problems.push(`${label(column)} ${scenario.id}: ${problem}`));
-      results.set(`${label(column)}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
+      const unobserved = observation === undefined ? [] : unobservedLayers(scenario, observation);
+      if (found.length === 0 && unobserved.length > 0) io.out(`${label(column)} ${scenario.id}: ${unobserved.join(", ")} not checked: this language's harness does not report it`);
+      results.set(`${label(column)}:${scenario.id}`, found.length > 0 ? "fail" : unobserved.length > 0 ? "n/a" : "pass");
     }
   }
   return { results, problems, columns: everyColumn };

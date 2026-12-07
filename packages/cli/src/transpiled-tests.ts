@@ -52,13 +52,13 @@ export function translateAll(root: string, dir: string, ir: Ir, target: TargetBu
       io.out(`${file} → ${target.language}: ${result.translated.length} of ${result.translated.length + result.skipped.length} tests transpiled`);
       result.skipped.forEach((item) => {
         io.out(`  skipped "${item.name}": ${item.reason}`);
-        io.onSkip?.({ language: target.language, file, test: item.name, reason: item.reason });
+        io.onSkip?.({ language: target.language, target: target.name, file, test: item.name, reason: item.reason });
       });
       if (result.translated.length > 0) results.push(result);
     } catch (error: unknown) {
       if (!(error instanceof TranspileError)) throw error;
       io.out(`${file} → ${target.language}: not transpiled: ${error.message}`);
-      io.onSkip?.({ language: target.language, file, reason: error.message });
+      io.onSkip?.({ language: target.language, target: target.name, file, reason: error.message });
     }
   }
   return results;

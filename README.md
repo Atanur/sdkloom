@@ -55,6 +55,7 @@ sdkloom is on npm and needs Node.js 24 or later. Run it without installing:
 
 ```sh
 npx sdkloom init                      # a small sample project
+npx sdkloom try openapi.json          # first, see what sdkloom makes of your OpenAPI document (changes nothing)
 npx sdkloom import openapi openapi.json   # or start from your OpenAPI document
 npx sdkloom build && npx sdkloom test
 ```
@@ -116,10 +117,20 @@ sdkloom test           # scenarios and schema round-trips in every language, you
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
+                       # tokens, cookies and personal data are redacted too, so the scenario is safe to commit;
+                       # --keep tokens,cookies,pii,all (or a header/field name) saves them as they are, --redact <names> adds more
 sdkloom contract --base-url https://staging.example.com/v1 --config-file - --args '{"getPet":{"id":"p1"}}'  # settings from stdin
                        # every read operation against a real API: answers must fit the definition; extra fields are listed;
                        # add --strict in CI: it exits 1 when any read operation was skipped (no --args for it)
+sdkloom contract --base-url https://sandbox.example.com/v1 --config-file ./sandbox.json \
+  --args '{"createPet":{"body":{"name":"Rex"}},"deletePet":{"id":"p1"}}' --allow-write createPet,deletePet
+                       # read-only by default: POST, PUT, PATCH and DELETE never run unless named in --allow-write, in the order
+                       # named, with the path/query arguments and "body" from --args. They really write: use a sandbox or a
+                       # disposable account. A bad name or missing --args stops the run before anything is sent. Writes are
+                       # checked like reads (the answer must decode, extra answer fields are listed) plus the request: the body
+                       # the SDK sent must not carry fields the definition lacks nor leave out fields it requires
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
+sdkloom try openapi.json              # import, build and test an OpenAPI document in a temporary workspace; --json for scripts
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
 ```
 
@@ -130,10 +141,20 @@ sdkloom diff [--behavior]  # API changes since the last tag, per language, and t
 sdkloom diff --fail-on major --json   # CI gate: exit 1 on a breaking change, print the report for scripts (--sarif for code scanners)
 sdkloom diff --baseline dist/api.json # compare with an api.json file instead of a git ref
 sdkloom version            # next version, CHANGELOG entry, migrations/<version>.md for breaking changes
-sdkloom verify             # build --check, tests, version check, packaging — everything before a release
+sdkloom test --gate sdkloom.gate.json --json   # hold the run to the release-gate policy: zero skips, every runtime version; JSON report
+sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists)
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
+sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
 ```
+
+`publish --yes` checks everything first (metadata, a token per registry, signatures) and uploads nothing unless every
+target that still has to be uploaded is ready. Registries never accept a version twice, so a release that fails
+half-way (npm accepted it, PyPI did not) is finished, not redone: `publish` records each registry's answer in
+`dist/publish-state.json`, a target recorded as published to the same registry is skipped, and a failed run ends by
+printing the exact command that retries only what failed, e.g. `sdkloom publish --yes --target python`. If you uploaded
+a target by other means, leave it out with `--target`. Delete `dist/publish-state.json` only if nothing of that
+release is on a registry.
 
 A change can break one language and not another: reordering path parameters breaks Python and Java (positional) but
 not TypeScript (named); making a response field required breaks Java (its accessor stops returning `Optional`); an
@@ -160,6 +181,39 @@ could not be transpiled for a language. Every skipped test is listed at the end 
 0002-payment-not-…  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
 4 cases · 56 passed · 0 failed · 0 n/a · 0 not run
 ```
+
+### Release gate
+
+By default a missing runtime, a skipped test or a test the transpiler could not translate leaves the run green. To make
+a release stricter, commit a policy next to `sdkloom.config.ts`. It names every target and runtime version a release must
+run on, so the matrix is reviewed like any other change:
+
+```json
+{
+  "version": 1,
+  "targets": { "typescript": ["18", "24"], "python": ["3.8", "3.15"], "java": ["11", "21"] },
+  "require": { "scenarios": true, "authorTests": true, "zeroSkips": true }
+}
+```
+
+`sdkloom test --gate sdkloom.gate.json` (and `sdkloom verify`, when the file exists) fails when a required target or
+runtime version is missing or not installed, a scenario or schema round-trip did not pass on any required version (and
+on its async client), a target has no author tests or they fail, an author test is skipped or unsupported, or the
+policy and the project disagree (a configured target or tested version the policy leaves out, or a required one the
+project does not have). An unknown key or version, or a missing file, is an error, never a looser gate. `--json` prints
+one stable document on stdout (the run's own output goes to stderr):
+
+```json
+{ "schemaVersion": 1, "policyVersion": 1, "ok": false,
+  "counts": { "passed": 23, "failed": 0, "skipped": 0, "unsupported": 1, "not installed": 2 },
+  "entries": [ { "kind": "runtime", "target": "python", "runtime": "python@3.8", "status": "not installed" } ],
+  "violations": [ "runtime python python@3.8: not installed" ] }
+```
+
+Every entry has one status: `passed`, `failed`, `not installed` (the version is not here, and no container ran it),
+`unsupported` (the policy requires something the project or kit does not have, or the transpiler rejected a test's syntax
+with an `SL-` diagnostic) or `skipped` (it could have run but has no result). This repository's own gate is
+`npm run verify`: the kit tests run with `--strict`, and each example carries its policy in `examples/<name>/sdkloom.gate.json`.
 
 Older versions are never dropped; they are separate packages the author opts into, with the same API and version:
 
@@ -254,6 +308,14 @@ output says which rule it breaks. Native tests run as well: `tests/python/test_*
 `tests/rust/*.rs` (integration tests) and `tests/csharp/*.cs` (public static methods of `*Tests` classes). `testMiddleware()`
 from `@sdkloom/core` tests one middleware on its own.
 
+A scenario says which layer of the call it asserts. `expectRequest` is the request the SDK sent. `expect.wire` is the
+result re-encoded as the JSON an HTTP body carries, under the API's own names (`reply_to`); `expect.decoded` is the
+result as the SDK hands it to its user, under the field names of the definition (`replyTo`), so a response with wire
+aliases can be checked for decoding to the right fields. Give `wire`, `decoded` or both, or `error` instead. `equals` is the
+older name of `wire` and still works. When a scenario fails, each problem starts with the layer: `request:`,
+`wire response:`, `decoded result:` (or `sdk result:` for an error). `decoded` is reported by the TypeScript SDK today;
+other languages show `n/a` for that scenario unless the wire layer fails, and `sdkloom test --strict` fails on it.
+
 See [examples/payments](examples/payments): its middleware and tests exist only in TypeScript, and the same scenarios
 pass in all six languages.
 
@@ -268,6 +330,47 @@ a `oneOf` of options with different JSON kinds in a model field (a string or an 
 then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
 nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
 languages.
+
+### Try an OpenAPI document first
+
+`sdkloom try openapi.json` answers "can sdkloom make a useful SDK from this?" without touching your project. It
+imports the document, builds it and runs the generated SDK's schema round-trip checks, per language, in a temporary
+directory that is removed before the command exits; nothing is written to the current directory. The languages are
+`--targets typescript,python,…`, else those in the `sdkloom.config.ts` of the current directory, else TypeScript.
+
+```text
+sdkloom try openapi.json
+Import: 2 operations, 1 model, 0 other types
+typescript: build pass, test pass
+python: build pass, test pass
+Result: ok; nothing in your project was changed
+```
+
+The exit status is 0 when the import and every language succeed, 1 when the document cannot be imported or any
+language fails to build or test (its diagnostics are in the report), and 2 for a usage error. A language whose
+runtime is not installed here is reported as `not run` and does not fail the trial; `--strict` makes it, and any
+missing runtime version, fail.
+
+`--json` prints only this document (the same keys and order on every run, with no timestamps or paths):
+
+```json
+{
+  "schemaVersion": 1,
+  "command": "try",
+  "input": "openapi.json",
+  "ok": true,
+  "import": { "ok": true, "counts": { "operations": 2, "models": 1, "otherTypes": 0 }, "diagnostics": [] },
+  "targets": [
+    { "language": "typescript", "ok": true, "build": { "status": "pass", "diagnostics": [] }, "test": { "status": "pass", "diagnostics": [] } }
+  ]
+}
+```
+
+`counts.models` are the named object types, `otherTypes` the named enums, unions and `oneOf`s; `counts` is `null` when
+the import failed. A diagnostic is `{ "severity": "error" | "warning" | "info", "message": "…" }`; the messages are for
+people and may change, the other fields may not without a new `schemaVersion`. `build.status` and `test.status` are
+`pass`, `fail`, `not-run` (no runtime for the language here) or `skipped` (an earlier step failed). `targets` follows
+the order `typescript, python, java, go, rust, csharp`, limited to the languages tried.
 
 ## Moving an existing SDK
 

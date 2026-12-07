@@ -123,7 +123,7 @@ test("a scenario failing only in Java is reported for Java", async () => {
 
   assert.equal(result.code, 1);
   assert.ok(passedIn(result.out, "0001-get-pet", "typescript") && failedIn(result.out, "0001-get-pet", "java"), result.out.join("\n"));
-  assert.ok(result.out.some((line) => /^java@[\d.]+ 0001-get-pet: expected header authorization: Bearer test, got Token test$/.test(line)), result.out.join("\n"));
+  assert.ok(result.out.some((line) => /^java@[\d.]+ 0001-get-pet: request: expected header authorization: Bearer test, got Token test$/.test(line)), result.out.join("\n"));
 });
 
 test("Java tests that do not compile or fail fail the run", async () => {
