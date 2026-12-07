@@ -381,7 +381,7 @@ matches nothing is an error.
 
 **Diagnostics.** Everything the importer could not carry over exactly is a diagnostic with a stable `code`, a
 `location`, whether it is `lossy` (omitted or approximated: a cookie parameter, a HEAD operation, a recursive schema, a
-free-form object, a `oneOf` without a discriminator, a non-string enum…), a `suggestion` and the `fragment` of the document
+free-form object, a `oneOf` without a discriminator, a non-string enum, a schema of several types, responses other than the first 2xx and explicit 4xx/5xx statuses, webhooks, callbacks, `const`/`not`/`patternProperties`/`if`…), a `suggestion` and the `fragment` of the document
 it is about:
 
 ```sh

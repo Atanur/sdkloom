@@ -12,6 +12,9 @@ export function isRecord(value: unknown): value is Schema {
 
 const SCHEMA_REF = "#/components/schemas/";
 
+/** Schema keywords that have no sdkloom type; a schema using one is imported without it. */
+const IGNORED_KEYWORDS = ["not", "patternProperties", "if", "const"] as const;
+
 /**
  * Where a type is used: inside a model (bytes are not allowed there), as a whole body or result, or as the items of a
  * list that is a whole body or result (a oneOf needs a model field, so it is not used there either).
@@ -84,6 +87,9 @@ export class Schemas {
       return "t.map(t.string())";
     }
     const { schema, nullable } = this.#withoutNull(input);
+    for (const keyword of IGNORED_KEYWORDS) {
+      if (schema[keyword] !== undefined) this.#warn("schema-keyword-ignored", hint, `${hint}: ${keyword} is not supported; left out`, { [keyword]: schema[keyword] });
+    }
     const code = this.#nonNull(schema, hint, place);
     return nullable ? `t.nullable(${code})` : code;
   }
@@ -105,6 +111,9 @@ export class Schemas {
         return this.#nonNull({ ...schema, enum: null }, hint, place);
       }
       return `t.enum([${values.map(str).join(", ")}]${doc === "" ? "" : `, ${doc}`})`;
+    }
+    if (Array.isArray(schema["type"]) && schema["type"].length > 1) {
+      this.#warn("multiple-types", hint, `${hint}: a schema of the types ${schema["type"].map(String).join(", ")} was read as ${String(schema["type"][0])}`, schema);
     }
     const type = Array.isArray(schema["type"]) ? schema["type"][0] : schema["type"];
     switch (type) {

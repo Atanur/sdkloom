@@ -248,6 +248,10 @@ class Importer {
     } else if (types.length > 0) {
       parts.push("returns: t.bytes()");
     }
+    const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status));
+    if (ignored.length > 0) {
+      this.#warn("response-ignored", name, `${name}: the ${ignored.map(([status]) => status).join(", ")} response${ignored.length === 1 ? " is" : "s are"} not used`, Object.fromEntries(ignored));
+    }
     const errors = Object.entries(responses)
       .filter(([status]) => /^[45]\d\d$/.test(status))
       .map(([status, value]) => {
@@ -277,6 +281,9 @@ class Importer {
           continue;
         }
         const name = this.#operationName(entry, method, path);
+        if (isRecord(entry["callbacks"]) && Object.keys(entry["callbacks"]).length > 0) {
+          this.#warn("callbacks-ignored", name, `${name}: callbacks (${Object.keys(entry["callbacks"]).join(", ")}) are not part of the SDK; left out`, entry["callbacks"]);
+        }
         const doc = text(entry["summary"]) ?? text(entry["description"]);
         const spec = [
           ...this.#parameters(path, pathItem, entry, name),
@@ -297,6 +304,10 @@ class Importer {
     const servers = this.#servers();
     const security = this.#security();
     const operations = this.#operations();
+    const webhooks = this.#document["webhooks"];
+    if (isRecord(webhooks) && Object.keys(webhooks).length > 0) {
+      this.#warn("webhooks-ignored", "webhooks", `webhooks (${Object.keys(webhooks).join(", ")}) are not part of the SDK; left out`, webhooks);
+    }
     const doc = text(info["description"]) ?? title;
     const lines = [
       `// Imported from an OpenAPI ${String(this.#document["openapi"])} document by \`sdkloom import openapi\`. It is your definition now:`,

@@ -144,11 +144,13 @@ export async function importOpenApiCommand(file: string | undefined, options: Im
   }
   const strict = options.strict === true;
   const open = strict ? blocking(imported.diagnostics) : [];
-  if (options.diagnostics !== undefined) writeFile(io.cwd, options.diagnostics, `${JSON.stringify(report(file, imported, { strict, ok: open.length === 0, written: false }), null, 2)}\n`);
   if (options.checklist !== undefined) writeFile(io.cwd, options.checklist, checklist(file, imported.diagnostics));
   const json = options.json === true;
+  // The printed report and the saved one are the same document, written once the outcome is known.
   const finish = (code: number, written: boolean, error?: string): number => {
-    if (json) io.out(JSON.stringify(report(file, imported, { strict, ok: code === 0, written, ...(error === undefined ? {} : { error }) }), null, 2));
+    const text = JSON.stringify(report(file, imported, { strict, ok: code === 0, written, ...(error === undefined ? {} : { error }) }), null, 2);
+    if (options.diagnostics !== undefined) writeFile(io.cwd, options.diagnostics, `${text}\n`);
+    if (json) io.out(text);
     return code;
   };
 

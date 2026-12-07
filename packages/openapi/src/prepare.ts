@@ -146,6 +146,22 @@ type Mutable = Record<string, unknown>;
 
 const mutable = (value: unknown): Mutable | undefined => (isRecord(value) ? (value as Mutable) : undefined);
 
+/** The value a local `#/…` reference points at, or undefined. */
+function pointer(document: Schema, ref: string): unknown {
+  let target: unknown = document;
+  for (const part of ref.slice(2).split("/")) target = isRecord(target) ? target[part.replace(/~1/g, "/").replace(/~0/g, "~")] : undefined;
+  return target;
+}
+
+/** A path item that is a local $ref becomes a copy of what it points at (its own keys win), so its operations can be changed or removed. */
+function inlined(document: Schema, value: unknown): unknown {
+  if (!isRecord(value) || typeof value["$ref"] !== "string" || !value["$ref"].startsWith("#/")) return value;
+  const target = pointer(document, value["$ref"]);
+  if (!isRecord(target)) return value;
+  const { $ref: _ref, ...own } = value;
+  return { ...structuredClone(target), ...own };
+}
+
 /** Component schemas an operation uses, directly or through other schemas, parameters and responses (local $refs followed). */
 function usedSchemas(document: Schema, roots: readonly unknown[]): ReadonlySet<string> {
   const used = new Set<string>();
@@ -160,9 +176,7 @@ function usedSchemas(document: Schema, roots: readonly unknown[]): ReadonlySet<s
     if (typeof ref === "string" && ref.startsWith("#/") && !seen.has(ref)) {
       seen.add(ref);
       if (ref.startsWith(SCHEMA_REF)) used.add(ref.slice(SCHEMA_REF.length));
-      let target: unknown = document;
-      for (const part of ref.slice(2).split("/")) target = isRecord(target) ? target[part.replace(/~1/g, "/").replace(/~0/g, "~")] : undefined;
-      visit(target);
+      visit(pointer(document, ref));
     }
     Object.values(node).forEach(visit);
   };
@@ -211,8 +225,9 @@ export function prepare(source: Schema, overlay: Overlay, selection: Selection, 
   let total = 0;
   let selected = 0;
   for (const [path, value] of Object.entries(paths)) {
-    const pathItem = mutable(value);
+    const pathItem = mutable(inlined(source, value));
     if (pathItem === undefined) continue;
+    paths[path] = pathItem;
     for (const method of HTTP_METHODS) {
       const operation = mutable(pathItem[method]);
       if (operation === undefined) continue;

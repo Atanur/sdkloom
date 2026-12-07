@@ -159,3 +159,28 @@ test("a document that cannot be imported, or flags without --openapi, are clear 
   assert.match(noBase.err.join("\n"), /name the API to check/);
   assert.equal(existsSync(join(root, "generated")), false);
 });
+
+test("--json agrees with the exit status: a --strict run with a skipped operation is not ok", async () => {
+  const spec = {
+    ...SPEC,
+    paths: {
+      ...SPEC.paths,
+      "/keepers/{id}": { get: { operationId: "getKeeper", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: ok({ $ref: "#/components/schemas/Keeper" }) } },
+    },
+  };
+  writeFileSync(join(root, "zoo-id.json"), JSON.stringify(spec));
+  const api = await live({ "/keepers": [{ name: "Ada" }], "/health": { open: true } });
+  try {
+    const lenient = await sdkloom("contract", "--openapi", "zoo-id.json", "--base-url", api.base, "--json");
+    assert.equal(lenient.code, 0);
+    assert.deepEqual([(JSON.parse(lenient.out[0] ?? "") as { ok: boolean }).ok, (JSON.parse(lenient.out[0] ?? "") as { skipped: number }).skipped], [true, 1]);
+
+    const strict = await sdkloom("contract", "--openapi", "zoo-id.json", "--base-url", api.base, "--json", "--strict");
+    assert.equal(strict.code, 1);
+    const report = JSON.parse(strict.out[0] ?? "") as { ok: boolean; skipped: number; drift: number; error?: string };
+    assert.deepEqual([report.ok, report.skipped, report.drift], [false, 1, 0]);
+    assert.match(report.error ?? "", /--strict: 1 read operation was not checked: getKeeper/);
+  } finally {
+    await api.close();
+  }
+});

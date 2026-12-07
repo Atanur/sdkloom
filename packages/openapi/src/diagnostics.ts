@@ -33,6 +33,11 @@ const CODES = {
   "recursive-schema": { lossy: true, suggestion: "sdkloom definitions cannot be recursive yet; the reference became a map of strings" },
   "union-approximated": { lossy: true, suggestion: "add a discriminator to the oneOf/anyOf, or accept the approximation" },
   "union-variant-not-ref": { lossy: true, suggestion: "make each union variant a component schema ($ref)" },
+  "multiple-types": { lossy: true, suggestion: "a schema with several types is read as its first; split it into a oneOf of the types" },
+  "response-ignored": { lossy: true, suggestion: "only the first 2xx response and explicit 4xx/5xx statuses are used; describe the others by hand if the SDK needs them" },
+  "webhooks-ignored": { lossy: true, suggestion: "sdkloom describes calls a client makes; webhooks are not part of the SDK" },
+  "callbacks-ignored": { lossy: true, suggestion: "sdkloom describes calls a client makes; callbacks are not part of the SDK" },
+  "schema-keyword-ignored": { lossy: true, suggestion: "the keyword has no sdkloom type; the schema was imported without it" },
   "allof-first-part": { lossy: true, suggestion: "give a part of the allOf its properties" },
   "overlay-unused": { lossy: false, suggestion: "the overlay names something the document no longer has; rename or remove the entry" },
   "overlay-field-ref": { lossy: false, suggestion: "a field of a $ref type has no description of its own; document the referenced model instead" },
@@ -60,6 +65,8 @@ export class Diagnostics {
   readonly list: Diagnostic[] = [];
 
   add(code: DiagnosticCode, location: string, message: string, fragment?: Json): void {
+    // A schema that is typed for every place it is used reports once.
+    if (this.list.some((existing) => existing.code === code && existing.location === location && existing.message === message)) return;
     const info: CodeInfo = CODES[code];
     this.list.push({
       code,

@@ -110,3 +110,20 @@ test("the overlay does not change the document that was passed in", () => {
   importOpenApi(document, { overlay: OVERLAY, select: { tags: ["animals"] } });
   assert.equal(JSON.stringify(document), before);
 });
+
+test("path items that are $refs are imported, and the overlay and the selection reach their operations", () => {
+  const document = {
+    openapi: "3.1.0",
+    info: { title: "refs" },
+    servers: [{ url: "https://api.test" }],
+    paths: { "/x": { $ref: "#/components/pathItems/X" }, "/y": { get: { operationId: "getY", tags: ["y"], responses: { "200": { description: "ok" } } } } },
+    components: { pathItems: { X: { get: { operationId: "getX", tags: ["x"], responses: { "200": { description: "ok" } } }, post: { operationId: "postX", responses: { "200": { description: "ok" } } } } } },
+  };
+  const operations = (source: string): string[] => [...source.matchAll(/^\s+(\w+): (?:get|post)\(/gm)].map((match) => match[1] ?? "");
+
+  assert.deepEqual(operations(importOpenApi(document).source), ["getX", "postX", "getY"]);
+  assert.deepEqual(operations(importOpenApi(document, { overlay: { operations: { getX: { name: "fetchX" }, postX: { exclude: true } } } }).source), ["fetchX", "getY"]);
+  assert.deepEqual(operations(importOpenApi(document, { select: { tags: ["x"] } }).source), ["getX"]);
+  // The shared component is left as it was: each use gets its own copy.
+  assert.equal(JSON.stringify(document).includes("fetchX"), false);
+});

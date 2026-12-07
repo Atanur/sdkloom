@@ -314,22 +314,21 @@ export async function contractCommand(io: Io, options: ContractOptions): Promise
       checked.push(await checkOperation(check, "write", operation, isRecord(args) ? args : undefined));
     }
     const results = options.openapi === undefined ? checked : asDrift(checked);
-    if (options.json === true) io.out(JSON.stringify(jsonReport(options, results), null, 2));
+    // Nothing checked is not a pass: every operation was skipped, or there is none to read.
+    const skipped = results.filter((entry) => entry.status === "skipped").map((entry) => entry.operation);
+    const problem = !results.some((entry) => entry.status === "ok")
+      ? `no ${writes.length === 0 ? "read " : ""}operation was checked; pass --args for the operations that need them`
+      : options.strict === true && skipped.length > 0
+        ? `--strict: ${skipped.length} read operation${skipped.length === 1 ? " was" : "s were"} not checked: ${skipped.join(", ")}; pass --args for them`
+        : undefined;
+    const code = problem !== undefined || results.some((entry) => entry.status === "differs" || entry.status === "failed") ? 1 : 0;
+    if (options.json === true) io.out(JSON.stringify(jsonReport(options, results, code, problem), null, 2));
     else {
       if (options.openapi !== undefined) io.out(`drift check: ${options.openapi} against the live API`);
       report(io, results);
     }
-    // Nothing checked is not a pass: every operation was skipped, or there is none to read.
-    if (!results.some((entry) => entry.status === "ok")) {
-      io.err(`no ${writes.length === 0 ? "read " : ""}operation was checked; pass --args for the operations that need them`);
-      return 1;
-    }
-    const skipped = results.filter((entry) => entry.status === "skipped").map((entry) => entry.operation);
-    if (options.strict === true && skipped.length > 0) {
-      io.err(`--strict: ${skipped.length} read operation${skipped.length === 1 ? " was" : "s were"} not checked: ${skipped.join(", ")}; pass --args for them`);
-      return 1;
-    }
-    return results.some((entry) => entry.status === "differs" || entry.status === "failed") ? 1 : 0;
+    if (problem !== undefined) io.err(problem);
+    return code;
   } catch (error: unknown) {
     io.err(messageOf(error));
     return 1;
@@ -338,13 +337,17 @@ export async function contractCommand(io: Io, options: ContractOptions): Promise
   }
 }
 
-function jsonReport(options: ContractOptions, results: readonly ContractResult[]): Record<string, unknown> {
+/** `ok` is the exit decision (0), so a script reading it and one reading the exit status agree. */
+function jsonReport(options: ContractOptions, results: readonly ContractResult[], code: number, problem: string | undefined): Record<string, unknown> {
+  const count = (status: ContractResult["status"]): number => results.filter((result) => result.status === status).length;
   return {
     schemaVersion: CONTRACT_SCHEMA_VERSION,
     command: "contract",
     source: options.openapi ?? "definition",
-    drift: results.filter((result) => result.status === "differs" || result.status === "failed").length,
-    ok: !results.some((result) => result.status === "differs" || result.status === "failed") && results.some((result) => result.status === "ok"),
+    ok: code === 0,
+    drift: count("differs") + count("failed"),
+    skipped: count("skipped"),
+    ...(problem === undefined ? {} : { error: problem }),
     results,
   };
 }

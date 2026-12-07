@@ -162,7 +162,7 @@ test("--json prints the report, --diagnostics saves it, --checklist writes the r
   assert.deepEqual(diagnostics[0]?.["fragment"], { name: "session", in: "cookie", schema: { type: "string" } });
 
   const saved = JSON.parse(readFileSync(join(root, "out", "report.json"), "utf8")) as Record<string, unknown>;
-  assert.deepEqual(saved["diagnostics"], printed["diagnostics"]);
+  assert.deepEqual(saved, printed, "the saved report is the printed one");
   assert.match(readFileSync(join(root, "out", "review.md"), "utf8"), /- \[ \] \*\*cookie-parameter\*\* \(lossy\) `getPet`/);
 });
 
@@ -178,7 +178,27 @@ test("--json with --strict reports the failure as JSON and exits 1", async () =>
   assert.equal(printed["strict"], true);
   assert.equal(printed["written"], false);
   assert.match(String(printed["error"]), /--strict: 1 construct/);
-  assert.equal((JSON.parse(readFileSync(join(root, "report.json"), "utf8")) as Record<string, unknown>)["ok"], false);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, "report.json"), "utf8")), printed);
+});
+
+test("the saved report says what happened without --json too: written, or refused by --strict", async () => {
+  const root = await project();
+  write(root, "openapi.json", pets({ cookie: true }));
+  const saved = (): Record<string, unknown> => JSON.parse(readFileSync(join(root, "report.json"), "utf8")) as Record<string, unknown>;
+
+  assert.equal((await sdkloom(root, "import", "openapi", "openapi.json", "--strict", "--diagnostics", "report.json")).code, 1);
+  assert.deepEqual([saved()["ok"], saved()["written"]], [false, false]);
+
+  assert.equal((await sdkloom(root, "import", "openapi", "openapi.json", "--diagnostics", "report.json")).code, 0);
+  assert.deepEqual([saved()["ok"], saved()["written"]], [true, true]);
+
+  // The definition is written but does not build: the report is not ok.
+  const bad = pets() as { paths: Record<string, Record<string, { parameters?: unknown[] }>> };
+  bad.paths["/pets"]!["get"]!.parameters = [{ name: "q", in: "query", schema: { oneOf: [{ type: "integer" }, { type: "object", properties: { a: { type: "string" } } }] } }];
+  write(root, "bad.json", bad);
+  assert.equal((await sdkloom(root, "import", "openapi", "bad.json", "--force", "--diagnostics", "report.json")).code, 1);
+  assert.deepEqual([saved()["ok"], saved()["written"]], [false, true]);
+  assert.match(String(saved()["error"]), /does not build/);
 });
 
 test("--dry-run reports without writing a definition, even where one exists", async () => {

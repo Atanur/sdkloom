@@ -127,3 +127,49 @@ test("a long fragment is cut in the checklist but kept whole in the diagnostic",
   assert.equal(Object.keys((unsupported?.fragment as { properties: object }).properties).length, 40);
   assert.match(checklist("big.json", diagnostics), /\n {4}…\n/);
 });
+
+const ok200 = (schema: unknown): unknown => ({ "200": { description: "ok", content: { "application/json": { schema } } } });
+
+test("approximations beyond schemas are diagnosed too: several types, ignored responses, webhooks, callbacks and keywords", () => {
+  const { diagnostics } = importOpenApi({
+    openapi: "3.1.0",
+    info: { title: "more" },
+    servers: [{ url: "https://api.test" }],
+    webhooks: { newPet: { post: { responses: { "200": { description: "ok" } } } } },
+    paths: {
+      "/a": {
+        get: {
+          operationId: "a",
+          callbacks: { done: { "{$request.query.url}": { post: { responses: { "200": { description: "ok" } } } } } },
+          responses: {
+            ...(ok200({ type: "object", properties: { n: { type: ["string", "integer"] }, k: { type: "string", const: "fixed" } } }) as object),
+            "201": { description: "created" },
+            default: { description: "error" },
+          },
+        },
+      },
+    },
+  });
+
+  assert.deepEqual(
+    diagnostics.map((diagnostic) => `${diagnostic.code} ${diagnostic.location}`).sort(),
+    ["callbacks-ignored a", "multiple-types AResponseN", "response-ignored a", "schema-keyword-ignored AResponseK", "webhooks-ignored webhooks"].sort(),
+  );
+  assert.ok(diagnostics.every((diagnostic) => diagnostic.lossy));
+  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "response-ignored")?.fragment, { "201": { description: "created" }, default: { description: "error" } });
+  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "schema-keyword-ignored")?.fragment, { const: "fixed" });
+  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "multiple-types")?.fragment, { type: ["string", "integer"] });
+});
+
+test("a schema used in several places reports each problem once", () => {
+  const free = { type: "object", additionalProperties: true };
+  const { diagnostics } = importOpenApi({
+    openapi: "3.0.3",
+    info: { title: "dup" },
+    servers: [{ url: "https://api.test" }],
+    paths: { "/a": { get: { operationId: "a", parameters: [{ name: "q", in: "query", schema: { $ref: "#/components/schemas/Free" } }], responses: ok200({ $ref: "#/components/schemas/Free" }) } } },
+    components: { schemas: { Free: free } },
+  });
+
+  assert.equal(diagnostics.filter((diagnostic) => diagnostic.code === "free-form-object" && diagnostic.location === "Free").length, 1);
+});
