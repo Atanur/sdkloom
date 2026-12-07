@@ -1,0 +1,36 @@
+{
+  "id": "0003-optional-absent-in-response-stays-absent",
+  "name": "an optional field absent from a response stays absent",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-003"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/i1"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

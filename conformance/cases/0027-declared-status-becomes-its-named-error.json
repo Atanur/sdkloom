@@ -1,0 +1,29 @@
+{
+  "id": "0027-declared-status-becomes-its-named-error",
+  "name": "a 404 on getItem is ItemNotFound",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "nope"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/nope"
+  },
+  "respond": {
+    "status": 404,
+    "json": {
+      "code": "not_found",
+      "message": "No such item."
+    }
+  },
+  "expect": {
+    "error": "ItemNotFound"
+  }
+}

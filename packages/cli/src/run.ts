@@ -4,6 +4,7 @@ import { parseArgs, type ParsedArgs } from "node:util";
 import { buildCommand } from "./commands/build.ts";
 import { compareCommand } from "./commands/compare.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
+import { conformanceRun } from "./commands/conformance-run.ts";
 import { diffCommand } from "./commands/diff.ts";
 import { publishCommand } from "./commands/publish.ts";
 import { contractCommand } from "./commands/contract.ts";
@@ -73,6 +74,8 @@ const USAGE = [
   "  kit sources <dir> [--verify]                 List cited pages; --verify fetches them and checks every quote",
   "  spec check                                   Check requirements against @requirement tags",
   "  conformance check                            Validate the conformance suite",
+  "  conformance run [--strict] [--container]     Run the shared cases on every language target; the report names each target",
+  "                                               passed, failed, skipped (runtime missing) or unsupported; --strict fails on skips",
   "  help                                         Show this help",
 ];
 
@@ -174,6 +177,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return specCheck(io);
     case "conformance check":
       return conformanceCheck(io);
+    case "conformance run":
+      return conformanceRun(io, { strict: parsed.values["strict"] === true, container: parsed.values["container"] === true });
     case "recipe list":
       return recipeList(io);
     case "recipe add":

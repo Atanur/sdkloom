@@ -1,0 +1,34 @@
+{
+  "id": "0004-nullable-null-in-response-is-kept",
+  "name": "null for a nullable field is kept, for a required one and for an optional one",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-003"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null,
+      "nickname": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null,
+      "nickname": null
+    }
+  }
+}

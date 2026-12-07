@@ -1,0 +1,41 @@
+{
+  "id": "0001-optional-field-not-set-is-not-sent",
+  "name": "an optional field that is not set is left out of the request body",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-004"
+  ],
+  "config": {},
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": "Widget"
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/items",
+    "json": {
+      "name": "Widget"
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

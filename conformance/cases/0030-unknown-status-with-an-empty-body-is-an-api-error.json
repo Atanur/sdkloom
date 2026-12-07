@@ -1,0 +1,21 @@
+{
+  "id": "0030-unknown-status-with-an-empty-body-is-an-api-error",
+  "name": "an undeclared error status with no body is an ApiError too",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 409
+  },
+  "expect": {
+    "error": "ApiError"
+  }
+}

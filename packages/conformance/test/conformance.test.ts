@@ -175,3 +175,9 @@ test("renderMatrix shows each case per language with a summary", () => {
 test("renderMatrix handles an empty suite", () => {
   assert.equal(renderMatrix({ cases: [], languages: ["ts"], results: new Map() }), "0 cases\n");
 });
+
+test("validateNotApplicable reports a language the suite does not cover", () => {
+  const issues = validateNotApplicable({ pyton: { "0001-a": "typo" } }, new Set(["0001-a"]), new Set(["python", "go"]));
+
+  assert.deepEqual(issues, ["pyton: unknown language (expected one of python, go)"]);
+});

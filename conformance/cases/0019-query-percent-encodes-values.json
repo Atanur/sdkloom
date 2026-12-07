@@ -1,0 +1,26 @@
+{
+  "id": "0019-query-percent-encodes-values",
+  "name": "query values are percent-encoded; a space is sent as +",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-002"
+  ],
+  "config": {},
+  "call": {
+    "op": "searchItems",
+    "args": {
+      "q": "a b&c=d/é"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/search?q=a+b%26c%3Dd%2F%C3%A9"
+  },
+  "respond": {
+    "status": 200,
+    "json": []
+  },
+  "expect": {
+    "equals": []
+  }
+}

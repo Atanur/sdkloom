@@ -1,0 +1,37 @@
+{
+  "id": "0011-wire-aliases-are-read",
+  "name": "a response is read from the wire names: a required aliased field is found, an absent optional one stays absent",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-005"
+  ],
+  "config": {},
+  "call": {
+    "op": "createProfile",
+    "args": {
+      "body": {
+        "display_name": "Ada"
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/profiles",
+    "json": {
+      "display_name": "Ada"
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "id": "p2",
+      "display_name": "Ada"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "p2",
+      "display_name": "Ada"
+    }
+  }
+}

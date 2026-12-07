@@ -1,0 +1,27 @@
+{
+  "id": "0015-path-dot-segment-is-refused",
+  "name": "a path parameter of .. is refused with an ArgumentError before any request",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-002"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": ".."
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

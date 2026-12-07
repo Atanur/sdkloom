@@ -1,0 +1,27 @@
+{
+  "id": "0032-unknown-status-for-an-operation-with-declared-ones-is-an-api-error",
+  "name": "an undeclared status on an operation that declares others (500 on createItem) is an ApiError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": "Widget"
+      }
+    }
+  },
+  "respond": {
+    "status": 500,
+    "json": {
+      "code": "boom",
+      "message": "Oops."
+    }
+  },
+  "expect": {
+    "error": "ApiError"
+  }
+}

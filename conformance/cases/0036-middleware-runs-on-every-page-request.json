@@ -1,0 +1,81 @@
+{
+  "id": "0036-middleware-runs-on-every-page-request",
+  "name": "middleware runs for each request of a paged call",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PIPE-001",
+    "SDKL-PAGE-001"
+  ],
+  "config": {
+    "tenant": "acme"
+  },
+  "call": {
+    "op": "listItems",
+    "args": {},
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items",
+      "headers": {
+        "x-stamp": "sdk:listItems",
+        "x-tenant": "acme"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/items?cursor=c1",
+      "headers": {
+        "x-stamp": "sdk:listItems",
+        "x-tenant": "acme"
+      }
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "items": [
+          {
+            "id": "i1",
+            "name": "Widget",
+            "status": "open",
+            "deletedAt": null
+          }
+        ],
+        "nextCursor": "c1"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "items": [
+          {
+            "id": "i2",
+            "name": "Widget",
+            "status": "open",
+            "deletedAt": null
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      },
+      {
+        "id": "i2",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  }
+}

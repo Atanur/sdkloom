@@ -1,0 +1,776 @@
+{
+  "defaultServer": "production",
+  "irVersion": 0,
+  "middlewares": [
+    {
+      "config": [],
+      "name": "opStamp"
+    },
+    {
+      "config": [
+        {
+          "name": "tenant",
+          "nullable": false,
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "name": "stamp"
+    }
+  ],
+  "name": "Conformance",
+  "operations": [
+    {
+      "errors": [
+        {
+          "name": "ItemNotFound",
+          "status": 404
+        }
+      ],
+      "method": "GET",
+      "name": "getItem",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Item"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "NewItem"
+      },
+      "errors": [
+        {
+          "name": "InvalidItem",
+          "status": 422,
+          "type": {
+            "kind": "ref",
+            "name": "Problem"
+          }
+        }
+      ],
+      "method": "POST",
+      "name": "createItem",
+      "params": [],
+      "path": "/items",
+      "returns": {
+        "kind": "ref",
+        "name": "Item"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "PUT",
+      "name": "tagItem",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items/{id}/tag",
+      "returns": {
+        "kind": "ref",
+        "name": "Item"
+      },
+      "stability": "stable",
+      "use": [
+        "opStamp"
+      ]
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "getFile",
+      "params": [
+        {
+          "in": "path",
+          "name": "key",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/files/{+key}",
+      "returns": {
+        "kind": "ref",
+        "name": "StoredFile"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "NewProfile"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "createProfile",
+      "params": [],
+      "path": "/profiles",
+      "returns": {
+        "kind": "ref",
+        "name": "Profile"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "searchItems",
+      "paginate": {
+        "kind": "link"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "q",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "tags",
+          "optional": true,
+          "type": {
+            "item": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "kind": "list"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "archived",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "bool"
+          }
+        }
+      ],
+      "path": "/items/search",
+      "returns": {
+        "item": {
+          "kind": "ref",
+          "name": "Item"
+        },
+        "kind": "list"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listItems",
+      "paginate": {
+        "items": "items",
+        "kind": "cursor",
+        "next": "nextCursor",
+        "param": "cursor"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "cursor",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items",
+      "returns": {
+        "kind": "ref",
+        "name": "ItemPage"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listEvents",
+      "paginate": {
+        "items": "events",
+        "kind": "offset",
+        "limit": "limit",
+        "param": "offset"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "offset",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        }
+      ],
+      "path": "/events",
+      "returns": {
+        "kind": "ref",
+        "name": "EventPage"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "listMembers",
+      "paginate": {
+        "id": "id",
+        "items": "data",
+        "kind": "after",
+        "more": "hasMore",
+        "param": "after"
+      },
+      "params": [
+        {
+          "in": "query",
+          "name": "limit",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "after",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/members",
+      "returns": {
+        "kind": "ref",
+        "name": "MemberPage"
+      },
+      "stability": "stable",
+      "use": []
+    }
+  ],
+  "servers": [
+    {
+      "name": "production",
+      "url": "https://api.conformance.example.com/v1"
+    }
+  ],
+  "types": [
+    {
+      "name": "Address",
+      "type": {
+        "fields": [
+          {
+            "name": "street",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "postalCode",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "postal_code"
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Event",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "type",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "EventPage",
+      "type": {
+        "fields": [
+          {
+            "name": "events",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Event"
+              },
+              "kind": "list"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Item",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "status",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "open",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "note",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "deletedAt",
+            "nullable": true,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "nickname",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "tags",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "ItemPage",
+      "type": {
+        "fields": [
+          {
+            "name": "items",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Item"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "nextCursor",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Member",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "MemberPage",
+      "type": {
+        "fields": [
+          {
+            "name": "data",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "item": {
+                "kind": "ref",
+                "name": "Member"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "hasMore",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "bool"
+            },
+            "wire": "has_more"
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "NewItem",
+      "type": {
+        "fields": [
+          {
+            "name": "name",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "note",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "nickname",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "tags",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "NewProfile",
+      "type": {
+        "fields": [
+          {
+            "name": "displayName",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "display_name"
+          },
+          {
+            "name": "homePage",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "home_page"
+          },
+          {
+            "name": "previousNames",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            },
+            "wire": "previous_names"
+          },
+          {
+            "name": "mailingAddress",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "Address"
+            },
+            "wire": "mailing_address"
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Problem",
+      "type": {
+        "fields": [
+          {
+            "name": "code",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "message",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Profile",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "displayName",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "display_name"
+          },
+          {
+            "name": "homePage",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "home_page"
+          },
+          {
+            "name": "previousNames",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            },
+            "wire": "previous_names"
+          },
+          {
+            "name": "mailingAddress",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "ref",
+              "name": "Address"
+            },
+            "wire": "mailing_address"
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "StoredFile",
+      "type": {
+        "fields": [
+          {
+            "name": "key",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "size",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    }
+  ],
+  "use": [
+    "stamp"
+  ]
+}
