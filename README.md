@@ -133,7 +133,16 @@ sdkloom version            # next version, CHANGELOG entry, migrations/<version>
 sdkloom verify             # build --check, tests, version check, packaging — everything before a release
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
+sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
 ```
+
+`publish --yes` checks everything first (metadata, a token per registry, signatures) and uploads nothing unless every
+target that still has to be uploaded is ready. Registries never accept a version twice, so a release that fails
+half-way (npm accepted it, PyPI did not) is finished, not redone: `publish` records each registry's answer in
+`dist/publish-state.json`, a target recorded as published to the same registry is skipped, and a failed run ends by
+printing the exact command that retries only what failed, e.g. `sdkloom publish --yes --target python`. If you uploaded
+a target by other means, leave it out with `--target`. Delete `dist/publish-state.json` only if nothing of that
+release is on a registry.
 
 A change can break one language and not another: reordering path parameters breaks Python and Java (positional) but
 not TypeScript (named); making a response field required breaks Java (its accessor stops returning `Optional`); an
