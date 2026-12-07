@@ -11,7 +11,7 @@ import { languageModule } from "./languages/index.ts";
 export const DOCKER = process.env["SDKLOOM_DOCKER"] ?? "docker";
 
 /** The sdkloom checkout: harness scripts and kits live here. */
-const SDKLOOM_ROOT = join(import.meta.dirname, "..", "..", "..");
+export const SDKLOOM_ROOT = join(import.meta.dirname, "..", "..", "..");
 
 let root: string | undefined;
 
@@ -86,13 +86,26 @@ export function ensureImage(image: string): string | undefined {
   return digest;
 }
 
+/** Where a host directory is mounted: sdkloom's own files are only read, the project and this run's directory are written. */
+export interface Mount {
+  readonly path: string;
+  readonly writable: boolean;
+}
+
+/** The directories a container sees, at the same paths as on the host; a directory that is writable for any reason is writable. */
+export function containerMounts(projectRoot: string): Mount[] {
+  const modes = new Map<string, boolean>();
+  for (const [path, writable] of [[SDKLOOM_ROOT, false], [projectRoot, true], [containerRoot(), true]] as const) modes.set(path, (modes.get(path) ?? false) || writable);
+  return [...modes].map(([path, writable]) => ({ path, writable }));
+}
+
 /**
- * The argv prefix that runs the language's tool in its image. The project, sdkloom's own files and this run's temporary
- * directory are mounted at the same place, so they mean the same inside and outside. The container has no network, runs
- * as the invoking user where the platform has one, and runs the image by digest when it was resolved.
+ * The argv prefix that runs the language's tool in its image. The project and this run's temporary directory are mounted
+ * read-write, sdkloom's own files (harness scripts, kits) read-only, at the same place, so they mean the same inside and
+ * outside. The container has no network, runs as the invoking user where the platform has one, drops every Linux
+ * capability, cannot gain privileges and runs the image by digest when it was resolved.
  */
 export function containerCommand(language: Language, version: string, projectRoot: string, image = containerImage(language, version)): string[] {
-  const mounts = [...new Set([projectRoot, SDKLOOM_ROOT, containerRoot()])];
   const uid = process.getuid?.();
   const gid = process.getgid?.();
   return [
@@ -101,10 +114,12 @@ export function containerCommand(language: Language, version: string, projectRoo
     "--rm",
     "-i",
     "--network=none",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
     ...(uid === undefined || gid === undefined ? [] : ["--user", `${uid}:${gid}`]),
     "-e",
     "HOME=/tmp",
-    ...mounts.flatMap((path) => ["-v", `${path}:${path}`]),
+    ...containerMounts(projectRoot).flatMap(({ path, writable }) => ["-v", `${path}:${path}${writable ? "" : ":ro"}`]),
     "-w",
     projectRoot,
     ...FORWARDED.flatMap((name) => ["-e", name]),

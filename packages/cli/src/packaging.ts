@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { containedPath } from "./io.ts";
 
 const GPG = process.env["SDKLOOM_GPG"] ?? "gpg";
 
@@ -21,9 +22,9 @@ export function sign(files: ReadonlyMap<string, Uint8Array>, workspace: string):
   if (key === undefined) return undefined;
   const signatures = new Map<string, string>();
   for (const [name, bytes] of files) {
-    const path = join(workspace, name);
+    const path = containedPath(workspace, name, `signed file ${JSON.stringify(name)}`);
     writeFileSync(path, bytes);
-    const result = spawnSync(GPG, ["--batch", "--yes", "--armor", "--detach-sign", "--local-user", key, "--output", `${path}.asc`, path], { encoding: "utf8" });
+    const result = spawnSync(GPG, ["--batch", "--yes", "--armor", "--detach-sign", "--local-user", key, "--output", `${path}.asc`, "--", path], { encoding: "utf8" });
     if (result.status !== 0) throw new Error(`gpg could not sign ${name}: ${result.error?.message ?? result.stderr.trim()}`);
     signatures.set(name, readFileSync(`${path}.asc`, "utf8"));
   }

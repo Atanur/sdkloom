@@ -117,6 +117,7 @@ sdkloom test           # scenarios and schema round-trips in every language, you
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
+                       # credentials: --config-file (or "-" for stdin) or the SDKLOOM_CONFIG variable; --config <json> shows up in shell history and `ps`
                        # tokens, cookies and personal data are redacted too, so the scenario is safe to commit;
                        # --keep tokens,cookies,pii,all (or a header/field name) saves them as they are, --redact <names> adds more
 sdkloom contract --base-url https://staging.example.com/v1 --config-file - --args '{"getPet":{"id":"p1"}}'  # settings from stdin
