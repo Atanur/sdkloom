@@ -75,7 +75,10 @@ export function writeState(path: string, state: PublishState): void {
   renameSync(temporary, path);
 }
 
-/** The command that uploads exactly `targets`; `--yes` is always there, because only a confirmed publish gets this far. */
-export function nextCommand(targets: readonly string[]): string {
-  return `sdkloom publish --yes ${targets.map((target) => `--target ${target}`).join(" ")}`.trimEnd();
+/**
+ * The command that uploads exactly `targets`; `--yes` is always there, because only a confirmed publish gets this far.
+ * In a workspace it names the SDK, run from the workspace root.
+ */
+export function nextCommand(targets: readonly string[], workspaceSdk?: string): string {
+  return `sdkloom publish --yes${workspaceSdk === undefined ? "" : ` --sdk ${workspaceSdk}`} ${targets.map((target) => `--target ${target}`).join(" ")}`.trimEnd();
 }

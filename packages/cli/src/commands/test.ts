@@ -1,7 +1,7 @@
 // sdkloom test — builds, runs every scenario against every target, then runs the author's tests per language.
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { renderMatrix, type Outcome } from "@sdkloom/conformance";
 import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild } from "../build.ts";
@@ -106,6 +106,17 @@ function authorTestFiles(target: TargetBuild, sources: readonly TestSource[]): n
   return sources.filter((source) => native.test(source.file) || source.file.endsWith(".test.ts")).length;
 }
 
+/**
+ * One stderr line for every scenario or schema sample that failed on a runtime version and for every target whose author
+ * tests failed, so a failure names its target without a search through the matrices (and, in a workspace, its SDK).
+ */
+function failureLines(cells: readonly Cells[], targets: readonly { readonly name: string; readonly passed: boolean | undefined }[]): string[] {
+  const cellLines = cells.flatMap(({ results }) =>
+    [...results].filter(([, outcome]) => outcome === "fail").map(([key]) => `${key.slice(0, key.lastIndexOf(":"))}: ${key.slice(key.lastIndexOf(":") + 1)} failed`),
+  );
+  return [...cellLines, ...targets.filter((target) => target.passed === false).map((target) => `${target.name}: author tests failed`)];
+}
+
 /** What one suite run found, for the release gate. */
 export interface SuiteRun {
   readonly passed: boolean;
@@ -142,6 +153,7 @@ export async function runSuiteObserved(io: Io, options: SuiteOptions): Promise<S
     const sources = testSources(io.cwd, options.testsDir);
     if (options.full) renderCoverage(apiCoverage(result.ir, scenarios, sources)).forEach((line) => io.out(line));
     const transpiled = reportSkips(skipped, options.strict ?? false, io);
+    failureLines([scenarioCells, schemaCells], result.targets.map((target, index) => ({ name: target.name, passed: testsPassed[index] }))).forEach((line) => io.err(line));
     const observed: GateObservation = {
       targets: result.targets.map((target, index) => ({
         name: target.name,
@@ -173,7 +185,7 @@ export interface GateOptions {
 /** `sdkloom test --gate`: runs the suite, then holds the run to the policy; the exit code is 1 on any violation. */
 async function gatedTest(io: Io, gate: GateOptions, strict: boolean, container: boolean): Promise<number> {
   // The policy is read first: a missing or invalid file fails before anything runs.
-  const policy = loadGatePolicy(join(io.cwd, gate.policy), gate.policy);
+  const policy = loadGatePolicy(resolve(io.cwd, gate.policy), gate.policy);
   const project = await loadProject(io.cwd);
   const progress: Io = gate.json ? { ...io, out: io.err } : io;
   const { passed, observed } = await runSuiteObserved(progress, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict, container });

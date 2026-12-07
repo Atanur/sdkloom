@@ -9,7 +9,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { gitHasRef, gitListFiles, gitShow } from "../git.ts";
 import { readJson, toPosix, type Io } from "../io.ts";
-import { loadProject, type Project } from "../project.ts";
+import { loadProject, releaseTags, type Project } from "../project.ts";
 import { messageOf } from "./build.ts";
 
 export interface Comparison {
@@ -37,10 +37,10 @@ export interface DiffOptions {
 
 const RANK: Readonly<Record<Bump, number>> = { patch: 0, minor: 1, major: 2 };
 
-/** The release to compare with: the tag of the current version (v1.2.3) if it exists, else HEAD. */
-export function baselineRef(root: string, version: string, against: string | undefined): string {
+/** The release to compare with: the tag of the current version (v1.2.3; in a workspace <sdk>/v1.2.3 first) if it exists, else HEAD. */
+export function baselineRef(root: string, version: string, against: string | undefined, workspaceSdk?: string): string {
   if (against !== undefined) return against;
-  return gitHasRef(root, `v${version}`) ? `v${version}` : "HEAD";
+  return releaseTags(version, workspaceSdk).find((tag) => gitHasRef(root, tag)) ?? "HEAD";
 }
 
 /** language → supported range, from the profiles in a lock ("python@>=3.8"). */
@@ -57,7 +57,7 @@ export async function compare(root: string, against: string | undefined, baselin
   const build = buildInMemory(project);
   const after = build.ir;
   // A baseline file comes on its own: without the released lock there are no supported ranges to compare.
-  const ref = baseline === undefined ? baselineRef(root, project.config.version, against) : toPosix(baseline);
+  const ref = baseline === undefined ? baselineRef(root, project.config.version, against, project.workspaceSdk) : toPosix(baseline);
   const releasedLock = baseline === undefined ? gitShow(root, ref, LOCK_FILE) : undefined;
   const support = diffSupport(supportOf(releasedLock), supportOf(build.lock));
   const before = baseline === undefined ? releasedApi(root, ref) : savedApi(root, baseline);

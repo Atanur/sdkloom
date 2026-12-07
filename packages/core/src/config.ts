@@ -119,6 +119,8 @@ export interface SdkloomConfig {
   /** Directory of JSON scenarios run against every target. Defaults to "scenarios". */
   readonly scenarios?: string;
   readonly publish?: PublishMetadata;
+  /** Release-gate policy file, relative to the config file. Defaults to "sdkloom.gate.json" when that file exists. */
+  readonly gate?: string;
 }
 
 export function defineConfig(config: SdkloomConfig): SdkloomConfig {

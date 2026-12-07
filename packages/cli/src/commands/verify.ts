@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { GATE_POLICY_FILE } from "../gate.ts";
 import { gitHasRef } from "../git.ts";
 import type { Io } from "../io.ts";
-import { loadProject } from "../project.ts";
+import { loadConfig, loadProject, releaseTags } from "../project.ts";
 import { buildCommand, messageOf } from "./build.ts";
 import { compare } from "./diff.ts";
 import { hasPolicy, policyCheckCommand } from "./policy.ts";
@@ -24,9 +24,10 @@ interface Step {
 async function versionStep(io: Io): Promise<number> {
   try {
     const project = await loadProject(io.cwd);
-    const tag = `v${project.config.version}`;
-    if (!gitHasRef(io.cwd, tag)) {
-      io.out(`${tag} is not tagged yet; nothing to compare`);
+    const tags = releaseTags(project.config.version, project.workspaceSdk);
+    const tag = tags.find((candidate) => gitHasRef(io.cwd, candidate));
+    if (tag === undefined) {
+      io.out(`${tags[0] ?? ""} is not tagged yet; nothing to compare`);
       return 0;
     }
     const { changes } = await compare(io.cwd, tag);
@@ -42,9 +43,17 @@ async function versionStep(io: Io): Promise<number> {
   }
 }
 
+/** The release-gate policy the project is held to: the one its config (or its workspace) names, else sdkloom.gate.json. */
+async function gateOf(io: Io): Promise<{ readonly policy: string; readonly json: boolean } | undefined> {
+  // A config that cannot be read is reported by the build step; here it only means there is no gate to look up.
+  const named = await loadConfig(io.cwd).then((config) => config.gate, () => undefined);
+  if (named !== undefined) return { policy: named, json: false };
+  return existsSync(join(io.cwd, GATE_POLICY_FILE)) ? { policy: GATE_POLICY_FILE, json: false } : undefined;
+}
+
 /** A project that keeps a release-gate policy is held to it: verify runs the tests under the gate, never without. */
 export async function verifyCommand(io: Io, container = false): Promise<number> {
-  const gate = existsSync(join(io.cwd, GATE_POLICY_FILE)) ? { policy: GATE_POLICY_FILE, json: false } : undefined;
+  const gate = await gateOf(io);
   const steps: Step[] = [
     { name: "build --check", run: () => buildCommand(io, true) },
     { name: gate === undefined ? "test" : "test --gate", run: () => testCommand(io, gate !== undefined, container, gate) },

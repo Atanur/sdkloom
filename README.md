@@ -150,6 +150,7 @@ sdkloom policy check --ci --json --out policy-report.json   # CI: enforce SBOMs 
 sdkloom verify             # build --check, tests, version check, packaging — everything before a release (the gate, if sdkloom.gate.json exists; the organization policy, if there is one)
 sdkloom publish --dry-run  # dist/: npm tarball, wheel, Maven bundle, Go module zip, .crate, .nupkg, each with a CycloneDX SBOM
 sdkloom publish --yes      # upload (NPM_TOKEN, PYPI_TOKEN, MAVEN_CENTRAL_TOKEN, SDKLOOM_GPG_KEY, CARGO_REGISTRY_TOKEN, NUGET_API_KEY)
+sdkloom diff --sdk pets    # in a workspace root (sdkloom.workspace.json), build/test/verify/diff/publish run for every SDK; --sdk picks some
 sdkloom publish --yes --target python   # only one language (or variant, e.g. python-py27); repeat --target or use a comma list for more
 ```
 
@@ -186,6 +187,54 @@ could not be transpiled for a language. Every skipped test is listed at the end 
 0002-payment-not-…  ✓              ✓              ✓           ✓            ✓                ✓        ✓        ✓            ✓        ✓        ✓          ✓          ✓         ✓
 4 cases · 56 passed · 0 failed · 0 n/a · 0 not run
 ```
+
+### Workspaces: a portfolio of SDKs
+
+A team that maintains several APIs keeps one SDK project per API (each with its own `sdkloom.config.ts`, `sdk/`,
+`tests/`, `scenarios/`, `api.json` and `dist/`) under one root, and lists them in `sdkloom.workspace.json`
+(or `sdkloom.workspace.ts` with `export default defineWorkspace({ ... })` from `@sdkloom/core`):
+
+```json
+{
+  "defaults": {
+    "targets": { "typescript": { "package": "@acme/{name}" }, "python": { "package": "acme-{name}" } },
+    "publish": { "license": "Apache-2.0", "homepage": "https://acme.example", "authors": ["Acme"] },
+    "gate": "policy/release-gate.json"
+  },
+  "sdks": {
+    "pets":   { "root": "sdks/pets" },
+    "orders": { "root": "sdks/orders", "targets": { "python": null }, "publish": { "license": "MIT" } },
+    "billing": { "root": "sdks/billing", "version": "3.0.0", "source": "api/index.ts" }
+  }
+}
+```
+
+In the workspace root `sdkloom build`, `test`, `verify`, `diff` and `publish` run for every SDK, one after the other,
+exactly as they would inside that SDK's directory. `--sdk pets` (repeatable, or `--sdk pets,orders`) runs just those.
+Every line an SDK prints starts with `[<sdk>]`, and a failing SDK never stops the others: the run ends with a `✓`/`✗`
+line per SDK, repeats each failure's error lines (they name the target or runtime, e.g. `[orders] python@3.12: …`) and
+exits 1 if anything failed. `--json`, `--sarif` and `--baseline` describe one SDK, so they need `--sdk <name>` (or a
+workspace of one SDK) and then print nothing else. `publish --yes` checks and uploads each SDK on its own; the command
+that retries a half-released SDK names it: `sdkloom publish --yes --sdk pets --target python`.
+
+**Defaults** are the settings every SDK inherits: `targets` (the target matrix), `publish` (package metadata), `source`,
+`tests`, `scenarios` and `gate` (an organization policy in the `sdkloom.gate.json` format: the runtime versions every
+target must pass on and the zero-skips rule; a path relative to the workspace root). In a string, `{name}` becomes the
+SDK's name in `sdks`, so one default names every package. Settings layer, lowest first: `defaults`, the SDK's entry in
+the manifest, the SDK's own `sdkloom.config.ts`. Objects merge key by key, strings, numbers and lists replace, and
+`null` removes an inherited value (`"python": null` leaves the target out of that SDK). An entry may also set `version`
+and `source`, so a config file can be as small as `{ name }`; `sdkloom version` rewrites the version in the SDK's own
+`sdkloom.config.ts`, so keep a version there if you want that command to bump it. Paths in settings are relative to the
+SDK's directory, except `gate`, which is relative to the file that names it. A shared `gate` is enforced as written: an
+SDK that lacks a target the policy lists fails `verify`, so give that SDK an entry-level `gate` of its own.
+An organization `sdkloom.policy.json` kept at the workspace root applies to every SDK without being named: `policy check`
+and `verify` look for it in the project and its parent directories.
+
+The layers apply wherever a config is read, so `cd sdks/pets && sdkloom build` and `sdkloom build --sdk pets` from the
+root build the same thing. Each SDK needs a directory of its own; a manifest whose SDKs share or nest directories, or
+that has an unknown setting, is refused before anything runs. Because versions are independent, `diff`, `verify` and
+`sdkloom version` compare an SDK with the git tag `<sdk>/v<version>` (for example `pets/v1.2.0`), then `v<version>`,
+then HEAD; the whole portfolio can live in one repository.
 
 ### Release gate
 
