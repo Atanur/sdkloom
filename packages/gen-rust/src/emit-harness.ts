@@ -246,7 +246,9 @@ export function emitHarness(ir: Ir, lib: string, options: HarnessOptions = {}): 
   writer.line("fn webhook(hook: &Json) -> Result<Json, Error> {").indent((fn) => {
     fn.line('let text = |name: &str| hook.get(name).and_then(Json::as_str).unwrap_or("").to_string();');
     fn.line('let headers: Vec<(String, String)> = match hook.get("headers") { Some(Json::Object(entries)) => entries.iter().map(|(name, value)| (name.clone(), value.as_str().unwrap_or("").to_string())).collect(), _ => vec![] };');
-    fn.line('let (body, secret, now) = (text("body"), text("secret"), hook.get("now").and_then(Json::as_i64).unwrap_or(0));');
+    // The secret is one string, or a list of them (rotation).
+    fn.line('let secret: Vec<String> = match hook.get("secret") { Some(Json::Array(items)) => items.iter().map(|item| item.as_str().unwrap_or("").to_string()).collect(), _ => vec![text("secret")] };');
+    fn.line('let (body, now) = (text("body"), hook.get("now").and_then(Json::as_i64).unwrap_or(0));');
     fn.line('match hook.get("name").and_then(Json::as_str).unwrap_or("") {').indent((arms) => {
       (ir.webhooks ?? []).forEach((hook) => arms.line(`${str(hook.name)} => Ok(${lib}::${webhookFunction(hook.name)}_at(body.as_bytes(), &headers, &secret, now)?.to_json()),`));
       arms.line('name => Err(Error::thrown(format!("UnknownWebhook: {}", name))),');

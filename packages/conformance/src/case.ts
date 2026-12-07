@@ -99,7 +99,10 @@ function checkWebhook(value: unknown, report: Report): void {
     return;
   }
   if (typeof value["name"] !== "string" || !IDENTIFIER.test(value["name"])) report("webhook.name", "must be an identifier");
-  if (typeof value["secret"] !== "string") report("webhook.secret", "must be a string");
+  // One secret, or the current and previous ones (rotation).
+  const secret = value["secret"];
+  const secrets = Array.isArray(secret) ? secret : [secret];
+  if (secrets.length === 0 || !secrets.every((item) => typeof item === "string")) report("webhook.secret", "must be a string, or a non-empty list of strings");
   if (typeof value["body"] !== "string") report("webhook.body", "must be a string");
   checkStringMap(value, "headers", "webhook", report);
   const now = value["now"];

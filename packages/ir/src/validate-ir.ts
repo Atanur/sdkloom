@@ -370,35 +370,71 @@ function checkOperations(value: unknown, context: OperationContext, types: unkno
 
 const HEADER_NAME = /^[a-z0-9!#$%&'*+.^_`|~-]+$/;
 
+const COMPOSITE_KEY = /^[A-Za-z0-9_-]+$/;
+
+function checkComposite(signature: Record<string, unknown>, path: string, report: Report): boolean {
+  if (!("composite" in signature)) return false;
+  const composite = signature["composite"];
+  if (!isRecord(composite)) {
+    report(`${path}.composite`, "must be an object");
+    return true;
+  }
+  const separator = composite["separator"];
+  if (typeof separator !== "string" || separator === "" || separator.includes("=")) report(`${path}.composite.separator`, 'must be a non-empty string without "="');
+  const key = composite["signatureKey"];
+  if (typeof key !== "string" || !COMPOSITE_KEY.test(key)) report(`${path}.composite.signatureKey`, "must be a parameter name (letters, digits, - and _)");
+  for (const unused of ["separator", "prefix"]) {
+    if (unused in signature) report(`${path}.${unused}`, "does not apply to a composite signature header");
+  }
+  return true;
+}
+
+function checkTimestamp(signature: Record<string, unknown>, composite: boolean, path: string, report: Report): void {
+  const timestamp = signature["timestamp"];
+  if (!isRecord(timestamp)) {
+    report(`${path}.timestamp`, "must be an object");
+    return;
+  }
+  const { header, key } = timestamp;
+  if (composite) {
+    if (typeof key !== "string" || !COMPOSITE_KEY.test(key)) report(`${path}.timestamp.key`, "must be the name of a parameter of the composite header");
+    if (header !== undefined) report(`${path}.timestamp.header`, "a composite signature header carries its timestamp as a parameter: use key");
+  } else {
+    if (typeof header !== "string" || !HEADER_NAME.test(header)) report(`${path}.timestamp.header`, "must be a lower-case header name");
+    if (key !== undefined) report(`${path}.timestamp.key`, "only applies to a composite signature header");
+  }
+  const tolerance = timestamp["toleranceSeconds"];
+  if (typeof tolerance !== "number" || !Number.isInteger(tolerance) || tolerance <= 0) report(`${path}.timestamp.toleranceSeconds`, "must be a positive integer");
+}
+
 function checkSignature(signature: unknown, path: string, report: Report): void {
   if (!isRecord(signature)) {
     report(path, "must be an object");
     return;
   }
   checkOneOf(signature["kind"], ["hmac"], `${path}.kind`, report);
-  checkOneOf(signature["algorithm"], ["sha256"], `${path}.algorithm`, report);
+  checkOneOf(signature["algorithm"], ["sha1", "sha256", "sha512"], `${path}.algorithm`, report);
   checkOneOf(signature["encoding"], ["hex", "base64"], `${path}.encoding`, report);
   checkOneOf(signature["secret"], ["text", "base64"], `${path}.secret`, report);
   const header = signature["header"];
   if (typeof header !== "string" || !HEADER_NAME.test(header)) report(`${path}.header`, "must be a lower-case header name");
+  for (const key of ["prefix", "separator", "secretPrefix"]) {
+    if (key in signature && typeof signature[key] !== "string") report(`${path}.${key}`, "must be a string");
+  }
+  const composite = checkComposite(signature, path, report);
   const signed = signature["signed"];
   if (typeof signed !== "string" || !signed.includes("{body}")) {
     report(`${path}.signed`, "must include {body}");
   } else {
     for (const match of signed.matchAll(/\{([^{}]*)\}/g)) {
       const name = match[1] ?? "";
-      if (name !== "body" && !HEADER_NAME.test(name)) report(`${path}.signed`, `{${name}} is not {body} or a lower-case header name`);
+      if (name.startsWith("@")) {
+        if (!composite) report(`${path}.signed`, `{${name}} needs a composite signature header`);
+        else if (!COMPOSITE_KEY.test(name.slice(1))) report(`${path}.signed`, `{${name}} is not {@parameter}`);
+      } else if (name !== "body" && !HEADER_NAME.test(name)) report(`${path}.signed`, `{${name}} is not {body}, {@parameter} or a lower-case header name`);
     }
   }
-  for (const key of ["prefix", "separator", "secretPrefix"]) {
-    if (key in signature && typeof signature[key] !== "string") report(`${path}.${key}`, "must be a string");
-  }
-  if ("timestamp" in signature) {
-    const timestamp = signature["timestamp"];
-    if (!isRecord(timestamp) || typeof timestamp["header"] !== "string" || !HEADER_NAME.test(timestamp["header"])) report(`${path}.timestamp.header`, "must be a lower-case header name");
-    const tolerance = isRecord(timestamp) ? timestamp["toleranceSeconds"] : undefined;
-    if (typeof tolerance !== "number" || !Number.isInteger(tolerance) || tolerance <= 0) report(`${path}.timestamp.toleranceSeconds`, "must be a positive integer");
-  }
+  if ("timestamp" in signature) checkTimestamp(signature, composite, path, report);
 }
 
 function checkWebhooks(value: unknown, context: OperationContext): void {

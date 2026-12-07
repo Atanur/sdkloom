@@ -237,7 +237,11 @@ export function emitHarness(ir: Ir, namespace: string): string {
         fn.line("var headers = new List<KeyValuePair<string, string>>();");
         fn.line('foreach (var entry in (hook.Get("headers") ?? Json.Object()).Fields)').line("{").indent((loop) => loop.line('headers.Add(new KeyValuePair<string, string>(entry.Key, entry.Value.AsString() ?? ""));')).line("}");
         fn.line('var body = System.Text.Encoding.UTF8.GetBytes(hook.Get("body")?.AsString() ?? "");');
-        fn.line('var secret = hook.Get("secret")?.AsString() ?? "";');
+        // The secret is one string, or a list of them (rotation).
+        fn.line('var secretValue = hook.Get("secret");');
+        fn.line("var secret = new List<string>();");
+        fn.line("if (secretValue != null && secretValue.AsString() == null)").line("{").indent((loop) => loop.line('foreach (var item in secretValue.Items)').line("{").indent((inner) => inner.line('secret.Add(item.AsString() ?? "");')).line("}")).line("}");
+        fn.line("else").line("{").indent((single) => single.line('secret.Add(secretValue?.AsString() ?? "");')).line("}");
         fn.line('var now = hook.Get("now")?.AsLong() ?? 0;');
         fn.line('switch (hook.Get("name")?.AsString())').line("{").indent((arms) => {
           (ir.webhooks ?? []).forEach((hook) => arms.line(`case ${str(hook.name)}:`).indent((arm) => arm.line(`return ${encoder(ir, hook.payload, `${webhooksClass(ir)}.${webhookMethod(hook.name)}(body, headers, secret, now)`)};`)));

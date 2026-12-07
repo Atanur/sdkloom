@@ -21,8 +21,9 @@ function signature(hook: Webhook): string {
   const spec = hook.signature;
   const text = (value: string | undefined): string => (value === undefined ? "null" : str(value));
   return `new Webhooks.Signature(${[
-    str(spec.header), str(spec.encoding), text(spec.prefix), text(spec.separator), str(spec.signed),
-    text(spec.timestamp?.header), `${String(spec.timestamp?.toleranceSeconds ?? 0)}L`, str(spec.secret), text(spec.secretPrefix),
+    str(spec.algorithm), str(spec.header), str(spec.encoding), text(spec.prefix), text(spec.separator),
+    text(spec.composite?.separator), text(spec.composite?.signatureKey), str(spec.signed),
+    text(spec.timestamp?.header), text(spec.timestamp?.key), `${String(spec.timestamp?.toleranceSeconds ?? 0)}L`, str(spec.secret), text(spec.secretPrefix),
   ].join(", ")})`;
 }
 
@@ -52,15 +53,33 @@ export function emitWebhooks(ir: Ir, header: string, pkg: string): string {
         ],
         ["@throws WebhookSignatureException when the signature does not match the secret or the webhook is too old or too new", `@throws ${pkg}.runtime.DecodeException when the body does not match the payload type`],
       );
+      const decode = decoder(ir, hook.payload, `webhooks.${hook.name}.payload`);
+      const verifyAt = (secret: string): string => `Webhooks.verify(${constant(hook)}, body, headers, ${secret}, nowSeconds);`;
+      const read = (fn: { line(text: string): unknown }): void => {
+        fn.line(`Decoder<${type}> decode = ${decode};`);
+        fn.line('return decode.decode(Json.parse(new String(body, StandardCharsets.UTF_8)), "$");');
+      };
       body.line(`public static ${type} ${method}(byte[] body, Map<String, String> headers, String secret) {`).indent((fn) => {
         fn.line(`return ${method}(body, headers, secret, System.currentTimeMillis() / 1000L);`);
       });
       body.line("}").line();
       javadoc(body, [`Like ${method}(body, headers, secret), with the current time in seconds given.`]);
       body.line(`public static ${type} ${method}(byte[] body, Map<String, String> headers, String secret, long nowSeconds) {`).indent((fn) => {
-        fn.line(`Webhooks.verify(${constant(hook)}, body, headers, secret, nowSeconds);`);
-        fn.line(`Decoder<${type}> decode = ${decoder(ir, hook.payload, `webhooks.${hook.name}.payload`)};`);
-        fn.line('return decode.decode(Json.parse(new String(body, StandardCharsets.UTF_8)), "$");');
+        fn.line(`return ${method}(body, headers, Collections.singletonList(secret), nowSeconds);`);
+      });
+      body.line("}").line();
+      javadoc(
+        body,
+        [`Like ${method}(body, headers, secret) with several secrets: pass the current and previous secrets while the sender rotates its secret; the webhook is accepted when any of them signed it.`],
+      );
+      body.line(`public static ${type} ${method}(byte[] body, Map<String, String> headers, List<String> secrets) {`).indent((fn) => {
+        fn.line(`return ${method}(body, headers, secrets, System.currentTimeMillis() / 1000L);`);
+      });
+      body.line("}").line();
+      javadoc(body, [`Like ${method}(body, headers, secrets), with the current time in seconds given.`]);
+      body.line(`public static ${type} ${method}(byte[] body, Map<String, String> headers, List<String> secrets, long nowSeconds) {`).indent((fn) => {
+        fn.line(verifyAt("secrets"));
+        read(fn);
       });
       body.line("}");
     }
