@@ -16,7 +16,7 @@ export const messages: Messages = {
     python: { registry: "PyPI (wheel)", runtimes: "Python 3.8 ou superior (testado no 3.8 e no 3.15), além de um pacote opcional para Python 2.7 com a mesma API." },
     java: { registry: "Maven Central", runtimes: "Java 11 ou superior com java.net.http (testado no 11 e no 21), além de um pacote opcional para Java 8 que usa HttpURLConnection." },
     go: { registry: "Módulos Go (marque a versão com uma tag)", runtimes: "Go 1.18 ou superior (testado no 1.18 e no 1.26)." },
-    rust: { registry: "crates.io", runtimes: "Rust 1.70 ou superior (testado no 1.70 e no 1.99). O crate fala HTTP puro sobre std::net; para https, forneça um Transport construído sobre a biblioteca TLS que você já usa." },
+    rust: { registry: "crates.io", runtimes: "Rust 1.70 ou superior (testado no 1.70 e no 1.99). O crate fala HTTP puro sobre std::net; para https, `sdkloom adapter rust ureq` (ou `reqwest`) escreve um Transport TLS no seu projeto, ou você fornece um construído sobre a biblioteca TLS que já usa; o adaptador é uma dependência da sua aplicação, não do SDK." },
     csharp: { registry: "NuGet", runtimes: "Uma biblioteca netstandard2.1 para .NET 8+ (testada com os SDKs do .NET 8 e 10)." },
   },
 };

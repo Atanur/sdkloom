@@ -93,7 +93,7 @@ export const messages: Messages = {
     },
     rust: {
       registry: "crates.io",
-      runtimes: "Rust 1.70 及更高版本（在 1.70 和 1.99 上测试）。该 crate 通过 std::net 使用明文 HTTP；如需 https，请提供基于你已在用的 TLS 库构建的 Transport。",
+      runtimes: "Rust 1.70 及更高版本（在 1.70 和 1.99 上测试）。该 crate 通过 std::net 使用明文 HTTP；如需 https，运行 `sdkloom adapter rust ureq`（或 `reqwest`）即可把 TLS Transport 写入你的项目，也可以提供基于你已在用的 TLS 库构建的 Transport；该适配器是你应用的依赖，而不是 SDK 的依赖。",
       http: "std::net（可插拔的 Transport）",
       idioms: [
         "client.get_payment(\"pay_1\") 返回 Result<Payment, Error>。",

@@ -1,6 +1,7 @@
 // sdkloom verify — every check an SDK author runs before a release, in one command: the build is reproducible, every
 // scenario and test passes in every language, an API change since the released version comes with a new version, and
-// every target packages for its registry.
+// every target packages for its registry, and, when an organization policy applies, the project meets it (checked the
+// local way: SBOMs and release approvals only advise until CI runs `sdkloom policy check --ci`).
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import type { Io } from "../io.ts";
 import { loadProject } from "../project.ts";
 import { buildCommand, messageOf } from "./build.ts";
 import { compare } from "./diff.ts";
+import { hasPolicy, policyCheckCommand } from "./policy.ts";
 import { publishCommand } from "./publish.ts";
 import { testCommand } from "./test.ts";
 
@@ -47,6 +49,8 @@ export async function verifyCommand(io: Io, container = false): Promise<number> 
     { name: "build --check", run: () => buildCommand(io, true) },
     { name: gate === undefined ? "test" : "test --gate", run: () => testCommand(io, gate !== undefined, container, gate) },
     { name: "version", run: () => versionStep(io) },
+    // An organization policy is checked the local way: SBOMs and release approvals only advise until CI runs `policy check --ci`.
+    ...(hasPolicy(io.cwd) ? [{ name: "policy check", run: () => policyCheckCommand(io, { dirs: [], json: false, ci: false, requireApprovals: false }) }] : []),
     { name: "publish --dry-run", run: () => publishCommand(io, { dryRun: true, yes: false, targets: [] }) },
   ];
   const results: [string, boolean][] = [];

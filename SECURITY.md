@@ -61,14 +61,28 @@ Go, cargo, dotnet). Treat a project you did not write like any other code you ru
   in the definition when you give none;
 - `sdkloom kit sources --verify` fetches the documentation pages that kit blocks cite;
 - `sdkloom test --container` uses a local container engine (Docker), which pulls an official language image from its
-  registry when it is not present. The container runs that image by digest, with `--network=none`, as the invoking user
-  where the platform has one, and mounts only the project, sdkloom's own files and this run's temporary directory.
+  registry when it is not present. The container runs that image by digest (the digest the tag resolved to when the
+  image was pulled, so a tag that moves later cannot change what runs), with `--network=none`, all Linux capabilities
+  dropped, `no-new-privileges`, as the invoking user where the platform has one. It mounts only the project and this
+  run's own temporary directory read-write, and sdkloom's own files (harness scripts, kits) read-only.
 
 `sdkloom serve` and the test harnesses listen only on `127.0.0.1`. `sdkloom import openapi` reads a local file and
 fetches nothing. `sdkloom test` runs offline: Go with `GOPROXY=off`, cargo `--offline`, NuGet with its sources cleared.
 
 **No telemetry.** sdkloom has no telemetry, no analytics and no update checks, and the generated SDKs contact only the
 API you configured. (sdkloom sets `DOTNET_CLI_TELEMETRY_OPTOUT` for the `dotnet` commands it runs.)
+
+### Passing credentials to `record` and `contract`
+
+Client settings (an API key, a bearer token) never need to appear on the command line. `--config <json>` is visible in
+shell history and in the process list (`ps`), so use one of the quieter sources instead:
+
+- `--config-file ./staging.json` reads the settings from a file kept out of version control;
+- `--config-file -` reads them from standard input, e.g. `pass show staging | sdkloom record getPet --config-file -`;
+- the `SDKLOOM_CONFIG` environment variable holds the same JSON, and is used when neither flag is given.
+
+Give one source at most (`--config` with `--config-file` is an error). A malformed value is reported by source name only;
+its text, which may hold a credential, is never echoed.
 
 ### What `sdkloom record` saves
 
