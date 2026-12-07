@@ -88,6 +88,7 @@ declare module "node:fs" {
   export function readFileSync(path: string): Uint8Array;
   export function copyFileSync(source: string, destination: string): void;
   export function realpathSync(path: string): string;
+  export function chmodSync(path: string, mode: number): void;
   export function renameSync(oldPath: string, newPath: string): void;
   export function symlinkSync(target: string, path: string): void;
   export interface Dirent {

@@ -30,3 +30,19 @@ test("readConfig uses SDKLOOM_CONFIG when no flag is given", () => {
     else env["SDKLOOM_CONFIG"] = saved;
   }
 });
+
+test("readConfig says which source is wrong and never quotes the text, and a missing file is a clear error", () => {
+  assert.throws(() => readConfig(root, "sk_live_inline", undefined), (error: unknown) => error instanceof Error && /^--config is not valid JSON$/.test(error.message));
+  assert.throws(() => readConfig(root, "[1]", undefined), /--config must be a JSON object/);
+  assert.throws(() => readConfig(root, undefined, "missing.json"), /--config-file: cannot read missing\.json/);
+  const saved = env["SDKLOOM_CONFIG"];
+  env["SDKLOOM_CONFIG"] = "sk_live_env";
+  try {
+    assert.throws(() => readConfig(root, undefined, undefined), (error: unknown) => error instanceof Error && /^SDKLOOM_CONFIG is not valid JSON$/.test(error.message));
+    assert.deepEqual(readConfig(root, '{"apiKey":"flag"}', undefined), { apiKey: "flag" }, "a flag wins over the environment");
+  } finally {
+    if (saved === undefined) delete env["SDKLOOM_CONFIG"];
+    else env["SDKLOOM_CONFIG"] = saved;
+  }
+  assert.deepEqual(readConfig(root, undefined, undefined), saved === undefined ? {} : readConfig(root, undefined, undefined));
+});
