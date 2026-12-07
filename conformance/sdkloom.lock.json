@@ -110,15 +110,18 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "3d7e155f2f7ccd1ee6bb0ab8677e205ae17d868a1a052cff3e24f2f028aa4b26"
+          "sha256": "e9176ebbdffdd958349ae3b91d7e05189f2649a1c4bf62b3eae6e807af37832b"
         },
         {
           "from": [
@@ -126,10 +129,13 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem"
           ],
           "path": "Errors.cs",
@@ -150,16 +156,19 @@
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "Models.cs",
-          "sha256": "7a3ab4797025f3df53a9e919e1c29d0e188c1060452e97b0de8ef27676c01737"
+          "sha256": "20ef11599d0b46398f31766599bccadb4a3679f722bd3b2a077471773adbc9f3"
         },
         {
           "from": [
@@ -167,7 +176,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "af9495a5a9953f28ee6a56bf9511a218cfd6f79271af5f0191b820eba8af0827"
+          "sha256": "5cf524ca3dc6eb22fc7ed366dca05cd96ed3d6effa7841afc329c036583096ef"
         },
         {
           "from": [
@@ -286,30 +295,36 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "Testing.cs",
-          "sha256": "6b620308fcaade97040500186c570b4890dd2898028c50db135056109f562dd2"
+          "sha256": "2fa48652cbbbe9f8e8c1fcf1e9d91cdf45b4c25d9c18ee6f55ca7f80e15df2de"
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "05c86af77eb0d617f0b43ec4a4a1d1c5f4fb381d9f01652640d28cbfa30c72ae"
       },
       "kits": [
         {
@@ -319,7 +334,7 @@
         }
       ],
       "output": {
-        "sha256": "482e4510a57ddd420e458a8e23debd9f27b96154e87a571adeece2b9cbbeaee5"
+        "sha256": "249dff6dc876e16e0f4dc3d0a49d682db8efb7c9bfa65420569c2bbd2c22091f"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -439,7 +454,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "dfd16ab00874ba539abf314974a805779f8b4f32c52511db28b957379f37cb51"
+          "sha256": "29aef49900acaf43e45cfc3c5d979c4c53eb68210ed17d725a528d5b2629acc5"
         },
         {
           "from": [
@@ -447,15 +462,18 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "b6915470d0debccda86ed2df3034844414fa492e521265d86307387106101965"
+          "sha256": "ad84af64415868695f46327f6eec71e35cafa5490f2ae441079cad36bc56077a"
         },
         {
           "from": [
@@ -463,26 +481,32 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "conformancemock/mock.go",
-          "sha256": "0d879743412ae4dafae3a5a9ac2ea9e8d9f7309cac7826fb24875c40a4028522"
+          "sha256": "d6bd011413fb18d4dc2bf74bbaad38613cf9aaa215fcaeadbd554f7bcfa8b656"
         },
         {
           "from": [
@@ -490,10 +514,13 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem"
           ],
           "path": "errors.go",
@@ -521,16 +548,19 @@
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "models.go",
-          "sha256": "508fdeb88f9063fe98e8d7f2b58d9c601e4ed453c59535486b922bb9db777349"
+          "sha256": "3122243ed1083c13b0ee28229125c1b0e5584598fed7ec8287105cc7b16346c1"
         },
         {
           "from": [
@@ -633,7 +663,7 @@
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "05c86af77eb0d617f0b43ec4a4a1d1c5f4fb381d9f01652640d28cbfa30c72ae"
       },
       "kits": [
         {
@@ -643,7 +673,7 @@
         }
       ],
       "output": {
-        "sha256": "2715c1136d0ef58902d8b3307e0c698e846721b5c668837d5316970566ba254c"
+        "sha256": "7a6e355a344a9bef4f92b1c9e52dcdd816e6aac93b24453a16e76dc5b0d7c92b"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -893,7 +923,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "02ba96a5af4a035a04bbf34bc6445777904b479a69ba68661611689f2b72e67b"
+          "sha256": "07c4b91b895d2e6d37ef8f0ba15a18a6411310a2509fa8a85c274fbc657aa8b9"
         },
         {
           "from": [
@@ -908,22 +938,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Address.java",
@@ -935,15 +971,18 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ConformanceClient.java",
-          "sha256": "8f3187a70a619c3c99c77c9ff2c5183ce97ea565074234855cdcac54922c8425"
+          "sha256": "2133b2781663c8455c50cea605d9ced6ad300f7dc916162dbf2807dfc74fdcf8"
         },
         {
           "from": [
@@ -951,22 +990,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Event.java",
@@ -978,22 +1023,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/EventPage.java",
@@ -1001,26 +1052,39 @@
         },
         {
           "from": [
+            "ir:operations.getJob"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/GetJobParams.java",
+          "sha256": "f40e3abfc6100a531f02d7fab8faa79c8fd0dafae973a4cf3ea2a0c18b4f8961"
+        },
+        {
+          "from": [
             "ir:operations.createItem",
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/InvalidItemException.java",
@@ -1032,22 +1096,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Item.java",
@@ -1059,22 +1129,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ItemNotFoundException.java",
@@ -1086,26 +1162,65 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ItemPage.java",
           "sha256": "e4acb80069397a3eb39b1071a27c0e4bee3cc9bb4d1fe8994ac05dface1a0461"
+        },
+        {
+          "from": [
+            "ir:operations.createItem",
+            "ir:operations.createProfile",
+            "ir:operations.getFile",
+            "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
+            "ir:operations.listEvents",
+            "ir:operations.listItems",
+            "ir:operations.listMembers",
+            "ir:operations.searchItems",
+            "ir:operations.startJob",
+            "ir:operations.tagItem",
+            "ir:types.Address",
+            "ir:types.Event",
+            "ir:types.EventPage",
+            "ir:types.Item",
+            "ir:types.ItemPage",
+            "ir:types.Job",
+            "ir:types.Member",
+            "ir:types.MemberPage",
+            "ir:types.NewItem",
+            "ir:types.NewProfile",
+            "ir:types.Problem",
+            "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
+            "ir:types.StoredFile"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/Job.java",
+          "sha256": "58b978ca72dae235a1e30c44692e7c44a76979ac9f2d06cda85a1f4acec67e41"
         },
         {
           "from": [
@@ -1134,22 +1249,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Member.java",
@@ -1161,22 +1282,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/MemberPage.java",
@@ -1188,22 +1315,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/NewItem.java",
@@ -1215,22 +1348,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/NewProfile.java",
@@ -1242,22 +1381,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Problem.java",
@@ -1269,22 +1414,28 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Profile.java",
@@ -1303,22 +1454,101 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
+            "ir:types.StoredFile"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/SearchRequest.java",
+          "sha256": "e23a186f570d73e24a5a005445508d56af6ce33ca96fbab103052f2760ad0ba6"
+        },
+        {
+          "from": [
+            "ir:operations.createItem",
+            "ir:operations.createProfile",
+            "ir:operations.getFile",
+            "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
+            "ir:operations.listEvents",
+            "ir:operations.listItems",
+            "ir:operations.listMembers",
+            "ir:operations.searchItems",
+            "ir:operations.startJob",
+            "ir:operations.tagItem",
+            "ir:types.Address",
+            "ir:types.Event",
+            "ir:types.EventPage",
+            "ir:types.Item",
+            "ir:types.ItemPage",
+            "ir:types.Job",
+            "ir:types.Member",
+            "ir:types.MemberPage",
+            "ir:types.NewItem",
+            "ir:types.NewProfile",
+            "ir:types.Problem",
+            "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
+            "ir:types.StoredFile"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/SearchVariables.java",
+          "sha256": "a5187eafcfadf03f6f2490db115e7521447784205c600fa29327998839a6a090"
+        },
+        {
+          "from": [
+            "ir:operations.startJob"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/StartJobParams.java",
+          "sha256": "8dfa30e7a8899f3a1275818a80886a173ecd994d3e88e42f6810c116462c042a"
+        },
+        {
+          "from": [
+            "ir:operations.createItem",
+            "ir:operations.createProfile",
+            "ir:operations.getFile",
+            "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
+            "ir:operations.listEvents",
+            "ir:operations.listItems",
+            "ir:operations.listMembers",
+            "ir:operations.searchItems",
+            "ir:operations.startJob",
+            "ir:operations.tagItem",
+            "ir:types.Address",
+            "ir:types.Event",
+            "ir:types.EventPage",
+            "ir:types.Item",
+            "ir:types.ItemPage",
+            "ir:types.Job",
+            "ir:types.Member",
+            "ir:types.MemberPage",
+            "ir:types.NewItem",
+            "ir:types.NewProfile",
+            "ir:types.Problem",
+            "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/StoredFile.java",
@@ -1668,16 +1898,19 @@
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/testing/ConformanceExamples.java",
-          "sha256": "ea361b09aa4ac4725f12ce8ed8f977de46d436ed1f0099664e90e9d92e44482a"
+          "sha256": "61c255b27072dedc1b10a8f20bd1676293fe62acb328a54a48455730642be304"
         },
         {
           "from": [
@@ -1685,18 +1918,21 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/testing/ConformanceMock.java",
-          "sha256": "213e5ccd8587a85702d4040ec62a833750ae82ad01b07f6d089ff4be34ab5ff9"
+          "sha256": "06b5a910ca0a3a13cdf613723210114007bb9c6357fb3a9ab25c78aadbd94295"
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "05c86af77eb0d617f0b43ec4a4a1d1c5f4fb381d9f01652640d28cbfa30c72ae"
       },
       "kits": [
         {
@@ -1706,7 +1942,7 @@
         }
       ],
       "output": {
-        "sha256": "2ad8acab997f22ef7e567cfe3137a0a84196161d37c9ab710684a444c730382c"
+        "sha256": "adb9cee9f1e06b7200c3b94a569320fbc64d35992f22ffa974a048df34bbc557"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -1836,14 +2072,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "a396a811a4dba1a892f00cd1a44a69379b58b96a77d831b896813d1e2bb5db06"
+          "sha256": "395ff22e62d563de771eb3d37824a545001bd58247e067cea367de61bb629a17"
         },
         {
           "from": [
             "ir"
           ],
           "path": "conformance_api/__init__.py",
-          "sha256": "24099452dff0a79d34f3e4a04134f26e1f781ba36145f1604c2849aa08d9f751"
+          "sha256": "8ab1737adf46efea2992b660de6a13f29ae4d21bed312209835197a6ed9fb1ca"
         },
         {
           "from": [],
@@ -1969,15 +2205,18 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "conformance_api/client.py",
-          "sha256": "7b244ed06d6cd67ceac988fda2a7f82421efcfb24bdf9037df6fbc41b682c329"
+          "sha256": "b1b63870131d7462d8b6d72ad8e5a4acd5e32806f6d6d5c2cbf7f7abf295935d"
         },
         {
           "from": [
@@ -1985,10 +2224,13 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem"
           ],
           "path": "conformance_api/errors.py",
@@ -2009,16 +2251,19 @@
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "conformance_api/models.py",
-          "sha256": "08167ec561e224f2e65523a8cade36bc174ab1e0434fb10b2fe6c6c2b20fdd98"
+          "sha256": "cfe0a1b655d972aa64d3ca535a56a41c7081040264754eb8550ad7556c68b456"
         },
         {
           "from": [
@@ -2033,26 +2278,32 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "conformance_api/testing.py",
-          "sha256": "f6bc88b31f77ab2ad35c9069b24e69f061634f41a094c8f9632a0fed9e7c21fe"
+          "sha256": "2481aae434ae70e89a28a4d1c989e5082f708c015e69a9da0f768bf04dc6620e"
         },
         {
           "from": [
@@ -2063,7 +2314,7 @@
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "05c86af77eb0d617f0b43ec4a4a1d1c5f4fb381d9f01652640d28cbfa30c72ae"
       },
       "kits": [
         {
@@ -2073,7 +2324,7 @@
         }
       ],
       "output": {
-        "sha256": "4ee4244bf27ac6ee3b674aebcecf9178bf234d09553a8f92253a36b4619279ca"
+        "sha256": "70ea18036edc77a821728b443899f07c3a4fec3d88b4e031ee5357f75c917680"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -2205,7 +2456,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "ac43cda618fef656966ee4e88676c7a1f5e1ce698f26a48c81fc6ed3796ec7dc"
+          "sha256": "271521064a2d3a8a59cd154a5affd449e1bcadc40d1a49af970851e5599b8b69"
         },
         {
           "from": [
@@ -2213,15 +2464,18 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "91251939228a6568456e3816af6ffba610663582cfad918f4eb1bbbd88d2f262"
+          "sha256": "b2f553ea0aa74dfbf12c3bbe2650a38b2f03786dfb0f13a9c3e5c7551fd4c312"
         },
         {
           "from": [
@@ -2244,26 +2498,32 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/mock.rs",
-          "sha256": "94164be1b10b24fc0b8f5b5b90b6e2d109720c8bedef883b0c69d178c7a80524"
+          "sha256": "082dce91e70aed005648df23164b5aa4781f4c6673b63db65560db72ac6f4b7c"
         },
         {
           "from": [
@@ -2272,16 +2532,19 @@
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/models.rs",
-          "sha256": "74446d84163af8d22b3b11bacc45e4055cef8275b6d88b3f56a47be6be960727"
+          "sha256": "7caf9e1d8e349fcb1739e751c3129821f33e9918160b57d27ee306e11f5d90bc"
         },
         {
           "from": [
@@ -2402,7 +2665,7 @@
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "05c86af77eb0d617f0b43ec4a4a1d1c5f4fb381d9f01652640d28cbfa30c72ae"
       },
       "kits": [
         {
@@ -2412,7 +2675,7 @@
         }
       ],
       "output": {
-        "sha256": "c60376aded7e125d0fca4f14f0fd4a494d894a50addbe641d82bb7faef73fff5"
+        "sha256": "44fd63e5ab2bd324075bb09d7d4d20f222fbed832b22336027e345a522fb83fe"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -2542,7 +2805,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "aafd0cbcc3bd24b3740eb4d9c32f2ed7c87fedc1eddee31d7b1cd1c647c9f88b"
+          "sha256": "389fff8a29571be06640ba536a79c5ce140db9d5755113cc154a965d74f3336f"
         },
         {
           "from": [
@@ -2557,15 +2820,18 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "36d6c50db506016d013961d301286bd4c2c5b903423087868cbc4eb225473dca"
+          "sha256": "02777c52e07a72145f8e07959ccfa31949db992a1ab837bdd19a368f00c6466e"
         },
         {
           "from": [
@@ -2573,10 +2839,13 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem"
           ],
           "path": "src/errors.ts",
@@ -2604,16 +2873,19 @@
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/models.ts",
-          "sha256": "29499e15f7551348df6e327ac269cc678db7769fc5d1e18d382a794625cc72eb"
+          "sha256": "07d90cd5ace70bb1684c6558e74b796515c1d59ac2936469fcf55a3f32f1062d"
         },
         {
           "from": [
@@ -2728,30 +3000,36 @@
             "ir:operations.createProfile",
             "ir:operations.getFile",
             "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.graphqlSearch",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.searchItems",
+            "ir:operations.startJob",
             "ir:operations.tagItem",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
             "ir:types.Item",
             "ir:types.ItemPage",
+            "ir:types.Job",
             "ir:types.Member",
             "ir:types.MemberPage",
             "ir:types.NewItem",
             "ir:types.NewProfile",
             "ir:types.Problem",
             "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
             "ir:types.StoredFile"
           ],
           "path": "src/testing.ts",
-          "sha256": "33f7fc7b2a344d69e48ba5c999155b78b8b8e831d52a43598c9a94efb61143eb"
+          "sha256": "e516ca52584203ba163f617cdff2f945fb97a52be0e03d0048e7f9d1a1a611ed"
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "05c86af77eb0d617f0b43ec4a4a1d1c5f4fb381d9f01652640d28cbfa30c72ae"
       },
       "kits": [
         {
@@ -2761,7 +3039,7 @@
         }
       ],
       "output": {
-        "sha256": "b593554bedd0d87767a7d6018ec0533e7d8c5fff4fb3ce2f46f11db962aa9435"
+        "sha256": "538a3fef59c5f6e4f53152aeb89d31199d496020576734c19a6715eb1d886d0c"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

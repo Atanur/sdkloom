@@ -183,6 +183,12 @@ test("pagination: adding the iterator is minor, removing it major, another items
   assert.deepEqual(rule(paged, plain), ["PAGINATION-REMOVED", "major"]);
   assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "pets", next: "after", param: "cursor" })))), ["PAGINATION-CHANGED", "minor"]);
   assert.deepEqual(rule(paged, ir(list(page.cursor({ items: "others", next: "next", param: "cursor" })))), ["PAGINATION-CHANGED", "major"]);
+  // A cursor that moves from a query parameter into the request body is another way of fetching, not another item type.
+  const Search = model("PetSearch", { text: t.string(), variables: model("PetVariables", { after: t.optional(t.string()) }) });
+  const searched = ir({ ...BASE, operations: { ...operations, listPets: post("/pets/search", { body: Search, returns: Page, paginate: page.cursor({ items: "pets", next: "next", body: "variables.after" }) }) } });
+  const moved = diffApi(paged, searched).filter((change) => change.rule === "PAGINATION-CHANGED");
+  assert.equal(moved.length, 1);
+  assert.match(moved[0]?.message ?? "", /body field variables\.after/);
   const flagged = model("PetFlagPage", { pets: t.list(Pet), more: t.bool() });
   const after = ir({ ...BASE, operations: { ...operations, listPets: get("/pets", { query: { after: t.optional(t.string()) }, returns: flagged, paginate: page.after({ items: "pets", more: "more", param: "after", id: "id" }) }) } });
   const paginationRules = (before: Ir, now: Ir): string[] => diffApi(before, now).filter((change) => change.rule.startsWith("PAGINATION")).map((change) => change.rule);

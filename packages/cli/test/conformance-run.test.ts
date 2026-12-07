@@ -49,6 +49,8 @@ const AREAS: readonly (readonly [string, RegExp])[] = [
   ["path encoding", /^\d{4}-path-/],
   ["query serialization", /^\d{4}-query-/],
   ["paginated responses", /^\d{4}-pagination-/],
+  ["a cursor in the request body", /^\d{4}-pagination-cursor-in-the-request-body/],
+  ["waiting for long-running operations", /^\d{4}-wait-/],
   ["unknown error statuses", /^\d{4}-unknown-status-/],
   ["middleware", /^\d{4}-middleware-/],
   ["request serialization", /^\d{4}-(optional-field-not-set|nullable-null-is-sent|wire-aliases-are-sent)/],

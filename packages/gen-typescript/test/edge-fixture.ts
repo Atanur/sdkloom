@@ -33,6 +33,13 @@ const Box = model(
 /** A page whose items are a union, with a required nullable cursor and a field named like the page. */
 const BoxPage = model("BoxPage", { shapes: t.list(Shape), cursor: t.nullable(t.string()), boxPage: t.optional(t.string()) });
 
+/** A request whose cursor is nested in the body (a GraphQL-style variables object). */
+const ShapeFilter = model("ShapeFilter", { term: t.string(), after: t.optional(t.string()) });
+const ShapeQuery = model("ShapeQuery", { text: t.string(), filter: ShapeFilter });
+
+/** A run found by an int id under two path parameters, like a CI workflow run. */
+const Run = model("Run", { id: t.int(), state: t.string() });
+
 export const edgeDefinition = sdk("Edge", {
   servers: { production: "https://edge.example.com" },
   operations: {
@@ -59,6 +66,16 @@ export const edgeDefinition = sdk("Edge", {
     // A long-running operation whose poll operation also takes optional named parameters.
     startBox: post("/boxes", { body: Box, returns: Box, wait: poll({ poll: "getBox", param: "id", from: "value", field: "other", done: ["ready"], intervalMs: 10, timeoutMs: 100 }) }),
     getBox: get("/boxes/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.bool()) }, returns: Box }),
+    // The cursor is a field nested in the request body.
+    queryShapes: post("/shapes/query", { body: ShapeQuery, returns: BoxPage, paginate: page.cursor({ items: "shapes", next: "cursor", body: "filter.after" }) }),
+    // A long-running operation whose poll operation takes two path parameters and an int id; the optional ref is kept.
+    startRun: post("/orgs/{owner}/{repo}/runs", {
+      path: { owner: t.string(), repo: t.string() },
+      query: { ref: t.optional(t.string()) },
+      returns: Run,
+      wait: poll({ poll: "getRun", param: "runId", from: "id", field: "state", done: ["done"], intervalMs: 10, timeoutMs: 100 }),
+    }),
+    getRun: get("/orgs/{owner}/{repo}/runs/{runId}", { path: { owner: t.string(), repo: t.string(), runId: t.int() }, query: { ref: t.optional(t.string()) }, returns: Run }),
     // A multipart body with a path parameter.
     uploadToBox: post("/boxes/{id}/files", { path: { id: t.string() }, body: t.multipart(), returns: Box }),
     // A {+name} path parameter spans segments.

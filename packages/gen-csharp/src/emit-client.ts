@@ -2,10 +2,10 @@
 // exception class per declared error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorModels, bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
 import { describeArgument, emitRedactedToString, propertyName } from "./emit-models.ts";
-import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str } from "./names.ts";
+import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
@@ -191,6 +191,14 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
   const { parameters, call } = signature(ir, operation);
   const returned = operation.returns?.kind === "ref" ? operation.returns.name : "";
   const read = (field: string): string => `current.${propertyName(returned, field)}`;
+  const retained = retainedPollParams(operation, poll, wait);
+  const taken = retained.find((param) => param.in === "path" && ["first", "done", "current", "token", "parameters", "cancellationToken"].includes(pathParamName(param.name)));
+  if (taken !== undefined) throw new Error(`operations.${operation.name}.wait: parameter ${taken.name} would shadow a variable of ${pascal(operation.name)}AndWaitAsync; rename it`);
+  // The poll operation's path parameters in its own order (the id from the result, the rest from this call's arguments), then its query and header parameters.
+  const pollPath = poll.params.filter((param) => param.in === "path").map((param) => (param.name === wait.param ? read(wait.from) : pathParamName(param.name)));
+  const pollNamed = retained.filter((param) => param.in !== "path");
+  const optionalParams = named(operation).every((param) => param.optional);
+  const pollParams = pollNamed.length === 0 ? [] : [`new ${paramsType(poll)} { ${pollNamed.map((param) => `${pascal(param.name)} = parameters${optionalParams && !param.optional ? "!" : optionalParams ? "?" : ""}.${pascal(param.name)}`).join(", ")} }`];
   doc(writer, [
     `${methodName(operation)}, then ${methodName(poll)} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`,
     `Throws WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms.`,
@@ -198,9 +206,25 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
   writer.line(`public async Task<${type}> ${pascal(operation.name)}AndWaitAsync(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")})`).line("{").indent((fn) => {
     fn.line(`var first = await ${methodName(operation)}(${[...call, "cancellationToken"].join(", ")}).ConfigureAwait(false);`);
     fn.line(`var done = new[] { ${wait.done.map(str).join(", ")} };`);
-    fn.line(`return await Waits.Until(first, (current, token) => ${methodName(poll)}(${read(wait.from)}, cancellationToken: token), current => Array.IndexOf(done, ${read(wait.field)}) >= 0, Raw.Clock, ${wait.intervalMs}, ${wait.timeoutMs}, cancellationToken).ConfigureAwait(false);`);
+    fn.line(`return await Waits.Until(first, (current, token) => ${methodName(poll)}(${[...pollPath, ...pollParams, "cancellationToken: token"].join(", ")}), current => Array.IndexOf(done, ${read(wait.field)}) >= 0, Raw.Clock, ${wait.intervalMs}, ${wait.timeoutMs}, cancellationToken).ConfigureAwait(false);`);
   });
   writer.line("}").line();
+}
+
+/** The request body with the cursor set: each model on the path to it is copied field by field (the caller's body is never changed). */
+function withCursorModel(ir: Ir, models: readonly string[], path: readonly string[]): string {
+  const nest = (prefix: string, index: number): string => {
+    const model = models[index] as string;
+    const fields = ir.types.find((named) => named.name === model)?.type;
+    if (fields?.kind !== "object") throw new Error(`no model ${model}`);
+    const copied = fields.fields.map((field) => {
+      const property = propertyName(model, field.name);
+      if (field.name !== path[index]) return `${property} = ${prefix}.${property}`;
+      return `${property} = ${index === path.length - 1 ? "cursor" : nest(`${prefix}.${property}`, index + 1)}`;
+    });
+    return `new ${typeName(model)} { ${[...copied, `ExtraFields = ${prefix}.ExtraFields`].join(", ")} }`;
+  };
+  return nest("current", 0);
 }
 
 /** <Name>AllAsync: every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
@@ -212,7 +236,11 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   const item = csType(ir, itemNode);
   const params = paramsType(operation);
   const { parameters, call } = signature(ir, operation);
-  const fetchArgs = [...call.map((arg) => (arg === "parameters" ? "current" : arg)), "token"];
+  // A cursor in the body walks the request body; any other pagination walks the query and header parameters.
+  const bodyPath = paginate.kind === "cursor" ? bodyCursorPath(paginate) : undefined;
+  const inBody = bodyPath !== undefined && operation.body !== undefined;
+  const state = inBody ? { type: csType(ir, operation.body as TypeNode), first: "body" } : { type: params, first: `parameters ?? new ${params}()` };
+  const fetchArgs = [...call.map((arg) => (arg === (inBody ? "body" : "parameters") ? "current" : arg)), "token"];
   const property = (name: string): string => propertyName(page?.name ?? "", name);
   const name = `${pascal(operation.name)}AllAsync`;
   doc(writer, [`Every item of every ${pascal(operation.name)} page, fetched as you iterate: await foreach (var item in client.${name}(...)).`]);
@@ -234,14 +262,14 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   }
   writer.line(`public IAsyncEnumerable<${item}> ${name}(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")}) =>`).indent((body) => {
     body.line("Pages.Iterate(").indent((args) => {
-      args.line(`parameters ?? new ${params}(),`);
+      args.line(`${state.first},`);
       args.line(`(current, token) => ${methodName(operation)}(${fetchArgs.join(", ")}),`);
       args.line(`page => page.${property(itemsField ?? "")},`);
       args.line("(current, page, items) =>").line("{").indent((fn) => {
         const param = `following.${pascal(paginate.param)}`;
         if (paginate.kind === "after") {
           const itemName = itemNode.kind === "ref" ? itemNode.name : "";
-          fn.line(`if (!page.${property(paginate.more)} || items.Count == 0)`).line("{").indent((branch) => branch.line(`return default(Maybe<${params}>);`)).line("}").line();
+          fn.line(`if (!page.${property(paginate.more)} || items.Count == 0)`).line("{").indent((branch) => branch.line(`return default(Maybe<${state.type}>);`)).line("}").line();
           fn.line("var following = current.Copy();");
           fn.line(`${param} = items[items.Count - 1].${propertyName(itemName, paginate.id)};`);
         } else if (paginate.kind === "cursor") {
@@ -249,16 +277,20 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
           if (next === undefined) throw new Error(`operations.${operation.name}.paginate: no field ${paginate.next}`);
           const read = `page.${property(paginate.next)}`;
           fn.line(`var cursor = ${next.optional && next.nullable ? `${read}.IsSet ? ${read}.Value : null` : read};`);
-          fn.line("if (string.IsNullOrEmpty(cursor))").line("{").indent((branch) => branch.line(`return default(Maybe<${params}>);`)).line("}").line();
-          fn.line("var following = current.Copy();");
-          fn.line(`${param} = cursor;`);
+          fn.line("if (string.IsNullOrEmpty(cursor))").line("{").indent((branch) => branch.line(`return default(Maybe<${state.type}>);`)).line("}").line();
+          if (bodyPath === undefined) {
+            fn.line("var following = current.Copy();");
+            fn.line(`${param} = cursor;`);
+          } else {
+            fn.line(`var following = ${withCursorModel(ir, bodyCursorModels(ir, operation, bodyPath), bodyPath)};`);
+          }
         } else {
           const limit = paginate.limit === undefined ? "" : ` || (current.${pascal(paginate.limit)}.HasValue && items.Count < current.${pascal(paginate.limit)}.Value)`;
-          fn.line(`if (items.Count == 0${limit})`).line("{").indent((branch) => branch.line(`return default(Maybe<${params}>);`)).line("}").line();
+          fn.line(`if (items.Count == 0${limit})`).line("{").indent((branch) => branch.line(`return default(Maybe<${state.type}>);`)).line("}").line();
           fn.line("var following = current.Copy();");
           fn.line(`${param} = (current.${pascal(paginate.param)} ?? 0) + items.Count;`);
         }
-        fn.line(`return new Maybe<${params}>(following);`);
+        fn.line(`return new Maybe<${state.type}>(following);`);
       });
       args.line("},");
       args.line("cancellationToken);");

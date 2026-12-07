@@ -315,6 +315,132 @@
       },
       "stability": "stable",
       "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "SearchRequest"
+      },
+      "errors": [],
+      "method": "POST",
+      "name": "graphqlSearch",
+      "paginate": {
+        "in": "body",
+        "items": "items",
+        "kind": "cursor",
+        "next": "nextCursor",
+        "param": "variables.after"
+      },
+      "params": [],
+      "path": "/graphql",
+      "returns": {
+        "kind": "ref",
+        "name": "ItemPage"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "POST",
+      "name": "startJob",
+      "params": [
+        {
+          "in": "path",
+          "name": "owner",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "repo",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "ref",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/repos/{owner}/{repo}/jobs",
+      "returns": {
+        "kind": "ref",
+        "name": "Job"
+      },
+      "stability": "stable",
+      "use": [],
+      "wait": {
+        "done": [
+          "completed"
+        ],
+        "field": "status",
+        "from": "id",
+        "intervalMs": 20,
+        "param": "jobId",
+        "poll": "getJob",
+        "timeoutMs": 5000
+      }
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "getJob",
+      "params": [
+        {
+          "in": "path",
+          "name": "owner",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "repo",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "jobId",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          }
+        },
+        {
+          "in": "query",
+          "name": "ref",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/repos/{owner}/{repo}/jobs/{jobId}",
+      "returns": {
+        "kind": "ref",
+        "name": "Job"
+      },
+      "stability": "stable",
+      "use": []
     }
   ],
   "servers": [
@@ -497,6 +623,36 @@
             "type": {
               "kind": "primitive",
               "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Job",
+      "type": {
+        "fields": [
+          {
+            "name": "id",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int"
+            }
+          },
+          {
+            "name": "status",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "enum",
+              "values": [
+                "queued",
+                "in_progress",
+                "completed"
+              ]
             }
           }
         ],
@@ -738,6 +894,58 @@
               "name": "Address"
             },
             "wire": "mailing_address"
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "SearchRequest",
+      "type": {
+        "fields": [
+          {
+            "name": "query",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "variables",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "ref",
+              "name": "SearchVariables"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "SearchVariables",
+      "type": {
+        "fields": [
+          {
+            "name": "first",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int"
+            }
+          },
+          {
+            "name": "after",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
           }
         ],
         "kind": "object"

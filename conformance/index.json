@@ -36,6 +36,10 @@
     "0033-middleware-sdk-wide-runs-for-every-operation",
     "0034-middleware-reads-client-config",
     "0035-middleware-operation-runs-after-sdk-wide",
-    "0036-middleware-runs-on-every-page-request"
+    "0036-middleware-runs-on-every-page-request",
+    "0037-pagination-cursor-in-the-request-body-follows-next-cursor",
+    "0038-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
+    "0039-wait-polls-with-the-operation-arguments-and-an-int-id",
+    "0040-wait-leaves-out-an-optional-argument-that-was-not-set"
   ]
 }

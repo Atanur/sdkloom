@@ -1,0 +1,61 @@
+{
+  "id": "0039-wait-polls-with-the-operation-arguments-and-an-int-id",
+  "name": "startJobAndWait starts the job, then polls getJob with the same owner, repo and ref and the job's int id until it is completed",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-WAIT-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "startJob",
+    "args": {
+      "owner": "acme",
+      "repo": "widgets",
+      "ref": "main"
+    },
+    "wait": true
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/repos/acme/widgets/jobs?ref=main"
+    },
+    {
+      "method": "GET",
+      "path": "/repos/acme/widgets/jobs/4242?ref=main"
+    },
+    {
+      "method": "GET",
+      "path": "/repos/acme/widgets/jobs/4242?ref=main"
+    }
+  ],
+  "respond": [
+    {
+      "status": 202,
+      "json": {
+        "id": 4242,
+        "status": "queued"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": 4242,
+        "status": "in_progress"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": 4242,
+        "status": "completed"
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": 4242,
+      "status": "completed"
+    }
+  }
+}

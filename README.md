@@ -243,6 +243,10 @@ leave `items` out when the operation returns the list) on the operation; every S
 in TypeScript, a generator in Python, an `Iterable` in Java, a `Pager` in Go, an `Iterator` in Rust and an
 `IAsyncEnumerable` in C#.
 
+A cursor can also travel in the request body, as in a GraphQL `POST` whose cursor is `variables.after`:
+`paginate: page.cursor({ items, next, body: "variables.after" })`. The path names fields of the body model, every field
+before the last a required model and the last an optional string; each call sends a copy of the body with the cursor set.
+
 A model field keeps one name in code and can be sent under another: `replyTo: t.string({ wire: "reply_to" })` (or
 `t.wire("reply_to", Model)` for a model, union or list field) is `replyTo` in TypeScript, `reply_to` in Python and Rust,
 `replyTo()` in Java, `ReplyTo` in Go and C#, and `reply_to` in every JSON body, response, mock, schema round-trip and
@@ -261,6 +265,10 @@ pointer per variant and `MarshalJSON`/`UnmarshalJSON` in Go, and an enum in Rust
 Long-running work is declared with `wait: poll({ poll: "getExport", param: "id", from: "id", field: "status", done:
 ["succeeded", "failed"] })` on the operation that starts it; every SDK then also has `<operation>AndWait`, which starts
 the work and polls on the client's clock (instant with the fake clock in tests) until it is done or `timeoutMs` passes.
+The id (`param`) is read from the result and may be a string or an int. Any other parameter of the poll operation that
+the starting operation has too, with the same name, location and type (a repository's `owner` and `repo`, say), is passed
+on from the arguments of the first call, so `poll({ poll: "getWorkflowRun", param: "runId", from: "id", ... })` works for
+`GET /repos/{owner}/{repo}/actions/runs/{runId}`.
 
 File uploads use `body: t.multipart()`: callers build the form with the SDK's `MultipartForm` (`.field(name,
 value)`, `.file(name, filename, contentType, bytes)`), sent as multipart/form-data.

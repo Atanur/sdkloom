@@ -1,7 +1,7 @@
 // <module>/client.py: the client class, its raw variant and one OperationSpec per operation.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
@@ -250,6 +250,15 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
 function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, style: PythonStyle, asynchronous = false): void {
   const { params, call } = parameters(ir, operation);
   const name = snake(operation.name);
+  const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
+  if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
+  const retained = retainedPollParams(operation, poll, wait);
+  const taken = retained.find((param) => ["self", "first", "done", "current"].includes(snake(param.name)));
+  if (taken !== undefined) throw new Error(`operations.${operation.name}.wait: parameter ${taken.name} would shadow a variable of ${name}_and_wait; rename it`);
+  // The poll operation's path parameters come first, in its own order; the others are keywords. The id is read from the result.
+  const pollPath = poll.params.filter((param) => param.in === "path").map((param) => (param.name === wait.param ? `current.${snake(wait.from)}` : snake(param.name)));
+  const pollNamed = poll.params.filter((param) => param.in !== "path" && retained.includes(param)).map((param) => `${snake(param.name)}=${snake(param.name)}`);
+  const pollCall = [...pollPath, ...pollNamed, "options=options"].join(", ");
   const [define, wait_, await_] = asynchronous ? [asyncDef, "wait_until_async", "await "] : [def, "wait_until", ""];
   writer.line().line(define(style, `${name}_and_wait`, params, resultType(operation.returns))).indent((fn) => {
     docstring(fn, [
@@ -259,8 +268,19 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, 
     ]);
     fn.line(`first = ${await_}self.${name}(${call})`);
     fn.line(`done = (${wait.done.map((value) => `${str(value)}, `).join("")})`);
-    fn.line(`return ${await_}${wait_}(first, lambda current: self.${snake(wait.poll)}(current.${snake(wait.from)}, options=options), lambda current: current.${snake(wait.field)} in done, self._clock, ${wait.intervalMs}, ${wait.timeoutMs})`);
+    fn.line(`return ${await_}${wait_}(first, lambda current: self.${snake(wait.poll)}(${pollCall}), lambda current: current.${snake(wait.field)} in done, self._clock, ${wait.intervalMs}, ${wait.timeoutMs})`);
   });
+}
+
+/** The next call's keyword arguments: `params` with the cursor set, as a query parameter or in a (nested) body field, replacing each model on the way. */
+function withCursor(paginate: Extract<Pagination, { kind: "cursor" }>, param: string): string {
+  const path = bodyCursorPath(paginate);
+  if (path === undefined) return `dict(params, **{${param}: cursor})`;
+  const nest = (prefix: string, rest: readonly string[]): string => {
+    const [name, ...tail] = rest as [string, ...string[]];
+    return `replace(${prefix}, ${snake(name)}=${tail.length === 0 ? "cursor" : nest(`${prefix}.${snake(name)}`, tail)})`;
+  };
+  return `dict(params, body=${nest('params["body"]', path)})`;
 }
 
 function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate: Pagination, style: PythonStyle, asynchronous = false): void {
@@ -297,7 +317,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
       } else if (paginate.kind === "cursor") {
         inner.line(`cursor = page.${snake(paginate.next)}`);
         inner.line(`if ${absent("cursor")} or cursor == "":`).indent((branch) => branch.line("return None"));
-        inner.line(`return dict(params, **{${param}: cursor})`);
+        inner.line(`return ${withCursor(paginate, param)}`);
       } else {
         const limit = paginate.limit === undefined ? undefined : `params[${str(snake(paginate.limit))}]`;
         const short = limit === undefined ? "" : ` or (not (${absent(limit)}) and len(items) < ${limit})`;

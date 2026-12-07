@@ -1,7 +1,7 @@
 // client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { emitRedactedString, errorType, formatArgument } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
@@ -204,7 +204,13 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
   const poll = ir.operations.find((candidate) => candidate.name === wait.poll);
   if (poll === undefined) throw new Error(`operations.${operation.name}.wait: no operation ${wait.poll}`);
   const { declaration, call } = signature(operation);
-  const pollArgs = ["ctx", `current.${exported(wait.from)}`, ...(named(poll).length > 0 ? [`${paramsType(poll)}{}`] : []), "opts..."];
+  const retained = retainedPollParams(operation, poll, wait);
+  const taken = retained.find((param) => ["c", "ctx", "opts", "first", "current", "done", "err", "params", "body"].includes(local(param.name)) && param.in === "path");
+  if (taken !== undefined) throw new Error(`operations.${operation.name}.wait: parameter ${taken.name} would shadow a variable of ${name}AndWait; rename it`);
+  // The poll operation's path parameters in its own order (the id from the result, the rest from this call's arguments), then its query and header parameters.
+  const pollPath = poll.params.filter((param) => param.in === "path").map((param) => (param.name === wait.param ? `current.${exported(wait.from)}` : local(param.name)));
+  const pollNamed = retained.filter((param) => param.in !== "path").map((param) => `${exported(param.name)}: params.${exported(param.name)}`);
+  const pollArgs = ["ctx", ...pollPath, ...(named(poll).length > 0 ? [`${paramsType(poll)}{${pollNamed.join(", ")}}`] : []), "opts..."];
   doc(writer, [
     `${name}AndWait calls ${name}, then ${exported(wait.poll)} every ${wait.intervalMs} ms until ${exported(wait.field)} is ${wait.done.join(" or ")}, and returns the finished result.`,
     `It returns *${RUNTIME}.WaitTimeoutError when the work is not done within ${wait.timeoutMs} ms, and stops when ctx is done.`,
@@ -255,11 +261,15 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
     writer.line("}").line();
     return;
   }
+  // A cursor in the body walks the request body; any other pagination walks the query and header parameters.
+  const inBody = paginate.kind === "cursor" && bodyCursorPath(paginate) !== undefined && operation.body !== undefined;
+  const state = inBody ? { type: goType(operation.body as TypeNode), first: "body", fetch: call.replace(/\bbody\b/, "current") } : { type: params, first: "params", fetch: fetchCall };
   writer.line(`func (c *Client) ${name}All(${declaration}) *${RUNTIME}.Pager[${item}] {`).indent((fn) => {
-    fn.line(`return ${RUNTIME}.NewPager(ctx, params, func(ctx context.Context, current ${params}) (${pageType}, error) {`).indent((inner) => inner.line(`return c.${name}(${fetchCall})`));
+    fn.line(`return ${RUNTIME}.NewPager(ctx, ${state.first}, func(ctx context.Context, current ${state.type}) (${pageType}, error) {`).indent((inner) => inner.line(`return c.${name}(${state.fetch})`));
     fn.line(`}, func(page ${pageType}) []${item} {`).indent((inner) => inner.line(`return page.${exported(itemsField ?? "")}`));
-    fn.line(`}, func(current ${params}, page ${pageType}, items []${item}) (${params}, bool) {`).indent((inner) => {
-      const param = `current.${exported(paginate.param)}`;
+    fn.line(`}, func(current ${state.type}, page ${pageType}, items []${item}) (${state.type}, bool) {`).indent((inner) => {
+      const cursorPath = paginate.kind === "cursor" ? bodyCursorPath(paginate) : undefined;
+      const param = cursorPath === undefined ? `current.${exported(paginate.param)}` : `current.${cursorPath.map(exported).join(".")}`;
       if (paginate.kind === "after") {
         inner.line(`if !page.${exported(paginate.more)} || len(items) == 0 {`).indent((branch) => branch.line("return current, false"));
         inner.line("}");

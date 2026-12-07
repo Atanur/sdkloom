@@ -1,0 +1,56 @@
+{
+  "id": "0038-pagination-cursor-in-the-request-body-stops-when-the-cursor-is-absent",
+  "name": "a graphqlSearch page without nextCursor is the last one, and its request has no variables.after",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "graphqlSearch",
+    "args": {
+      "body": {
+        "query": "{ items }",
+        "variables": {
+          "first": 2
+        }
+      }
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/graphql",
+      "json": {
+        "query": "{ items }",
+        "variables": {
+          "first": 2
+        }
+      }
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "json": {
+      "items": [
+        {
+          "id": "i1",
+          "name": "Widget",
+          "status": "open",
+          "deletedAt": null
+        }
+      ]
+    }
+  },
+  "expect": {
+    "equals": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  }
+}

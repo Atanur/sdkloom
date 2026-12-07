@@ -192,3 +192,17 @@ test("a oneOf is a union type with a decoder that reads the JSON kind, and an en
   // Flag has no variant with renamed fields: it is its JSON.
   assert.doesNotMatch(models, /function encodeFlag/);
 });
+
+test("a cursor in the request body copies the body objects on the way to it", () => {
+  const client = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/client.ts") ?? "";
+
+  assert.match(client, /queryShapesAll\(args: QueryShapesArgs, options\?: CallOptions\)/);
+  assert.match(client, /\{ \.\.\.params, body: \{ \.\.\.params\.body, filter: \{ \.\.\.params\.body\.filter, after: cursor \} \} \}/);
+});
+
+test("AndWait polls with the path parameters and optional query of the first call and an int id", () => {
+  const client = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/client.ts") ?? "";
+
+  assert.match(client, /async startRunAndWait\(args: StartRunArgs, options\?: CallOptions\): Promise<Run>/);
+  assert.match(client, /this\.getRun\(\{ owner: args\["owner"\], repo: args\["repo"\], runId: current\["id"\], \.\.\.\(args\["ref"\] === undefined \? \{\} : \{ ref: args\["ref"\] \}\) \}, options\)/);
+});
