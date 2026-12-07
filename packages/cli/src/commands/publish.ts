@@ -151,7 +151,7 @@ export async function publishCommand(io: Io, options: PublishOptions): Promise<n
     if (outcome.failed.length === 0) return 0;
     const succeeded = pending.filter((item) => !outcome.failed.includes(item.target.name)).map((item) => item.target.name);
     io.err(`partial release of ${version}: ${succeeded.length === 0 ? "nothing was uploaded in this run" : `uploaded ${succeeded.join(", ")}`}; failed ${outcome.failed.join(", ")} (see ${DIST}/${STATE_FILE})`);
-    io.err(`registries never accept a version twice, so only the failed targets are retried; fix the cause, then run: ${nextCommand(outcome.failed)}`);
+    io.err(`registries never accept a version twice, so only the failed targets are retried; fix the cause, then run: ${nextCommand(outcome.failed, project.workspaceSdk)}`);
     return 1;
   } catch (error: unknown) {
     io.err(messageOf(error));

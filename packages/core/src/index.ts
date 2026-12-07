@@ -37,3 +37,4 @@ export {
   type Type,
 } from "./types.ts";
 export { testMiddleware, type Answer, type MiddlewareRun, type RecordedEvent, type TestMiddlewareOptions } from "./testing.ts";
+export { defineWorkspace, type TargetOverrides, type WorkspaceConfig, type WorkspaceSdk, type WorkspaceSettings } from "./workspace.ts";

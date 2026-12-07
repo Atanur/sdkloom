@@ -69,3 +69,7 @@ test("nextCommand names exactly the targets to retry", () => {
   assert.equal(nextCommand(["python"]), "sdkloom publish --yes --target python");
   assert.equal(nextCommand(["python", "java-jdk8"]), "sdkloom publish --yes --target python --target java-jdk8");
 });
+
+test("in a workspace the retry command names the SDK, to run from the workspace root", () => {
+  assert.equal(nextCommand(["python"], "pets"), "sdkloom publish --yes --sdk pets --target python");
+});

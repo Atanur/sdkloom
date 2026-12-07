@@ -24,6 +24,7 @@ import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
 import { versionCommand } from "./commands/version.ts";
 import type { Io } from "./io.ts";
+import { runInWorkspace } from "./workspace-run.ts";
 import type { Bump } from "@sdkloom/differ";
 
 export type { Io } from "./io.ts";
@@ -88,6 +89,11 @@ const USAGE = [
   "  adapter rust [ureq|reqwest]                  Write a TLS transport crate into adapters/ so the Rust SDK can call https URLs",
   "                                               (the SDK itself has no dependencies; the adapter is your application's)",
   "  help                                         Show this help",
+  "",
+  "Workspaces: a directory with sdkloom.workspace.json (or .ts) listing several SDK projects plus organization defaults they",
+  "inherit. There, build, test, verify, diff and publish run for every SDK, one after the other, and a failure in one SDK does",
+  "not stop the others; every line names its SDK and the end lists what failed. Add --sdk <name> (repeatable, or a,b) to run",
+  "just those SDKs. --json, --sarif and --baseline need exactly one SDK, so they need --sdk <name> too.",
 ];
 
 const EXIT_USAGE = 2;
@@ -103,7 +109,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
       allowPositionals: true,
       strict: true,
     });
@@ -112,6 +118,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 
   const [command, subcommand, target] = parsed.positionals;
+  // In a workspace root build, test, verify, diff and publish run for every SDK, or for those named with --sdk.
+  const sdks = (Array.isArray(parsed.values["sdk"]) ? (parsed.values["sdk"] as readonly string[]) : []).flatMap((value) => value.split(",")).filter((value) => value !== "");
+  const singleSdk = parsed.values.json === true || parsed.values.sarif === true || typeof parsed.values["baseline"] === "string";
+  const workspaced = await runInWorkspace({ command, argv, sdks, singleSdk }, io, run);
+  if (workspaced !== undefined) return workspaced;
   const allowedSources = parsed.values["allowed-sources"];
 
   switch (command) {
