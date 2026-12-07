@@ -200,7 +200,7 @@ function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<s
       body.line(`name: ${quote(operation.name)},`);
       body.line(`method: ${quote(operation.method)},`);
       body.line(`path: ${quote(operation.path)},`);
-      body.line(`params: [${operation.params.map((param) => `{ name: ${quote(param.name)}, in: ${quote(param.in)} }`).join(", ")}],`);
+      body.line(`params: [${operation.params.map((param) => `{ name: ${quote(param.name)}, ${param.wire === undefined ? "" : `wire: ${quote(param.wire)}, `}in: ${quote(param.in)} }`).join(", ")}],`);
       const kind = bodyKind(operation.body);
       if (kind !== undefined) body.line(`body: ${quote(kind)},`);
       const encode = kind === "json" && operation.body !== undefined ? encoderFn(operation.body, wired) : undefined;

@@ -113,12 +113,13 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "3d7e155f2f7ccd1ee6bb0ab8677e205ae17d868a1a052cff3e24f2f028aa4b26"
+          "sha256": "642ab8c82a3e777b74a081dbce0e9c2ace8bac5c744b12d3f208994d5e0a857e"
         },
         {
           "from": [
@@ -129,6 +130,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem"
           ],
@@ -167,7 +169,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "af9495a5a9953f28ee6a56bf9511a218cfd6f79271af5f0191b820eba8af0827"
+          "sha256": "60795f8c04eed008615301e3fd2bb2f011382b16c8bf1a7511eb4c2252f47fee"
         },
         {
           "from": [
@@ -289,6 +291,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -305,11 +308,11 @@
             "ir:types.StoredFile"
           ],
           "path": "Testing.cs",
-          "sha256": "6b620308fcaade97040500186c570b4890dd2898028c50db135056109f562dd2"
+          "sha256": "eb2a7f3a44a6c5e8a38c197f70e554ebd6eb37a36cfdd086e1f6b21df3cf6371"
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "5acb3c32d778686a5898672f54b31d4f5e28b58022a1ffa163af8fd51838917e"
       },
       "kits": [
         {
@@ -319,7 +322,7 @@
         }
       ],
       "output": {
-        "sha256": "482e4510a57ddd420e458a8e23debd9f27b96154e87a571adeece2b9cbbeaee5"
+        "sha256": "3f0b1b722398436131482d3c4aa7d8f4381554d6aeffb3ba83b7f8903ed86f43"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -439,7 +442,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "dfd16ab00874ba539abf314974a805779f8b4f32c52511db28b957379f37cb51"
+          "sha256": "b44063a1e74db4fced4254c284e253e57f91557682a9f238d53f7d360e51bc80"
         },
         {
           "from": [
@@ -450,12 +453,13 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "b6915470d0debccda86ed2df3034844414fa492e521265d86307387106101965"
+          "sha256": "72f2c1281d4a7349ac890d171a18a7d6b42c5edc4e07c3fe10fdc7297edb3d7a"
         },
         {
           "from": [
@@ -466,6 +470,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -482,7 +487,7 @@
             "ir:types.StoredFile"
           ],
           "path": "conformancemock/mock.go",
-          "sha256": "0d879743412ae4dafae3a5a9ac2ea9e8d9f7309cac7826fb24875c40a4028522"
+          "sha256": "c3e164149333545118e35b6553ebce781052f16149b65cc3ef75552ac66f4382"
         },
         {
           "from": [
@@ -493,6 +498,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem"
           ],
@@ -633,7 +639,7 @@
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "5acb3c32d778686a5898672f54b31d4f5e28b58022a1ffa163af8fd51838917e"
       },
       "kits": [
         {
@@ -643,7 +649,7 @@
         }
       ],
       "output": {
-        "sha256": "2715c1136d0ef58902d8b3307e0c698e846721b5c668837d5316970566ba254c"
+        "sha256": "0749c2b8492da5e7f1adbcb6ca07f808ace98f1fe48ec92affa7bc5a8c8ce0a3"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -893,7 +899,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "02ba96a5af4a035a04bbf34bc6445777904b479a69ba68661611689f2b72e67b"
+          "sha256": "86b1c33d793adae79427313476eb4b7fdb637e403a0f6926c4ac832295fe48fc"
         },
         {
           "from": [
@@ -911,6 +917,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -938,12 +945,13 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ConformanceClient.java",
-          "sha256": "8f3187a70a619c3c99c77c9ff2c5183ce97ea565074234855cdcac54922c8425"
+          "sha256": "8cab3cafab1a2a4cac9f890f11bab367654d93578820bdfd76edd6825f3f2574"
         },
         {
           "from": [
@@ -954,6 +962,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -981,6 +990,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1008,6 +1018,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1035,6 +1046,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1062,6 +1074,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1089,6 +1102,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1130,6 +1144,13 @@
         },
         {
           "from": [
+            "ir:operations.listReports"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/ListReportsParams.java",
+          "sha256": "7c95298a4d4fda5ef01af2d09bc5ace6937b9e4e9908a9272263bcd1de83863c"
+        },
+        {
+          "from": [
             "ir:operations.createItem",
             "ir:operations.createProfile",
             "ir:operations.getFile",
@@ -1137,6 +1158,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1164,6 +1186,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1191,6 +1214,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1218,6 +1242,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1245,6 +1270,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1272,6 +1298,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1306,6 +1333,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -1688,15 +1716,16 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/testing/ConformanceMock.java",
-          "sha256": "213e5ccd8587a85702d4040ec62a833750ae82ad01b07f6d089ff4be34ab5ff9"
+          "sha256": "9240cabc45929f3dccd6512ddd757cc0f8e756b86bbe8100bd1ba09d09d62bb6"
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "5acb3c32d778686a5898672f54b31d4f5e28b58022a1ffa163af8fd51838917e"
       },
       "kits": [
         {
@@ -1706,7 +1735,7 @@
         }
       ],
       "output": {
-        "sha256": "2ad8acab997f22ef7e567cfe3137a0a84196161d37c9ab710684a444c730382c"
+        "sha256": "53cfcd4270f1f4ab66940231bbf18be4ab5bdc7f70c01d892d11c5e1a45125e4"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -1836,7 +1865,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "a396a811a4dba1a892f00cd1a44a69379b58b96a77d831b896813d1e2bb5db06"
+          "sha256": "b15a91e659f9d5ac962f6573dac354d6d2a6b13d307bea59ab1eb72cda294c22"
         },
         {
           "from": [
@@ -1972,12 +2001,13 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "conformance_api/client.py",
-          "sha256": "7b244ed06d6cd67ceac988fda2a7f82421efcfb24bdf9037df6fbc41b682c329"
+          "sha256": "ce1ea478f0dc884c81e4652ada11d9e24d01a88f55ec27dadadda696b342164f"
         },
         {
           "from": [
@@ -1988,6 +2018,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem"
           ],
@@ -2036,6 +2067,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -2052,7 +2084,7 @@
             "ir:types.StoredFile"
           ],
           "path": "conformance_api/testing.py",
-          "sha256": "f6bc88b31f77ab2ad35c9069b24e69f061634f41a094c8f9632a0fed9e7c21fe"
+          "sha256": "aa954ded55852d106d384eebee2ef930738229baab936412f9832fec1d2ef297"
         },
         {
           "from": [
@@ -2063,7 +2095,7 @@
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "5acb3c32d778686a5898672f54b31d4f5e28b58022a1ffa163af8fd51838917e"
       },
       "kits": [
         {
@@ -2073,7 +2105,7 @@
         }
       ],
       "output": {
-        "sha256": "4ee4244bf27ac6ee3b674aebcecf9178bf234d09553a8f92253a36b4619279ca"
+        "sha256": "524dc32f60650510caa398db58f491bde7c78f0f4f651a91ff3109b6583ef22f"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -2205,7 +2237,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "ac43cda618fef656966ee4e88676c7a1f5e1ce698f26a48c81fc6ed3796ec7dc"
+          "sha256": "c1ba85ee3ac15ca7c32512b7b63a853d4a02f738a282d4cffec720beb979a93c"
         },
         {
           "from": [
@@ -2216,12 +2248,13 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "91251939228a6568456e3816af6ffba610663582cfad918f4eb1bbbd88d2f262"
+          "sha256": "d8239e0aa67f76c53f006f9ba054c3ed0ba8acc84f6f31ac973d1f58be507a83"
         },
         {
           "from": [
@@ -2247,6 +2280,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -2263,7 +2297,7 @@
             "ir:types.StoredFile"
           ],
           "path": "src/mock.rs",
-          "sha256": "94164be1b10b24fc0b8f5b5b90b6e2d109720c8bedef883b0c69d178c7a80524"
+          "sha256": "cb9b9462e9cd135ece75c2a5a553fb2d1e4cd7f58d8957f035dc5d47cf8d5772"
         },
         {
           "from": [
@@ -2402,7 +2436,7 @@
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "5acb3c32d778686a5898672f54b31d4f5e28b58022a1ffa163af8fd51838917e"
       },
       "kits": [
         {
@@ -2412,7 +2446,7 @@
         }
       ],
       "output": {
-        "sha256": "c60376aded7e125d0fca4f14f0fd4a494d894a50addbe641d82bb7faef73fff5"
+        "sha256": "28592dcf50cc038afc1a57bb0400734f70d725cf69bb6968bcae759624bd78e9"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -2421,7 +2455,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "3df092b15e15a9ea2e12c387ef62def1ef9613dc5b52fcf09740cbacf755beff",
+          "sha256": "9998f36542252844f03481c20be6b633a2d14085c1a4779b0e7d7af7096d5e48",
           "versions": ">=18"
         },
         {
@@ -2542,7 +2576,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "aafd0cbcc3bd24b3740eb4d9c32f2ed7c87fedc1eddee31d7b1cd1c647c9f88b"
+          "sha256": "945e8ea6e171ad1b4420ddb61fc528403cb6a80cd38463bd2570680ca307696e"
         },
         {
           "from": [
@@ -2560,12 +2594,13 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "36d6c50db506016d013961d301286bd4c2c5b903423087868cbc4eb225473dca"
+          "sha256": "086c5c3e98342e0b49be1f14629af58d9da8e7f8d7a0bbbf8927c9d149dfe875"
         },
         {
           "from": [
@@ -2576,6 +2611,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem"
           ],
@@ -2620,7 +2656,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "e5caf330405c93413a92385af14026e2d0426588679887fb894ea1c8d602c995"
+          "sha256": "2577351419e621a014157e9004aa0e04da71cbe498da8d14db824e44eb15ac77"
         },
         {
           "from": [
@@ -2731,6 +2767,7 @@
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
+            "ir:operations.listReports",
             "ir:operations.searchItems",
             "ir:operations.tagItem",
             "ir:types.Address",
@@ -2747,21 +2784,21 @@
             "ir:types.StoredFile"
           ],
           "path": "src/testing.ts",
-          "sha256": "33f7fc7b2a344d69e48ba5c999155b78b8b8e831d52a43598c9a94efb61143eb"
+          "sha256": "0e3f99428cf825f78b99bb514a880376e292f1e8b01c8fa2aea5fe60fdc1f222"
         }
       ],
       "ir": {
-        "sha256": "63b78afaa79396370091a014f4cc4a0bd4d10e0a8a0697522413eb50086edbb4"
+        "sha256": "5acb3c32d778686a5898672f54b31d4f5e28b58022a1ffa163af8fd51838917e"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "becfcd531849363d97e8b67094a7cfe489674eac824d3307da3b640d0189219a",
+          "sha256": "b5051a63b76b0a32d36eb6ff1f32fec50b7c6674744749323a46373c361bad86",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "b593554bedd0d87767a7d6018ec0533e7d8c5fff4fb3ce2f46f11db962aa9435"
+        "sha256": "2f76f844bc1665bf4e34f34e368855ccf894559e1bb272e0dbe3296b5b3af7f9"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

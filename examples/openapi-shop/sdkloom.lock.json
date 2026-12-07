@@ -2171,7 +2171,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "3df092b15e15a9ea2e12c387ef62def1ef9613dc5b52fcf09740cbacf755beff",
+          "sha256": "9998f36542252844f03481c20be6b633a2d14085c1a4779b0e7d7af7096d5e48",
           "versions": ">=18"
         },
         {
@@ -2359,7 +2359,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "e5caf330405c93413a92385af14026e2d0426588679887fb894ea1c8d602c995"
+          "sha256": "2577351419e621a014157e9004aa0e04da71cbe498da8d14db824e44eb15ac77"
         },
         {
           "from": [
@@ -2489,12 +2489,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "becfcd531849363d97e8b67094a7cfe489674eac824d3307da3b640d0189219a",
+          "sha256": "b5051a63b76b0a32d36eb6ff1f32fec50b7c6674744749323a46373c361bad86",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "309a4bbdd4e424053028b0a307d324686bb12d2942966097d1b3fda4b4b65bd3"
+        "sha256": "dc1d79ad093fdb1d41ce05cabeef86c7920738aa47dbc3acba69165d52e759ea"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

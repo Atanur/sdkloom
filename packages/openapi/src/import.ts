@@ -1,6 +1,6 @@
 // An OpenAPI 3.0/3.1 document (JSON) as an sdkloom definition: the TypeScript source of sdk/index.ts.
 
-import { camel, commentText, key, pascal, str, unique } from "./names.ts";
+import { camel, commentText, key, parameterName, pascal, str, unique } from "./names.ts";
 import { isRecord, Schemas, type Json, type Schema } from "./schemas.ts";
 
 export interface ImportResult {
@@ -159,6 +159,12 @@ class Importer {
       }
     }
     const groups: Record<string, string[]> = { path: [], query: [], headers: [] };
+    // Names in code: camelCase of a wire name with punctuation; a clash keeps the wire name itself.
+    const taken = new Set<string>();
+    for (const parameter of byKey.values()) {
+      const wire = parameter["in"] === "header" ? String(parameter["name"]).toLowerCase() : String(parameter["name"]);
+      if (parameterName(wire) === wire) taken.add(wire);
+    }
     for (const parameter of byKey.values()) {
       const where = String(parameter["in"]);
       const paramName = String(parameter["name"]);
@@ -172,7 +178,12 @@ class Importer {
       const schema = isRecord(parameter["schema"]) ? { ...parameter["schema"], ...(doc === undefined ? {} : { description: doc }) } : undefined;
       const type = this.#schemas.type(schema, `${pascal(name)}${pascal(paramName)}`);
       const required = where === "path" || parameter["required"] === true;
-      group.push(`${key(where === "header" ? paramName.toLowerCase() : paramName)}: ${required ? type : `t.optional(${type})`}`);
+      const wire = where === "header" ? paramName.toLowerCase() : paramName;
+      const given = parameterName(wire);
+      const publicName = given === wire || taken.has(given) ? wire : given;
+      taken.add(publicName);
+      const sent = publicName === wire ? type : `t.wire(${str(wire)}, ${type})`;
+      group.push(`${key(publicName)}: ${required ? sent : `t.optional(${sent})`}`);
     }
     return Object.entries(groups)
       .filter(([, entries]) => entries.length > 0)

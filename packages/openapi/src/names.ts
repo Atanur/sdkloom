@@ -25,6 +25,16 @@ export function camel(text: string): string {
   return name.startsWith("_") ? name : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
+/**
+ * The name a parameter has in code: a plain name stays as it is, a snake_case, kebab-case or otherwise punctuated one
+ * becomes camelCase (`per_page` → "perPage", `x-request-id` → "xRequestId"); the original stays its wire name.
+ */
+export function parameterName(wire: string): string {
+  if (/^[A-Za-z][A-Za-z0-9]*$/.test(wire) || words(wire).length === 0) return wire;
+  const name = camel(wire);
+  return IDENTIFIER.test(name) ? name : wire;
+}
+
 /** A JavaScript string literal. */
 export function str(text: string): string {
   return JSON.stringify(text);

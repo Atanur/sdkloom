@@ -1,0 +1,44 @@
+{
+  "id": "0030-parameters-are-sent-under-their-wire-names",
+  "name": "path, query and header parameters are called by their code names and sent as account_id, per_page, sort_order and x-request-id",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-003"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "listStatements",
+    "args": {
+      "accountId": "acct_1",
+      "perPage": 5,
+      "sortOrder": "desc",
+      "requestId": "req-1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/accounts/acct_1/statements?per_page=5&sort_order=desc",
+    "headers": {
+      "x-request-id": "req-1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "statements": [
+        "2026-11",
+        "2026-10"
+      ]
+    }
+  },
+  "expect": {
+    "equals": {
+      "statements": [
+        "2026-11",
+        "2026-10"
+      ]
+    }
+  }
+}

@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, pagedItems, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
+import { holdsSecret, pagedItems, paramWireName, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
@@ -92,7 +92,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
   const result = operation.events === undefined ? kind(operation.returns) : "events";
   const chain = [
     `OperationSpec.builder(${str(operation.name)}, ${str(operation.method)}, ${str(operation.path)})`,
-    ...operation.params.map((param) => `.param(${str(param.name)}, ${str(param.in)})`),
+    ...operation.params.map((param) => `.param(${str(paramWireName(param))}, ${str(param.in)})`),
     ...(operation.body === undefined ? [] : [`.body(${str(kind(operation.body) ?? "json")})`]),
     ...(result === undefined ? [] : [`.result(${str(result)})`]),
     ...(result === "json" && operation.returns !== undefined ? [`.decode(${decoder(ir, operation.returns, `operations.${operation.name}.returns`)})`] : []),
@@ -149,8 +149,8 @@ function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
   const atParams = link ? [full.params, "String url"].filter((part) => part !== "").join(", ") : full.params;
   body.line(`public ${result} ${camel(operation.name)}${link ? "At" : ""}(${atParams}) {`).indent((fn) => {
     fn.line("Map<String, Object> args$ = new HashMap<>();");
-    operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args$.put(${str(param.name)}, ${camel(param.name)});`));
-    named.forEach((param) => fn.line(`args$.put(${str(param.name)}, params.${camel(param.name)}());`));
+    operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args$.put(${str(paramWireName(param))}, ${camel(param.name)});`));
+    named.forEach((param) => fn.line(`args$.put(${str(paramWireName(param))}, params.${camel(param.name)}());`));
     if (operation.body !== undefined) {
       const encoded = kind(operation.body) === "json" ? encoder(ir, operation.body, "body") : "body";
       fn.line(`args$.put("body", body == null ? null : ${encoded});`);
@@ -434,7 +434,7 @@ export function emitParams(operation: Operation, header: string, pkg: string): s
     body.line("}");
     params.forEach((param) => {
       body.line();
-      javadoc(body, [`${param.doc ?? param.name} (${param.in} parameter "${param.name}"); null when not set.`]);
+      javadoc(body, [`${param.doc ?? param.name} (${param.in} parameter "${paramWireName(param)}"); null when not set.`]);
       body.line(`public ${javaType(param.type, param.name)} ${camel(param.name)}() {`).indent((fn) => fn.line(`return ${camel(param.name)};`)).line("}");
     });
     body.line();

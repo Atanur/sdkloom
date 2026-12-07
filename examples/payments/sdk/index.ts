@@ -198,5 +198,15 @@ export default sdk("Payments", {
     cancelPayment: del("/payments/{id}", { path: id, deprecated: "Use refundPayment." }),
     downloadReceipt: get("/payments/{id}/receipt", { path: id, returns: t.bytes(), doc: "Returns the PDF receipt." }),
     uploadEvidence: post("/payments/{id}/evidence", { path: id, body: t.stream(), stability: "beta", doc: "Uploads evidence for a dispute." }),
+    listStatements: get("/accounts/{account_id}/statements", {
+      path: { accountId: t.string({ wire: "account_id", doc: "The account; the path template names it account_id." }) },
+      query: {
+        perPage: t.optional(t.int({ wire: "per_page", doc: "At most this many statements; sent as per_page." })),
+        sortOrder: t.optional(t.enum(["asc", "desc"], { wire: "sort_order", doc: "Sent as sort_order." })),
+      },
+      headers: { requestId: t.optional(t.string({ wire: "x-request-id", doc: "Correlates the call with your logs; sent as x-request-id." })) },
+      returns: model("StatementList", { statements: t.list(t.string()) }),
+      doc: "Lists an account's statements; accountId, perPage, sortOrder and requestId are sent as account_id, per_page, sort_order and x-request-id.",
+    }),
   },
 });

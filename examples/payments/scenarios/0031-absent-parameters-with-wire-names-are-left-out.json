@@ -1,0 +1,38 @@
+{
+  "id": "0031-absent-parameters-with-wire-names-are-left-out",
+  "name": "an absent query parameter or header with a wire name is not sent, and the path parameter is still substituted",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-003"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "listStatements",
+    "args": {
+      "accountId": "acct 2/é"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/accounts/acct%202%2F%C3%A9/statements"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "statements": [
+        "2026-11",
+        "2026-10"
+      ]
+    }
+  },
+  "expect": {
+    "equals": {
+      "statements": [
+        "2026-11",
+        "2026-10"
+      ]
+    }
+  }
+}
