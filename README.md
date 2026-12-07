@@ -119,6 +119,13 @@ sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one 
 sdkloom contract --base-url https://staging.example.com/v1 --config-file - --args '{"getPet":{"id":"p1"}}'  # settings from stdin
                        # every read operation against a real API: answers must fit the definition; extra fields are listed;
                        # add --strict in CI: it exits 1 when any read operation was skipped (no --args for it)
+sdkloom contract --base-url https://sandbox.example.com/v1 --config-file ./sandbox.json \
+  --args '{"createPet":{"body":{"name":"Rex"}},"deletePet":{"id":"p1"}}' --allow-write createPet,deletePet
+                       # read-only by default: POST, PUT, PATCH and DELETE never run unless named in --allow-write, in the order
+                       # named, with the path/query arguments and "body" from --args. They really write: use a sandbox or a
+                       # disposable account. A bad name or missing --args stops the run before anything is sent. Writes are
+                       # checked like reads (the answer must decode, extra answer fields are listed) plus the request: the body
+                       # the SDK sent must not carry fields the definition lacks nor leave out fields it requires
 sdkloom compare python ../old-sdk-py   # public methods of an existing SDK vs the generated one: missing, renamed, new; --strict exits 1 on missing
 sdkloom import openapi openapi.json   # start a definition (sdk/index.ts) from an OpenAPI 3.0/3.1 document
 ```
