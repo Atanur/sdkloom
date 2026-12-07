@@ -2,6 +2,9 @@
 // scenario and test passes in every language, an API change since the released version comes with a new version, and
 // every target packages for its registry.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { GATE_POLICY_FILE } from "../gate.ts";
 import { gitHasRef } from "../git.ts";
 import type { Io } from "../io.ts";
 import { loadProject } from "../project.ts";
@@ -37,10 +40,12 @@ async function versionStep(io: Io): Promise<number> {
   }
 }
 
-export async function verifyCommand(io: Io): Promise<number> {
+/** A project that keeps a release-gate policy is held to it: verify runs the tests under the gate, never without. */
+export async function verifyCommand(io: Io, container = false): Promise<number> {
+  const gate = existsSync(join(io.cwd, GATE_POLICY_FILE)) ? { policy: GATE_POLICY_FILE, json: false } : undefined;
   const steps: Step[] = [
     { name: "build --check", run: () => buildCommand(io, true) },
-    { name: "test", run: () => testCommand(io) },
+    { name: gate === undefined ? "test" : "test --gate", run: () => testCommand(io, gate !== undefined, container, gate) },
     { name: "version", run: () => versionStep(io) },
     { name: "publish --dry-run", run: () => publishCommand(io, true, false) },
   ];

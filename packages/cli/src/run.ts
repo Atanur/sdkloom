@@ -31,8 +31,12 @@ const USAGE = [
   "  init [--targets <list>] [--empty]            Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
   "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
   "  build [--check]                              Generate the SDK; --check verifies without writing",
-  "  test [--strict] [--container]                Build, run scenarios and your tests on every tested version",
-  "  verify                                       Every check before a release: build, tests, version, packages",
+  "  test [--strict] [--container] [--gate <file>] [--json]",
+  "                                               Build, run scenarios and your tests on every tested version; --gate holds the run to",
+  "                                               a release-gate policy (sdkloom.gate.json): every target, runtime version, scenario",
+  "                                               and test must run with zero skips, or it exits 1; --json prints the gate report",
+  "  verify [--container]                         Every check before a release: build, tests, version, packages (the gate, when",
+  "                                               sdkloom.gate.json exists)",
   "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
@@ -74,7 +78,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   try {
     parsed = parseArgs({
       args: argv,
-      options: { "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
+      options: { gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, strict: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -94,8 +98,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true);
     case "build":
       return buildCommand(io, parsed.values["check"] === true);
-    case "test":
-      return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true);
+    case "test": {
+      const gate = parsed.values["gate"];
+      const json = parsed.values.json === true;
+      if (json && typeof gate !== "string") return usageError("--json prints the release gate report; pass --gate <file> with it", io);
+      return testCommand(io, parsed.values["strict"] === true, parsed.values["container"] === true, typeof gate === "string" ? { policy: gate, json } : undefined);
+    }
     case "diff": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       const failOn = text("fail-on");
@@ -117,7 +125,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "version":
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "verify":
-      return verifyCommand(io);
+      return verifyCommand(io, parsed.values["container"] === true);
     case "doctor":
       return doctorCommand(io);
     case "variants":
