@@ -167,7 +167,9 @@ class RustEmitter {
         this.line(depth + 1, "}");
         return this.line(depth, "}");
       case "forOf":
-        this.line(depth, `for ${rustName(statement.name)} in to_list(&${this.expr(statement.iterable)})? {`);
+        // An array the checker knows (a literal, split, toSorted) is already a Vec; JSON is read as one.
+        this.line(depth, `for ${rustName(statement.name)} in ${rustType(this.type(statement.iterable)) === "Vec<Json>" ? this.expr(statement.iterable) : `to_list(&${this.expr(statement.iterable)})?`} {`);
+        if (this.checked.declarations.get(statement)?.base === "string") this.line(depth + 1, `let ${rustName(statement.name)}: String = to_string(&${rustName(statement.name)})?;`);
         this.loop(statement.body, depth + 1);
         return this.line(depth, "}");
       case "while":
@@ -264,7 +266,7 @@ class RustEmitter {
 
   private args(expr: Extract<Expr, { kind: "call" }>, builtin: Builtin): string[] {
     const strings = STRING_PARAMS[builtin] ?? [];
-    return expr.args.map((arg, index) => (strings.includes(index) ? this.text(arg) : this.expr(arg)));
+    return expr.args.map((arg, index) => (arg.kind === "compare" ? "" : strings.includes(index) ? this.text(arg) : this.expr(arg)));
   }
 
   expr(expr: Expr): string {
@@ -312,6 +314,8 @@ class RustEmitter {
         return `Json::object(vec![${expr.entries.map((entry) => `(${literal(entry.key)}, Json::from(${this.expr(entry.value)}))`).join(", ")}])`;
       case "array":
         return `vec![${expr.items.map((item) => `Json::from(${this.expr(item)})`).join(", ")}]`;
+      case "compare":
+        throw new Error(`internal: a comparison is only read by toSorted (line ${expr.line})`);
     }
   }
 
@@ -392,6 +396,10 @@ class RustEmitter {
         return `i64::from(${this.borrowed(expr.object)}.status)`;
       case "json.get":
         return `js_get(&${this.borrowed(expr.object)}, ${literal(expr.name)})?`;
+      case "string.length":
+        return `js_length(&${this.borrowed(expr.object)})`;
+      case "list.length":
+        return `(${this.borrowed(expr.object)}.len() as i64)`;
       case "error.message":
         return `js_message(&${this.expr(expr.object)})`;
       default:
@@ -481,6 +489,34 @@ class RustEmitter {
         return `js_encode_uri_component(&${args[0] ?? ""})`;
       case "JSON.parse":
         return `Json::parse(&${args.join(", ")}).map_err(Error::thrown)?`;
+      case "string.split":
+        return `js_split(&${target()}, &${args[0] ?? ""})`;
+      case "string.startsWith":
+        return `js_starts_with(&${target()}, &${args[0] ?? ""})`;
+      case "string.endsWith":
+        return `js_ends_with(&${target()}, &${args[0] ?? ""})`;
+      case "string.includes":
+        return `js_includes(&${target()}, &${args[0] ?? ""})`;
+      case "string.indexOf":
+        return `js_index_of(&${target()}, &${args[0] ?? ""})`;
+      case "string.slice":
+        return `js_slice(&${target()}, ${args[0] ?? ""}, ${args[1] === undefined ? "None" : `Some(${args[1]})`})`;
+      case "string.toLowerCase":
+        return `js_lower(&${target()})`;
+      case "string.toUpperCase":
+        return `js_upper(&${target()})`;
+      case "string.trim":
+        return `js_trim(&${target()})`;
+      case "string.replace":
+        return `js_replace_first(&${target()}, &${args[0] ?? ""}, &${args[1] ?? ""})`;
+      case "string.replaceAll":
+        return `js_replace_all(&${target()}, &${args[0] ?? ""}, &${args[1] ?? ""})`;
+      case "list.join":
+        return `js_join(&${target()}, &${args[0] ?? ""})?`;
+      case "list.toSorted": {
+        const direction = expr.args[0]?.kind === "compare" ? expr.args[0].direction : undefined;
+        return direction === undefined ? `js_sort_strings(&${target()})?` : `js_sort_numbers(&${target()}, ${direction === "desc"})?`;
+      }
       case "randomUUID":
         return "js_random_uuid()";
       case "hmacSha256Hex":
