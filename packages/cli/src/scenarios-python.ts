@@ -6,6 +6,7 @@ import { snake } from "@sdkloom/gen-python";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
 import type { SchemaSample } from "./schema.ts";
 import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
+import { parseLossless, stringifyLossless } from "@sdkloom/codegen";
 
 const HARNESS = join(import.meta.dirname, "python", "scenario_harness.py");
 const ROUND_TRIP = join(import.meta.dirname, "python", "schema_roundtrip.py");
@@ -52,7 +53,7 @@ function planCase(ir: Ir, scenario: Scenario, operation: Operation, asynchronous
 }
 
 function runPython(python: readonly string[], script: string, plan: unknown, what: string): string {
-  const result = spawnCommand(python, [script], { input: JSON.stringify(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
+  const result = spawnCommand(python, [script], { input: stringifyLossless(plan), env: pythonEnv(), timeout: RUN_TIMEOUT_MS });
   if (result.error !== undefined || result.status !== 0) {
     const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
     throw new Error(`could not run the Python ${what} with ${python.join(" ")}: ${reason}`);
@@ -63,7 +64,7 @@ function runPython(python: readonly string[], script: string, plan: unknown, wha
 /** Decodes and re-encodes every schema sample with the generated Python SDK. */
 export function roundTripPython(python: readonly string[], root: string, outDir: string, module: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
   const cases = samples.map((sample) => ({ id: sample.id, type: sample.type, union: sample.union, snake: snake(sample.type), value: sample.value }));
-  const reported = JSON.parse(runPython(python, ROUND_TRIP, { sdk: join(root, outDir), module, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
+  const reported = parseLossless(runPython(python, ROUND_TRIP, { sdk: join(root, outDir), module, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }
 
@@ -86,7 +87,7 @@ export function observePython(python: readonly string[], root: string, outDir: s
   });
   if (runnable.length === 0) return observations;
 
-  const reported = JSON.parse(runPython(python, HARNESS, { sdk: join(root, outDir), module, scenarios: runnable }, "scenarios")) as (Observation & { readonly id: string })[];
+  const reported = parseLossless(runPython(python, HARNESS, { sdk: join(root, outDir), module, scenarios: runnable }, "scenarios")) as (Observation & { readonly id: string })[];
   reported.forEach(({ id, ...observation }) => observations.set(id, observation));
   return observations;
 }

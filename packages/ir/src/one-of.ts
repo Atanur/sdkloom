@@ -8,8 +8,8 @@ export type JsonKind = "string" | "number" | "boolean" | "array" | "object";
 /** The JSON kinds in the order generators test them. */
 export const JSON_KINDS: readonly JsonKind[] = ["string", "number", "boolean", "array", "object"];
 
-/** The primitives that cannot be a oneOf variant: decimals travel as strings or numbers, the rest are not JSON values. */
-export const NOT_ONE_OF_PRIMITIVES: ReadonlySet<PrimitiveName> = new Set<PrimitiveName>(["decimal", "bytes", "stream", "multipart"]);
+/** The primitives that cannot be a oneOf variant: decimals travel as strings or numbers, an int64 and an int are both JSON numbers, the rest are not JSON values. */
+export const NOT_ONE_OF_PRIMITIVES: ReadonlySet<PrimitiveName> = new Set<PrimitiveName>(["decimal", "int64", "bytes", "stream", "multipart"]);
 
 const PRIMITIVE_KIND: Readonly<Partial<Record<PrimitiveName, JsonKind>>> = {
   string: "string",

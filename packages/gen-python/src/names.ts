@@ -47,6 +47,7 @@ const PY_TYPE: Readonly<Record<PrimitiveName, string>> = {
   datetime: "str",
   decimal: "Decimal",
   int: "int",
+  int64: "int",
   number: "float",
   bool: "bool",
   bytes: "bytes",
@@ -60,6 +61,7 @@ const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: "as_string",
   decimal: "as_decimal",
   int: "as_integer",
+  int64: "as_integer",
   number: "as_number",
   bool: "as_boolean",
 };
@@ -70,6 +72,7 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: str("2026-01-01T00:00:00Z"),
   decimal: 'Decimal("1.00")',
   int: "1",
+  int64: "1",
   number: "1.5",
   bool: "True",
 };

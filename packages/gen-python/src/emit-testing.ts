@@ -11,7 +11,7 @@ const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 function placeholder(item: Field): string {
   const type = item.type;
   if (type.kind === "enum") return str(type.values[0] ?? "");
-  if (type.kind === "primitive" && (type.name === "int" || type.name === "number")) return "0";
+  if (type.kind === "primitive" && (type.name === "int" || type.name === "int64" || type.name === "number")) return "0";
   if (type.kind === "primitive" && type.name === "bool") return "False";
   if (type.kind === "primitive" && ["string", "secret", "decimal", "datetime"].includes(type.name)) return str("test");
   throw new Error(`config field ${item.name}: mock_client() cannot invent a value`);

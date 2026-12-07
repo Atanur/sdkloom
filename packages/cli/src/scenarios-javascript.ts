@@ -8,6 +8,7 @@ import type { TargetBuild } from "./build.ts";
 import { spawnCommand } from "./runtimes.ts";
 import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
 import type { SchemaSample } from "./schema.ts";
+import { parseLossless, stringifyLossless } from "@sdkloom/codegen";
 
 const HARNESS = join(import.meta.dirname, "js", "harness.mjs");
 const RUN_TIMEOUT_MS = 120_000;
@@ -26,7 +27,7 @@ export function writeJavaScript(target: TargetBuild, dir: string): string {
 
 function runHarness(node: readonly string[], plan: unknown, what: string): string {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"));
-  const result = spawnCommand(node, [HARNESS], { input: JSON.stringify(plan), env, timeout: RUN_TIMEOUT_MS });
+  const result = spawnCommand(node, [HARNESS], { input: stringifyLossless(plan), env, timeout: RUN_TIMEOUT_MS });
   if (result.error !== undefined || result.status !== 0) {
     const reason = result.error?.message ?? result.stderr.trim().split("\n").at(-1) ?? `exit ${String(result.status)}`;
     throw new Error(`could not run the JavaScript ${what} with ${node.join(" ")}: ${reason}`);
@@ -45,13 +46,13 @@ export function observeJavaScript(node: readonly string[], sdk: string, ir: Ir, 
     const payloadType = hook === undefined ? undefined : ir.webhooks?.find((candidate) => candidate.name === hook.name)?.payload;
     return { id: scenario.id, op: scenario.call.op, args: scenario.call.args, all: scenario.call.all ?? false, wait: scenario.call.wait ?? false, events: operation?.events !== undefined, resultType, bodyType: operation?.body, ...(hook === undefined ? {} : { payloadType }), multipart: operation?.body?.kind === "primitive" && operation.body.name === "multipart", hasArgs, config: scenario.config ?? {}, answers: answersOf(scenario), ...(hook === undefined ? {} : { webhook: { ...hook, verify, payloadType } }), ...(scenario.logic === undefined ? {} : { logic: scenario.logic }) };
   });
-  const reported = JSON.parse(runHarness(node, { mode: "scenarios", sdk, client: `${ir.name}Client`, cases }, "scenarios")) as (Observation & { readonly id: string })[];
+  const reported = parseLossless(runHarness(node, { mode: "scenarios", sdk, client: `${ir.name}Client`, cases }, "scenarios")) as (Observation & { readonly id: string })[];
   return new Map(reported.map(({ id, ...observation }) => [id, observation]));
 }
 
 /** Decodes and re-encodes every schema sample with the JavaScript SDK. */
 export function roundTripJavaScript(node: readonly string[], sdk: string, samples: readonly SchemaSample[]): Map<string, CallOutcome> {
   const cases = samples.map(({ id, type, value }) => ({ id, type, value }));
-  const reported = JSON.parse(runHarness(node, { mode: "roundtrip", sdk, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
+  const reported = parseLossless(runHarness(node, { mode: "roundtrip", sdk, cases }, "schema round-trip")) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }

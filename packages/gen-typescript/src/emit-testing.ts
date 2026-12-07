@@ -15,6 +15,7 @@ function placeholder(field: Field): string {
   if (type.kind === "enum") return quote(type.values[0] ?? "");
   if (type.kind !== "primitive") throw new Error(`config field ${field.name}: mockClient() cannot invent a ${type.kind} value`);
   if (type.name === "int" || type.name === "number") return "0";
+  if (type.name === "int64") return "0n";
   if (type.name === "bool") return "false";
   if (type.name === "string" || type.name === "secret" || type.name === "decimal" || type.name === "datetime") return quote("test");
   throw new Error(`config field ${field.name}: mockClient() cannot invent a ${type.name} value`);

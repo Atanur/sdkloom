@@ -5,7 +5,7 @@ import { holdsSecret, kindOfVariant, wireName, wireTypes, type Field, type Ir, t
 import { docComment, importLine, memberDoc, propertyKey, quote, usedNames } from "./naming.ts";
 import { decoderExpr, encoderFn, tsType, UNKNOWN_VARIANT } from "./types.ts";
 
-export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInteger", "asMap", "asNumber", "asObject", "asString", "encodeArray", "encodeMap", "field", "jsonKind", "omit", "oneOfMismatch", "redactFields"];
+export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInt64", "asInteger", "asMap", "asNumber", "asObject", "asString", "encodeArray", "encodeMap", "field", "jsonKind", "omit", "oneOfMismatch", "redactFields"];
 
 function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wired: ReadonlySet<string>): void {
   docComment(writer, memberDoc(named.doc, named.deprecated));

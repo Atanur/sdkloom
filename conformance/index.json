@@ -39,6 +39,10 @@
     "0036-middleware-runs-on-every-page-request",
     "0037-path-parameter-is-substituted-for-its-wire-name-placeholder",
     "0038-query-parameters-are-sent-under-their-wire-names",
-    "0039-header-parameter-is-sent-under-its-wire-name"
+    "0039-header-parameter-is-sent-under-its-wire-name",
+    "0040-int64-in-a-response-keeps-every-digit",
+    "0041-int64-in-a-request-body-is-sent-with-every-digit",
+    "0042-int64-in-a-path-and-a-query-is-sent-with-every-digit",
+    "0043-int64-in-a-decoded-result-keeps-every-digit"
   ]
 }

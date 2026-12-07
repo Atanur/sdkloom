@@ -15,6 +15,7 @@ import { NOT_ONE_OF_PRIMITIVES, variantKind } from "./one-of.ts";
 const PRIMITIVES: ReadonlySet<string> = new Set<PrimitiveName>([
   "string",
   "int",
+  "int64",
   "number",
   "bool",
   "decimal",

@@ -23,6 +23,8 @@ const PRIMITIVE: Readonly<Partial<Record<PrimitiveName, unknown>>> = {
   datetime: "2026-12-05T10:00:00.123+03:00",
   decimal: "-12345678901234567890.10",
   int: 42,
+  // The largest 64-bit integer: a double would round it, so every SDK must carry its digits.
+  int64: 9223372036854775807n,
   number: 0.5,
   bool: false,
 };

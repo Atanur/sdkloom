@@ -2,9 +2,10 @@
 // @requirement SDKL-JSON-002
 // @requirement SDKL-JSON-003
 // @requirement SDKL-JSON-004
+// @requirement SDKL-JSON-006
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asArray, asBoolean, asDecimal, asEnum, asInteger, asMap, asNumber, asObject, asString, encodeArray, jsonKind, oneOfMismatch, encodeJson, encodeMap, field } from "../src/models.ts";
+import { asArray, asBoolean, asDecimal, asEnum, asInt64, asInteger, asMap, asNumber, asObject, asString, encodeArray, jsonKind, oneOfMismatch, encodeJson, encodeMap, field } from "../src/models.ts";
 
 test("asObject keeps fields it does not know", () => {
   assert.deepEqual(asObject({ a: 1, extra: "x" }, "$"), { a: 1, extra: "x" });
@@ -28,9 +29,47 @@ test("primitive decoders report the path, the expected type and the actual value
   assert.equal(asBoolean(false, "$"), false);
 });
 
-test("an integer beyond the safe range is refused instead of rounded", () => {
+test("an integer beyond the safe range is refused instead of rounded, and the message names t.int64()", () => {
   assert.equal(asInteger(Number.MAX_SAFE_INTEGER, "$.n"), Number.MAX_SAFE_INTEGER);
   assert.throws(() => asInteger(Number.MAX_SAFE_INTEGER + 1, "$.n"), /\$\.n: is outside the safe integer range/);
+  assert.throws(() => asInteger(9007199254740993n, "$.n"), /\$\.n: is outside the safe integer range.*t\.int64\(\)/);
+});
+
+test("asInt64 keeps every digit of a bigint and accepts a safe integer number", () => {
+  assert.equal(asInt64(9007199254740993n, "$.id"), 9007199254740993n);
+  assert.equal(asInt64(9223372036854775807n, "$.id"), 9223372036854775807n);
+  assert.equal(asInt64(-9223372036854775808n, "$.id"), -9223372036854775808n);
+  assert.equal(asInt64(42, "$.id"), 42n);
+});
+
+test("asInt64 refuses a value outside 64 bits and anything that is not a whole number", () => {
+  assert.throws(() => asInt64(9223372036854775808n, "$.id"), /\$\.id: is outside the 64-bit integer range: 9223372036854775808/);
+  assert.throws(() => asInt64(-9223372036854775809n, "$.id"), /outside the 64-bit integer range/);
+  assert.throws(() => asInt64(1.5, "$.id"), /\$\.id: expected a 64-bit integer, got number 1\.5/);
+  assert.throws(() => asInt64("1", "$.id"), /\$\.id: expected a 64-bit integer, got string "1"/);
+  assert.throws(() => asInt64(Number.MAX_SAFE_INTEGER + 1, "$.id"), /expected a 64-bit integer/);
+});
+
+test("a bigint reads as a number where a number or a decimal is expected, and has the JSON kind number", () => {
+  assert.equal(asNumber(12345678901234567890n, "$"), 12345678901234567890);
+  assert.equal(asDecimal(12345678901234567890n, "$"), "12345678901234567890");
+  assert.equal(jsonKind(1n), "number");
+});
+
+test("encodeJson writes a bigint as a JSON number with every digit, nested anywhere", () => {
+  const value = { id: 9007199254740993n, balance: 9223372036854775807n, floor: -9223372036854775808n, ids: [1n, 9007199254740993n], by: { n: 9007199254740993n }, text: "9007199254740993" };
+
+  assert.equal(
+    new TextDecoder().decode(encodeJson(value)),
+    '{"id":9007199254740993,"balance":9223372036854775807,"floor":-9223372036854775808,"ids":[1,9007199254740993],"by":{"n":9007199254740993},"text":"9007199254740993"}',
+  );
+});
+
+test("encodeJson keeps a string that looks like a bigint a string, and a bigint inside an unknown variant a number", () => {
+  const raw = { type: "wallet", big: 9007199254740993n };
+  const value = { method: { type: "$unknown", unknownTag: "wallet", raw }, label: "sdkloom-int-x:5" };
+
+  assert.equal(new TextDecoder().decode(encodeJson(value)), '{"method":{"type":"wallet","big":9007199254740993},"label":"sdkloom-int-x:5"}');
 });
 
 test("asDecimal accepts strings and JSON numbers", () => {

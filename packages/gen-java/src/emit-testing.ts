@@ -11,7 +11,7 @@ function placeholder(item: Field): string {
   const type = item.type;
   if (type.kind === "enum") return str(type.values[0] ?? "");
   if (type.kind === "primitive") {
-    if (type.name === "int") return "0L";
+    if (type.name === "int" || type.name === "int64") return "0L";
     if (type.name === "number") return "0.0";
     if (type.name === "bool") return "false";
     if (type.name === "decimal") return "BigDecimal.ZERO";

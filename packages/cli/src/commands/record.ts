@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseLossless, stringifyLossless } from "@sdkloom/codegen";
 import type { Ir } from "@sdkloom/ir";
 import { buildInMemory, writeBuild } from "../build.ts";
 import { readConfig } from "../config-input.ts";
@@ -69,7 +70,7 @@ function redactScenario(masked: Record<string, unknown>, policy: RedactPolicy, r
 
 function parseJson(text: string | undefined, flag: string): Record<string, unknown> {
   if (text === undefined) return {};
-  const value: unknown = JSON.parse(text);
+  const value: unknown = parseLossless(text);
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${flag} must be a JSON object`);
   return value as Record<string, unknown>;
 }
@@ -162,7 +163,7 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
     try {
       const hasArgs = operation.params.length > 0 || operation.body !== undefined;
       const value = await (hasArgs ? method?.call(client, args) : method?.call(client));
-      expect = { equals: value === undefined ? null : JSON.parse(new TextDecoder().decode(encodeJson(value))) };
+      expect = { equals: value === undefined ? null : parseLossless(new TextDecoder().decode(encodeJson(value))) };
     } catch (error: unknown) {
       if (!(error instanceof Error) || exchanges.length === 0) throw error;
       expect = { error: error.name };
@@ -203,17 +204,17 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
         method: request.method,
         path: `${url.pathname.slice(basePath.length)}${url.search}`,
         headers: Object.fromEntries(requestHeaders.map(([name, value]) => [name.toLowerCase(), value])),
-        ...(requestBody !== undefined && isJson(requestBody) ? { json: JSON.parse(requestBody) as unknown } : {}),
+        ...(requestBody !== undefined && isJson(requestBody) ? { json: parseLossless(requestBody) } : {}),
       },
       respond: {
         status: last.response.status,
         ...(responseHeaders.length === 0 ? {} : { headers: Object.fromEntries(responseHeaders) }),
-        ...(isJson(responseText) ? { json: JSON.parse(responseText) as unknown } : {}),
+        ...(isJson(responseText) ? { json: parseLossless(responseText) } : {}),
       },
       expect,
     };
-    const masked = JSON.parse(mask(JSON.stringify(scenario), secrets, users)) as Record<string, unknown>;
-    const text = mask(`${JSON.stringify(redactScenario(masked, policy, report), null, 2)}\n`, secrets, users);
+    const masked = parseLossless(mask(stringifyLossless(scenario), secrets, users)) as Record<string, unknown>;
+    const text = mask(`${stringifyLossless(redactScenario(masked, policy, report), 2)}\n`, secrets, users);
     const path = join(io.cwd, scenarioDir, `${id}.json`);
     if (existsSync(path)) throw new Error(`${scenarioDir}/${id}.json already exists`);
     announceRedactions(io, report, policy, responseText !== "");

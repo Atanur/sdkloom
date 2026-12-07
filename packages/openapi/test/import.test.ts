@@ -326,3 +326,18 @@ test("oneOf without a discriminator becomes t.oneOf when the options have differ
   // A whole result cannot be a oneOf (only model fields can): the first option is used there too.
   assert.match(source, /returns: t\.string\(\)/);
 });
+
+test("an integer with format int64 is imported as t.int() and the import says so once", () => {
+  const schema = { type: "object", required: ["id"], properties: { id: { type: "integer", format: "int64" }, owner: { type: "integer", format: "int64" }, count: { type: "integer" } } };
+  const { source, warnings } = importOpenApi(document({ "/ledgers": { get: { operationId: "listLedgers", responses: ok(schema) } } }));
+
+  assert.match(source, /id: t\.int\(\)/);
+  assert.deepEqual(warnings.filter((warning) => /int64/.test(warning)).length, 1);
+  assert.match(warnings.join("\n"), /2 integer schemas with format int64 imported as t\.int\(\).*change ids and counters that can be that large to t\.int64\(\)/);
+});
+
+test("a document without int64 gets no int64 warning", () => {
+  const { warnings } = importOpenApi(document({ "/n": { get: { operationId: "getN", responses: ok({ type: "integer" }) } } }));
+
+  assert.deepEqual(warnings.filter((warning) => /int64/.test(warning)), []);
+});

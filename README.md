@@ -261,6 +261,18 @@ matched by `/receipts/{receipt_id}`, and `headers: { requestId: t.optional(t.str
 as the `x-request-id` header. Path-template validation, `api.json` and `sdkloom diff` (`PARAM-WIRE-CHANGED`) use the wire
 name; generated arguments and options use the name in code.
 
+Which integer type to use: `t.int()` is a whole number that is exact up to 2^53 (`Number.MAX_SAFE_INTEGER`), the most a
+JavaScript `number` can hold; the TypeScript SDK throws a `DecodeError` for a larger JSON integer instead of rounding it.
+For ids, counters and amounts that can be larger, use `t.int64()` (-2^63 to 2^63-1): a `bigint` in TypeScript (`123n`), an
+`int` in Python, a `long` in Java and C#, an `int64` in Go and an `i64` in Rust. It is always a JSON number on the wire,
+and every digit survives decoding, encoding, paths, query parameters, mocks and schema round-trips in all six SDKs:
+`9007199254740993` and `9223372036854775807` come back unchanged (shared conformance cases 0040 to 0043). A value outside
+the 64-bit range is a `DecodeError`. For numbers beyond 64 bits use `t.decimal()` or `t.string()`. `t.int64()` is not
+allowed as a `oneOf` variant, as a pagination `offset` or `limit`, or in `logic()`. The TypeScript runtime reads JSON
+text with its own `parseJson`, so an integer beyond 2^53 anywhere in a response, even in a field the definition does not
+declare, arrives as a `bigint`; `JSON.stringify` cannot write a `bigint`, so use the SDK's own encoding (or a replacer)
+when you serialize a decoded model yourself.
+
 A field that is one of several JSON kinds, such as `"to": "a@example.com"` or `"to": ["a@example.com", "b@example.com"]`,
 is `to: t.oneOf(t.string(), t.list(t.string()))`. The variants must have different JSON kinds (string, number, bool,
 list, or object: a model, map or union) so the value is told apart by its kind, not by a tag; it works as the type of a
@@ -335,7 +347,8 @@ An existing API can start from its OpenAPI 3.0 or 3.1 document (JSON): `sdkloom 
 `sdk/index.ts` once, and from then on that file is the definition you edit. Component schemas become models,
 `allOf` is merged, `oneOf`/`anyOf` with a discriminator becomes a union, nullable fields (3.0 `nullable` or 3.1
 `type: [..., "null"]`) stay nullable, multipart bodies become `t.multipart()`, `text/event-stream` responses become
-`events`, and 4xx/5xx responses become named errors. Relative server URLs get a placeholder host and a warning.
+`events`, 4xx/5xx responses become named errors, and `integer` becomes `t.int()` (an `int64` format is counted in a
+warning: change the ids that can exceed 2^53 to `t.int64()`). Relative server URLs get a placeholder host and a warning.
 Security schemes are listed with the recipe to add. Whatever cannot be carried over exactly (recursive schemas, cookie
 parameters, HEAD operations, a `oneOf` without a discriminator whose options share a JSON kind) is printed as a warning;
 a `oneOf` of options with different JSON kinds in a model field (a string or an array) becomes `t.oneOf`. The import

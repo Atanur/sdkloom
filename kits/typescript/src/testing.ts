@@ -1,7 +1,7 @@
 // sdkloom TypeScript kit: test helpers shipped inside every generated SDK.
 
 import type { Clock } from "./context.ts";
-import { HttpResponse, type HeaderList, type HttpRequest } from "./http.ts";
+import { HttpResponse, parseJson, type HeaderList, type HttpRequest } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
 import { encodeEvents, type ServerSentEvent } from "./sse.ts";
 import type { SendOptions } from "./transport.ts";
@@ -151,7 +151,7 @@ export class OperationMock<R> {
     if (this.#events) {
       const events = (value as readonly ServerSentEvent<unknown>[]).map((event) => ({ ...event, data: this.#wire(event.data) }));
       const decode = this.#decode;
-      if (decode !== undefined) events.forEach((event) => decode(JSON.parse(new TextDecoder().decode(encodeJson(event.data)) || "null") as unknown, "$"));
+      if (decode !== undefined) events.forEach((event) => decode(parseJson(new TextDecoder().decode(encodeJson(event.data)) || "null"), "$"));
       this.#route.reply({ status: 200, body: new TextEncoder().encode(encodeEvents(events)), headers: [["content-type", "text/event-stream"]] });
       return this;
     }
@@ -160,7 +160,7 @@ export class OperationMock<R> {
       return this;
     }
     const wire = this.#wire(value);
-    if (this.#decode !== undefined) this.#decode(JSON.parse(new TextDecoder().decode(encodeJson(wire)) || "null") as unknown, "$");
+    if (this.#decode !== undefined) this.#decode(parseJson(new TextDecoder().decode(encodeJson(wire)) || "null"), "$");
     this.#route.reply({ status: 200, json: wire });
     return this;
   }

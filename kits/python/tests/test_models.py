@@ -3,6 +3,7 @@
 # @requirement SDKL-JSON-002
 # @requirement SDKL-JSON-003
 # @requirement SDKL-JSON-004
+# @requirement SDKL-JSON-006
 from __future__ import absolute_import, division, unicode_literals
 
 import unittest
@@ -53,6 +54,14 @@ class DecodeTests(unittest.TestCase):
             with self.assertRaisesRegex(DecodeError, message):
                 decode(value, "$")
         self.assertEqual(as_integer(2.0, "$"), 2)
+
+    def test_integers_keep_every_digit_up_to_64_bits(self):
+        self.assertEqual(as_integer(9007199254740993, "$"), 9007199254740993)
+        self.assertEqual(as_integer(9223372036854775807, "$"), 9223372036854775807)
+        self.assertEqual(as_integer(-9223372036854775808, "$"), -9223372036854775808)
+        for beyond in (9223372036854775808, -9223372036854775809, 1e30):
+            with self.assertRaisesRegex(DecodeError, r"\$: expected an integer"):
+                as_integer(beyond, "$")
         self.assertEqual(as_number(1.5, "$"), 1.5)
         self.assertIs(as_boolean(False, "$"), False)
 

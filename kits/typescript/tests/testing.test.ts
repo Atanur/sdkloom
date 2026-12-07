@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HttpRequest } from "../src/http.ts";
-import { asObject, asString, DecodeError } from "../src/models.ts";
+import { asInt64, asObject, asString, DecodeError } from "../src/models.ts";
 import { FakeClock, MockTransport, OperationMock } from "../src/testing.ts";
 
 const BASE = "http://mock.sdkloom.invalid";
@@ -112,4 +112,14 @@ test("a {+name} route matches one or more segments", async () => {
 
   assert.equal((await transport.send(get("/files/a/b%20c/meta"), {})).status, 200);
   await assert.rejects(transport.send(get("/files/meta"), {}), /no mock/);
+});
+
+test("a mock answers with a bigint written as a JSON number and checks it against the response type", async () => {
+  const decodeLedger = (value: unknown, path: string): { id: bigint } => ({ id: asInt64(asObject(value, path)["id"], `${path}.id`) });
+  const transport = new MockTransport();
+  new OperationMock<{ id: bigint }>("getLedger", transport.route("GET", "/ledgers/{id}"), decodeLedger).returns({ id: 9223372036854775807n });
+  const response = await transport.send(get("/ledgers/1"), {});
+
+  assert.equal(await response.text(), '{"id":9223372036854775807}');
+  assert.deepEqual(decodeLedger(await response.json(), "$"), { id: 9223372036854775807n });
 });

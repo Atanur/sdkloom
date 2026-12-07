@@ -320,3 +320,20 @@ test("rejects a oneOf that clashes with another type, has variants of one JSON k
   assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: model("R", { a: t.string() }), query: { q: t.oneOf(t.string(), t.int()) } }) } })), /is a oneOf, which is only allowed as the type of a model field/);
   assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.list(t.oneOf(t.string(), t.int())) }) } })), /only allowed as the type of a model field/);
 });
+
+test("t.int64() is the int64 primitive in a model field, a parameter and a body", () => {
+  const Ledger = model("Ledger", { id: t.int64(), floor: t.optional(t.int64()) });
+  const { ir } = extract(
+    sdk("A", { servers: { prod: "https://a.example.com" }, operations: { find: get("/ledgers/{id}", { path: { id: t.int64() }, returns: Ledger }) } }),
+  );
+  const int64 = { kind: "primitive", name: "int64" };
+
+  assert.deepEqual(ir.operations[0]?.params[0]?.type, int64);
+  assert.deepEqual(ir.types.find((named) => named.name === "Ledger")?.type, {
+    kind: "object",
+    fields: [
+      { name: "id", type: int64, optional: false, nullable: false },
+      { name: "floor", type: int64, optional: true, nullable: false },
+    ],
+  });
+});

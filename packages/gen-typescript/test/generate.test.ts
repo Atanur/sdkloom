@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canonicalJson, createLock } from "@sdkloom/codegen";
-import { extract, get, middleware, model, sdk, t } from "@sdkloom/core";
+import { extract, get, middleware, model, post, sdk, t } from "@sdkloom/core";
 import { generateTypeScript } from "../src/index.ts";
 import { edgeIr } from "./edge-fixture.ts";
 import { input, loadKit } from "./fixture.ts";
@@ -201,4 +201,29 @@ test("a oneOf is a union type with a decoder that reads the JSON kind, and an en
   assert.match(models, /case "array":\s+return \(\(items: readonly Other\[\]\) => encodeArray\(items, encodeOther\)\)\(value as readonly Other\[\]\);/);
   // Flag has no variant with renamed fields: it is its JSON.
   assert.doesNotMatch(models, /function encodeFlag/);
+});
+
+test("int64 is a bigint: decoded with asInt64, exampled as 1n, mocked with 0n and explained in the README", () => {
+  const Ledger = model("Ledger", { id: t.int64(), floor: t.optional(t.int64()), total: t.int() });
+  const { ir } = extract(
+    sdk("Bank", {
+      servers: { production: "https://bank.example.com" },
+      operations: {
+        getLedger: get("/ledgers/{id}", { path: { id: t.int64() }, query: { since: t.optional(t.int64()) }, returns: Ledger }),
+        createLedger: post("/ledgers", { body: Ledger, returns: Ledger }),
+      },
+    }),
+  );
+  const files = generateTypeScript({ ...input(), ir }).files;
+  const models = files.get("src/models.ts") ?? "";
+  const client = files.get("src/client.ts") ?? "";
+
+  assert.match(models, /export interface Ledger \{\n  readonly id: bigint;\n  readonly floor\?: bigint;\n  readonly total: number;/);
+  assert.match(models, /field\(object, "id", path, asInt64,/);
+  assert.match(models, /field\(object, "total", path, asInteger,/);
+  assert.match(models, /import \{[^}]*\basInt64\b[^}]*\} from "\.\/runtime\/models\.ts";/);
+  assert.match(files.get("src/testing.ts") ?? "", /id: 1n,/);
+  assert.match(client, /id: bigint/);
+  assert.match(files.get("README.md") ?? "", /## 64-bit integers\n\nFields and parameters the definition declares as `int64` are `bigint`/);
+  assert.doesNotMatch(generateTypeScript(input()).files.get("README.md") ?? "", /64-bit integers/);
 });

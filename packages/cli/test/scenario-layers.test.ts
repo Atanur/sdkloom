@@ -97,3 +97,21 @@ test("a harness that does not report the decoded result leaves that layer unobse
   // The wire layer is still judged where the decoded one cannot be.
   assert.deepEqual(layersOf(judge(scenario({ wire: DECODED, decoded: DECODED }), silent)), ["wire response"]);
 });
+
+test("a 64-bit integer is compared with every digit: a double that rounds to the same number is a different value", () => {
+  const exact = { id: 9007199254740993n, max: 9223372036854775807n };
+  const rounded = { id: 9007199254740992n, max: 9223372036854775806n };
+  const ledger = scenario({ wire: exact }, { respond: { status: 200, json: exact } });
+
+  assert.deepEqual(judge(ledger, observed({ outcome: { ok: true, value: exact }, decoded: exact })), []);
+  assert.equal(judge(ledger, observed({ outcome: { ok: true, value: rounded }, decoded: rounded })).length, 1);
+  assert.match(judge(ledger, observed({ outcome: { ok: true, value: rounded }, decoded: rounded }))[0] ?? "", /expected result \{"id":9007199254740993,"max":9223372036854775807\}, got \{"id":9007199254740992,"max":9223372036854775806\}/);
+});
+
+test("a request body is read with every digit before it is compared", () => {
+  const expected = scenario({ wire: [] }, { expectRequest: { method: "POST", path: "/ledgers", json: { id: 9007199254740993n } } });
+  const sent = (body: string): Observation => observed({ received: { method: "POST", url: "/ledgers", headers: {}, body }, outcome: { ok: true, value: [] } });
+
+  assert.deepEqual(judge(expected, sent('{"id":9007199254740993}')), []);
+  assert.equal(judge(expected, sent('{"id":9007199254740992}')).length, 1);
+});

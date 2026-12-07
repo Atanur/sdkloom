@@ -59,6 +59,7 @@ const GO_TYPE: Readonly<Record<PrimitiveName, string>> = {
   datetime: "string",
   decimal: `${RUNTIME}.Decimal`,
   int: "int64",
+  int64: "int64",
   number: "float64",
   bool: "bool",
   bytes: "[]byte",
@@ -72,6 +73,7 @@ const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: `${RUNTIME}.AsString`,
   decimal: `${RUNTIME}.AsDecimal`,
   int: `${RUNTIME}.AsInteger`,
+  int64: `${RUNTIME}.AsInteger`,
   number: `${RUNTIME}.AsNumber`,
   bool: `${RUNTIME}.AsBoolean`,
 };
@@ -182,6 +184,7 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: str("2026-01-01T00:00:00Z"),
   decimal: `${RUNTIME}.Decimal("1.00")`,
   int: "1",
+  int64: "1",
   number: "1.5",
   bool: "true",
 };

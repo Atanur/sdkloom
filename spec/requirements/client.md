@@ -15,6 +15,9 @@ Encoding leaves out fields that are not set and sends text as UTF-8.
 ### SDKL-JSON-005 (MUST) — status: draft
 A field the definition gives a wire name is sent and read under that name, nested models included, while the SDK exposes it under its own name. A response that carries only the SDK's name does not satisfy a required field.
 
+### SDKL-JSON-006 (MUST) — status: draft
+A 64-bit integer (`t.int64()`, from -2^63 to 2^63-1) keeps every digit: it is decoded from a JSON number, and encoded in a body, a path and a query, without passing through a floating-point number. In TypeScript it is a `bigint`, in the other SDKs the language's own 64-bit integer. A value outside the 64-bit range is a decode error.
+
 ### SDKL-ERR-001 (MUST) — status: stable
 Every non-2xx response becomes an error that carries the status, the decoded body and the request id. Statuses the definition declares use their named error. 429 and 5xx responses are marked retryable.
 

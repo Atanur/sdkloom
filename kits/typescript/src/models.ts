@@ -3,7 +3,7 @@
 import { INSPECT, REDACTED } from "./http.ts";
 
 // @block       models.decode
-// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out.
+// @summary     Checks decoded JSON against the expected type; keeps object fields and enum values it does not know. Null for an optional field that cannot be null reads as absent: many servers send null for a field they leave out. A 64-bit integer (int64) is a bigint with every digit; a plain integer beyond 2^53 is refused.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc8259#section-4
 // @quote       [1] "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members)."
@@ -12,6 +12,7 @@ import { INSPECT, REDACTED } from "./http.ts";
 // @requirement SDKL-JSON-001
 // @requirement SDKL-JSON-002
 // @requirement SDKL-JSON-003
+// @requirement SDKL-JSON-006
 export type JsonObject = { readonly [key: string]: unknown };
 export type Decoder<T> = (value: unknown, path: string) => T;
 
@@ -49,18 +50,31 @@ export function asString(value: unknown, path: string): string {
   return value;
 }
 
+/** An integer beyond 2^53 arrives as a bigint (see parseJson); as a plain number it is the nearest double. */
 export function asNumber(value: unknown, path: string): number {
+  if (typeof value === "bigint") return Number(value);
   if (typeof value !== "number" || !Number.isFinite(value)) throw mismatch(path, "a number", value);
   return value;
 }
 
 export function asInteger(value: unknown, path: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value)) throw mismatch(path, "an integer", value);
-  // JSON.parse has already rounded anything beyond 2^53; refusing is better than returning a different number.
-  if (!Number.isSafeInteger(value)) {
-    throw new DecodeError(path, "is outside the safe integer range; JSON integers beyond 2^53 lose digits in JavaScript, so model 64-bit ids as strings");
+  // An integer beyond 2^53 arrives as a bigint (see parseJson); a number cannot hold it, so it is refused, not rounded.
+  if (typeof value === "bigint" || (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value))) {
+    throw new DecodeError(path, "is outside the safe integer range (2^53); a number in JavaScript would lose digits, so declare the field as t.int64(), which is a bigint");
   }
+  if (typeof value !== "number" || !Number.isInteger(value)) throw mismatch(path, "an integer", value);
   return value;
+}
+
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = 2n ** 63n - 1n;
+
+/** A signed 64-bit integer as a bigint, with every digit; a JSON number that fits a double exactly is accepted as it is. */
+export function asInt64(value: unknown, path: string): bigint {
+  const wide = typeof value === "bigint" ? value : typeof value === "number" && Number.isSafeInteger(value) ? BigInt(value) : undefined;
+  if (wide === undefined) throw mismatch(path, "a 64-bit integer", value);
+  if (wide < INT64_MIN || wide > INT64_MAX) throw new DecodeError(path, `is outside the 64-bit integer range: ${String(wide)}`);
+  return wide;
 }
 
 export function asBoolean(value: unknown, path: string): boolean {
@@ -71,6 +85,7 @@ export function asBoolean(value: unknown, path: string): boolean {
 /** Decimals travel as strings to keep every digit; plain JSON numbers are accepted too. */
 export function asDecimal(value: unknown, path: string): string {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "bigint") return String(value);
   if (typeof value === "string" && DECIMAL.test(value)) return value;
   throw mismatch(path, "a decimal", value);
 }
@@ -98,7 +113,7 @@ export function jsonKind(value: unknown): "string" | "number" | "boolean" | "arr
   if (typeof value === "string") return "string";
   if (typeof value === "boolean") return "boolean";
   if (typeof value === "object") return "object";
-  return typeof value === "number" && Number.isFinite(value) ? "number" : "other";
+  return typeof value === "bigint" || (typeof value === "number" && Number.isFinite(value)) ? "number" : "other";
 }
 
 /** The error for a value whose JSON kind is none of a oneOf's variants. */
@@ -149,7 +164,7 @@ export function redactFields<T extends object>(value: T, names: readonly string[
 // @end
 
 // @block       models.encode
-// @summary     Serializes a value as UTF-8 JSON; fields set to undefined are left out and unknown union variants are written back exactly as received.
+// @summary     Serializes a value as UTF-8 JSON; fields set to undefined are left out, unknown union variants are written back exactly as received and a bigint is written as a JSON number with all its digits.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify
 // @quote       [1] "The JSON.stringify() static method converts a JavaScript value to a JSON string, optionally replacing values if a replacer function is specified or optionally including only the specified properties if a replacer array is specified."
@@ -176,7 +191,18 @@ export function encodeMap<T>(entries: Readonly<Record<string, T>>, encode: (valu
   return Object.fromEntries(Object.entries(entries).map(([key, value]) => [key, encode(value)]));
 }
 
+/**
+ * The JSON text of a value. A bigint is written as the JSON number of its digits (JSON.stringify refuses it): it goes
+ * through the encoder as a marked string, and the marks are replaced by the digits in the output.
+ */
+function stringifyJson(value: unknown): string {
+  const nonce = `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+  const mark = `sdkloom-int-${nonce}:`;
+  const text = JSON.stringify(value, (_key, item: unknown) => (typeof item === "bigint" ? `${mark}${item}` : isUnknownVariant(item) ? item.raw : item));
+  return typeof text === "string" && text.includes(mark) ? text.replace(new RegExp(`"${mark}(-?\\d+)"`, "g"), "$1") : text;
+}
+
 export function encodeJson(value: unknown): Uint8Array {
-  return new TextEncoder().encode(JSON.stringify(value, (_key, item: unknown) => (isUnknownVariant(item) ? item.raw : item)));
+  return new TextEncoder().encode(stringifyJson(value));
 }
 // @end

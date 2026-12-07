@@ -7,7 +7,7 @@
 // - `stream` appears only as an operation body or result.
 
 /** `multipart` is a multipart/form-data body (RFC 7578) of text fields and files, only allowed as an operation body. */
-export type PrimitiveName = "string" | "int" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "multipart" | "secret";
+export type PrimitiveName = "string" | "int" | "int64" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "multipart" | "secret";
 
 export interface PrimitiveType {
   readonly kind: "primitive";

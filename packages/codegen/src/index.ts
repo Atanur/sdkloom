@@ -1,4 +1,5 @@
 export { canonicalJson } from "./canonical-json.ts";
+export { parseLossless, stringifyLossless } from "./lossless-json.ts";
 export { capabilitiesFor, selectStrategies, type CapabilityTable, type StrategyRule } from "./capabilities.ts";
 export { createCodeWriter, LINE_BREAK, splitLines, writeText, type CodeWriter, type CodeWriterOptions } from "./code-writer.ts";
 export { createFileTree, type FileTree } from "./file-tree.ts";

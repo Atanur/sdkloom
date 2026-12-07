@@ -7,6 +7,7 @@ import type { Ir, Operation } from "@sdkloom/ir";
 import { compileJava, runJava, type JavaResult } from "./java.ts";
 import { answersOf, type CallOutcome, type Observation, type Scenario } from "./scenarios.ts";
 import type { SchemaSample } from "./schema.ts";
+import { parseLossless, stringifyLossless } from "@sdkloom/codegen";
 
 const HARNESS = join(import.meta.dirname, "java", "ScenarioHarness.java");
 const ROUND_TRIP = join(import.meta.dirname, "java", "SchemaRoundTrip.java");
@@ -62,10 +63,10 @@ export function observeJava(java: readonly string[], sdkClasses: string, harness
 
   const compiled = compileOnce(HARNESS, harnessClasses, sdkClasses, release);
   if (!compiled.ok) throw new Error(`could not compile the Java scenario harness:\n${compiled.output}`);
-  const plan = JSON.stringify({ client: `${pkg}.${ir.name}Client`, scenarios: runnable });
+  const plan = stringifyLossless({ client: `${pkg}.${ir.name}Client`, scenarios: runnable });
   const run = runJava([sdkClasses, harnessClasses], "ScenarioHarness", [`${pkg}.runtime.Json`], plan, java);
   if (!run.ok) throw new Error(`could not run the Java scenarios:\n${run.output}`);
-  const reported = JSON.parse(run.stdout) as (Observation & { readonly id: string })[];
+  const reported = parseLossless(run.stdout) as (Observation & { readonly id: string })[];
   reported.forEach(({ id, ...observation }) => observations.set(id, observation));
   return observations;
 }
@@ -74,9 +75,9 @@ export function observeJava(java: readonly string[], sdkClasses: string, harness
 export function roundTripJava(java: readonly string[], sdkClasses: string, toolClasses: string, pkg: string, samples: readonly SchemaSample[], release: string): Map<string, CallOutcome> {
   const compiled = compileOnce(ROUND_TRIP, toolClasses, sdkClasses, release);
   if (!compiled.ok) throw new Error(`could not compile the Java schema round-trip:\n${compiled.output}`);
-  const plan = JSON.stringify({ package: pkg, cases: samples.map(({ id, type, union, value }) => ({ id, type, union, value })) });
+  const plan = stringifyLossless({ package: pkg, cases: samples.map(({ id, type, union, value }) => ({ id, type, union, value })) });
   const run = runJava([sdkClasses, toolClasses], "SchemaRoundTrip", [`${pkg}.runtime.Json`], plan, java);
   if (!run.ok) throw new Error(`could not run the Java schema round-trip:\n${run.output}`);
-  const reported = JSON.parse(run.stdout) as { id: string; outcome: CallOutcome }[];
+  const reported = parseLossless(run.stdout) as { id: string; outcome: CallOutcome }[];
   return new Map(reported.map((entry) => [entry.id, entry.outcome]));
 }

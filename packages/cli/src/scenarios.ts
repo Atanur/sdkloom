@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson } from "@sdkloom/codegen";
+import { canonicalJson, parseLossless, stringifyLossless } from "@sdkloom/codegen";
 import { validateCase } from "@sdkloom/conformance";
 import { listFiles } from "./io.ts";
 
@@ -155,7 +155,7 @@ export function loadScenarios(root: string, dir: string): LoadedScenario[] {
     .filter((path) => path.endsWith(".json"))
     .map((path) => {
       const id = path.replace(/\.json$/, "");
-      const value: unknown = JSON.parse(readFileSync(join(root, dir, path), "utf8"));
+      const value: unknown = parseLossless(readFileSync(join(root, dir, path), "utf8"));
       const issues = validateCase(value);
       if (issues.length > 0) return { id, name: id, issues };
       const loaded = value as Scenario;
@@ -187,7 +187,7 @@ function queryProblems(expected: Readonly<Record<string, string>>, received: str
 function requestProblems(expected: ExpectedRequest | undefined, received: Received | undefined, label = ""): string[] {
   if (expected === undefined) return [];
   if (received === undefined) return [`${label}no request reached the server`];
-  const body = (): unknown => (received.body === "" ? undefined : JSON.parse(received.body));
+  const body = (): unknown => (received.body === "" ? undefined : parseLossless(received.body));
   const contentType = received.headers["content-type"];
   const form = expected.multipart === undefined ? undefined : parseMultipart(received.body, Array.isArray(contentType) ? contentType[0] : (contentType as string | undefined));
   return [
@@ -203,8 +203,8 @@ function requestProblems(expected: ExpectedRequest | undefined, received: Receiv
     ...Object.entries(expected.headers ?? {})
       .filter(([name, value]) => received.headers[name.toLowerCase()] !== value)
       .map(([name, value]) => `expected header ${name}: ${value}, got ${String(received.headers[name.toLowerCase()])}`),
-    ...(expected.json === undefined || sameJson(body(), expected.json) ? [] : [`expected request body ${JSON.stringify(expected.json)}, got ${received.body}`]),
-    ...(expected.multipart === undefined || sameJson(form ?? null, expected.multipart) ? [] : [`expected form parts ${JSON.stringify(expected.multipart)}, got ${JSON.stringify(form ?? received.body)}`]),
+    ...(expected.json === undefined || sameJson(body(), expected.json) ? [] : [`expected request body ${stringifyLossless(expected.json)}, got ${received.body}`]),
+    ...(expected.multipart === undefined || sameJson(form ?? null, expected.multipart) ? [] : [`expected form parts ${stringifyLossless(expected.multipart)}, got ${stringifyLossless(form ?? received.body)}`]),
   ].map((problem) => `${label}${problem}`);
 }
 
@@ -223,7 +223,7 @@ function contextOf(scenario: Scenario): string {
 }
 
 function show(value: unknown): string {
-  return JSON.stringify(value ?? null);
+  return stringifyLossless(value ?? null);
 }
 
 function resultProblems(scenario: Scenario, observation: Observation): string[] {
@@ -286,7 +286,7 @@ export function observationDifferences(blocking: Observation, asynchronous: Obse
   const before = requestsOf(blocking);
   const after = requestsOf(asynchronous);
   return [
-    ...(sameJson(blocking.outcome, asynchronous.outcome) ? [] : [`the async outcome ${JSON.stringify(asynchronous.outcome)} differs from the blocking ${JSON.stringify(blocking.outcome)}`]),
+    ...(sameJson(blocking.outcome, asynchronous.outcome) ? [] : [`the async outcome ${stringifyLossless(asynchronous.outcome)} differs from the blocking ${stringifyLossless(blocking.outcome)}`]),
     ...(before.length === after.length ? [] : [`the async client sent ${after.length} requests, the blocking one ${before.length}`]),
     ...before.flatMap((request, index) => {
       const other = after[index];

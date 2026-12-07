@@ -1,0 +1,47 @@
+{
+  "id": "0041-int64-in-a-request-body-is-sent-with-every-digit",
+  "name": "a 64-bit integer in a request body is sent with every digit",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-006"
+  ],
+  "config": {},
+  "call": {
+    "op": "createLedger",
+    "args": {
+      "body": {
+        "id": 9007199254740993,
+        "balance": 9223372036854775807,
+        "floor": -9223372036854775808,
+        "owner": "ada"
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/ledgers",
+    "json": {
+      "id": 9007199254740993,
+      "balance": 9223372036854775807,
+      "floor": -9223372036854775808,
+      "owner": "ada"
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "id": 9007199254740993,
+      "balance": 9223372036854775807,
+      "floor": -9223372036854775808,
+      "owner": "ada"
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": 9007199254740993,
+      "balance": 9223372036854775807,
+      "floor": -9223372036854775808,
+      "owner": "ada"
+    }
+  }
+}

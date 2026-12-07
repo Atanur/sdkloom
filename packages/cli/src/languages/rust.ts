@@ -14,6 +14,7 @@ import { cratesUpload } from "../registries.ts";
 import { installed, spawnCommand, type InstalledRuntime } from "../runtimes.ts";
 import { harnessCase, type CallOutcome, type Observation } from "../scenarios.ts";
 import type { ColumnContext, LanguageModule, SuiteContext } from "./types.ts";
+import { parseLossless, stringifyLossless } from "@sdkloom/codegen";
 
 /** Native Rust tests live in <tests>/rust/ and run as the integration tests of a crate that uses the SDK. */
 const RUST_TESTS = "rust";
@@ -64,9 +65,9 @@ function harness(column: ColumnContext): string {
 }
 
 function runHarness(column: ColumnContext, plan: unknown): unknown {
-  const result = cargo(column.runtime, ["run"], harness(column), JSON.stringify(plan));
+  const result = cargo(column.runtime, ["run"], harness(column), stringifyLossless(plan));
   if (result.status !== 0) throw new Error(`the Rust harness failed: ${`${result.stderr}`.trim().split("\n").at(-1) ?? ""}`);
-  return JSON.parse(result.stdout) as unknown;
+  return parseLossless(result.stdout);
 }
 
 function nativeTests(suite: SuiteContext, runtimes: readonly InstalledRuntime[]): boolean {

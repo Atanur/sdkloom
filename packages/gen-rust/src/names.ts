@@ -76,6 +76,7 @@ const RUST_TYPE: Readonly<Record<PrimitiveName, string>> = {
   datetime: "String",
   decimal: "Decimal",
   int: "i64",
+  int64: "i64",
   number: "f64",
   bool: "bool",
   bytes: "Vec<u8>",
@@ -89,6 +90,7 @@ const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: "as_string",
   decimal: "as_decimal",
   int: "as_integer",
+  int64: "as_integer",
   number: "as_number",
   bool: "as_boolean",
 };
@@ -202,6 +204,7 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   datetime: `${str("2026-01-01T00:00:00Z")}.to_string()`,
   decimal: `Decimal::new("1.00")`,
   int: "1",
+  int64: "1",
   number: "1.5",
   bool: "true",
 };

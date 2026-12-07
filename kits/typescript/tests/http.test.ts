@@ -3,7 +3,7 @@
 // @requirement SDKL-HTTP-003
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildUrl, HttpRequest, HttpResponse } from "../src/http.ts";
+import { buildUrl, HttpRequest, HttpResponse, parseJson } from "../src/http.ts";
 
 test("headers are matched case-insensitively and replaced, not duplicated", () => {
   const request = new HttpRequest("GET", "https://a.test/x").withHeader("Accept", "a").withHeader("accept", "b");
@@ -77,4 +77,40 @@ test("a path parameter of . or .. is refused: URL parsers read it as a step up t
 test("a {+name} placeholder keeps the value's slashes and encodes each segment; dot segments are refused", () => {
   assert.equal(buildUrl("https://a.test", "/files/{+path}", { path: "docs/a b/ç.txt" }, []), "https://a.test/files/docs/a%20b/%C3%A7.txt");
   assert.throws(() => buildUrl("https://a.test", "/files/{+path}", { path: "docs/../secret" }, []), /cannot be "\.\."/);
+});
+
+test("parseJson keeps every digit of an integer beyond 2^53 as a bigint and leaves everything else as JSON.parse reads it", () => {
+  const text = '{"id":9007199254740993,"max":9223372036854775807,"min":-9223372036854775808,"safe":9007199254740991,"small":1,"price":1.5,"exp":1e30,"fraction":9007199254740993.5,"list":[18446744073709551616,2],"name":"9007199254740993"}';
+
+  assert.deepEqual(parseJson(text), {
+    id: 9007199254740993n,
+    max: 9223372036854775807n,
+    min: -9223372036854775808n,
+    safe: 9007199254740991,
+    small: 1,
+    price: 1.5,
+    exp: 1e30,
+    fraction: 9007199254740993.5,
+    list: [18446744073709551616n, 2],
+    name: "9007199254740993",
+  });
+});
+
+test("parseJson does not touch digits inside strings, escapes included, and still rejects invalid JSON", () => {
+  assert.deepEqual(parseJson('{"a":"x\\"9007199254740993\\"y","b":9007199254740993}'), { a: 'x"9007199254740993"y', b: 9007199254740993n });
+  assert.throws(() => parseJson('{"a":9007199254740993,}'), (error) => error instanceof SyntaxError);
+  assert.throws(() => parseJson("0009007199254740993"), (error) => error instanceof SyntaxError);
+  assert.equal(parseJson("9007199254740993"), 9007199254740993n);
+});
+
+test("HttpResponse.json reads a 64-bit integer with every digit", async () => {
+  const response = new HttpResponse(200, [], new TextEncoder().encode('{"id":9223372036854775807}'));
+
+  assert.deepEqual(await response.json(), { id: 9223372036854775807n });
+});
+
+test("buildUrl writes a bigint path and query parameter with every digit", () => {
+  const url = buildUrl("https://api.test", "/ledgers/{id}", { id: 9223372036854775807n }, [["since", 9007199254740993n]]);
+
+  assert.equal(url, "https://api.test/ledgers/9223372036854775807?since=9007199254740993");
 });
