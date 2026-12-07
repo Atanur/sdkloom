@@ -2,10 +2,11 @@
 
 use super::context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State};
 use super::errors::{Error, ErrorFactory};
-use super::http::{build_url, scalar, Request, Response};
+use super::http::{build_url, redact_headers, scalar, Request, Response};
 use super::json::Json;
 use super::transport::{SendOptions, Transport};
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 
 // @block       client.call
@@ -73,13 +74,24 @@ pub struct Args<'a> {
 }
 
 /// Changes one call.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct CallOptions {
     pub timeout_ms: Option<i64>,
     pub headers: Vec<(String, String)>,
     pub base_url: Option<String>,
     /// Called instead of the URL the path and query make (the next page a Link header named); see resolve_url.
     pub url: Option<String>,
+}
+
+impl fmt::Debug for CallOptions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CallOptions")
+            .field("timeout_ms", &self.timeout_ms)
+            .field("headers", &redact_headers(&self.headers))
+            .field("base_url", &self.base_url)
+            .field("url", &self.url)
+            .finish()
+    }
 }
 
 /// Everything a client shares between calls. Thread-safe.

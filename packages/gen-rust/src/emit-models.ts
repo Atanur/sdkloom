@@ -1,13 +1,34 @@
 // src/models.rs: structs with extra fields, decoders and ToJson; unions as enums with an Unknown variant.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { kindOfVariant, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { decoder, doc, modelFieldDecoder, modelFieldType, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const RESERVED = new Set(["extra_fields"]);
 
 function deprecation(item: { readonly deprecated?: string }): string[] {
   return item.deprecated === undefined ? [] : [`#[deprecated(note = ${str(item.deprecated)})]`];
+}
+
+/** One `.field(..)` call of a Debug impl: the value, or Redacted for a secret (Some(Redacted) when the field may be absent). */
+export function debugField(item: Pick<Field, "name" | "type" | "optional" | "nullable">, receiver: string): string {
+  const name = snake(item.name);
+  if (!holdsSecret(item.type)) return `f.field(${str(name)}, &${receiver}.${name});`;
+  const shown = item.optional || item.nullable ? `&${receiver}.${name}.as_ref().map(|_| Redacted)` : "&Redacted";
+  return `f.field(${str(name)}, ${shown});`;
+}
+
+/** impl fmt::Debug that writes the given `f.field(..)` statements on a debug_struct. */
+export function emitRedactedDebug(writer: CodeWriter, name: string, statements: readonly string[]): void {
+  writer.line(`impl std::fmt::Debug for ${name} {`).indent((body) => {
+    body.line("fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {").indent((fn) => {
+      fn.line(`let mut f = formatter.debug_struct(${str(name)});`);
+      statements.forEach((statement) => fn.line(statement));
+      fn.line("f.finish()");
+    });
+    body.line("}");
+  });
+  writer.line("}").line();
 }
 
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType): void {
@@ -17,7 +38,9 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
   });
   doc(writer, [named.doc ?? name, "", "Fields the server adds later are kept in extra_fields and sent back unchanged."]);
   deprecation(named).forEach((line) => writer.line(line));
-  writer.line("#[derive(Clone, Debug, PartialEq)]");
+  // A model with secrets writes its own Debug, which shows them as [REDACTED]; the derive would print them.
+  const secrets = node.fields.some((item) => holdsSecret(item.type));
+  writer.line(secrets ? "#[derive(Clone, PartialEq)]" : "#[derive(Clone, Debug, PartialEq)]");
   writer.line(`pub struct ${name} {`).indent((body) => {
     node.fields.forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
@@ -28,6 +51,8 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     body.line("pub extra_fields: Vec<(String, Json)>,");
   });
   writer.line("}").line();
+
+  if (secrets) emitRedactedDebug(writer, name, [...node.fields.map((item) => debugField(item, "self")), 'f.field("extra_fields", &self.extra_fields);']);
 
   writer.line("#[allow(deprecated)]").line(`impl ${name} {`).indent((body) => {
     doc(body, [`Reads a ${name} from JSON; path names it in errors, e.g. "$".`]);
@@ -143,7 +168,7 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
 
 export function emitModels(ir: Ir, header: string): string {
   const writer = rust().line(header).line("#![allow(unused_imports)]").line();
-  writer.line("use crate::runtime::models::*;").line("use crate::runtime::{DecodeError, Json};").line("use std::collections::BTreeMap;").line();
+  writer.line("use crate::runtime::models::*;").line("use crate::runtime::{DecodeError, Json, Redacted};").line("use std::collections::BTreeMap;").line();
   ir.types.filter((named) => named.type.kind === "object").forEach((named) => emitObject(writer, ir, named, named.type as ObjectType));
   ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(writer, named, named.type as UnionType));
   ir.types.filter((named) => named.type.kind === "oneOf").forEach((named) => emitOneOf(writer, ir, named, named.type as OneOfType));

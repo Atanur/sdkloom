@@ -3,6 +3,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
+import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
@@ -306,6 +307,15 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     }
   });
   writer.line("}").line();
+  // Options holds the middleware configuration, API keys among it; its Debug shows secrets as [REDACTED].
+  emitRedactedDebug(writer, "Options", [
+    ...configFields(ir).map((item) => debugField({ name: item.name, type: item.type, optional: item.optional, nullable: false }, "self")),
+    'f.field("server", &self.server);',
+    'f.field("base_url", &self.base_url);',
+    'f.field("timeout_ms", &self.timeout_ms);',
+    'f.field("proxy", &self.proxy);',
+    ...(ir.apiVersions === undefined ? [] : ['f.field("api_version", &self.api_version);']),
+  ]);
 
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it (it is cheap to clone)."]);
@@ -376,7 +386,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
   writer.line("use crate::runtime::pagination::{next_link, resolve_page_url};");
   writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
