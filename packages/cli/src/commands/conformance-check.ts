@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { validateCase, validateIndex, validateNotApplicable } from "@sdkloom/conformance";
 import { listFiles, plural, readJson, summary, type Io } from "../io.ts";
+import { LANGUAGE_MODULES } from "../languages/index.ts";
 
 const DIR = "conformance";
 const INDEX = `${DIR}/index.json`;
@@ -25,7 +26,7 @@ function notApplicableIssues(root: string, caseIds: ReadonlySet<string>): string
   if (!existsSync(join(root, NOT_APPLICABLE))) return [];
   const result = readJson(join(root, NOT_APPLICABLE), NOT_APPLICABLE);
   if (!result.ok) return [result.message];
-  return validateNotApplicable(result.value, caseIds).map((message) => `${NOT_APPLICABLE} ${message}`);
+  return validateNotApplicable(result.value, caseIds, new Set(LANGUAGE_MODULES.map((module) => module.language))).map((message) => `${NOT_APPLICABLE} ${message}`);
 }
 
 export function conformanceCheck(io: Io): number {

@@ -1,74 +1,23 @@
 // sdkloom test — builds, runs every scenario against every target, then runs the author's tests per language.
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderMatrix, type Outcome } from "@sdkloom/conformance";
 import type { Ir } from "@sdkloom/ir";
-import { buildInMemory, writeBuild, type TargetBuild } from "../build.ts";
-import { containerRoot } from "../containers.ts";
+import { buildInMemory, writeBuild } from "../build.ts";
 import { apiCoverage, renderCoverage, type TestSource } from "../coverage.ts";
 import { listFiles, type Io, type SkippedTest } from "../io.ts";
 import { LANGUAGE_MODULES, languageModule } from "../languages/index.ts";
-import type { ColumnContext, Workspace } from "../languages/types.ts";
+import type { Workspace } from "../languages/types.ts";
 import { loadProject } from "../project.ts";
-import { judge, loadScenarios, observationDifferences, sameJson, type CallOutcome, type LoadedScenario, type Observation } from "../scenarios.ts";
+import { loadScenarios, sameJson, type CallOutcome, type LoadedScenario } from "../scenarios.ts";
 import { portabilityReport } from "../portability.ts";
-import { installed, runtimesFor, type InstalledRuntime, type Runtime, type RuntimeOptions } from "../runtimes.ts";
+import type { Runtime } from "../runtimes.ts";
+import { attempt, columnsOf, context, labelOf, observeScenarios, workspace, type Column } from "../scenario-columns.ts";
 import { schemaSamples, type SchemaSample } from "../schema.ts";
 import { reportSkips } from "../transpiled-tests.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 
-
-function workspace(): Workspace & { readonly dispose: () => void } {
-  const dir = mkdtempSync(join(containerRoot(), "sdkloom-test-"));
-  const results = new Map<string, unknown>();
-  return {
-    path: (name) => join(dir, name),
-    once: <T>(key: string, make: () => T): T => {
-      if (!results.has(key)) results.set(key, make());
-      return results.get(key) as T;
-    },
-    dispose: () => rmSync(dir, { recursive: true, force: true }),
-  };
-}
-
-/** One matrix column: a target on one runtime version. */
-interface Column {
-  readonly target: TargetBuild;
-  readonly runtime: InstalledRuntime;
-  /** "async": the scenarios go through the target's async client. */
-  readonly mode?: "async";
-}
-
-function columnsOf(targets: readonly TargetBuild[], options: RuntimeOptions): { columns: Column[]; runtimes: Runtime[] } {
-  const runtimes = targets.flatMap((target) => runtimesFor(target.language, target.name, target.profile, options));
-  const columns = targets.flatMap((target) => installed(runtimes.filter((runtime) => runtime.target === target.name)).map((runtime) => ({ target, runtime })));
-  return { columns, runtimes };
-}
-
-function context(root: string, column: Column, ir: Ir, ws: Workspace, io: Io): ColumnContext {
-  return { root, target: column.target, runtime: column.runtime, ir, ws, io, ...(column.mode === undefined ? {} : { mode: column.mode }) };
-}
-
-/** The matrix column of a runtime version, or of its async client: "python@3.8+async". */
-function labelOf(runtime: { readonly label: string }, mode?: "async"): string {
-  return mode === undefined ? runtime.label : `${runtime.label}+async`;
-}
-
-/** A target with an async client runs the scenarios twice: through the blocking client, then through the async one. */
-function withModes(columns: readonly Column[]): Column[] {
-  return columns.flatMap((column) => (column.target.async === true ? [column, { ...column, mode: "async" as const }] : [column]));
-}
-
-/** Runs one column, turning a harness that cannot start (an interpreter too old, say) into a problem for that column. */
-function attempt<T>(column: Column, problems: string[], run: () => Map<string, T>): Map<string, T> {
-  try {
-    return run();
-  } catch (error: unknown) {
-    problems.push(`${labelOf(column.runtime, column.mode)}: ${messageOf(error)}`);
-    return new Map();
-  }
-}
 
 function printMatrix(cases: readonly { readonly id: string; readonly name: string }[], columns: readonly string[], results: ReadonlyMap<string, Outcome>, io: Io): void {
   renderMatrix({ cases, languages: columns, results })
@@ -80,32 +29,11 @@ function printMatrix(cases: readonly { readonly id: string; readonly name: strin
 /** Runs the scenarios on every column; returns whether all passed. */
 function runScenarios(root: string, loaded: readonly LoadedScenario[], all: readonly Runtime[], columns: readonly Column[], ir: Ir, io: Io, ws: Workspace): boolean {
   if (loaded.length === 0) return true;
-  const valid = loaded.flatMap((entry) => (entry.scenario === undefined ? [] : [entry.scenario]));
-  const results = new Map<string, Outcome>();
-  const problems: string[] = [];
-  const everyColumn = withModes(columns);
-  const label = (column: Column): string => labelOf(column.runtime, column.mode);
-  for (const entry of loaded.filter((item) => item.issues.length > 0)) {
-    entry.issues.forEach((issue) => problems.push(`${entry.id}: ${issue}`));
-    everyColumn.forEach((column) => results.set(`${label(column)}:${entry.id}`, "fail"));
-  }
-  const blocking = new Map<string, ReadonlyMap<string, Observation>>();
-  for (const column of everyColumn) {
-    const observations = attempt(column, problems, () => languageModule(column.target.language).observe(context(root, column, ir, ws, io), valid));
-    if (column.mode === undefined) blocking.set(label(column), observations);
-    for (const scenario of valid) {
-      const observation = observations.get(scenario.id);
-      const before = column.mode === undefined ? undefined : blocking.get(labelOf(column.runtime))?.get(scenario.id);
-      // An async run must also match the blocking run of the same scenario, not only the scenario's expectations.
-      const found = observation === undefined ? ["the harness reported nothing"] : [...judge(scenario, observation), ...(before === undefined ? [] : observationDifferences(before, observation))];
-      found.forEach((problem) => problems.push(`${label(column)} ${scenario.id}: ${problem}`));
-      results.set(`${label(column)}:${scenario.id}`, found.length === 0 ? "pass" : "fail");
-    }
-  }
+  const { results, problems, columns: everyColumn } = observeScenarios(root, loaded, columns, ir, io, ws);
   problems.forEach((line) => io.out(line));
   const asyncTargets = new Set(columns.filter((column) => column.target.async === true).map((column) => column.target.name));
   printMatrix(loaded, all.flatMap((runtime) => (asyncTargets.has(runtime.target) ? [labelOf(runtime), labelOf(runtime, "async")] : [labelOf(runtime)])), results, io);
-  return everyColumn.every((column) => loaded.every((entry) => results.get(`${label(column)}:${entry.id}`) === "pass"));
+  return everyColumn.every((column) => loaded.every((entry) => results.get(`${labelOf(column.runtime, column.mode)}:${entry.id}`) === "pass"));
 }
 
 function roundTripProblem(sample: SchemaSample, outcome: CallOutcome | undefined): string | undefined {

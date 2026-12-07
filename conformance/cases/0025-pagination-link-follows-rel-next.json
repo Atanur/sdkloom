@@ -1,0 +1,69 @@
+{
+  "id": "0025-pagination-link-follows-rel-next",
+  "name": "searchItems with all follows rel=\"next\" in the Link header until there is none",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "searchItems",
+    "args": {
+      "q": "w"
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/search?q=w"
+    },
+    {
+      "method": "GET",
+      "path": "/items/search?q=w&page=2"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "headers": {
+        "link": "</items/search?q=w&page=2>; rel=\"next\", </items/search?q=w&page=9>; rel=\"last\""
+      },
+      "json": [
+        {
+          "id": "i1",
+          "name": "Widget",
+          "status": "open",
+          "deletedAt": null
+        }
+      ]
+    },
+    {
+      "status": 200,
+      "json": [
+        {
+          "id": "i2",
+          "name": "Widget",
+          "status": "open",
+          "deletedAt": null
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      },
+      {
+        "id": "i2",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  }
+}

@@ -12,6 +12,9 @@ A value that does not match the expected shape fails with the JSON path of the m
 ### SDKL-JSON-004 (MUST) — status: stable
 Encoding leaves out fields that are not set and sends text as UTF-8.
 
+### SDKL-JSON-005 (MUST) — status: draft
+A field the definition gives a wire name is sent and read under that name, nested models included, while the SDK exposes it under its own name. A response that carries only the SDK's name does not satisfy a required field.
+
 ### SDKL-ERR-001 (MUST) — status: stable
 Every non-2xx response becomes an error that carries the status, the decoded body and the request id. Statuses the definition declares use their named error. 429 and 5xx responses are marked retryable.
 

@@ -1,0 +1,27 @@
+{
+  "id": "0028-declared-status-with-a-body-type-is-its-named-error",
+  "name": "a 422 on createItem is InvalidItem",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": ""
+      }
+    }
+  },
+  "respond": {
+    "status": 422,
+    "json": {
+      "code": "blank",
+      "message": "Name is blank."
+    }
+  },
+  "expect": {
+    "error": "InvalidItem"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "id": "0035-middleware-operation-runs-after-sdk-wide",
+  "name": "operation middleware runs after the SDK-wide one and sees what it set",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PIPE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "tagItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequest": {
+    "method": "PUT",
+    "path": "/items/i1/tag",
+    "headers": {
+      "x-stamp": "sdk:tagItem>op:tagItem"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

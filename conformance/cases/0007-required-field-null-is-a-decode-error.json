@@ -1,0 +1,27 @@
+{
+  "id": "0007-required-field-null-is-a-decode-error",
+  "name": "null for a field that is neither optional nor nullable is a DecodeError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-003"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": null,
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "error": "DecodeError"
+  }
+}

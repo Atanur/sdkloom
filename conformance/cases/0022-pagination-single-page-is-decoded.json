@@ -1,0 +1,46 @@
+{
+  "id": "0022-pagination-single-page-is-decoded",
+  "name": "without all, listItems returns the page as it is, next cursor included",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-003"
+  ],
+  "config": {},
+  "call": {
+    "op": "listItems",
+    "args": {
+      "limit": 1
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items?limit=1"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "items": [
+        {
+          "id": "i1",
+          "name": "Widget",
+          "status": "open",
+          "deletedAt": null
+        }
+      ],
+      "nextCursor": "c1"
+    }
+  },
+  "expect": {
+    "equals": {
+      "items": [
+        {
+          "id": "i1",
+          "name": "Widget",
+          "status": "open",
+          "deletedAt": null
+        }
+      ],
+      "nextCursor": "c1"
+    }
+  }
+}

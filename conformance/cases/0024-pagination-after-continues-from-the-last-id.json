@@ -1,0 +1,72 @@
+{
+  "id": "0024-pagination-after-continues-from-the-last-id",
+  "name": "listMembers with all continues after the last member's id while hasMore is true",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "listMembers",
+    "args": {
+      "limit": 2
+    },
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/members?limit=2"
+    },
+    {
+      "method": "GET",
+      "path": "/members?limit=2&after=m2"
+    }
+  ],
+  "respond": [
+    {
+      "status": 200,
+      "json": {
+        "data": [
+          {
+            "id": "m1",
+            "name": "Ann"
+          },
+          {
+            "id": "m2",
+            "name": "Bo"
+          }
+        ],
+        "has_more": true
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "data": [
+          {
+            "id": "m3",
+            "name": "Cy"
+          }
+        ],
+        "has_more": false
+      }
+    }
+  ],
+  "expect": {
+    "equals": [
+      {
+        "id": "m1",
+        "name": "Ann"
+      },
+      {
+        "id": "m2",
+        "name": "Bo"
+      },
+      {
+        "id": "m3",
+        "name": "Cy"
+      }
+    ]
+  }
+}

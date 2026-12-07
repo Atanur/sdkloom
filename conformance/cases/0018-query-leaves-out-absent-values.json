@@ -1,0 +1,41 @@
+{
+  "id": "0018-query-leaves-out-absent-values",
+  "name": "an absent optional query parameter is left out",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-002"
+  ],
+  "config": {},
+  "call": {
+    "op": "searchItems",
+    "args": {
+      "q": "widget",
+      "limit": 0
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/search?q=widget&limit=0"
+  },
+  "respond": {
+    "status": 200,
+    "json": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  },
+  "expect": {
+    "equals": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  }
+}

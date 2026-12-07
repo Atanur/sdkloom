@@ -1,0 +1,39 @@
+{
+  "id": "0033-middleware-sdk-wide-runs-for-every-operation",
+  "name": "SDK-wide middleware sees the operation: x-stamp carries its name",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PIPE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/i1",
+    "headers": {
+      "x-stamp": "sdk:getItem"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

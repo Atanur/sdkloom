@@ -1,0 +1,32 @@
+{
+  "id": "0016-path-reserved-expansion-keeps-slashes",
+  "name": "a {+key} path parameter keeps its slashes and percent-encodes each segment",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-002"
+  ],
+  "config": {},
+  "call": {
+    "op": "getFile",
+    "args": {
+      "key": "2026/12/my report #1.pdf"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/files/2026/12/my%20report%20%231.pdf"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "key": "2026/12/my report #1.pdf",
+      "size": 12
+    }
+  },
+  "expect": {
+    "equals": {
+      "key": "2026/12/my report #1.pdf",
+      "size": 12
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "0021-pagination-cursor-stops-when-the-cursor-is-absent",
+  "name": "a page without nextCursor is the last one",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PAGE-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "listItems",
+    "args": {},
+    "all": true
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items"
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "json": {
+      "items": [
+        {
+          "id": "i1",
+          "name": "Widget",
+          "status": "open",
+          "deletedAt": null
+        }
+      ]
+    }
+  },
+  "expect": {
+    "equals": [
+      {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    ]
+  }
+}

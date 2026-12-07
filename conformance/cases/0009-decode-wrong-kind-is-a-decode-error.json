@@ -1,0 +1,27 @@
+{
+  "id": "0009-decode-wrong-kind-is-a-decode-error",
+  "name": "a value of the wrong kind is a DecodeError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-002"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": 42,
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "error": "DecodeError"
+  }
+}

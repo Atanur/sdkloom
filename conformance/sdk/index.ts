@@ -1,0 +1,124 @@
+// The API the shared conformance cases are written against. It is small on purpose: every operation exists to
+// exercise one SDK behaviour (optional and nullable values, wire names, path and query encoding, the four ways of
+// paging, declared and undeclared error statuses, middleware) the same way in every language.
+
+import { get, middleware, model, page, post, put, sdk, t } from "@sdkloom/core";
+
+const Item = model("Item", {
+  id: t.string(),
+  name: t.string(),
+  status: t.enum(["open", "closed"]),
+  // Optional: may be absent. Nullable: may be null. Both: may be absent or null. Neither: always present.
+  note: t.optional(t.string()),
+  deletedAt: t.nullable(t.string()),
+  nickname: t.optional(t.nullable(t.string())),
+  tags: t.optional(t.list(t.string())),
+});
+
+const NewItem = model("NewItem", {
+  name: t.string(),
+  note: t.optional(t.string()),
+  nickname: t.optional(t.nullable(t.string())),
+  tags: t.optional(t.list(t.string())),
+});
+
+const Address = model("Address", { street: t.string(), postalCode: t.string({ wire: "postal_code" }) });
+
+// Callers write displayName, homePage, previousNames and mailingAddress; the API sends display_name, home_page,
+// previous_names and mailing_address. displayName is required, so an SDK that ignored the alias would fail to read it.
+const profileFields = {
+  displayName: t.string({ wire: "display_name" }),
+  homePage: t.optional(t.string({ wire: "home_page" })),
+  previousNames: t.optional(t.list(t.string(), { wire: "previous_names" })),
+  mailingAddress: t.optional(t.wire("mailing_address", Address)),
+};
+
+const Profile = model("Profile", { id: t.string(), ...profileFields });
+const NewProfile = model("NewProfile", profileFields);
+
+const StoredFile = model("StoredFile", { key: t.string(), size: t.int() });
+
+const ItemPage = model("ItemPage", {
+  items: t.list(Item),
+  nextCursor: t.optional(t.nullable(t.string())),
+});
+
+const Event = model("Event", { id: t.string(), type: t.string() });
+const EventPage = model("EventPage", { events: t.list(Event) });
+
+const Member = model("Member", { id: t.string(), name: t.string() });
+const MemberPage = model("MemberPage", {
+  data: t.list(Member),
+  hasMore: t.bool({ wire: "has_more" }),
+});
+
+const Problem = model("Problem", { code: t.string(), message: t.string() });
+
+// Runs first (SDK-wide), then any operation middleware. Leaves a trail in x-stamp and reads a setting.
+const stamp = middleware(
+  "stamp",
+  { doc: "Sets x-stamp to the operation name, and x-tenant when the client has a tenant.", config: { tenant: t.optional(t.string({ doc: "Sent as x-tenant." })) } },
+  async (req, next, ctx) => {
+    const stamped = req.withHeader("x-stamp", "sdk:" + ctx.operation.name);
+    const tenant = ctx.config.tenant;
+    if (tenant === undefined) {
+      return next(stamped);
+    }
+    return next(stamped.withHeader("x-tenant", tenant));
+  },
+);
+
+// Runs after `stamp`: appends to what it left in x-stamp.
+const opStamp = middleware("opStamp", { doc: "Appends the operation name to x-stamp." }, async (req, next, ctx) => {
+  const seen = req.header("x-stamp") ?? "";
+  return next(req.withHeader("x-stamp", seen + ">op:" + ctx.operation.name));
+});
+
+const id = { id: t.string() };
+
+export default sdk("Conformance", {
+  doc: "The API the shared conformance cases run against.",
+  servers: { production: "https://api.conformance.example.com/v1" },
+  use: [stamp],
+  operations: {
+    getItem: get("/items/{id}", { path: id, returns: Item, errors: { 404: "ItemNotFound" }, doc: "Returns one item; a 404 is ItemNotFound." }),
+    createItem: post("/items", {
+      body: NewItem,
+      returns: Item,
+      errors: { 422: { name: "InvalidItem", type: Problem } },
+      doc: "Creates an item; fields that are not set are not sent.",
+    }),
+    tagItem: put("/items/{id}/tag", { path: id, use: [opStamp], returns: Item, doc: "Has operation middleware that runs after the SDK-wide one." }),
+    getFile: get("/files/{+key}", { path: { key: t.string({ doc: "Slashes stay slashes; each segment is encoded." }) }, returns: StoredFile, doc: "Reserved expansion in a path." }),
+    createProfile: post("/profiles", { body: NewProfile, returns: Profile, doc: "Fields with wire names." }),
+    searchItems: get("/items/search", {
+      query: {
+        q: t.string(),
+        tags: t.optional(t.list(t.string())),
+        limit: t.optional(t.int()),
+        archived: t.optional(t.bool()),
+      },
+      returns: t.list(Item),
+      paginate: page.link(),
+      doc: "Query serialization; the Link header names the next page.",
+    }),
+    listItems: get("/items", {
+      query: { limit: t.optional(t.int()), cursor: t.optional(t.string()) },
+      returns: ItemPage,
+      paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" }),
+      doc: "Cursor pages.",
+    }),
+    listEvents: get("/events", {
+      query: { limit: t.optional(t.int()), offset: t.optional(t.int()) },
+      returns: EventPage,
+      paginate: page.offset({ items: "events", param: "offset", limit: "limit" }),
+      doc: "Offset pages.",
+    }),
+    listMembers: get("/members", {
+      query: { limit: t.optional(t.int()), after: t.optional(t.string()) },
+      returns: MemberPage,
+      paginate: page.after({ items: "data", more: "hasMore", param: "after", id: "id" }),
+      doc: "Pages that continue after the last item's id.",
+    }),
+  },
+});

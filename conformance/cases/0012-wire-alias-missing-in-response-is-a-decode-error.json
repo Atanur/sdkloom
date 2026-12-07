@@ -1,0 +1,27 @@
+{
+  "id": "0012-wire-alias-missing-in-response-is-a-decode-error",
+  "name": "a response that uses the SDK's name instead of the wire name does not satisfy a required aliased field",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-005"
+  ],
+  "config": {},
+  "call": {
+    "op": "createProfile",
+    "args": {
+      "body": {
+        "display_name": "Ada"
+      }
+    }
+  },
+  "respond": {
+    "status": 201,
+    "json": {
+      "id": "p3",
+      "displayName": "Ada"
+    }
+  },
+  "expect": {
+    "error": "DecodeError"
+  }
+}

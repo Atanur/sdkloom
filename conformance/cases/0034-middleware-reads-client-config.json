@@ -1,0 +1,42 @@
+{
+  "id": "0034-middleware-reads-client-config",
+  "name": "middleware reads the client's settings: tenant becomes x-tenant",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-PIPE-001"
+  ],
+  "config": {
+    "tenant": "acme"
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/i1",
+    "headers": {
+      "x-stamp": "sdk:getItem",
+      "x-tenant": "acme"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}
