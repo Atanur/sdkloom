@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, unicode_literals
 
 import re
 
-from .compat import PY2, json_loads, urlsplit
+from .compat import PY2, TYPE_CHECKING, json_loads, urlsplit
 from .http import HttpResponse
 from .models import encode_json
 from .sse import encode_events
@@ -25,10 +25,13 @@ except ImportError:  # pragma: no cover
 # @retrieved   2026-12-05
 # @tests       tests/test_testing.py
 # @requirement SDKL-MOCK-001
-try:
+if TYPE_CHECKING:
     RequestPredicate = Callable[[HttpRequest], bool]
-except NameError:  # pragma: no cover - Python 2.7
-    RequestPredicate = object
+else:
+    try:
+        RequestPredicate = Callable[[HttpRequest], bool]
+    except NameError:  # pragma: no cover - Python 2.7
+        RequestPredicate = object
 _NO_JSON = object()
 
 

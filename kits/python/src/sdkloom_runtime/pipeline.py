@@ -1,6 +1,8 @@
 # sdkloom Python kit: the middleware pipeline.
 from __future__ import absolute_import, division, unicode_literals
 
+from .compat import TYPE_CHECKING
+
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
     from typing import Callable, Sequence  # noqa: F401
 
@@ -16,11 +18,15 @@ except ImportError:  # pragma: no cover
 # @retrieved   2026-12-05
 # @tests       tests/test_client.py
 # @requirement SDKL-PIPE-001
-try:
+if TYPE_CHECKING:
     Next = Callable[[HttpRequest], HttpResponse]
     Handler = Callable[[HttpRequest, Next], HttpResponse]
-except NameError:  # pragma: no cover - Python 2.7
-    Next = Handler = object
+else:
+    try:
+        Next = Callable[[HttpRequest], HttpResponse]
+        Handler = Callable[[HttpRequest, Next], HttpResponse]
+    except NameError:  # pragma: no cover - Python 2.7
+        Next = Handler = object
 
 
 def run_pipeline(handlers, request, last):

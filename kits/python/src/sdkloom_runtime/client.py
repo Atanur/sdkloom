@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, unicode_literals
 
 import re
 
-from .compat import Record, factory
+from .compat import TYPE_CHECKING, Record, factory
 from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, create_emitter
 from .errors import ApiError
 from .http import ArgumentError, HttpRequest, build_url, scalar
@@ -36,10 +36,13 @@ except ImportError:  # pragma: no cover
 # @tests       tests/test_client.py
 # @requirement SDKL-ERR-001
 # @requirement SDKL-PIPE-001
-try:
+if TYPE_CHECKING:
     Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
-except NameError:  # pragma: no cover - Python 2.7
-    Middleware = object
+else:
+    try:
+        Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
+    except NameError:  # pragma: no cover - Python 2.7
+        Middleware = object
 _JSON = "application/json"
 _BYTES = "application/octet-stream"
 _EVENTS = "text/event-stream"

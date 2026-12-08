@@ -2,7 +2,7 @@
 
 import type { CodeWriter } from "@sdkloom/codegen";
 import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
-import { decoder, doc, encode, exported, fieldType, go, goType, RUNTIME, str, encodeField } from "./names.ts";
+import { decoder, doc, encode, exported, fieldType, go, goType, RUNTIME, str, encodeField, runtimeImport } from "./names.ts";
 
 const RESERVED = new Set(["ExtraFields", "ToJSON"]);
 
@@ -27,6 +27,14 @@ export function emitRedactedString(writer: CodeWriter, name: string, arguments_:
   writer.line("}").line();
 }
 
+/**
+ * The `json` struct tag naming the field's wire name, for tools that read tags (documentation, linters, other encoders).
+ * encoding/json itself uses MarshalJSON and UnmarshalJSON below. A name a tag cannot hold is left untagged.
+ */
+function jsonTag(wire: string): string {
+  return /^[\w$.:@ /-]+$/.test(wire) ? ` \`json:"${wire}"\`` : "";
+}
+
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType): void {
   const name = exported(named.name);
   node.fields.forEach((item) => {
@@ -36,10 +44,10 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
   writer.line(`type ${name} struct {`).indent((body) => {
     node.fields.forEach((item) => {
       doc(body, [...(item.doc === undefined ? [] : [item.doc]), ...(item.deprecated === undefined ? [] : [`Deprecated: ${item.deprecated}`])]);
-      body.line(`${exported(item.name)} ${fieldType(item)}`);
+      body.line(`${exported(item.name)} ${fieldType(item)}${jsonTag(wireName(item))}`);
     });
     body.line("// ExtraFields holds fields this SDK version does not know.");
-    body.line("ExtraFields map[string]any");
+    body.line("ExtraFields map[string]any `json:\"-\"`");
   });
   writer.line("}").line();
 
@@ -77,6 +85,18 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
       }
     });
     fn.line("return data");
+  });
+  writer.line("}").line();
+
+  doc(writer, ["MarshalJSON writes the wire form (ToJSON), so encoding/json and the SDK agree on names, unset optional fields and extra fields."]);
+  writer.line(`func (m ${name}) MarshalJSON() ([]byte, error) {`).indent((fn) => fn.line(`return ${RUNTIME}.EncodeJSON(m.ToJSON())`)).line("}").line();
+  doc(writer, [`UnmarshalJSON reads the wire form with Decode${name}, so a field of the wrong kind is an error naming its path.`]);
+  writer.line(`func (m *${name}) UnmarshalJSON(data []byte) error {`).indent((fn) => {
+    fn.line(`value, err := ${RUNTIME}.ParseJSON(data)`);
+    fn.line("if err != nil {").indent((branch) => branch.line("return err")).line("}");
+    fn.line(`decoded, err := Decode${name}(value, "$")`);
+    fn.line("if err != nil {").indent((branch) => branch.line("return err")).line("}");
+    fn.line("*m = decoded").line("return nil");
   });
   writer.line("}").line();
 }
@@ -202,7 +222,7 @@ export function emitModels(ir: Ir, header: string, pkg: string, module: string):
   ir.types.filter((named) => named.type.kind === "union").forEach((named) => emitUnion(body, named, named.type as UnionType));
   ir.types.filter((named) => named.type.kind === "oneOf").forEach((named) => emitOneOf(body, ir, named, named.type as OneOfType));
   const writer = go().line(header).line(`package ${pkg}`).line();
-  writer.line(`import ${str(`${module}/${RUNTIME}`)}`).line();
+  writer.line(`import ${str(runtimeImport(module))}`).line();
   writer.line(`var _ = ${RUNTIME}.AsString`).line();
   return `${writer.toString()}${body.toString()}`;
 }
@@ -215,16 +235,16 @@ export function emitErrors(ir: Ir, header: string, pkg: string, module: string):
   const statuses = new Map<string, number[]>();
   ir.operations.forEach((operation) => operation.errors.forEach((error) => statuses.set(error.name, [...(statuses.get(error.name) ?? []), error.status])));
   const writer = go().line(header).line(`package ${pkg}`).line();
-  writer.line(`import ${str(`${module}/${RUNTIME}`)}`).line();
+  writer.line(`import ${str(runtimeImport(module))}`).line();
   writer.line(`var _ *${RUNTIME}.APIError`).line();
   [...statuses.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .forEach(([name, codes]) => {
       const type = errorType(name);
-      doc(writer, [`${type} is returned for HTTP ${[...new Set(codes)].sort().join(", ")} (${name}); match it with errors.As.`]);
+      doc(writer, [`${type} is returned (as a *${type}) for HTTP ${[...new Set(codes)].sort().join(", ")} (${name}); match it with errors.As(err, &target) where target is a *${type}.`]);
       writer.line(`type ${type} struct {`).indent((body) => body.line(`*${RUNTIME}.APIError`)).line("}").line();
       doc(writer, ["Unwrap gives the APIError, so errors.As finds it too."]);
-      writer.line(`func (e ${type}) Unwrap() error {`).indent((fn) => fn.line("return e.APIError")).line("}").line();
+      writer.line(`func (e *${type}) Unwrap() error {`).indent((fn) => fn.line("return e.APIError")).line("}").line();
     });
   return writer.toString();
 }

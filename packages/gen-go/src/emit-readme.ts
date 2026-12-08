@@ -45,14 +45,12 @@ function newClient(pkg: string, plan: ReadmePlan): string[] {
 function program(input: GoInput, plan: ReadmePlan, body: readonly string[], standardImports: readonly string[]): string[] {
   const environment = plan.config.some((entry) => entry.env !== undefined);
   const standard = ["context", "log", ...standardImports, ...(environment ? ["os"] : [])].sort();
-  const text = body.join("\n");
   return [
     "package main",
     "",
     "import (",
     ...standard.map((name) => `\t${str(name)}`),
     "",
-    ...(text.includes(`${RUNTIME}.`) ? [`\t${str(`${input.module}/${RUNTIME}`)}`] : []),
     `\t${str(input.module)}`,
     ")",
     "",
@@ -71,16 +69,16 @@ function code(writer: CodeWriter, lines: readonly string[]): void {
   writer.line("```").line();
 }
 
-function builtInOptions(ir: Ir): string[][] {
+function builtInOptions(ir: Ir, pkg: string): string[][] {
   const rows = [
     ["Server", "`string`", `A key of \`Servers\`: ${ir.servers.map((server) => `\`${server.name}\``).join(", ")}. Defaults to \`${ir.defaultServer}\`.`],
     ["BaseURL", "`string`", "Replaces the server URL, e.g. for a proxy or a test server."],
-    ["Transport", `\`${RUNTIME}.Transport\``, "Sends requests. Defaults to net/http."],
-    ["TimeoutMs", `\`${RUNTIME}.Opt[int64]\``, "Per-call timeout in milliseconds. Defaults to 60000."],
+    ["Transport", `\`${pkg}.Transport\``, "Sends requests. Defaults to net/http."],
+    ["TimeoutMs", "`Opt[int64]`", `Per-call timeout in milliseconds, set with \`${pkg}.Some(int64(5000))\`. Defaults to 60000.`],
     ["AllowedPaginationOrigins", "`[]string`", "Extra origins a `Link` pagination URL may point to."],
-    ["Middleware", `\`[]${RUNTIME}.MiddlewareEntry\``, "Your own middleware, run after the SDK's."],
-    ["OnEvent", `\`${RUNTIME}.EventListener\``, "Receives events emitted by middleware."],
-    ["Clock", `\`${RUNTIME}.Clock\``, "Time source, replaced in tests."],
+    ["Middleware", `\`[]${pkg}.MiddlewareEntry\``, "Your own middleware, run after the SDK's."],
+    ["OnEvent", `\`${pkg}.EventListener\``, "Receives events emitted by middleware."],
+    ["Clock", `\`${pkg}.Clock\``, "Time source, replaced in tests."],
     ["Proxy", "`string`", "Proxy URL for the default transport."],
     ["TLSConfig", "`*tls.Config`", "TLS settings for the default transport."],
   ];
@@ -92,7 +90,8 @@ function builtInOptions(ir: Ir): string[][] {
 function operationRow(operation: Operation): string[] {
   const result = hasResult(operation) || operation.events !== undefined ? `(${resultType(operation)}, error)` : "error";
   return [
-    `\`func (c *Client) ${exported(operation.name)}(${signature(operation).declaration}) ${result}\``,
+    // The kit is internal to the module: the README names its types the way the package's own documentation does.
+    `\`func (c *Client) ${exported(operation.name)}(${signature(operation).declaration}) ${result}\``.replaceAll(`${RUNTIME}.`, ""),
     `\`${operation.method} ${operation.path}\``,
     operation.deprecated === undefined ? (operation.doc ?? "") : `Deprecated: ${operation.deprecated}`,
   ];
@@ -117,10 +116,10 @@ function emitQuickStart(writer: CodeWriter, input: GoInput, plan: ReadmePlan): v
   code(writer, program(input, plan, [`\tif err := ${name}; err != nil {`, "\t\tlog.Fatal(err)", "\t}"], []));
 }
 
-function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
+function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan, pkg: string): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [exported(field.name), `\`${fieldType({ type: field.type, optional: field.optional, nullable: false })}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
-  const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
+  const options = configFields(ir).map((field) => [exported(field.name), `\`${fieldType({ type: field.type, optional: field.optional, nullable: false }).replaceAll(`${RUNTIME}.`, "")}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const builtIn = builtInOptions(ir, pkg).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line("`NewClient(Options{...})` takes these options; the zero value of an option means its default:").line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));
   writer.line().line("### Authentication").line();
@@ -139,7 +138,7 @@ function emitPagination(writer: CodeWriter, ir: Ir, input: GoInput, plan: Readme
   if (paginated.length === 0) return;
   writer.line("## Pagination").line();
   writer.line("A paginated operation returns one page. Each also has an `All` variant that returns a `Pager` fetching the next page as you iterate:").line();
-  const rows = paginated.map((operation) => [`\`func (c *Client) ${exported(operation.name)}All(${signature(operation).declaration}) *${RUNTIME}.Pager[${goType(pagedItems(ir, operation).item)}]\``, `\`${operation.paginate?.kind ?? ""}\``]);
+  const rows = paginated.map((operation) => [`\`func (c *Client) ${exported(operation.name)}All(${signature(operation).declaration}) *Pager[${goType(pagedItems(ir, operation).item)}]\``.replaceAll(`${RUNTIME}.`, ""), `\`${operation.paginate?.kind ?? ""}\``]);
   markdownTable(["Method", "Pages by"], rows).forEach((line) => writer.line(line));
   writer.line();
   if (plan.paged === undefined || !plan.ready) return;
@@ -150,7 +149,7 @@ function emitPagination(writer: CodeWriter, ir: Ir, input: GoInput, plan: Readme
 function emitErrors(writer: CodeWriter, ir: Ir, input: GoInput, plan: ReadmePlan): void {
   writer.line("## Error handling").line();
   const declared = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => error.name)))].sort();
-  writer.line(`A response outside 2xx is returned as a \`*${RUNTIME}.APIError\` (\`Status\`, \`Body\`, \`RequestID\`, \`Retryable()\`); a request that gets no response as a \`*${RUNTIME}.TransportError\`. Tell them apart with \`errors.As\`.`);
+  writer.line(`A response outside 2xx is returned as a \`*${input.packageName}.APIError\` (\`Status\`, \`Body\`, \`RequestID\`, \`Retryable()\`); a request that gets no response as a \`*${input.packageName}.TransportError\`. Tell them apart with \`errors.As\`.`);
   if (declared.length > 0) writer.line(`Declared errors wrap the \`APIError\`: ${declared.map((name) => `\`${errorType(name)}\``).join(", ")}.`);
   writer.line();
   const failing = plan.failing;
@@ -159,9 +158,9 @@ function emitErrors(writer: CodeWriter, ir: Ir, input: GoInput, plan: ReadmePlan
   const call = `client.${exported(failing.call.operation.name)}(${callArgs(input.packageName, failing.call)})`;
   const body = [
     hasResult(failing.call.operation) ? `\t_, err = ${call}` : `\terr = ${call}`,
-    ...(error === undefined ? [] : [`\tvar declared ${input.packageName}.${errorType(error.name)}`]),
-    `\tvar apiErr *${RUNTIME}.APIError`,
-    `\tvar transportErr *${RUNTIME}.TransportError`,
+    ...(error === undefined ? [] : [`\tvar declared *${input.packageName}.${errorType(error.name)}`]),
+    `\tvar apiErr *${input.packageName}.APIError`,
+    `\tvar transportErr *${input.packageName}.TransportError`,
     "\tswitch {",
     ...(error === undefined ? [] : ["\tcase errors.As(err, &declared):", `\t\tfmt.Println("HTTP ${error.status}:", declared.Body)`]),
     "\tcase errors.As(err, &apiErr):",
@@ -184,12 +183,12 @@ export function emitReadme(input: GoInput): string {
   writer.line("## Installation").line().line("```sh").line(`go get ${input.module}`).line("```").line();
   writer.line(`Standard library only. Go ${input.kit.supports}.`).line();
   emitQuickStart(writer, input, plan);
-  emitConfiguration(writer, ir, plan);
+  emitConfiguration(writer, ir, plan, input.packageName);
   writer.line("## Operations").line();
   if (ir.operations.length === 0) writer.line("The API definition has no operations yet.").line();
   else {
     markdownTable(["Method", "HTTP", "Description"], ir.operations.map(operationRow)).forEach((line) => writer.line(line));
-    writer.line().line(`Every method takes a \`context.Context\` first and optional \`${RUNTIME}.CallOption\`s last. \`client.Raw()\` has the same operations returning the response too, so the HTTP status and headers are available.`).line();
+    writer.line().line(`Every method takes a \`context.Context\` first and optional \`${input.packageName}.CallOption\`s last. \`client.Raw()\` has the same operations returning the response too, so the HTTP status and headers are available.`).line();
   }
   emitPagination(writer, ir, input, plan);
   emitErrors(writer, ir, input, plan);

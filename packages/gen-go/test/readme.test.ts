@@ -67,7 +67,7 @@ test("README covers installation, authentication, configuration, operations, pag
   assert.match(readme, /go get example\.com\/acme\/shop\n/);
   assert.match(readme, /APIKey: os\.Getenv\("SHOP_API_KEY"\),/);
   assert.match(readme, /\| APIKey \| `string` \| yes \| Your API key\. \|/);
-  assert.match(readme, /\| Region \| `sdkruntime\.Opt\[string\]` \| no \| Data region\. \|/);
+  assert.match(readme, /\| Region \| `Opt\[string\]` \| no \| Data region\. \|/);
   assert.match(readme, /pager := client\.ListItemsAll\(ctx, shop\.ListItemsParams\{\}\)/);
   assert.match(readme, /case errors\.As\(err, &declared\):/);
 });
@@ -76,9 +76,9 @@ test("README signatures are the ones of the generated client", () => {
   const client = shop.files.get("client.go") ?? "";
   const declaration = "ctx context.Context, itemID string, params GetItemParams, opts ...sdkruntime.CallOption";
   assert.ok(client.includes(`func (c *Client) GetItem(${declaration}) (Item, error) {`));
-  assert.ok(readme.includes(`func (c *Client) GetItem(${declaration}) (Item, error)`));
+  assert.ok(readme.includes(`func (c *Client) GetItem(${declaration.replace("sdkruntime.", "")}) (Item, error)`));
   assert.ok(client.includes("func (c *Client) ListItemsAll(ctx context.Context, params ListItemsParams, opts ...sdkruntime.CallOption) *sdkruntime.Pager[Item] {"));
-  assert.ok(readme.includes("func (c *Client) ListItemsAll(ctx context.Context, params ListItemsParams, opts ...sdkruntime.CallOption) *sdkruntime.Pager[Item]"));
+  assert.ok(readme.includes("func (c *Client) ListItemsAll(ctx context.Context, params ListItemsParams, opts ...CallOption) *Pager[Item]"));
   for (const option of ["Server", "BaseURL", "Transport", "TimeoutMs", "AllowedPaginationOrigins", "Middleware", "OnEvent", "Clock", "Proxy", "TLSConfig"]) {
     assert.match(client, new RegExp(`^\\t${option} `, "m"), `client option ${option}`);
     assert.ok(readme.includes(`| ${option} |`), `README option ${option}`);

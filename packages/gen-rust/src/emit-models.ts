@@ -139,7 +139,8 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
   const variants = node.variants.map((variant) => ({ variant: pascal(variantLabel(variant)), kind: kindOfVariant(ir, variant), type: rustType(variant), read: decoder(ir, variant, `types.${named.name}`) }));
   doc(writer, [named.doc ?? name, "", `One of: ${variants.map((entry) => `${entry.variant} (a JSON ${entry.kind})`).join(", ")}; read by the JSON kind of the value.`]);
   deprecation(named).forEach((line) => writer.line(line));
-  writer.line("#[derive(Clone, Debug, PartialEq)]");
+  // A oneOf can gain a variant in a later API version; non_exhaustive makes that a minor change for users who match on it.
+  writer.line("#[derive(Clone, Debug, PartialEq)]").line("#[non_exhaustive]");
   writer.line(`pub enum ${name} {`).indent((body) => variants.forEach((entry) => body.line(`${entry.variant}(${entry.type}),`)));
   writer.line("}").line();
 

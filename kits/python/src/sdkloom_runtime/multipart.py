@@ -62,7 +62,7 @@ def encode_multipart(form, boundary=None):
         if part.filename is not None:
             head += "; filename=" + _quoted(part.filename) + "\r\nContent-Type: " + (part.content_type or "application/octet-stream")
         chunks.append((head + "\r\n\r\n").encode("utf-8"))
-        chunks.append(part.value if isinstance(part.value, (bytes, bytearray)) and part.filename is not None else to_text(part.value).encode("utf-8"))
+        chunks.append(bytes(part.value) if isinstance(part.value, (bytes, bytearray)) and part.filename is not None else to_text(part.value).encode("utf-8"))
         chunks.append(b"\r\n")
     chunks.append(("--" + boundary + "--\r\n").encode("utf-8"))
     return b"".join(bytes(chunk) for chunk in chunks), "multipart/form-data; boundary=" + boundary

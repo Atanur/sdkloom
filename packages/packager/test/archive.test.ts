@@ -27,6 +27,14 @@ test("tar.gz archives are deterministic and readable by tar", () => {
   assert.equal(content.stdout, '{"name":"x"}\n');
 });
 
+test("tar.gz archives carry no operating system in the gzip header, so every OS builds the same bytes", () => {
+  const archive = tarGz(files);
+  assert.equal(archive[9], 0x00);
+  // The archive is still valid gzip and tar after the header byte is zeroed.
+  writeFileSync(join(root, "os.tgz"), archive);
+  assert.equal(spawnSync("tar", ["-tzf", join(root, "os.tgz")], { encoding: "utf8" }).status, 0);
+});
+
 test("zip archives are deterministic and readable by Python's zipfile", () => {
   const archive = zip(files);
   assert.deepEqual(archive, zip(new Map([...files].reverse())));

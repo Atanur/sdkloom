@@ -14,7 +14,7 @@ declare module "node:test" {
   }
   type TestWithContextFn = (context: TestContext) => void | Promise<void>;
   export function test(name: string, fn: TestFn): Promise<void>;
-  export function test(name: string, options: { readonly timeout?: number }, fn: TestWithContextFn): Promise<void>;
+  export function test(name: string, options: { readonly timeout?: number; readonly skip?: boolean | string }, fn: TestWithContextFn): Promise<void>;
   export function after(fn: TestFn): void;
   export function before(fn: TestFn): void;
   export function afterEach(fn: TestFn): void;

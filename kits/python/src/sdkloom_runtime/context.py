@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, unicode_literals
 import threading
 import time
 
-from .compat import Record, monotonic, replace, text_type
+from .compat import TYPE_CHECKING, Record, monotonic, replace, text_type
 from .http import HttpRequest
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
@@ -72,11 +72,15 @@ class State(object):
             self._entries.pop(key, None)
 
 
-try:
+if TYPE_CHECKING:
     EventFields = Mapping[str, Any]
     EventListener = Callable[[str, EventFields], None]
-except NameError:  # pragma: no cover - Python 2.7
-    EventFields = EventListener = object
+else:
+    try:
+        EventFields = Mapping[str, Any]
+        EventListener = Callable[[str, EventFields], None]
+    except NameError:  # pragma: no cover - Python 2.7
+        EventFields = EventListener = object
 LISTENER_ERROR = "sdkloom.listener_error"
 
 
@@ -96,8 +100,8 @@ def create_emitter(listeners):
                 failures.append((listener, error))
         if name == LISTENER_ERROR:
             return
-        for listener, error in failures:
-            deliver(LISTENER_ERROR, {"event": name, "error": text_type(error)}, listener)
+        for failed, failure in failures:
+            deliver(LISTENER_ERROR, {"event": name, "error": text_type(failure)}, failed)
 
     return lambda name, fields: deliver(name, fields, None)
 

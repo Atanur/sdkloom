@@ -26,7 +26,7 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
     if (MOCK_FIELDS.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would clash with Mock::${snake(operation.name)} in the Rust test helpers; rename the operation`);
   });
   const writer = rust().line(header).line("//! Test helpers: a client answered by typed mocks, a fake clock, recorded events and example values.").line("#![allow(unused_imports, deprecated)]").line();
-  if (asynchronous) writer.line("use crate::async_client::AsyncClient;");
+  if (asynchronous) writer.line('#[cfg(feature = "async")]').line("use crate::async_client::AsyncClient;");
   writer.line("use crate::client::{Client, Options};").line("use crate::models::*;").line("use crate::runtime::models::*;");
   writer.line("use crate::runtime::{Clock, DecodeFn, Decimal, Error, EventListener, FakeClock, Json, MockTransport, OperationMock, RecordedEvent, ToJson, Transport};");
   writer.line("use std::collections::BTreeMap;").line("use std::sync::{Arc, Mutex};").line();
@@ -91,7 +91,7 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
 
   if (asynchronous) {
     doc(writer, ["Like mock_client, with an AsyncClient: the mock answers on the client's worker thread, the clock is fake and events are recorded."]);
-    writer.line("pub fn async_mock_client(options: Options) -> (AsyncClient, Mock) {").indent((fn) => {
+    writer.line('#[cfg(feature = "async")]').line("pub fn async_mock_client(options: Options) -> (AsyncClient, Mock) {").indent((fn) => {
       fn.line("let (client, mock) = mock_client(options);");
       fn.line("(AsyncClient::from(client), mock)");
     });

@@ -179,28 +179,38 @@ function emitLib(input: RustInput, header: string): string {
     .line("//!")
     .line("//! Standard library only. Start with `Client::new(Options::default())`; test with `mock::mock_client`.")
     .line();
-  if (asynchronous) writer.line("pub mod async_client;");
+  if (asynchronous) writer.line('#[cfg(feature = "async")]').line("pub mod async_client;");
   writer.line("pub mod client;");
   if (logic) writer.line("pub mod logic;");
   writer
     .line("mod middleware;")
     .line("pub mod mock;")
     .line("pub mod models;")
-    .line("pub mod runtime;");
+    // The kit's helpers are the SDK's own: users get the types the API exposes, re-exported below, not the whole module.
+    .line("#[allow(dead_code, unused_imports)]")
+    .line("pub(crate) mod runtime;");
   if (hooks) writer.line("pub mod webhooks;");
   writer
     .line()
     .line("pub use client::*;")
     .line("pub use models::*;")
-    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventStream, Json, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, ServerSentEvent, ToJson, Transport};");
-  if (asynchronous) writer.line("pub use async_client::AsyncClient;");
+    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventStream, Json, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, SendOptions, ServerSentEvent, ToJson, Transport};")
+    .line("pub use runtime::BodyStream;")
+  if (asynchronous) writer.line('#[cfg(feature = "async")]').line("pub use async_client::AsyncClient;");
+  // What the generated tests and adapters need besides the API itself: the JSON decoders and the clock and error types they read.
+  writer
+    .line()
+    .line("#[doc(hidden)]")
+    .line("pub mod support {")
+    .indent((support) => support.line("pub use crate::runtime::models::*;").line("pub use crate::runtime::{Clock, DecodeError};"))
+    .line("}");
   if (logic) writer.line("pub use logic::*;");
   if (hooks) writer.line("pub use webhooks::*;");
   return writer.toString();
 }
 
 function emitCargo(input: RustInput): string {
-  return rust()
+  const writer = rust()
     .line("[package]")
     .line(`name = ${toml(input.crateName)}`)
     .line(`version = ${toml(input.version)}`)
@@ -210,8 +220,11 @@ function emitCargo(input: RustInput): string {
     .line(`license = ${toml(input.license ?? "UNLICENSED")}`)
     .line('readme = "README.md"')
     .line()
-    .line("[dependencies]")
-    .toString();
+    .line("[features]");
+  // The async client is the only optional part; it needs no dependency, so its feature only keeps it out of builds that do not use it.
+  if (input.async === true) writer.line('default = ["async"]').line("async = []");
+  else writer.line("default = []");
+  return writer.line().line("[dependencies]").toString();
 }
 
 export function generateRust(input: RustInput): RustOutput {

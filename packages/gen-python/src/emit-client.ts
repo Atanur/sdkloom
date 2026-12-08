@@ -5,7 +5,7 @@ import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Fie
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, resultDecoder, snake, str } from "./names.ts";
-import { classLine, def, PY3, preamble, typingImport, type Param, type PythonStyle } from "./style.ts";
+import { assign, classLine, def, PY3, preamble, typingImport, type Param, type PythonStyle } from "./style.ts";
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -126,7 +126,8 @@ function clientSettings(ir: Ir): Param[] {
   return [
     ["self"],
     "*",
-    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), pyType(item.type), "None"] : [snake(item.name), pyType(item.type)])),
+    // A parameter that defaults to None is Optional[...]: PEP 484 forbids an implicit Optional, and mypy and pyright reject it.
+    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), `Optional[${pyType(item.type)}]`, "None"] : [snake(item.name), pyType(item.type)])),
     ["server", "str", "DEFAULT_SERVER"],
     ["base_url", "Optional[str]", "None"],
     ["transport", "Optional[Transport]", "None"],
@@ -293,7 +294,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   const walk = asynchronous ? "paginate_async" : "paginate";
   writer.line().line(def(style, `${name}_all`, params, `${asynchronous ? "AsyncIterator" : "Iterator"}[${pyType(item)}]`)).indent((fn) => {
     docstring(fn, [asynchronous ? `Every item of every ${name} page, fetched as you iterate: \`async for item in client.${name}_all(...)\`.` : `Every item of every ${name} page, fetched as you iterate: \`for item in client.${name}_all(...)\`.`]);
-    fn.line(`first = {${names.map((entry) => `${str(entry)}: ${entry}`).join(", ")}}`);
+    fn.line(assign(style, "first", "Dict[str, Any]", `{${names.map((entry) => `${str(entry)}: ${entry}`).join(", ")}}`));
     if (paginate.kind === "link") {
       // The Link header names the next page: the same operation is called with that URL.
       fn.line().line("def fetch(state):").indent((inner) => {

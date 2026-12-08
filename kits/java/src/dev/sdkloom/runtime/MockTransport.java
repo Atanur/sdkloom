@@ -19,6 +19,10 @@ public final class MockTransport implements Transport {
     private final List<MockRoute> routes = new ArrayList<>();
     private final List<HttpRequest> calls = new ArrayList<>();
 
+    /** A mock with no routes. */
+    public MockTransport() {
+    }
+
     public synchronized MockRoute route(String method, String template) {
         return route(method, template, (request) -> true);
     }

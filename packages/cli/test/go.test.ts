@@ -66,7 +66,7 @@ test("build writes a Go module with the SDK package, the kit and a mock package,
   const result = await sdkloom("build");
 
   assert.equal(result.code, 0, result.err.join("\n"));
-  for (const path of ["go.mod", "client.go", "middleware.go", "petstoremock/mock.go", "sdkruntime/client.go"]) {
+  for (const path of ["go.mod", "client.go", "middleware.go", "petstoremock/mock.go", "internal/sdkruntime/client.go"]) {
     assert.ok(existsSync(join(root, "generated", "go", path)), path);
   }
   assert.match(readFileSync(join(root, "generated", "go", "middleware.go"), "utf8"), /^func bearer\(req sdkruntime\.Request, next sdkruntime\.Next, ctx sdkruntime\.Context\)/m);

@@ -21,7 +21,7 @@
 
 use std::time::Duration;
 
-use {{lib}}::runtime::{BodyStream, SendOptions};
+use {{lib}}::{BodyStream, SendOptions};
 use {{lib}}::{Error, Request, Response, Transport};
 use reqwest::blocking::{Client, ClientBuilder};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};

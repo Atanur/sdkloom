@@ -19,7 +19,7 @@
 use std::io::{ErrorKind, Read};
 use std::time::Duration;
 
-use {{lib}}::runtime::{BodyStream, SendOptions};
+use {{lib}}::{BodyStream, SendOptions};
 use {{lib}}::{Error, Request, Response, Transport};
 
 /// Sends the SDK's requests with a `ureq::Agent`.

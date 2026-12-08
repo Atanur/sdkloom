@@ -43,9 +43,12 @@ export function placeholderVersion(module: string): string {
 }
 
 /** A module that uses the generated SDK from its output directory. */
-function consumer(dir: string, name: string, root: string, target: TargetBuild): void {
+function consumer(dir: string, name: string, root: string, target: TargetBuild, insideModule = false): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "go.mod"), `module ${name}\n\ngo 1.18\n\nrequire ${target.module ?? ""} ${placeholderVersion(target.module ?? "")}\n\nreplace ${target.module ?? ""} => ${JSON.stringify(toPosix(join(root, target.outDir)))}\n`);
+  // The kit is internal to the SDK's module, and Go decides that by import path: a consumer that needs the kit (the harness and
+  // the transpiled tests) is named below the SDK's module path, while one that stands for an application (native tests) is not.
+  const path = insideModule ? `${target.module ?? ""}/${name}` : name;
+  writeFileSync(join(dir, "go.mod"), `module ${path}\n\ngo 1.18\n\nrequire ${target.module ?? ""} ${placeholderVersion(target.module ?? "")}\n\nreplace ${target.module ?? ""} => ${JSON.stringify(toPosix(join(root, target.outDir)))}\n`);
 }
 
 /** The harness binary for one runtime, built once per run; Go checks the SDK compiles on that version on the way. */
@@ -53,7 +56,7 @@ function harness(column: ColumnContext): readonly string[] {
   const { root, target, runtime, ir, ws } = column;
   return ws.once(`go:${runtime.label}`, () => {
     const dir = ws.path(`go-harness-${runtime.label}`);
-    consumer(dir, "sdkloomharness", root, target);
+    consumer(dir, "sdkloomharness", root, target, true);
     writeFileSync(join(dir, "main.go"), emitHarness(ir, target.module ?? "", packageOf(target)));
     const binary = join(dir, "harness");
     const built = spawnCommand(runtime.command, ["build", "-o", binary, "."], { cwd: dir, env: goEnv(), timeout: RUN_TIMEOUT_MS });
@@ -99,7 +102,7 @@ function transpiledTests(suite: SuiteContext, runtimes: readonly InstalledRuntim
   const results = translateAll(root, dir, ir, target, { language: "go", module: target.module ?? "", packageName: packageOf(target) }, io);
   if (results.length === 0) return true;
   const module = ws.path("go-transpiled");
-  consumer(module, "sdkloomtranspiled", root, target);
+  consumer(module, "sdkloomtranspiled", root, target, true);
   writeTranslated(module, results);
   return runtimes
     .map((runtime) => {

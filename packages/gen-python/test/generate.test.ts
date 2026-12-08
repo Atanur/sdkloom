@@ -69,6 +69,30 @@ test("the package declares no dependencies", () => {
   assert.match(pyproject, /dependencies = \[\]/);
 });
 
+test("the package builds with any PEP 517 front end and tells type checkers it targets Python 3.8", () => {
+  const pyproject = generatePython(input()).files.get("pyproject.toml") ?? "";
+
+  assert.match(pyproject, /^\[build-system\]\nrequires = \["setuptools>=61"\]\nbuild-backend = "setuptools\.build_meta"$/m);
+  assert.match(pyproject, /^\[tool\.setuptools\.packages\.find\]\ninclude = \["acme_payments\*"\]$/m);
+  assert.match(pyproject, /^"acme_payments" = \["py\.typed"\]$/m);
+  assert.match(pyproject, /^\[tool\.pyright\]\npythonVersion = "3\.8"\ndefineConstant = \{ PY2 = false \}\nreportPossiblyUnboundVariable = false$/m);
+  const py27 = generatePython(input(MIDDLEWARE, "py27")).files.get("pyproject.toml") ?? "";
+  assert.match(py27, /^requires = \["setuptools"\]$/m);
+  assert.doesNotMatch(py27, /tool\.pyright/);
+});
+
+test("annotations are valid for type checkers on Python 3.8: Optional for None defaults and nullable fields, no X | Y", () => {
+  const files = generatePython(input()).files;
+  const client = files.get("acme_payments/client.py") ?? "";
+  const models = files.get("acme_payments/models.py") ?? "";
+
+  assert.doesNotMatch(models, /\| None/);
+  assert.match(models, /note: "Optional\[str\]" = UNSET/);
+  // Every parameter that defaults to None says Optional: PEP 484 forbids an implicit Optional.
+  for (const parameter of client.match(/\b\w+: [^=,)]+ = None\b/g) ?? []) assert.match(parameter, /: (Optional\[|Any\b)/, parameter);
+  assert.match(models, /from typing import Any, Dict, Iterable, List, Optional, Union/);
+});
+
 test("docs split on every line terminator, including the Unicode ones a C# comment ends at", () => {
   const base = input();
   const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth";

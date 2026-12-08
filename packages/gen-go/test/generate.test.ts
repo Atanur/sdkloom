@@ -52,7 +52,7 @@ function goRun(tool: string, dir: string, args: readonly string[]): { status: nu
 test("generates the module, the package, the vendored kit and a mock package", () => {
   const paths = [...generateGo(input()).files.keys()];
 
-  for (const path of ["go.mod", "client.go", "models.go", "errors.go", "middleware.go", "paymentsmock/mock.go", "sdkruntime/http.go", "README.md"]) {
+  for (const path of ["go.mod", "client.go", "models.go", "errors.go", "middleware.go", "paymentsmock/mock.go", "runtime.go", "internal/sdkruntime/http.go", "README.md"]) {
     assert.ok(paths.includes(path), path);
   }
   assert.equal(generateGo(input()).files.get("go.mod"), "module example.com/acme/payments\n\ngo 1.18\n");
@@ -89,20 +89,20 @@ test("native middleware in custom/go/middleware.go replaces the transpiled one",
 
   assert.doesNotMatch(files.get("middleware.go") ?? "", /^func bearer\(/m);
   assert.match(files.get("custom_middleware.go") ?? "", /^package payments$/m);
-  assert.match(files.get("custom_middleware.go") ?? "", /"example.com\/acme\/payments\/sdkruntime"/);
+  assert.match(files.get("custom_middleware.go") ?? "", /"example.com\/acme\/payments\/internal\/sdkruntime"/);
 });
 
 const PROGRAM = `package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	"example.com/acme/payments"
 	"example.com/acme/payments/paymentsmock"
-	"example.com/acme/payments/sdkruntime"
 )
 
 func check(ok bool, what string) {
@@ -118,8 +118,13 @@ func main() {
 	order.ID = "o1"
 	order.Amount = "10.50"
 	mock.GetOrder.Returns(order)
-	got, err := client.GetOrder(ctx, "o 1", payments.GetOrderParams{Expand: sdkruntime.Some([]string{"a"})})
+	got, err := client.GetOrder(ctx, "o 1", payments.GetOrderParams{Expand: payments.Some([]string{"a"})})
 	check(err == nil && got.ID == "o1" && got.Amount == "10.50", fmt.Sprint("get ", got, err))
+	encoded, err := json.Marshal(got)
+	check(err == nil && strings.Contains(string(encoded), "\\"created-at\\"") && strings.Contains(string(encoded), "\\"id\\":\\"o1\\""), "marshal "+string(encoded))
+	var again payments.Order
+	check(json.Unmarshal(encoded, &again) == nil && again.ID == "o1" && again.Amount == "10.50", "unmarshal")
+	check(json.Unmarshal([]byte("{\\"id\\": 5}"), &again) != nil, "a field of the wrong kind is an error")
 	call := mock.GetOrder.Calls()[0]
 	check(strings.HasSuffix(call.URL, "/orders/o%201?expand=a"), call.URL)
 	check(*call.Header("authorization") == "Bearer test", "auth")
@@ -137,8 +142,10 @@ func main() {
 
 	mock.CreateOrder.Fails(422, map[string]any{"message": "bad"})
 	_, err = client.CreateOrder(ctx, payments.NewOrder{Amount: "1.00", Currency: "TRY"})
-	var invalid payments.InvalidError
-	var api *sdkruntime.APIError
+	var invalid *payments.InvalidError
+	var api *payments.APIError
+	var byValue payments.InvalidError
+	check(!errors.As(err, &byValue), "a named error is a pointer type")
 	check(errors.As(err, &invalid) && invalid.Status == 422 && errors.As(err, &api) && api.Name == "Invalid", fmt.Sprint("invalid ", err))
 
 	mock.DownloadReceipt.Returns([]byte{1, 2})
@@ -166,6 +173,35 @@ for (const tool of GO_TOOLS) {
     assert.equal(run.output.trim(), "ok");
   });
 }
+
+test("the runtime is internal: an application cannot import it, and the SDK package re-exports what it needs", () => {
+  const files = generateGo(input()).files;
+  const runtime = files.get("runtime.go") ?? "";
+
+  assert.ok(![...files.keys()].some((path) => path.startsWith("sdkruntime/")));
+  for (const alias of ["APIError = sdkruntime.APIError", "Request = sdkruntime.Request", "Transport = sdkruntime.Transport", "CallOption = sdkruntime.CallOption", "Decimal = sdkruntime.Decimal"]) assert.ok(runtime.includes(alias), alias);
+  assert.match(runtime, /func Some\[T any\]\(value T\) sdkruntime\.Opt\[T\] \{\n\treturn sdkruntime\.Some\(value\)/);
+  const dir = join(root, "internal-rule");
+  write(join(dir, "sdk"), files);
+  write(join(dir, "app"), new Map([["go.mod", "module app\n\ngo 1.18\n\nrequire example.com/acme/payments v0.0.0\n\nreplace example.com/acme/payments => ../sdk\n"], ["main.go", 'package main\n\nimport "example.com/acme/payments/internal/sdkruntime"\n\nfunc main() { _ = sdkruntime.Some(1) }\n']]));
+  const built = goRun("go", join(dir, "app"), ["build", "."]);
+  assert.equal(built.status === 0, false);
+  assert.match(built.output, /use of internal package example\.com\/acme\/payments\/internal\/sdkruntime not allowed/);
+});
+
+test("a type the SDK declares keeps its name: the runtime type behind it is not re-exported", () => {
+  const base = input();
+  const ir = { ...base.ir, types: [...base.ir.types, { name: "Request", type: { kind: "object" as const, fields: [] } }] };
+  const files = generateGo({ ...base, ir }).files;
+
+  assert.doesNotMatch(files.get("runtime.go") ?? "", /Request = sdkruntime\.Request/);
+  assert.match(files.get("runtime.go") ?? "", /Response = sdkruntime\.Response/);
+});
+
+test("go.mod names the Go version the kit supports", () => {
+  const base = input();
+  assert.equal(generateGo({ ...base, kit: { ...base.kit, supports: ">=1.21" } }).files.get("go.mod"), "module example.com/acme/payments\n\ngo 1.21\n");
+});
 
 test("the edge fixture generates code that compiles", () => {
   const files = generateGo({ ...input(), ir: edgeIr(), middlewareSources: new Map() }).files;

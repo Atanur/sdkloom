@@ -16,7 +16,7 @@ const IMPORTED = new Map([
     "java.util.Optional", "java.util.Set", "java.util.stream.Collectors", "java.util.HashMap", "java.io.InputStream", "java.net.ProxySelector",
     "javax.net.ssl.SSLContext", "java.util.function.Consumer", "java.util.concurrent.CopyOnWriteArrayList",
   ].map((name): [string, string] => [name.slice(name.lastIndexOf(".") + 1), name]),
-  ...["ApiException", "Clock", "ClientRuntime", "Decode", "Decoder", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Webhooks", "WebhookSignatureException", "EventStream", "ServerSentEvent", "Links", "Waits", "MultipartForm", "Json", "JsonValue", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
+  ...["ApiException", "Clock", "ClientRuntime", "Decode", "Decoder", "EventListener", "FakeClock", "HttpResponse", "JdkTransport", "UrlConnectionTransport", "Webhooks", "WebhookSignatureException", "EventStream", "ServerSentEvent", "Links", "Waits", "MultipartForm", "Json", "JsonValue", "NonNull", "Nullable", "MiddlewareEntry", "MockTransport", "OperationMock", "OperationSpec", "RawResult", "RecordedEvent", "SdkInfo", "Transport"].map(
     (name): [string, string] => [name, `the runtime class ${name}`],
   ),
 ]);
@@ -106,6 +106,8 @@ function emitAccessors(body: CodeWriter, fields: readonly FieldInfo[]): void {
       const tags = deprecatedTags(info.field.deprecated);
       javadoc(body, [...doc, ...(info.field.nullable ? ["", "May be null."] : [])], tags);
       if (tags.length > 0) body.line("@Deprecated");
+      // Static analysers (IDEs, Kotlin, NullAway) read these: a required field that cannot be null says so.
+      body.line(info.field.nullable ? "@Nullable" : "@NonNull");
       body.line(`public ${info.type} ${info.name}() {`).indent((fn) => fn.line(`return ${info.name};`)).line("}");
     }
   }
@@ -125,7 +127,7 @@ function emitBuilder(body: CodeWriter, name: string, fields: readonly FieldInfo[
       const tags = deprecatedTags(info.field.deprecated);
       javadoc(builder, [`Sets ${info.field.name}.`], tags);
       if (tags.length > 0) builder.line("@Deprecated");
-      builder.line(`public Builder ${info.name}(${info.type} value) {`).indent((fn) => {
+      builder.line(`public Builder ${info.name}(${info.field.optional || info.field.nullable ? "@Nullable " : ""}${info.type} value) {`).indent((fn) => {
         fn.line(`this.${info.name} = value;`);
         if (info.field.optional) fn.line(`this.${info.has} = true;`);
         fn.line("return this;");
@@ -145,7 +147,7 @@ function emitBuilder(body: CodeWriter, name: string, fields: readonly FieldInfo[
 function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly string[], header: string, pkg: string): string {
   const name = named.name;
   const fields = fieldInfos(name, node.fields);
-  const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.Decode`, `${pkg}.runtime.Json`, `${pkg}.runtime.JsonValue`]);
+  const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.Decode`, `${pkg}.runtime.Json`, `${pkg}.runtime.JsonValue`, `${pkg}.runtime.NonNull`, `${pkg}.runtime.Nullable`]);
   const tags = deprecatedTags(named.deprecated);
   javadoc(writer, [named.doc ?? name, "", "Immutable. Fields the server adds later are kept in extraFields() and sent back unchanged."], tags);
   if (tags.length > 0) writer.line("@Deprecated");

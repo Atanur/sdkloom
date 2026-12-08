@@ -8,6 +8,14 @@ export const go = (): CodeWriter => createCodeWriter({ indent: "\t" });
 /** The package generated code imports the kit as. */
 export const RUNTIME = "sdkruntime";
 
+/** Where the kit lives in the module: internal, so the SDK's users cannot import it and its API is only what the SDK re-exports. */
+export const RUNTIME_DIR = `internal/${RUNTIME}`;
+
+/** The import path of the kit inside the generated module. */
+export function runtimeImport(module: string): string {
+  return `${module}/${RUNTIME_DIR}`;
+}
+
 const KEYWORDS = new Set([
   "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto", "if", "import",
   "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var",

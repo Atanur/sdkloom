@@ -42,7 +42,7 @@ import (
 
 	"example.com/acme/vaults"
 	"example.com/acme/vaults/vaultsmock"
-	"example.com/acme/vaults/sdkruntime"
+	"example.com/acme/vaults/internal/sdkruntime"
 )
 
 const sentinel = ${JSON.stringify(SENTINEL)}
@@ -120,7 +120,7 @@ test("the generated model and Options redact secrets with every fmt verb, the ki
   assert.match(files.get("client.go") ?? "", /func \(m Options\) GoString\(\) string/);
 
   const dir = join(root, "latest");
-  for (const [base, tree] of [[join(dir, "sdk"), files], [join(dir, "app"), new Map([["go.mod", "module app\n\ngo 1.18\n\nrequire example.com/acme/vaults v0.0.0\n\nreplace example.com/acme/vaults => ../sdk\n"], ["main.go", PROGRAM]])]] as const) {
+  for (const [base, tree] of [[join(dir, "sdk"), files], [join(dir, "app"), new Map([["go.mod", "module example.com/acme/vaults/secretsapp\n\ngo 1.18\n\nrequire example.com/acme/vaults v0.0.0\n\nreplace example.com/acme/vaults => ../sdk\n"], ["main.go", PROGRAM]])]] as const) {
     for (const [path, text] of tree) {
       mkdirSync(dirname(join(base, path)), { recursive: true });
       writeFileSync(join(base, path), text);

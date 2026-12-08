@@ -1,5 +1,5 @@
 // A .nupkg (https://learn.microsoft.com/en-us/nuget/reference/nuspec): an OPC zip with the .nuspec, the compiled
-// library under lib/<framework>/ and the README. Assembled here rather than by `dotnet pack`, whose core-properties part
+// library (and its XML documentation) under lib/<framework>/ and the README. Assembled here rather than by `dotnet pack`, whose core-properties part
 // gets a random name, so the same SDK always gives the same bytes.
 
 import { zip } from "./archive.ts";
@@ -12,6 +12,8 @@ export interface NuGetInput {
   readonly framework: string;
   /** The compiled library, named <id>.dll. */
   readonly library: Uint8Array;
+  /** The XML documentation file the compiler wrote next to the library (<id>.xml), when there is one. */
+  readonly documentation?: Uint8Array;
   readonly readme: string;
 }
 
@@ -51,6 +53,7 @@ const CONTENT_TYPES = [
   '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />',
   '  <Default Extension="nuspec" ContentType="application/octet" />',
   '  <Default Extension="dll" ContentType="application/octet" />',
+  '  <Default Extension="xml" ContentType="application/octet" />',
   '  <Default Extension="md" ContentType="application/octet" />',
   "</Types>",
   "",
@@ -72,6 +75,7 @@ export function nugetPackage(input: NuGetInput, metadata: PackageMetadata): Arti
     ["_rels/.rels", text(relationships(input.id))],
     [`${input.id}.nuspec`, text(nuspec(input, metadata))],
     [`lib/${input.framework}/${input.id}.dll`, input.library],
+    ...(input.documentation === undefined ? [] : ([[`lib/${input.framework}/${input.id}.xml`, input.documentation]] as [string, Uint8Array][])),
     ["README.md", text(input.readme)],
   ]);
   return { fileName: `${input.id.toLowerCase()}.${input.version}.nupkg`, bytes: zip(entries), contents: [...entries.keys()].sort(), missing: missingFields(metadata, ["license"]) };

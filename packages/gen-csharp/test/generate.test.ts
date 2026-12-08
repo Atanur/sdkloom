@@ -78,6 +78,17 @@ test("generates the project, the vendored kit under the SDK's namespace, errors,
   assert.deepEqual([...generateCSharp(input()).files], [...generateCSharp(input()).files], "generation is deterministic");
 });
 
+test("the project documents itself, can be strong-named and enables the trim and AOT analyzers only where they exist", () => {
+  const project = generateCSharp(input()).files.get("Acme.Payments.csproj") ?? "";
+
+  assert.match(project, /<GenerateDocumentationFile>true<\/GenerateDocumentationFile>/);
+  assert.match(project, /<NoWarn>\$\(NoWarn\);CS1591<\/NoWarn>/);
+  assert.match(project, /<PropertyGroup Condition="'\$\(AssemblyOriginatorKeyFile\)' != ''">\s*<SignAssembly>true<\/SignAssembly>/);
+  assert.match(project, /<PropertyGroup Condition="\$\(\[MSBuild\]::IsTargetFrameworkCompatible\('\$\(TargetFramework\)', 'net8\.0'\)\)">\s*<IsTrimmable>true<\/IsTrimmable>\s*<IsAotCompatible>true<\/IsAotCompatible>/);
+  // Nothing outside the conditional groups sets the analyzers, which netstandard2.1 does not support.
+  assert.doesNotMatch(project.replace(/<PropertyGroup Condition[\s\S]*?<\/PropertyGroup>/g, ""), /IsTrimmable|IsAotCompatible|SignAssembly/);
+});
+
 test("names are checked and namespaces come from package ids", () => {
   assert.equal(defaultNamespace("acme-payments.sdk"), "Acme.Payments.Sdk");
   assert.throws(() => generateCSharp({ ...input(), packageId: "Not A Package" }), /invalid NuGet package id/);

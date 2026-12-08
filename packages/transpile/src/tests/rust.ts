@@ -341,10 +341,10 @@ export function rustDialect(target: RustTarget): Dialect {
         "#![allow(unused_imports, unused_variables, unused_mut, dead_code, deprecated, clippy::all)]",
         "",
         `use ${target.crate}::mock::{examples, mock_client};`,
-        `use ${target.crate}::runtime::models as rt;`,
-        `use ${target.crate}::runtime::Clock;`,
+        `use ${target.crate}::support as rt;`,
+        `use ${target.crate}::support::Clock;`,
         `use ${target.crate}::*;`,
-        `use ${target.crate}::runtime::DecodeError;`,
+        `use ${target.crate}::support::DecodeError;`,
         "",
         HELPERS.trimEnd(),
         ...tests.flatMap((test, index) => [

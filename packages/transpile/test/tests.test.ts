@@ -235,7 +235,7 @@ test("Go: rejections use errors.As, unions are written with their tag, bytes com
   const out = translateTests(ir, parseTestFile("tests/typed.test.ts", TYPED_SOURCE), GO);
 
   assert.deepEqual(out.skipped.map((item) => item.reason.replace(/^.*?: /, "").replace(/ \(see.*$/, "")), typedSkips("go"));
-  assert.match(out.code, /assertIs\[payments\.NotFoundError\]\(t, err\)/);
+  assert.match(out.code, /assertIs\[\*payments\.NotFoundError\]\(t, err\)/);
   assert.match(out.code, /error_ := rejected\(errOf\(client\.CreateOrder\(ctx, decode\(payments\.DecodeNewOrder, parse\(/);
   assert.match(out.code, /assertJSON\(t, plain\(apiErr\(error_\)\.Status\), parse\("422"\), false\)/);
   assert.match(out.code, /assertIs\[\*sdkruntime\.APIError\]\(t, error_\)/);

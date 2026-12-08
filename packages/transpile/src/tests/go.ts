@@ -108,7 +108,7 @@ function goTypeOf(type: TypeNode): string | undefined {
 
 /** The Go type an error class is matched with: the declared error struct, or the kit's error pointer. */
 function errorType(cls: ErrorClass): string {
-  if (cls.kind === "declared") return `payments.${exported(cls.name)}Error`;
+  if (cls.kind === "declared") return `*payments.${exported(cls.name)}Error`;
   return cls.kind === "api" ? "*sdkruntime.APIError" : cls.kind === "decode" ? "*sdkruntime.DecodeError" : "*sdkruntime.TransportError";
 }
 
@@ -493,7 +493,7 @@ export function goDialect(target: GoTarget): Dialect {
         "",
         `\tpayments ${str(target.module)}`,
         `\t${mockPackage} ${str(`${target.module}/${mockPackage}`)}`,
-        `\tsdkruntime ${str(`${target.module}/sdkruntime`)}`,
+        `\tsdkruntime ${str(`${target.module}/internal/sdkruntime`)}`,
         ")",
         "",
         `var _ = payments.Servers`,
