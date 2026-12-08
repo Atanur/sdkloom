@@ -33,10 +33,10 @@ class RedactedReprTests(unittest.TestCase):
     def test_redacted_repr_helper_hides_only_the_named_secrets(self):
         text = redacted_repr(Credentials("ada", SENTINEL), ("user", "token"), ("token",))
 
-        self.assertEqual(text, "Credentials(user='ada', token=[REDACTED])")
+        self.assertEqual(text, "Credentials(user=%r, token=[REDACTED])" % ("ada",))
 
     def test_an_unset_secret_is_not_pretended_to_be_present(self):
-        self.assertEqual(redacted_repr(Credentials("ada", None), ("user", "token"), ("token",)), "Credentials(user='ada', token=None)")
+        self.assertEqual(redacted_repr(Credentials("ada", None), ("user", "token"), ("token",)), "Credentials(user=%r, token=None)" % ("ada",))
 
 
 class HeaderRedactionTests(unittest.TestCase):
