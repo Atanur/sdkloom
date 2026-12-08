@@ -156,7 +156,7 @@
             "config"
           ],
           "path": "Example.Payments.csproj",
-          "sha256": "169ebde3cb54467e9855317a9d029e84ceb62ecf05ccbe76f4346539fa0aade3"
+          "sha256": "63dd554bbe8190776d03c6b53b9709c08243cf1c1a4069ff1f355c2fb1947f75"
         },
         {
           "from": [
@@ -373,7 +373,7 @@
         }
       ],
       "output": {
-        "sha256": "54f379a2032510b136c2911b281189c50a7ad0993b9e3055afd994f578637b0d"
+        "sha256": "a88451e66cd94c54eac0ffd20d3dce2b1928565a69e12e618881ab19d449f6fc"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -493,7 +493,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "70bc0eeb473f9464156cfc06d4eac8b29c6dd9d340ed615f6820f23e4e28079f"
+          "sha256": "6704886de7ff27697071bec0c46e6a6e9082663b7a48555bd3eaf153c52eb423"
         },
         {
           "from": [
@@ -517,7 +517,7 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "3585c561a85a6335c65bbe73b37b8a6352fa86c43b5b2beb443bffc8bc27ddcd"
+          "sha256": "87eb18a149d660a29dc68f55a949e8be843f87f4d59f9b5bb51d207a50e13892"
         },
         {
           "from": [
@@ -540,7 +540,7 @@
             "ir:operations.watchEvents"
           ],
           "path": "errors.go",
-          "sha256": "48d4d2d5db6af01e829b3bb5d79fd25e94335548edb154d123af3790a3682436"
+          "sha256": "0302dbc3c4a5c04890afe4855e7a0d238d483245896af2a634c1d57379c437f8"
         },
         {
           "from": [
@@ -551,13 +551,112 @@
         },
         {
           "from": [
+            "block:client.call"
+          ],
+          "path": "internal/sdkruntime/client.go",
+          "sha256": "7ec0d75cd036e9dc8ec8d988dc1b208e9ec64d65afa5c4917c5331a02228cd48"
+        },
+        {
+          "from": [
+            "block:context.create"
+          ],
+          "path": "internal/sdkruntime/context.go",
+          "sha256": "5eda601f1841905e8dbee425d7cbfca449f1a21d54e06d1ce952bcf732cc47e0"
+        },
+        {
+          "from": [
+            "block:errors.api_error",
+            "block:errors.transport_error"
+          ],
+          "path": "internal/sdkruntime/errors.go",
+          "sha256": "9f312d67b4ad0ca1b48a2fb55730751745df6dbb6cc12fd67384f8748dd14d77"
+        },
+        {
+          "from": [
+            "block:http.request",
+            "block:http.response",
+            "block:http.url"
+          ],
+          "path": "internal/sdkruntime/http.go",
+          "sha256": "4a0d91c9e9d3be4d0394597a6e8fbc7a6e6b6a870625d1590451985b0322d3f0"
+        },
+        {
+          "from": [
+            "block:models.decode",
+            "block:models.encode"
+          ],
+          "path": "internal/sdkruntime/json.go",
+          "sha256": "406252d068ae26a057712ae06cf58ade748f492ba0cc0c6c8439e008c38243a1"
+        },
+        {
+          "from": [
+            "block:lang.js",
+            "block:middleware.helpers"
+          ],
+          "path": "internal/sdkruntime/lang.go",
+          "sha256": "7f35d9871a1febfc9429e0001739159161f9d3da04a93ffeb1281433ef97d610"
+        },
+        {
+          "from": [
+            "block:http.multipart"
+          ],
+          "path": "internal/sdkruntime/multipart.go",
+          "sha256": "3458823047ca09b9e79af4c50014d368ffb3315c1d17271dc690e41f205196bc"
+        },
+        {
+          "from": [
+            "block:pagination.iterate",
+            "block:pagination.link"
+          ],
+          "path": "internal/sdkruntime/pagination.go",
+          "sha256": "4f44b2b55ce22e48f71fa5df43f9b75f3f1c6a4cfa5a04ada4ca997471354cd7"
+        },
+        {
+          "from": [
+            "block:sse.parse"
+          ],
+          "path": "internal/sdkruntime/sse.go",
+          "sha256": "363ee185f3630732162cff7401648a15561025151fad3c156304658d870eaf5d"
+        },
+        {
+          "from": [
+            "block:testing.fake_clock",
+            "block:testing.mock_transport",
+            "block:testing.operation_mock"
+          ],
+          "path": "internal/sdkruntime/testing.go",
+          "sha256": "5411beb6a3b4c2bf103f402988bc705495c2fda36b0ab8123359bf7b428692ca"
+        },
+        {
+          "from": [
+            "block:transport.nethttp"
+          ],
+          "path": "internal/sdkruntime/transport.go",
+          "sha256": "b960eb818e887823de150d2fdbb73e7451437cd46add76602211b3a52c1d33aa"
+        },
+        {
+          "from": [
+            "block:lro.wait"
+          ],
+          "path": "internal/sdkruntime/wait.go",
+          "sha256": "a019c3f6410e3e8c25a0d6c59e5fea0d072e6e983d5c46720186cb330a3ee3b1"
+        },
+        {
+          "from": [
+            "block:webhooks.verify"
+          ],
+          "path": "internal/sdkruntime/webhooks.go",
+          "sha256": "eab3df5a34295d1131fbcdb4b2635dc2efdcd118d86c92ce12c6e0ccba2f8ce5"
+        },
+        {
+          "from": [
             "ir:logic.backoffMs",
             "ir:logic.feeCents",
             "ir:logic.feeLabel",
             "ir:logic.formatAmount"
           ],
           "path": "logic.go",
-          "sha256": "6f3d95008746b58b66aa14335e8b2623c2eb57c0d172e15e4dd20845324ce78d"
+          "sha256": "25e41b256711e34d6970a4c8ada75bffd754511f41a35e4bac655eb999db96e9"
         },
         {
           "from": [
@@ -566,7 +665,7 @@
             "middleware:timing"
           ],
           "path": "middleware.go",
-          "sha256": "2e91ab280d12c21a3856c5b6f09607338b44943115bb3ba5ce605f616237a342"
+          "sha256": "b71a194e40acee19fb9d5607225833cdb6072bdca15141581453671a4ae0b75a"
         },
         {
           "from": [
@@ -590,7 +689,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "models.go",
-          "sha256": "4a622cbad40482b53a295989ab9d0edf07346be73aded1c078fa0420b71f1e96"
+          "sha256": "d761a1d8c1cbca41ef349d1dae99a805e7296fec42c9545470986698ebec5972"
         },
         {
           "from": [
@@ -631,113 +730,21 @@
             "ir:types.StringOrStringList"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "bdd99dd5dfec307d58f0733715b3ac175f3c00ad7c31f2e0c664d9af44753a76"
+          "sha256": "4f09b6711c75f3de80bfa49f1d5442cec6a2a0dc3510ef7bf465229117e55f5a"
         },
         {
           "from": [
-            "block:client.call"
+            "config"
           ],
-          "path": "sdkruntime/client.go",
-          "sha256": "7ec0d75cd036e9dc8ec8d988dc1b208e9ec64d65afa5c4917c5331a02228cd48"
-        },
-        {
-          "from": [
-            "block:context.create"
-          ],
-          "path": "sdkruntime/context.go",
-          "sha256": "5eda601f1841905e8dbee425d7cbfca449f1a21d54e06d1ce952bcf732cc47e0"
-        },
-        {
-          "from": [
-            "block:errors.api_error",
-            "block:errors.transport_error"
-          ],
-          "path": "sdkruntime/errors.go",
-          "sha256": "9f312d67b4ad0ca1b48a2fb55730751745df6dbb6cc12fd67384f8748dd14d77"
-        },
-        {
-          "from": [
-            "block:http.request",
-            "block:http.response",
-            "block:http.url"
-          ],
-          "path": "sdkruntime/http.go",
-          "sha256": "4a0d91c9e9d3be4d0394597a6e8fbc7a6e6b6a870625d1590451985b0322d3f0"
-        },
-        {
-          "from": [
-            "block:models.decode",
-            "block:models.encode"
-          ],
-          "path": "sdkruntime/json.go",
-          "sha256": "406252d068ae26a057712ae06cf58ade748f492ba0cc0c6c8439e008c38243a1"
-        },
-        {
-          "from": [
-            "block:lang.js",
-            "block:middleware.helpers"
-          ],
-          "path": "sdkruntime/lang.go",
-          "sha256": "7f35d9871a1febfc9429e0001739159161f9d3da04a93ffeb1281433ef97d610"
-        },
-        {
-          "from": [
-            "block:http.multipart"
-          ],
-          "path": "sdkruntime/multipart.go",
-          "sha256": "3458823047ca09b9e79af4c50014d368ffb3315c1d17271dc690e41f205196bc"
-        },
-        {
-          "from": [
-            "block:pagination.iterate",
-            "block:pagination.link"
-          ],
-          "path": "sdkruntime/pagination.go",
-          "sha256": "4f44b2b55ce22e48f71fa5df43f9b75f3f1c6a4cfa5a04ada4ca997471354cd7"
-        },
-        {
-          "from": [
-            "block:sse.parse"
-          ],
-          "path": "sdkruntime/sse.go",
-          "sha256": "363ee185f3630732162cff7401648a15561025151fad3c156304658d870eaf5d"
-        },
-        {
-          "from": [
-            "block:testing.fake_clock",
-            "block:testing.mock_transport",
-            "block:testing.operation_mock"
-          ],
-          "path": "sdkruntime/testing.go",
-          "sha256": "5411beb6a3b4c2bf103f402988bc705495c2fda36b0ab8123359bf7b428692ca"
-        },
-        {
-          "from": [
-            "block:transport.nethttp"
-          ],
-          "path": "sdkruntime/transport.go",
-          "sha256": "b960eb818e887823de150d2fdbb73e7451437cd46add76602211b3a52c1d33aa"
-        },
-        {
-          "from": [
-            "block:lro.wait"
-          ],
-          "path": "sdkruntime/wait.go",
-          "sha256": "a019c3f6410e3e8c25a0d6c59e5fea0d072e6e983d5c46720186cb330a3ee3b1"
-        },
-        {
-          "from": [
-            "block:webhooks.verify"
-          ],
-          "path": "sdkruntime/webhooks.go",
-          "sha256": "eab3df5a34295d1131fbcdb4b2635dc2efdcd118d86c92ce12c6e0ccba2f8ce5"
+          "path": "runtime.go",
+          "sha256": "cf5fad79e13b604d5c60941fa13156497e17117fb8787f937eb8543d45c359cd"
         },
         {
           "from": [
             "ir:webhooks.paymentEvents"
           ],
           "path": "webhooks.go",
-          "sha256": "11dcf6d9637166b7f2d2b2037e51a13514b03d82aa8fe43ceb2dd30876bac309"
+          "sha256": "f71c877c5b1af2c122750f183954867c0f793064b9696ae6f5505ca9990001c5"
         }
       ],
       "ir": {
@@ -751,7 +758,7 @@
         }
       ],
       "output": {
-        "sha256": "cd0ad1ed875d442e1ae1f493fa58a89a2094e6a83ab60e85d438707726df8dba"
+        "sha256": "7de37d0b0574469238c46b56727c9cc5e152514bebafe40df8b9905a4c533e30"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -945,7 +952,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "1c7e15038011ca3d35537cc534a14175b81ae2076259819459e3bb822a621741",
+          "sha256": "db2309cd279b7f2a479d5a7740b44051e3d80f658fd1a7c90e03cfe65b5de447",
           "versions": ">=8"
         },
         {
@@ -1049,7 +1056,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/AccountEvent.java",
-          "sha256": "97a327c964fe3444e11596b3c8a2615dbb33c88a74966d188149744db5d9c983"
+          "sha256": "7c15056ea292e87242cdf532339a0779f955e45577e5680e844f176e054e465c"
         },
         {
           "from": [
@@ -1131,7 +1138,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/BankTransfer.java",
-          "sha256": "dcfb2ecfd585c95fe12b0ddffc12dbca34ea0e73ff11468eb984a351f8f8e7b0"
+          "sha256": "049b5b4c26353bdd3f0f176ed9d514766f533c87a020f687c2013bc6d619d446"
         },
         {
           "from": [
@@ -1172,7 +1179,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Card.java",
-          "sha256": "7ca6efeb6d6a6f5f64cf3da370bf1a476a10c7b46103c278907d0d1e0c1902c8"
+          "sha256": "d4ba73f098a3591969adc90f3ddaf915147651d1da85df0103b518455989cc8d"
         },
         {
           "from": [
@@ -1220,7 +1227,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
-          "sha256": "91d0860d880f6990c34cd0cfd6b7db18e07cf0c9449fd83c3aaa4cc737516896"
+          "sha256": "72cf35ba4ce22accc779ea3f4385e758658d1a435aaa48116bcc9f6864de9094"
         },
         {
           "from": [
@@ -1261,7 +1268,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
-          "sha256": "c3c362f740063046d30c38fbc5b709b39c8fc3211a53a32b81187511a7559d05"
+          "sha256": "48c8728dca1c4a99052a5e22fee24b80e25b980ad7ea0202b6df938274612506"
         },
         {
           "from": [
@@ -1302,7 +1309,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/EventPage.java",
-          "sha256": "4056bc5cfa24da982b535d7313c1869662276adae621317e72f0f8cda2c9bfa6"
+          "sha256": "c2db91c3efa6fcdbfd6b34cdaf19810e9cc6b06cae1574cb16b548d067737dcb"
         },
         {
           "from": [
@@ -1343,7 +1350,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Export.java",
-          "sha256": "d0df9365f01e4d65fe27a42ae687a714aefa070ccb60f40a63e109021a3d531c"
+          "sha256": "c71ef305dcd3b440ace9d06fea1f4c7dd76be4b5abc8cfd909eca36a3e0af924"
         },
         {
           "from": [
@@ -1384,7 +1391,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/ExportRequest.java",
-          "sha256": "0556f4dcbabc60ec93d88301f1dec3d6125b076b97b446a67f8a7c026b9e746f"
+          "sha256": "44319c91d592ee3eda03f2ad42577638d2968880e41e9451fb835f3f32d65b3f"
         },
         {
           "from": [
@@ -1494,7 +1501,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewCustomer.java",
-          "sha256": "971cb2ae3147b4a9d9f19fc1bcae08178b183bb36b200b8a257830b7b97645a3"
+          "sha256": "b68acd51184eb1a693a4aca2e4cb4fedac10da00f1680609f601b4723ce6243d"
         },
         {
           "from": [
@@ -1535,7 +1542,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewPayment.java",
-          "sha256": "facd9f2c6020b4d1bcc30a11063752f550a053228bbc248d2f84322e3fd8086f"
+          "sha256": "9c149bb3f0fa7a00bfc12f39a601ea63bc40453646a2e6d38c06e9ae5807b82a"
         },
         {
           "from": [
@@ -1576,7 +1583,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Payment.java",
-          "sha256": "5670760ca3a2703b6b12853520f6ecb623eac595fda8a225155922859d9a58fd"
+          "sha256": "d12e7e6d9effb3f3d42f73b87d1bf3fae33f7b275378113e4b54fd94474465bc"
         },
         {
           "from": [
@@ -1658,7 +1665,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentEvent.java",
-          "sha256": "e8564a89e98ba85288b8cbed59fa9b62729b6c216dd70e1e4d9aab75ae9d2462"
+          "sha256": "fb8d839b97fc7c7b2e0a7f20bed7b26a19f3e6bd848ff46c10611e181edcc7bd"
         },
         {
           "from": [
@@ -1781,7 +1788,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentPage.java",
-          "sha256": "0700bcca87226e0686d59517468ac3ff7ca86e21cff552d8848f49775cbac0b9"
+          "sha256": "f198cded398ff6e386864128ea2dfb8a9396749391a32f9ad3b4ca26ce92fd10"
         },
         {
           "from": [
@@ -1863,7 +1870,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
-          "sha256": "16a391fea2dbc2e4d8a5826de157efc4329bd7e52cbe14b40e33054d0aa0652c"
+          "sha256": "9fc8fbef7433cf52b409e6587a06fe3c999f9d313d9634ae6385403fa9134351"
         },
         {
           "from": [
@@ -1911,7 +1918,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/StatementList.java",
-          "sha256": "2e3e36522a93787e0614f8a51c1dba768f6754c8268e57a9217c0117c23de532"
+          "sha256": "038eb1dbacc49c4397645f0109d5738bc0fccc1e947d28a7d8ba4e3e01018cbf"
         },
         {
           "from": [
@@ -1952,7 +1959,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/StoredDocument.java",
-          "sha256": "3660a2e4c3a4c34023340d487513f33f4ed640f73394145fd9574fa0d7dcf119"
+          "sha256": "c0c7c1839b738a8952659dbf509b474f446b31fe93c99fa74827c1f4d7635af9"
         },
         {
           "from": [
@@ -2232,7 +2239,7 @@
             "block:testing.mock_transport"
           ],
           "path": "src/main/java/com/example/payments/runtime/MockTransport.java",
-          "sha256": "76f6c9bd6a5fd3ffc8b1185c76898db642ab518348d30d7ecfed655fc7b478f2"
+          "sha256": "94f9562405e13089ea523082929f0a0aa6c4d19bfe1c29d1c6bc69081ee5d40c"
         },
         {
           "from": [
@@ -2247,6 +2254,20 @@
           ],
           "path": "src/main/java/com/example/payments/runtime/Next.java",
           "sha256": "ef9409dfdce4b0a394dbc8b789b6f3a0dd7c53e9652b8844ecb78a3bb7a0b016"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/NonNull.java",
+          "sha256": "d6b81d942a218a57098ded0a8af7879fa5cebc03d70aa0f3a0e58d54fb7c3242"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Nullable.java",
+          "sha256": "308c8bd8c65d088b273eefcf0706dff3e3660fe2dd55f2d25b38d3b47706b607"
         },
         {
           "from": [
@@ -2427,6 +2448,13 @@
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
           "sha256": "b2e1b401b6a7aaf39ccddcf6385665f873143ca49607cbac6eb5fe0accf80447"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/module-info.java",
+          "sha256": "0ec98f5af062058721fb6645bf97db817d1898cfc462290a226360401e76245c"
         }
       ],
       "ir": {
@@ -2435,12 +2463,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "3dd55ae8c1458d91d9a76d98b98189287716b4648c5bb0a05de62ef53649eba0",
+          "sha256": "058f5e7cd6459ce079334b5cf8430e52b631cef7a768b8a363065be7062be439",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "9d8823dffa9c8092340beed46879424d3f057ef0c2a1bf401fa3086f600b3752"
+        "sha256": "8778cb29dee70f50476ec86dca5d4811d72b366ebb64701d7342da3f5cf4b06d"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2634,7 +2662,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "1c7e15038011ca3d35537cc534a14175b81ae2076259819459e3bb822a621741",
+          "sha256": "db2309cd279b7f2a479d5a7740b44051e3d80f658fd1a7c90e03cfe65b5de447",
           "versions": ">=8"
         },
         {
@@ -2738,7 +2766,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/AccountEvent.java",
-          "sha256": "97a327c964fe3444e11596b3c8a2615dbb33c88a74966d188149744db5d9c983"
+          "sha256": "7c15056ea292e87242cdf532339a0779f955e45577e5680e844f176e054e465c"
         },
         {
           "from": [
@@ -2820,7 +2848,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/BankTransfer.java",
-          "sha256": "dcfb2ecfd585c95fe12b0ddffc12dbca34ea0e73ff11468eb984a351f8f8e7b0"
+          "sha256": "049b5b4c26353bdd3f0f176ed9d514766f533c87a020f687c2013bc6d619d446"
         },
         {
           "from": [
@@ -2861,7 +2889,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Card.java",
-          "sha256": "7ca6efeb6d6a6f5f64cf3da370bf1a476a10c7b46103c278907d0d1e0c1902c8"
+          "sha256": "d4ba73f098a3591969adc90f3ddaf915147651d1da85df0103b518455989cc8d"
         },
         {
           "from": [
@@ -2909,7 +2937,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
-          "sha256": "91d0860d880f6990c34cd0cfd6b7db18e07cf0c9449fd83c3aaa4cc737516896"
+          "sha256": "72cf35ba4ce22accc779ea3f4385e758658d1a435aaa48116bcc9f6864de9094"
         },
         {
           "from": [
@@ -2950,7 +2978,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
-          "sha256": "c3c362f740063046d30c38fbc5b709b39c8fc3211a53a32b81187511a7559d05"
+          "sha256": "48c8728dca1c4a99052a5e22fee24b80e25b980ad7ea0202b6df938274612506"
         },
         {
           "from": [
@@ -2991,7 +3019,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/EventPage.java",
-          "sha256": "4056bc5cfa24da982b535d7313c1869662276adae621317e72f0f8cda2c9bfa6"
+          "sha256": "c2db91c3efa6fcdbfd6b34cdaf19810e9cc6b06cae1574cb16b548d067737dcb"
         },
         {
           "from": [
@@ -3032,7 +3060,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Export.java",
-          "sha256": "d0df9365f01e4d65fe27a42ae687a714aefa070ccb60f40a63e109021a3d531c"
+          "sha256": "c71ef305dcd3b440ace9d06fea1f4c7dd76be4b5abc8cfd909eca36a3e0af924"
         },
         {
           "from": [
@@ -3073,7 +3101,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/ExportRequest.java",
-          "sha256": "0556f4dcbabc60ec93d88301f1dec3d6125b076b97b446a67f8a7c026b9e746f"
+          "sha256": "44319c91d592ee3eda03f2ad42577638d2968880e41e9451fb835f3f32d65b3f"
         },
         {
           "from": [
@@ -3183,7 +3211,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewCustomer.java",
-          "sha256": "971cb2ae3147b4a9d9f19fc1bcae08178b183bb36b200b8a257830b7b97645a3"
+          "sha256": "b68acd51184eb1a693a4aca2e4cb4fedac10da00f1680609f601b4723ce6243d"
         },
         {
           "from": [
@@ -3224,7 +3252,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/NewPayment.java",
-          "sha256": "facd9f2c6020b4d1bcc30a11063752f550a053228bbc248d2f84322e3fd8086f"
+          "sha256": "9c149bb3f0fa7a00bfc12f39a601ea63bc40453646a2e6d38c06e9ae5807b82a"
         },
         {
           "from": [
@@ -3265,7 +3293,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Payment.java",
-          "sha256": "5670760ca3a2703b6b12853520f6ecb623eac595fda8a225155922859d9a58fd"
+          "sha256": "d12e7e6d9effb3f3d42f73b87d1bf3fae33f7b275378113e4b54fd94474465bc"
         },
         {
           "from": [
@@ -3347,7 +3375,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentEvent.java",
-          "sha256": "e8564a89e98ba85288b8cbed59fa9b62729b6c216dd70e1e4d9aab75ae9d2462"
+          "sha256": "fb8d839b97fc7c7b2e0a7f20bed7b26a19f3e6bd848ff46c10611e181edcc7bd"
         },
         {
           "from": [
@@ -3470,7 +3498,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/PaymentPage.java",
-          "sha256": "0700bcca87226e0686d59517468ac3ff7ca86e21cff552d8848f49775cbac0b9"
+          "sha256": "f198cded398ff6e386864128ea2dfb8a9396749391a32f9ad3b4ca26ce92fd10"
         },
         {
           "from": [
@@ -3552,7 +3580,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
-          "sha256": "16a391fea2dbc2e4d8a5826de157efc4329bd7e52cbe14b40e33054d0aa0652c"
+          "sha256": "9fc8fbef7433cf52b409e6587a06fe3c999f9d313d9634ae6385403fa9134351"
         },
         {
           "from": [
@@ -3600,7 +3628,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/StatementList.java",
-          "sha256": "2e3e36522a93787e0614f8a51c1dba768f6754c8268e57a9217c0117c23de532"
+          "sha256": "038eb1dbacc49c4397645f0109d5738bc0fccc1e947d28a7d8ba4e3e01018cbf"
         },
         {
           "from": [
@@ -3641,7 +3669,7 @@
             "ir:types.StringOrStringList"
           ],
           "path": "src/main/java/com/example/payments/StoredDocument.java",
-          "sha256": "3660a2e4c3a4c34023340d487513f33f4ed640f73394145fd9574fa0d7dcf119"
+          "sha256": "c0c7c1839b738a8952659dbf509b474f446b31fe93c99fa74827c1f4d7635af9"
         },
         {
           "from": [
@@ -3914,7 +3942,7 @@
             "block:testing.mock_transport"
           ],
           "path": "src/main/java/com/example/payments/runtime/MockTransport.java",
-          "sha256": "76f6c9bd6a5fd3ffc8b1185c76898db642ab518348d30d7ecfed655fc7b478f2"
+          "sha256": "94f9562405e13089ea523082929f0a0aa6c4d19bfe1c29d1c6bc69081ee5d40c"
         },
         {
           "from": [
@@ -3929,6 +3957,20 @@
           ],
           "path": "src/main/java/com/example/payments/runtime/Next.java",
           "sha256": "ef9409dfdce4b0a394dbc8b789b6f3a0dd7c53e9652b8844ecb78a3bb7a0b016"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/NonNull.java",
+          "sha256": "d6b81d942a218a57098ded0a8af7879fa5cebc03d70aa0f3a0e58d54fb7c3242"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Nullable.java",
+          "sha256": "308c8bd8c65d088b273eefcf0706dff3e3660fe2dd55f2d25b38d3b47706b607"
         },
         {
           "from": [
@@ -4124,12 +4166,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "e7319af7049575d7bfcbade42623752648b2cabb73137172cdf3471487d462a3",
+          "sha256": "0d6701e5f2ffe48b748a79a716cbff33dc27beba229975b3f236e1d56c4fe59c",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "4302a01da4cb540324f2f12b92fd01e456bf741e6bd66fb67d6412b79efb1ce5"
+        "sha256": "c8af9eac4bdc9b9226c911b8586a8cf1aa85c30219687579b2cf631b724269e7"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.2.0"
@@ -4981,7 +5023,7 @@
             "config"
           ],
           "path": "pyproject.toml",
-          "sha256": "885e4b479bb5bc123ba79c4dbe859146bc7701d64715a0a88df9e9666169f007"
+          "sha256": "dafc5cc12474ed31652b7c37564bae8fa8c9d86ccc7887312ec8a3e405ab919a"
         }
       ],
       "ir": {
@@ -4995,7 +5037,7 @@
         }
       ],
       "output": {
-        "sha256": "f0c742ebb59d4c3857e60122742d1d92246ff2128a374147113d508385113445"
+        "sha256": "95e7a6279ac8420d2a0b8286412f84676227f9f66ee07e902a6cde3f328c1511"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.2.0"

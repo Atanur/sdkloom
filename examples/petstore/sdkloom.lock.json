@@ -189,7 +189,7 @@
         },
         {
           "id": "testing.mock_transport",
-          "sha256": "1c7e15038011ca3d35537cc534a14175b81ae2076259819459e3bb822a621741",
+          "sha256": "db2309cd279b7f2a479d5a7740b44051e3d80f658fd1a7c90e03cfe65b5de447",
           "versions": ">=8"
         },
         {
@@ -270,7 +270,7 @@
             "ir:types.Pet"
           ],
           "path": "src/main/java/com/example/petstore/NewPet.java",
-          "sha256": "d7a812404adc6116378e845fc1948db252396f3fed8c1ab8ae03fa20185a48f6"
+          "sha256": "499ae1eb7797f14d11430ed43322adb4d028d7618d13232e59a9de37ecaf53d8"
         },
         {
           "from": [
@@ -292,7 +292,7 @@
             "ir:types.Pet"
           ],
           "path": "src/main/java/com/example/petstore/Pet.java",
-          "sha256": "72b14254efa37c13483df5a09302181c71991190c3458e763bda69e7b1dbd25b"
+          "sha256": "e9d4f405f429751e30b97b7db7a449993bd5145c230b6951c6657439bc56cfaa"
         },
         {
           "from": [
@@ -493,7 +493,7 @@
             "block:testing.mock_transport"
           ],
           "path": "src/main/java/com/example/petstore/runtime/MockTransport.java",
-          "sha256": "39f9186e99691743c37e7c4df2d296a1657a74caa5f3251fca187bb9c21706df"
+          "sha256": "6108f735407e8c0e3299d26675eba32d80884161df5994db3bdfb053c9cd954b"
         },
         {
           "from": [
@@ -508,6 +508,20 @@
           ],
           "path": "src/main/java/com/example/petstore/runtime/Next.java",
           "sha256": "830630b36f951a7c559c0620d14f6c09fa6757fece569837ead9b39c3dbf6e63"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/NonNull.java",
+          "sha256": "eaabb50206165fbeb4b4df7f3c5bfe988d6c400c9dd3850e46ad6bd1e5f5fc89"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/com/example/petstore/runtime/Nullable.java",
+          "sha256": "d2f34a15f315f5ed044d6c83fa0decb5f43d21cbd4ff5302b04f4986e1632eab"
         },
         {
           "from": [
@@ -658,6 +672,13 @@
           ],
           "path": "src/main/java/com/example/petstore/testing/PetstoreMock.java",
           "sha256": "d608fd94a12ffae029f52a7c4cfd5bf317f2d8174e861f180d354e916c8e69ef"
+        },
+        {
+          "from": [
+            "config"
+          ],
+          "path": "src/main/java/module-info.java",
+          "sha256": "8b38cc7487397d74589802a3da2482774a4a5fd1f3cb977e9b58c0ad471e316f"
         }
       ],
       "ir": {
@@ -666,12 +687,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "3dd55ae8c1458d91d9a76d98b98189287716b4648c5bb0a05de62ef53649eba0",
+          "sha256": "058f5e7cd6459ce079334b5cf8430e52b631cef7a768b8a363065be7062be439",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "42aa8586122672ca1e20f2778d04d19a0fbd3d55a0796129952ef0e6fc06f939"
+        "sha256": "99c13fc558f672619ea2930b49ea3a3b4a73f90146176db64212b51b0a6e8cf5"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"

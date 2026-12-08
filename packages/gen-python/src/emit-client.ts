@@ -4,13 +4,8 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
-<<<<<<< HEAD
 import { decoder, docstring, encoder, pyType, resultDecoder, snake, str } from "./names.ts";
-import { classLine, def, PY3, preamble, typingImport, type Param, type PythonStyle } from "./style.ts";
-=======
-import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type Param, type PythonStyle } from "./style.ts";
->>>>>>> 08759d9 (fix: Python SDKs build with PEP 517 and pass mypy and pyright (Optional, no PEP 604, typed Record))
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
