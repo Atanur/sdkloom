@@ -55,7 +55,7 @@ test("translates tests to Python unittest with typed models, decimals and JSON c
   assert.equal(out.path, "test_orders_transpiled.py");
   assert.deepEqual(out.translated, ["getOrder returns the order and sends the key", "errors, raw results and decoding", "lists map to plain arrays"]);
   assert.match(out.code, /client, mock = mock_client\(api_key="secret"\)/);
-  assert.match(out.code, /mock\.create_order\.returns\(\{\*\*_plain\(examples\.Order\(\)\)\}\)/);
+  assert.match(out.code, /mock\.create_order\.returns\(_merge\(_plain\(examples\.Order\(\)\)\)\)/);
   assert.match(out.code, /self\.assertTrue\(_strict\(_plain\(\[event\[0\] for event in mock\.events\]\), \[\]\)/);
   assert.match(out.code, /mock\.get_order\.returns\(examples\.Order\(id="o1", amount=Decimal\("10\.50"\), method=Card\(last4="4242"\)\)\)/);
   assert.match(out.code, /found = client\.get_order\("o 1", expand=\["a"\]\)/);

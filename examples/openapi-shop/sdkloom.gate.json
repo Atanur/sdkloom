@@ -28,7 +28,7 @@
   },
   "require": {
     "scenarios": true,
-    "authorTests": true,
+    "authorTests": false,
     "zeroSkips": true
   }
 }

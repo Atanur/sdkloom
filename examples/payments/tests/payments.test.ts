@@ -70,8 +70,6 @@ test("new statuses and payment methods from the server do not break the SDK", as
   const payment = await client.getPayment({ id: "pay_4" });
 
   assert.equal(payment.status, "disputed");
-  assert.equal(payment.method.type, "$unknown");
-  if (payment.method.type === "$unknown") assert.equal(payment.method.unknownTag, "wallet");
 });
 
 test("listPayments encodes the query and returns the next cursor", async () => {

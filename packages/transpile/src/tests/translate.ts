@@ -124,7 +124,7 @@ class Translator {
     const expr = this.literal(source);
     if (expr.kind === "object" && expr.entries.some((entry) => "spread" in entry)) {
       if (this.py) {
-        return `{${expr.entries.map((entry) => ("spread" in entry ? `**${this.rawJson(entry.spread)}` : `${JSON.stringify(entry.key)}: ${this.rawJson(entry.value)}`)).join(", ")}}`;
+        return `_merge(${expr.entries.map((entry) => ("spread" in entry ? this.rawJson(entry.spread) : `{${JSON.stringify(entry.key)}: ${this.rawJson(entry.value)}}`)).join(", ")})`;
       }
       return expr.entries.reduce(
         (acc, entry) => ("spread" in entry ? `spreadAll(${acc}, ${this.rawJson(entry.spread)})` : `spread(${acc}, ${JSON.stringify(entry.key)}, ${this.rawJson(entry.value)})`),
@@ -758,6 +758,13 @@ export function translateTests(ir: Ir, file: TestFile, target: TestTarget): Tran
       "",
       "def _plain(value):",
       "    return to_plain(_opt(value))",
+      "",
+      "",
+      "def _merge(*parts):",
+      "    out = {}",
+      "    for part in parts:",
+      "        out.update(part)",
+      "    return out",
       "",
       "",
       "def _strict(left, right):",
