@@ -4,7 +4,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "fa856e205b65820542fd90aeb55cbea1bf65e6696c80b5325044cf1a84201068",
+          "sha256": "2066214fbba16e3e98277eaaaba84a1193eacdbcdf5c93fd71d2076c3f4e2072",
           "versions": ">=3"
         },
         {
@@ -18,8 +18,13 @@
           "versions": ">=3"
         },
         {
+          "id": "http.form",
+          "sha256": "4693fa3bb5ed5248150ff98cba4c98d007842ca8b646159e973560fd6c2d226f",
+          "versions": ">=3"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "53468e14b0abee48c168df0f51196204be520d2ab1dc2a78515d9c58012da83d",
+          "sha256": "7a0ca8f94df19f65d16028761269f5d951611bfe77d83e2a9dd2eb4dcbbba61b",
           "versions": ">=3"
         },
         {
@@ -30,6 +35,11 @@
         {
           "id": "http.response",
           "sha256": "e22e67fcf37fcc2177391b1960da95d4dc8cf762c2598d3546e5c4cab3945fba",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "bae01a641e69bc4d0294d4dc4d9b76e0500bf0986c840fda1fd2b6bfca03d961",
           "versions": ">=3"
         },
         {
@@ -94,7 +104,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "4a8dc039ef35e404b44b7a15675a27754c8b4c2f0610c1cca733abe612779a1c",
+          "sha256": "6ba20a675f2c94d5a7942c991c31e6517159e4912dbf30fcde18e7ea83d73afa",
           "versions": ">=3"
         },
         {
@@ -121,7 +131,7 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "d6c17e8ec274f3c32e6e5d62e7c644d829df7f4930b4f4141286d77f6fa71d14"
+          "sha256": "a73ddb6080d4d98f28e518f682f70087985690954ab45546b6f68072925d8be7"
         },
         {
           "from": [
@@ -175,7 +185,7 @@
             "block:client.call"
           ],
           "path": "Runtime/Client.cs",
-          "sha256": "025158cdd25182d235c4891a6543f51b363a1c39cefc7a935d3878a31f42aeba"
+          "sha256": "b9b6870840d0af2c65cc2bebb43af46edff4c68520ab10a4f272e3d480abf935"
         },
         {
           "from": [
@@ -190,6 +200,13 @@
           ],
           "path": "Runtime/Errors.cs",
           "sha256": "25d266d78a6e973df7f09438d47749ce6e352faef67ea99bda105de528d688fe"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "Runtime/Form.cs",
+          "sha256": "76a11c961ba8d626f44ed94b16fe749ebe3f6241e87d7dc9b9b57b4f19162a98"
         },
         {
           "from": [
@@ -227,7 +244,7 @@
             "block:http.multipart"
           ],
           "path": "Runtime/Multipart.cs",
-          "sha256": "0c7233372c8b51f6dcda7a112dd6fe61b42280c40e0ce9b9b3893db10fe9e892"
+          "sha256": "b3582eacc849ddd808e0c544819b77ceca05ff17f54bce9bfd333eb883934b49"
         },
         {
           "from": [
@@ -246,6 +263,13 @@
         },
         {
           "from": [
+            "block:http.response-headers"
+          ],
+          "path": "Runtime/ResponseHeaders.cs",
+          "sha256": "08f7ae2b57a8f682102c35eebf1da63040f50305ef6436e2b32636bf8ac2c423"
+        },
+        {
+          "from": [
             "block:sse.parse"
           ],
           "path": "Runtime/Sse.cs",
@@ -258,7 +282,7 @@
             "block:testing.operation_mock"
           ],
           "path": "Runtime/Testing.cs",
-          "sha256": "37a5c353f941d6933ebd82bdf8d128a267937520a9700088a5e26868699eab4d"
+          "sha256": "9855dabe61ad74b6b5500ba5cc8bb668b6783879b0062215e89eabad4e8d42fc"
         },
         {
           "from": [
@@ -309,12 +333,12 @@
       "kits": [
         {
           "name": "csharp",
-          "sha256": "07efd98345030c59d5208aa64b65d65fe364fa11348bb0a86087038c6f176af9",
+          "sha256": "88e6c2b057f8382375416c25372b9bd2407af1c8bab52153628eb102199abab1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "1a34017b131e35ace3ce4d963b423808cba80500936c8527b7e6a1ff02f6a4b8"
+        "sha256": "6da0422536af17641879e3b7aaa2e64381efa726d227c0204fccebaf8598ab5f"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -323,7 +347,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "69111831d057a42f3cf042eae312b310c6c64ea4babadb95039d3f443ea3d7a1",
+          "sha256": "451abe0c4edddfe518fa5e9f7312a4c9c5cc1ac241d6e5f57f6b098299779c33",
           "versions": ">=1.18"
         },
         {
@@ -342,8 +366,13 @@
           "versions": ">=1.18"
         },
         {
+          "id": "http.form",
+          "sha256": "0ef29bcc6fe3980136a3eb241548f39b6598faf038c2e3909836d995db34e4e7",
+          "versions": ">=1.18"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "e1d8a7bc352e668e4391bff53db88711404aa39f8247a43cf32963bea2d24952",
+          "sha256": "ac127dab0ef8336fcc24e117f383df90fbc980f3d74943264389d49afa78582e",
           "versions": ">=1.18"
         },
         {
@@ -354,6 +383,11 @@
         {
           "id": "http.response",
           "sha256": "6f8ed3d3eba67abcf173a6f75650e62a8f7fbcaffc15543c9aeb15fc03c7a90b",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "9b30e0c0828b8d02f4adb0480a042ea972fd77ef38754626ff2763bdb914e12d",
           "versions": ">=1.18"
         },
         {
@@ -418,7 +452,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "8a37d163c052f264c1434a56ccb1d9b278cff9cd6c788df602c56cec81151f21",
+          "sha256": "23cebd9e4207055fd8345deb1fbecb0ad324f7a728350f2584fa60c7474c6065",
           "versions": ">=1.18"
         },
         {
@@ -453,7 +487,7 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "c71efbce241fd75f75481735abd582c364030738eb953fe12def3b034aa5dd3e"
+          "sha256": "493e2ce2907b4ab7a7b82430ef943efe5d0c6170b8fe804467bff54f19df8b31"
         },
         {
           "from": [
@@ -480,7 +514,7 @@
             "block:client.call"
           ],
           "path": "internal/sdkruntime/client.go",
-          "sha256": "c81343c860b56b4adc33b1873bae201617e1c4296bf7d22c4e4a702e27319146"
+          "sha256": "24f17fcdc73e035e862ea814b54c8bab73eb5a7ebc39b06fec2c6b79ad33a220"
         },
         {
           "from": [
@@ -496,6 +530,20 @@
           ],
           "path": "internal/sdkruntime/errors.go",
           "sha256": "a347f19e04027ef79d8b915a425bbba9e64f2979c8f1a63b31346e4456e242e1"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "internal/sdkruntime/form.go",
+          "sha256": "583719f20a7598a8ddc24975faeab79175b661dc6d7df161276148ebe2d6c580"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "internal/sdkruntime/headers.go",
+          "sha256": "f77b02899a00ca604ff15007783ca97a0a07ac945fd51ae821800eb8e457064d"
         },
         {
           "from": [
@@ -527,7 +575,7 @@
             "block:http.multipart"
           ],
           "path": "internal/sdkruntime/multipart.go",
-          "sha256": "3458823047ca09b9e79af4c50014d368ffb3315c1d17271dc690e41f205196bc"
+          "sha256": "acd07869d949ae88b544d6559d88926be3db259f2ad3dc71389cac21cdbd99c1"
         },
         {
           "from": [
@@ -558,7 +606,7 @@
             "block:testing.operation_mock"
           ],
           "path": "internal/sdkruntime/testing.go",
-          "sha256": "5411beb6a3b4c2bf103f402988bc705495c2fda36b0ab8123359bf7b428692ca"
+          "sha256": "689c01710ec724feb72048cf1e673aba1d151704375443dd320ba2f93fcd1737"
         },
         {
           "from": [
@@ -635,12 +683,12 @@
       "kits": [
         {
           "name": "go",
-          "sha256": "52cf8c23ba014298a55548d2aff5a10191c77ede3032e2834baeb27977d25ed1",
+          "sha256": "b44b1a980e2a9cc164d37127e7d609d3c4839eb440a0effe5e9750fd019510c3",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "f4be019e5752db04ac8c4d836f2d70984073926d27e9f049ba77ed9fb08fb2e3"
+        "sha256": "77178c33bbf046227fdf6dbde951041e3c4cccfa7323bb6e4b90e0b337661fc8"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -649,7 +697,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "72005886c9c4a6d1cb433575e4bb073fc8097c8926f2683c95e8776946ce8a60",
+          "sha256": "2d92ea4719b72f210f5168266e05119ec6b605a2fb026a4358c44dc013e24d27",
           "versions": ">=8"
         },
         {
@@ -659,7 +707,7 @@
         },
         {
           "id": "client.spec",
-          "sha256": "d5b1599ec6e0c5748d1146c5dd4cc71b19a5936614494f356b4b005be58beafd",
+          "sha256": "d64670685fbac19c8df1c5550c332ce9a7ada651eeb6f70aab780369cd2b02c1",
           "versions": ">=8"
         },
         {
@@ -718,13 +766,18 @@
           "versions": ">=8"
         },
         {
+          "id": "http.form",
+          "sha256": "3a9d4f639e01f57609ca27c77cca822a71820ac45f28c08d068c2d6494a31012",
+          "versions": ">=8"
+        },
+        {
           "id": "http.headers",
           "sha256": "2b6c55846bc828629beaa56780b778c49626737e4b4eb897560b9e6facdf3b76",
           "versions": ">=8"
         },
         {
           "id": "http.multipart",
-          "sha256": "c246831156c97c52f3788451eb23b5aaf9c5249a92d05a9d51476ac81972ef00",
+          "sha256": "d6fec70706dfb242c59373170094c84abc160b1be8a58a052057f8aa9ad45130",
           "versions": ">=8"
         },
         {
@@ -735,6 +788,11 @@
         {
           "id": "http.response",
           "sha256": "de0af299d43c2bf6f79c5fc05f143e2749aab2006cb790dcfe0d2cee460f4b0f",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "834f8cffde8b36e8ec4eba8032e09396412cb8c87bfa7725478a06a30a30a486",
           "versions": ">=8"
         },
         {
@@ -844,7 +902,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "6712aeb253461160d534c15a0f3ba03dbe0df79fb477605324755c2d86580427",
+          "sha256": "92000fcdcd760667a27c77ff41654bfd02b7e03ba8baf5481f33791422313ce1",
           "versions": ">=8"
         },
         {
@@ -1182,7 +1240,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/shop/runtime/ClientRuntime.java",
-          "sha256": "61b282d16fa48eaaedf5e4f14ae44e5e75336a3203409d021ee08c237c2b7540"
+          "sha256": "1fc4b3545a58cd668f785a9438c646462c0ad92b74fa33761d137b0c39caaff7"
         },
         {
           "from": [
@@ -1253,6 +1311,13 @@
           ],
           "path": "src/main/java/com/example/shop/runtime/FakeClock.java",
           "sha256": "56037ef1ddcf306c42559a1f66a271599f629fe03707ca209197b2a508c029b8"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/Form.java",
+          "sha256": "c676c84737bae2b63cd49ecfe824311c1f673ee02bf8ac595707304bc16f8686"
         },
         {
           "from": [
@@ -1343,7 +1408,7 @@
             "block:http.multipart"
           ],
           "path": "src/main/java/com/example/shop/runtime/MultipartForm.java",
-          "sha256": "bb0ddb9a43ff8ee0ab3c85407576856a27e01a28f42a21ee5e72b9e6c3bf816d"
+          "sha256": "69e38e774634b9a03f721053dd03ef127268e460593d9a6640913d910423ea01"
         },
         {
           "from": [
@@ -1385,14 +1450,14 @@
             "block:testing.operation_mock"
           ],
           "path": "src/main/java/com/example/shop/runtime/OperationMock.java",
-          "sha256": "81ba5ca2632dd30f13cf623a26a372287d59dd09054bb9e441aca16fb9d9ea5d"
+          "sha256": "c652e60aca33745159b8bd8a59a9c9a10ca96d8dd624ed480c116e2a75246028"
         },
         {
           "from": [
             "block:client.spec"
           ],
           "path": "src/main/java/com/example/shop/runtime/OperationSpec.java",
-          "sha256": "1b5abbb52d4dce59c3838b118bb09c3235a57d9dbddf264be184cde5dcac9bde"
+          "sha256": "03a1952c6dd389befb43430253e95b2240af10a268adf7709f6dadef4a09092e"
         },
         {
           "from": [
@@ -1421,6 +1486,13 @@
           ],
           "path": "src/main/java/com/example/shop/runtime/RecordedEvent.java",
           "sha256": "862fd2239ce65ee57df8cc95cbed8c0e937b5ffefd9c59eb769d97d48a968e0b"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/main/java/com/example/shop/runtime/ResponseHeaders.java",
+          "sha256": "dc0d44651e06dd3c0d9f53a222053eccce934d022e09d93da943967071604f32"
         },
         {
           "from": [
@@ -1547,12 +1619,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "c85d0c8a07fb64177e61f0fb3136974a4032a4cfeb50de579a002539d4fa22e6",
+          "sha256": "2613829b6c031b166889ed2a1502fb019cc94cf11c51096105c01a575bdb49b5",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "5af5809e21aebc6616863f42d1eb6db4d61081d125c048dd390df4d203a6c5d0"
+        "sha256": "ee2451f23c2760c5295bbd63051e61a7bee913f12bceb860149ac339f8bef3d5"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -1561,7 +1633,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "a5397e6a117fccbc981ef4015829a9fd69c678b789de045e26e400772780687f",
+          "sha256": "e8c99840b4b3782c273b2472193797d1adcccfbe6bfffd8b8783fcf064e77d78",
           "versions": ">=2.7"
         },
         {
@@ -1585,8 +1657,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.form",
+          "sha256": "9491a44043a3f7261c676095ab2bc402e8238853b061e32a57088d143a2f57bd",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "cd4d8312c074b174480796906176fb5cfa4e3ce69c75bc41d305cd88218f4f6b",
+          "sha256": "552606e7ff098dc328600844e2f4ba32d3d2b841c261b73b50610867f2a37ffb",
           "versions": ">=2.7"
         },
         {
@@ -1600,8 +1677,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.response-headers",
+          "sha256": "d3a70a3a2661fc0996f1d6b47bd7b86ffc7d85352ee2428bd78c6c24daf8b02e",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.url",
-          "sha256": "19f121d2ed3c43a311432a3d3b7b2abfdc09fd1be1a84956f99cb52044fc0a5c",
+          "sha256": "38b5bf991ee6b9f0c0ae9a7d83313b0920e486fa9fb6468bceefa2812e62d474",
           "versions": ">=2.7"
         },
         {
@@ -1666,7 +1748,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "2b509aab8a472df0d29075216895eca84a61d5f41a2a366107df8a623b175983",
+          "sha256": "92f653c4d55b5a060b4326a51ca0744842863e13598286a183d25a885262add5",
           "versions": ">=2.7"
         },
         {
@@ -1713,7 +1795,7 @@
             "block:client.call"
           ],
           "path": "shop/_runtime/client.py",
-          "sha256": "1bd1be75b3ed4e8ab49845c68d7b23bddffefec39d8483a97543bd09aab05dee"
+          "sha256": "2c71fd7ccc888f0032bb3052a55b0b9b92cde8c273b788af93fcf589d3ba895c"
         },
         {
           "from": [
@@ -1739,12 +1821,26 @@
         },
         {
           "from": [
+            "block:http.form"
+          ],
+          "path": "shop/_runtime/form.py",
+          "sha256": "d9b41b8278a0684a4f196cce5795e05f652bb06b8fcff69ccdd9ae96b13a6d21"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "shop/_runtime/headers.py",
+          "sha256": "311c43416791682f657268ed107cbb94ac1fe61f3d672b577c356da21d4a2389"
+        },
+        {
+          "from": [
             "block:http.request",
             "block:http.response",
             "block:http.url"
           ],
           "path": "shop/_runtime/http.py",
-          "sha256": "df90105fd0ad8c3e68d4bd37b24b4c6e204ad3ff5a297c209b46b173fcc59ab1"
+          "sha256": "9b5a1246ea767b3d494735947926515ecb785520e32e1ddd327ed0dd975490c7"
         },
         {
           "from": [
@@ -1767,7 +1863,7 @@
             "block:http.multipart"
           ],
           "path": "shop/_runtime/multipart.py",
-          "sha256": "6c0560018b8fb114729645e0f93785d956a586d140fa62797f329eddb32d5170"
+          "sha256": "38551c2c66d197aaf69b986d18613b9d3a4b9678df0662a771b89b72a1db2ca9"
         },
         {
           "from": [
@@ -1805,7 +1901,7 @@
             "block:testing.operation_mock"
           ],
           "path": "shop/_runtime/testing.py",
-          "sha256": "08b240386c0ae971f00a983b346a6416dd86a1e3a0ab540f9c80f18792264bf4"
+          "sha256": "c8957fabd0b065078afa81dea580533e9400ad3f289814378077b6a2870c8c67"
         },
         {
           "from": [
@@ -1840,7 +1936,7 @@
             "ir:servers"
           ],
           "path": "shop/client.py",
-          "sha256": "5677b4764cd8a621a25b897a70f9b1840fd7093c6a38cbcce98581d065348339"
+          "sha256": "1c58fc699feb1a9792c16f3affb8d2783142d9619a451d0f2f970e940b53f8dc"
         },
         {
           "from": [
@@ -1909,12 +2005,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "38a5f89af98e3a3854fde754fac05f0d46d9055e20a7c5469efe9f6246db5cae",
+          "sha256": "3f30359754aaf01312b9ddd2ded9bb7f65d37cc51b9aba2d6309c8b570016348",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "ac822951d3cdb6093a41a32ba880d3fed6f758f40c85026b54e01a15411984fa"
+        "sha256": "157e8bcf7f37ec9b0f62912eee3db8b5b2533911fec27ba402e4793bef102067"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -1923,7 +2019,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "56b74246a04daa4e662bb765a0abaf6a2cce276f075425e2b6f390adb0d0faf7",
+          "sha256": "575d10ea19d2fd089dc682a7a076535613bc6b181bc205df2c00660787ae1588",
           "versions": ">=1.70"
         },
         {
@@ -1947,8 +2043,13 @@
           "versions": ">=1.70"
         },
         {
+          "id": "http.form",
+          "sha256": "b1e2ea4bbecd1f43c71ca45183e10254887d8be8178fd133c513d2edac6a987d",
+          "versions": ">=1.70"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "f94216f71828f8b1f064a2720af0a1265b3bd17beb9f6c77d6e056d2ef6e442c",
+          "sha256": "1f3894ac46bfa48666a23fe943219cb1bb3a583436974f7032dd11f99bb45422",
           "versions": ">=1.70"
         },
         {
@@ -1959,6 +2060,11 @@
         {
           "id": "http.response",
           "sha256": "072f69c5d8891309e84def088991ae9bac54d90bdc8fb9c9c0f0933deedb6bd7",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "91341b6ea7a1fbf3f884663b017fa16fc780969bdf15ec0a1e8f3ca20d71741c",
           "versions": ">=1.70"
         },
         {
@@ -2028,7 +2134,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "e3f5de814a89b044f17bdb20016d1182b2dbd8aebd1e41855e5ab1e03309bd52",
+          "sha256": "6b74251c437ee9c1ecec40f5ba92bd0257f78700ded81ff003ddc735676f4906",
           "versions": ">=1.70"
         },
         {
@@ -2070,7 +2176,7 @@
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "70683d2b1015f5cfa1099da868f904b4550a258aa26c9ae48ff5b2fcf238c757"
+          "sha256": "d48b416aabaf23d5bd1c64310f7084ca1af8c7c39f4a8fd38fa5da2fc2967931"
         },
         {
           "from": [
@@ -2124,7 +2230,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.rs",
-          "sha256": "cf4014884436d9eabb998f9fd64c6f1039dbec8864cb2b523a98052f5a626721"
+          "sha256": "95de94db7f239e6cc29c5081d802928be514d0bea3b32314a5a46c96600009ec"
         },
         {
           "from": [
@@ -2147,6 +2253,20 @@
           ],
           "path": "src/runtime/errors.rs",
           "sha256": "45597573ad8dc2030640d616b45721d9fdb1bda2894ac5114b8307fa713279e7"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/runtime/form.rs",
+          "sha256": "bc7395ff6f9ed0865607f9eb2740d6049f8420dd3f47053c4cd53e025839d175"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/runtime/headers.rs",
+          "sha256": "1002acdcd61409ee9a07dd1bb9c1aa4388b91838edafa8877506cee3637cefe0"
         },
         {
           "from": [
@@ -2175,7 +2295,7 @@
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "f24fb00e5a519de14cad9ace63b0dd0a8bd8a7adb3249229c9bd08c242b13d95"
+          "sha256": "f428a4661d22097a146c53c9aff00f9b582603a166e6549b6aec86669b145448"
         },
         {
           "from": [
@@ -2190,7 +2310,7 @@
             "block:http.multipart"
           ],
           "path": "src/runtime/multipart.rs",
-          "sha256": "5ce42c2c496f68d30faf384e0c5b994eea0fd4597894d5131056af2727bc8b07"
+          "sha256": "8763b53980516ac0a764a98136811b0fa8bb9d5509789c63fc920be1c384fecb"
         },
         {
           "from": [
@@ -2221,7 +2341,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.rs",
-          "sha256": "f69282c68e597e7eb2a04084afffd23ac978f35f14d6012181706face6bb3f9a"
+          "sha256": "475442fc9668f0fc5878cdba7571d921e8981398d0da4aedc7a6006a1af4f06a"
         },
         {
           "from": [
@@ -2251,12 +2371,12 @@
       "kits": [
         {
           "name": "rust",
-          "sha256": "e2aed267b92fc968d0d3ec6c3c06cc5d2848e802e8b62afae2e2b84a3dfaeae9",
+          "sha256": "772cc17b289b21951cd16e50c253d453239c760f5ef026ebff7ca12db2f7bd3b",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "fab19b4d1960bf55f888260d8e2be439dc490c3788fab6cc527ccbc850ad9b9a"
+        "sha256": "ca6b9f6896e17c74bc2bf26993c10a72b7ac38571bfac5cec1620ccdd9411ec6"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -2265,7 +2385,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "52ab29c8bc816266df548402f1344c82273bd7aed310d052a67835f7cee7b341",
+          "sha256": "4996325ea61ae6ae1c9feaa912daca0ce6e02118f630fc88e68febe64a0c0ffe",
           "versions": ">=18"
         },
         {
@@ -2294,8 +2414,13 @@
           "versions": ">=18"
         },
         {
+          "id": "http.form",
+          "sha256": "3b8b0b989e339d7675d95bd44c579aa89daf7cfeb9025e2d5357c79a3351a3d4",
+          "versions": ">=18"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "d13b58f271417bbf084a4535baa52cb10f3b14436762fffdebfd8f274ca39c58",
+          "sha256": "e7db7282c9317f2654b5e9a36a23d38969082c6ce8df6bcd061b03aac5dc2f6d",
           "versions": ">=18"
         },
         {
@@ -2306,6 +2431,11 @@
         {
           "id": "http.response",
           "sha256": "e59c3f39566be7f211cf46b56502b1e965082c8403315685defa33341ae90632",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "a0110f49b76c84f483c8fbeb746a6532b1bc7f6c6ceed8a2711c77444474c979",
           "versions": ">=18"
         },
         {
@@ -2370,7 +2500,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "fbdb57a5e6f2b4172488cb896388ced8a2bc25ccc8683223d19c99429358c66e",
+          "sha256": "a2aa680c1f083dab486d31682fb104d53c0d6b174899db6e4cc733e96cffa0c5",
           "versions": ">=18"
         },
         {
@@ -2463,7 +2593,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "904b72d67b83c1a93faec36b9292d93f0b5464243bcccb0ad37b37e20a95c882"
+          "sha256": "13deb00ca2db6a810d7a7d66f35ec7831e9a5a15cdd9404b462b944f6cf19bd5"
         },
         {
           "from": [
@@ -2479,6 +2609,20 @@
           ],
           "path": "src/runtime/errors.ts",
           "sha256": "02d9eb07afb3b36392632ef3847fcd89242ac2bbbb887e5981f65c4c863d6b92"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/runtime/form.ts",
+          "sha256": "1512ed3820a0846352946f5282215c89a0d49a1d5dbec9d280aaaba2d9661cbd"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/runtime/headers.ts",
+          "sha256": "847007f05d47129891291be0db09dd728f08f7d9014c26a6201faf7fa8a5c995"
         },
         {
           "from": [
@@ -2509,7 +2653,7 @@
             "block:http.multipart"
           ],
           "path": "src/runtime/multipart.ts",
-          "sha256": "da346217509058a1ded10b9b58104a9619476aaff704938ed2fb672e9550b986"
+          "sha256": "4d547bfdb74410057c12c3eedbb427bad84c1309daf2d7da246916e1c27263ea"
         },
         {
           "from": [
@@ -2547,7 +2691,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "3dd9aab7e72a6eda732912ee099ef7d301f77498980c774f49c1ec193d0b0f76"
+          "sha256": "2f2120606653b38ab44d81ccc2f03d148ad193bf4b5912313be88c0d151067a2"
         },
         {
           "from": [
@@ -2601,12 +2745,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "cc1b0d451f0c2a86816bfb27573593892acff6d385ae17e22e92769dc7a0111e",
+          "sha256": "ec324f0bb4a42a9f74cf430dbe9dcfeecc8220ae6f1c317f1171c8834374c1d9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "724fbb66a917f56550c82725e2db16e79928a9c34a499dde40d2cf85afade774"
+        "sha256": "c0506f621700823173065778e2117d5aee7c98877f7d40b94f6f5d62e8eb8bc2"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"
