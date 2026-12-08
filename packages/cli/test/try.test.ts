@@ -58,13 +58,13 @@ const PETS = {
 /** Imports fine, but the definition it produces cannot be built. */
 const UNBUILDABLE = {
   openapi: "3.0.3",
-  info: { title: "bad parameter", version: "1.0.0" },
+  info: { title: "bad path", version: "1.0.0" },
   servers: [{ url: "https://api.test" }],
   paths: {
-    "/things": {
+    // A path without its leading slash: the importer passes it on, and the IR refuses it.
+    things: {
       get: {
         operationId: "getThing",
-        parameters: [{ name: "q", in: "query", schema: { oneOf: [{ type: "integer" }, { type: "object", properties: { a: { type: "string" } } }] } }],
         responses: { "200": { description: "ok" } },
       },
     },

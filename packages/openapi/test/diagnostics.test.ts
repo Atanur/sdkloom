@@ -153,10 +153,11 @@ test("approximations beyond schemas are diagnosed too: several types, ignored re
 
   assert.deepEqual(
     diagnostics.map((diagnostic) => `${diagnostic.code} ${diagnostic.location}`).sort(),
-    ["callbacks-ignored a", "multiple-types AResponseN", "response-ignored a", "schema-keyword-ignored AResponseK", "webhooks-ignored webhooks"].sort(),
+    ["callbacks-ignored a", "error-range-generic a", "multiple-types AResponseN", "response-ignored a", "schema-keyword-ignored AResponseK", "webhooks-ignored webhooks"].sort(),
   );
-  assert.ok(diagnostics.every((diagnostic) => diagnostic.lossy));
-  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "response-ignored")?.fragment, { "201": { description: "created" }, default: { description: "error" } });
+  assert.deepEqual(diagnostics.filter((diagnostic) => !diagnostic.lossy).map((diagnostic) => diagnostic.code), ["error-range-generic"]);
+  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "response-ignored")?.fragment, { "201": { description: "created" } });
+  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "error-range-generic")?.fragment, { default: { description: "error" } });
   assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "schema-keyword-ignored")?.fragment, { const: "fixed" });
   assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "multiple-types")?.fragment, { type: ["string", "integer"] });
 });

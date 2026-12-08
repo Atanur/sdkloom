@@ -5,7 +5,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { blocking, checklist, DIAGNOSTICS_SCHEMA_VERSION, importOpenApi, OpenApiError, type ImportOptions, type ImportResult } from "@sdkloom/openapi";
+import { blocking, checklist, DIAGNOSTICS_SCHEMA_VERSION, importOpenApi, OpenApiError, type Diagnostic, type ImportOptions, type ImportResult } from "@sdkloom/openapi";
 import { buildInMemory } from "../build.ts";
 import type { Io } from "../io.ts";
 import { CONFIG_FILE, loadProject } from "../project.ts";
@@ -101,11 +101,31 @@ function summaryLine(imported: ImportResult): string | undefined {
   return parts.length === 0 ? undefined : `  ${parts.join(", ")}`;
 }
 
+/** The diagnostics grouped by code, in order of first appearance. */
+function groupByCode(diagnostics: readonly Diagnostic[]): readonly (readonly Diagnostic[])[] {
+  const groups = new Map<string, Diagnostic[]>();
+  diagnostics.forEach((diagnostic) => (groups.get(diagnostic.code) ?? groups.set(diagnostic.code, []).get(diagnostic.code))?.push(diagnostic));
+  return [...groups.values()];
+}
+
+/**
+ * The warnings of an import as text, one line per kind (diagnostic code): the first of its kind in full and how many more
+ * there are, so a large document does not print hundreds of near-identical lines. Lossy kinds come first, then the most frequent.
+ */
+export function summarizeDiagnostics(diagnostics: readonly Diagnostic[]): readonly string[] {
+  const ordered = [...groupByCode(diagnostics)].sort((a, b) => Number(b[0]?.lossy) - Number(a[0]?.lossy) || b.length - a.length || (a[0]?.code ?? "").localeCompare(b[0]?.code ?? ""));
+  const lines = ordered.map((group) => `  warning: ${group[0]?.message ?? ""}${group.length > 1 ? ` (and ${group.length - 1} more ${group[0]?.code ?? ""})` : ""}`);
+  if (ordered.some((group) => group.length > 1)) {
+    lines.push(`  ${diagnostics.length} warnings of ${ordered.length} kinds; --diagnostics <file> lists every one, --checklist <file> writes a review list`);
+  }
+  return lines;
+}
+
 function printText(io: Io, imported: ImportResult, first: string): void {
   io.out(first);
   const line = summaryLine(imported);
   if (line !== undefined) io.out(line);
-  imported.warnings.forEach((warning) => io.out(`  warning: ${warning}`));
+  summarizeDiagnostics(imported.diagnostics).forEach((text) => io.out(text));
 }
 
 export async function importOpenApiCommand(file: string | undefined, options: ImportCommandOptions, io: Io): Promise<number> {
@@ -157,7 +177,7 @@ export async function importOpenApiCommand(file: string | undefined, options: Im
   if (open.length > 0) {
     const lines = [
       `--strict: ${open.length} construct${open.length === 1 ? "" : "s"} could not be carried over exactly; nothing was written`,
-      ...open.map((diagnostic) => `  ${diagnostic.code} ${diagnostic.location}: ${diagnostic.message}`),
+      ...groupByCode(open).map((group) => `  ${group[0]?.code ?? ""} ${group[0]?.location ?? ""}: ${group[0]?.message ?? ""}${group.length > 1 ? ` (and ${group.length - 1} more ${group[0]?.code ?? ""})` : ""}`),
       '  fix them in the OpenAPI document, exclude them with an overlay, or accept them with the overlay\'s "acknowledge" list',
     ];
     lines.forEach((line) => io.err(line));

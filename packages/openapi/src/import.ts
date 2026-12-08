@@ -38,6 +38,14 @@ const CORE_NAMES = ["del", "get", "model", "patch", "post", "put", "sdk", "t", "
 
 const METHODS: Readonly<Record<string, string>> = { get: "get", post: "post", put: "put", patch: "patch", delete: "del" };
 
+/** One parameter as the definition has it: where it goes, the name it is sent under, its type as code. */
+interface ParameterEntry {
+  readonly group: string;
+  readonly wire: string;
+  readonly type: string;
+  readonly required: boolean;
+}
+
 const ERROR_NAMES: Readonly<Record<string, string>> = {
   "400": "BadRequest",
   "401": "Unauthorized",
@@ -180,36 +188,81 @@ class Importer {
         byKey.set(`path:${template}`, { name: template, in: "path", schema: { type: "string" } });
       }
     }
+    const entries = this.#parameterEntries([...byKey.values()], name);
     const groups: Record<string, string[]> = { path: [], query: [], headers: [] };
     // Names in code: camelCase of a wire name with punctuation; a clash keeps the wire name itself.
     const taken = new Set<string>();
-    for (const parameter of byKey.values()) {
-      const wire = parameter["in"] === "header" ? String(parameter["name"]).toLowerCase() : String(parameter["name"]);
-      if (parameterName(wire) === wire) taken.add(wire);
+    for (const entry of entries) {
+      if (parameterName(entry.wire) === entry.wire) taken.add(entry.wire);
     }
-    for (const parameter of byKey.values()) {
+    for (const entry of entries) {
+      const given = parameterName(entry.wire);
+      const publicName = given === entry.wire || taken.has(given) ? entry.wire : given;
+      taken.add(publicName);
+      const sent = publicName === entry.wire ? entry.type : `t.wire(${str(entry.wire)}, ${entry.type})`;
+      groups[entry.group]?.push(`${key(publicName)}: ${entry.required ? sent : `t.optional(${sent})`}`);
+    }
+    return Object.entries(groups)
+      .filter(([, list]) => list.length > 0)
+      .map(([group, list]) => `${group}: { ${list.join(", ")} }`);
+  }
+
+  /**
+   * The parameters an operation takes, each as the one value (or list of values) sdkloom can send, or the string a
+   * caller encodes when the document's schema or style asks for more than a query string or path carries here.
+   */
+  #parameterEntries(parameters: readonly Schema[], name: string): ParameterEntry[] {
+    const entries: ParameterEntry[] = [];
+    const claimed = new Set(parameters.map((parameter) => `${String(parameter["in"])}:${parameter["in"] === "header" ? String(parameter["name"]).toLowerCase() : String(parameter["name"])}`));
+    for (const parameter of parameters) {
       const where = String(parameter["in"]);
       const paramName = String(parameter["name"]);
       if (where === "cookie") {
         this.#warn("cookie-parameter", name, `${name}: cookie parameter ${paramName} is not supported; left out`, parameter);
         continue;
       }
-      const group = groups[where === "header" ? "headers" : where];
-      if (group === undefined) continue;
+      const group = where === "header" ? "headers" : where;
+      if (!["path", "query", "headers"].includes(group)) {
+        this.#warn("parameter-unresolved", name, `${name}: parameter ${paramName} is in ${where}, which sdkloom does not know; left out`, parameter);
+        continue;
+      }
       const doc = text(parameter["description"]);
-      const schema = isRecord(parameter["schema"]) ? { ...parameter["schema"], ...(doc === undefined ? {} : { description: doc }) } : undefined;
-      const type = this.#schemas.type(schema, `${pascal(name)}${pascal(paramName)}`);
       const required = where === "path" || parameter["required"] === true;
       const wire = where === "header" ? paramName.toLowerCase() : paramName;
-      const given = parameterName(wire);
-      const publicName = given === wire || taken.has(given) ? wire : given;
-      taken.add(publicName);
-      const sent = publicName === wire ? type : `t.wire(${str(wire)}, ${type})`;
-      group.push(`${key(publicName)}: ${required ? sent : `t.optional(${sent})`}`);
+      const hint = `${pascal(name)}${pascal(paramName)}`;
+      const schema = isRecord(parameter["schema"]) ? { ...parameter["schema"], ...(doc === undefined ? {} : { description: doc }) } : undefined;
+      const style = typeof parameter["style"] === "string" ? parameter["style"] : where === "query" ? "form" : "simple";
+      const explode = typeof parameter["explode"] === "boolean" ? parameter["explode"] : style === "form";
+      const kind = schema === undefined ? "other" : this.#schemas.parameterKind(schema);
+      const asString = (code: "parameter-type-approximated" | "parameter-style-unsupported", why: string): void => {
+        this.#warn(code, name, `${name}: ${where} parameter ${paramName} ${why}; it is a string you encode yourself`, parameter);
+        entries.push({ group, wire, type: `t.string(${doc === undefined ? "" : `{ doc: ${str(doc)} }`})`, required });
+      };
+      if (schema === undefined) {
+        asString("parameter-type-approximated", "has no schema (it describes its content instead)");
+      } else if (kind === "scalar" && where === "path" && (style === "matrix" || style === "label")) {
+        asString("parameter-style-unsupported", `uses the ${style} style, which adds a prefix to the value`);
+      } else if (kind === "scalar") {
+        entries.push({ group, wire, type: this.#schemas.type(schema, hint, { nulls: "drop" }), required });
+      } else if (kind === "list" && where === "query" && style === "form" && explode) {
+        entries.push({ group, wire, type: this.#schemas.type(schema, hint, { nulls: "drop" }), required });
+      } else if (kind === "list") {
+        asString("parameter-style-unsupported", `is a list in the ${style} style${explode ? "" : " without explode"}, which is not one query parameter per item`);
+      } else {
+        const flat = where === "query" && (style === "deepObject" || (style === "form" && explode)) ? this.#schemas.flatObject(schema) : undefined;
+        const wires = flat === undefined ? [] : Object.keys(flat.properties).map((property) => (style === "deepObject" ? `${paramName}[${property}]` : property));
+        if (flat === undefined || wires.some((candidate) => claimed.has(`query:${candidate}`))) {
+          asString("parameter-type-approximated", "is an object, a union or a nested list, which a query string or path does not carry here");
+          continue;
+        }
+        wires.forEach((candidate) => claimed.add(`query:${candidate}`));
+        this.#warn("parameter-expanded", name, `${name}: query parameter ${paramName} is an object sent as ${wires.length} query parameter${wires.length === 1 ? "" : "s"} (${wires.join(", ")})`);
+        Object.entries(flat.properties).forEach(([property, propertySchema], index) => {
+          entries.push({ group, wire: wires[index] ?? property, type: this.#schemas.type(propertySchema, `${hint}${pascal(property)}`, { nulls: "drop" }), required: required && flat.required.includes(property) });
+        });
+      }
     }
-    return Object.entries(groups)
-      .filter(([, entries]) => entries.length > 0)
-      .map(([group, entries]) => `${group}: { ${entries.join(", ")} }`);
+    return entries;
   }
 
   #body(operation: Schema, name: string): string | undefined {
@@ -218,7 +271,7 @@ class Importer {
     const content = isRecord(body["content"]) ? body["content"] : {};
     const types = Object.keys(content);
     const json = types.find((type) => /^application\/([a-z.+-]*\+)?json/i.test(type));
-    if (json !== undefined) return `body: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, "body")}`;
+    if (json !== undefined) return `body: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, { place: "body", nulls: "drop", direction: "request" })}`;
     if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return "body: t.multipart()";
     if (types.length > 0 && !types.some((type) => /octet-stream|^image\/|^audio\/|^video\/|^application\/pdf/i.test(type))) {
       this.#warn("body-raw-bytes", name, `${name}: a ${types.join(", ")} body is sent as raw bytes (t.bytes()); encode it yourself or use a middleware`, body);
@@ -231,24 +284,30 @@ class Importer {
     const responses = isRecord(operation["responses"]) ? operation["responses"] : {};
     const parts: string[] = [];
     const success = Object.keys(responses)
-      .filter((status) => /^2\d\d$/.test(status))
+      .filter((status) => /^2(\d\d|XX)$/i.test(status))
       .sort()[0];
     const response = success === undefined ? undefined : resolve(this.#document, responses[success]);
     const content = response !== undefined && isRecord(response["content"]) ? response["content"] : {};
     const types = Object.keys(content);
     const json = types.find((type) => /^application\/([a-z.+-]*\+)?json/i.test(type));
+    const forResponse = { place: "body", direction: "response" } as const;
     if (types.some((type) => type.toLowerCase() === "text/event-stream")) {
       const stream = content["text/event-stream"];
       const itemSchema = isRecord(stream) ? stream["itemSchema"] : undefined;
       const properties = isRecord(itemSchema) ? itemSchema["properties"] : undefined;
       const data = isRecord(properties) ? properties["data"] : undefined;
-      parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`)}`);
+      parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`, { ...forResponse, place: "list-body", nulls: "drop" })}`);
     } else if (json !== undefined) {
-      parts.push(`returns: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Response`, "body")}`);
+      parts.push(`returns: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Response`, { ...forResponse, nulls: "keep" })}`);
     } else if (types.length > 0) {
       parts.push("returns: t.bytes()");
     }
-    const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status));
+    // default and 4XX/5XX have no status to name an error after; they reach the caller as the generic ApiError.
+    const ranges = Object.keys(responses).filter((status) => status === "default" || /^[45]XX$/i.test(status));
+    if (ranges.length > 0) {
+      this.#warn("error-range-generic", name, `${name}: the ${ranges.join(", ")} response${ranges.length === 1 ? "" : "s"} cover${ranges.length === 1 ? "s" : ""} statuses no error is named after; they are the generic ApiError`, Object.fromEntries(ranges.map((status) => [status, responses[status] ?? null])));
+    }
+    const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status) && !ranges.includes(status));
     if (ignored.length > 0) {
       this.#warn("response-ignored", name, `${name}: the ${ignored.map(([status]) => status).join(", ")} response${ignored.length === 1 ? " is" : "s are"} not used`, Object.fromEntries(ignored));
     }
@@ -261,7 +320,7 @@ class Importer {
         const entry = errorJson === undefined ? undefined : errorContent[errorJson];
         const schema = isRecord(entry) ? entry["schema"] : undefined;
         const errorName = str(ERROR_NAMES[status] ?? `Http${status}`);
-        return `${status}: ${schema === undefined || schema === null ? errorName : `{ name: ${errorName}, type: ${this.#schemas.type(schema, `${pascal(name)}Error${status}`, "body")} }`}`;
+        return `${status}: ${schema === undefined || schema === null ? errorName : `{ name: ${errorName}, type: ${this.#schemas.type(schema, `${pascal(name)}Error${status}`, { ...forResponse, nulls: "drop" })} }`}`;
       });
     if (errors.length > 0) parts.push(`errors: { ${errors.join(", ")} }`);
     return parts;
@@ -298,21 +357,42 @@ class Importer {
     return operations;
   }
 
+  /**
+   * OpenAPI 3.1 webhooks are requests the API sends. Their payload types are declared as models, so they are there to use,
+   * and a comment names each one: a webhook needs a signature scheme the document does not carry, so none is invented.
+   */
+  #webhooks(): string[] {
+    const webhooks = this.#document["webhooks"];
+    if (!isRecord(webhooks) || Object.keys(webhooks).length === 0) return [];
+    const lines: string[] = [];
+    for (const [hook, value] of Object.entries(webhooks)) {
+      const item = resolve(this.#document, value);
+      const entry = item === undefined ? undefined : Object.entries(item).find(([method, operation]) => METHODS[method] !== undefined && isRecord(operation));
+      const operation = entry === undefined ? undefined : (entry[1] as Schema);
+      const body = operation === undefined ? undefined : resolve(this.#document, operation["requestBody"]);
+      const content = body !== undefined && isRecord(body["content"]) ? body["content"] : {};
+      const json = Object.keys(content).find((type) => /^application\/([a-z.+-]*\+)?json/i.test(type));
+      const payload = json === undefined ? undefined : (content[json] as Schema)["schema"];
+      const type = payload === undefined ? undefined : this.#schemas.type(payload, `${pascal(hook)}Payload`, { place: "body", nulls: "drop", direction: "response" });
+      lines.push(`// Webhook ${commentText(hook)}${type === undefined ? " (no JSON payload in the document)" : `: payload ${commentText(type)}`}. Add it to \`webhooks\` with webhook({ payload, signature: hmacSignature({...}) }) once you know how the API signs requests.`);
+    }
+    this.#warn("webhooks-ignored", "webhooks", `webhooks (${Object.keys(webhooks).join(", ")}) need a signature scheme the document does not give; the payload types are models and each webhook is listed in a comment`, webhooks);
+    return lines;
+  }
+
   run(): string {
     const info = isRecord(this.#document["info"]) ? this.#document["info"] : {};
     const title = text(info["title"]) ?? "Api";
     const servers = this.#servers();
     const security = this.#security();
     const operations = this.#operations();
-    const webhooks = this.#document["webhooks"];
-    if (isRecord(webhooks) && Object.keys(webhooks).length > 0) {
-      this.#warn("webhooks-ignored", "webhooks", `webhooks (${Object.keys(webhooks).join(", ")}) are not part of the SDK; left out`, webhooks);
-    }
+    const webhooks = this.#webhooks();
     const doc = text(info["description"]) ?? title;
     const lines = [
       `// Imported from an OpenAPI ${String(this.#document["openapi"])} document by \`sdkloom import openapi\`. It is your definition now:`,
       "// review the names, add middleware (authentication, retries) and edit it as the API needs.",
       ...security,
+      ...webhooks,
       "",
       "",
       ...this.#schemas.declarations,

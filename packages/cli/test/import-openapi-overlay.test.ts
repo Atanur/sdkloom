@@ -193,8 +193,9 @@ test("the saved report says what happened without --json too: written, or refuse
   assert.deepEqual([saved()["ok"], saved()["written"]], [true, true]);
 
   // The definition is written but does not build: the report is not ok.
-  const bad = pets() as { paths: Record<string, Record<string, { parameters?: unknown[] }>> };
-  bad.paths["/pets"]!["get"]!.parameters = [{ name: "q", in: "query", schema: { oneOf: [{ type: "integer" }, { type: "object", properties: { a: { type: "string" } } }] } }];
+  const bad = pets() as { paths: Record<string, unknown> };
+  bad.paths["pets"] = bad.paths["/pets"];
+  delete bad.paths["/pets"];
   write(root, "bad.json", bad);
   assert.equal((await sdkloom(root, "import", "openapi", "bad.json", "--force", "--diagnostics", "report.json")).code, 1);
   assert.deepEqual([saved()["ok"], saved()["written"]], [false, true]);
