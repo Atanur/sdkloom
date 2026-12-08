@@ -380,6 +380,7 @@ class Differ {
     this.namedParams(path, before.params.filter((param) => param.in !== "path"), after.params.filter((param) => param.in !== "path"));
     this.body(path, before.body, after.body);
     this.returns(path, before.returns, after.returns);
+    this.nullableResult(path, before, after);
     this.events(path, before.events, after.events);
     this.wait(path, before, after);
     if (before.since !== after.since) {
@@ -503,6 +504,16 @@ class Differ {
     else if (before !== undefined && after !== undefined) {
       this.typeChanged("EVENTS-CHANGED", `${path}.events`, before, after, false, true, (old, now) => `the operation streams ${describe(now)} events instead of ${describe(old)}`);
     }
+  }
+
+  /** A result that may now be null breaks callers that read it; one that no longer can is a change of type in Go, Rust and C#. */
+  private nullableResult(path: string, before: Operation, after: Operation): void {
+    if (before.returns === undefined || after.returns === undefined) return;
+    const was = before.returnsNullable === true;
+    const is = after.returnsNullable === true;
+    const at = `${path}.returns`;
+    if (!was && is) this.add("RETURNS-NULLABLE", at, `${before.name} may now return null`, all("major"));
+    if (was && !is) this.add("RETURNS-NOT-NULLABLE", at, `${before.name} can no longer return null`, { ...all("minor"), go: "major", rust: "major", csharp: "major" });
   }
 
   private returns(path: string, before: TypeNode | undefined, after: TypeNode | undefined): void {

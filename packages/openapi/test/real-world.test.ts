@@ -203,19 +203,23 @@ test("readOnly properties are left out of requests and writeOnly ones out of res
   assert.deepEqual(ir.operations.find((operation) => operation.name === "createUser")?.returns, { kind: "ref", name: "User" });
 });
 
-test("default and 4XX/5XX responses are the generic ApiError, a 2XX is the result", async () => {
-  const error = { description: "err", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" } } } } } };
+test("default and 4XX/5XX responses are the generic ApiError, a 2XX is the result; a dropped JSON body is lossy, a bare one is a note", async () => {
+  const typed = { description: "err", content: { "application/json": { schema: { type: "object", properties: { message: { type: "string" } } } } } };
+  const bare = { description: "err" };
   const result = importOpenApi(
-    document(get({ responses: { "2XX": { description: "ok", content: { "application/json": { schema: { type: "string" } } } }, "404": error, "4XX": error, "5XX": error, default: error } })),
+    document(get({ responses: { "2XX": { description: "ok", content: { "application/json": { schema: { type: "string" } } } }, "404": typed, "4XX": typed, "5XX": bare, default: bare } })),
   );
   const ir = await load(result.source);
 
   const operation = ir.operations[0];
   assert.deepEqual(operation?.returns, { kind: "primitive", name: "string" });
   assert.deepEqual(operation?.errors.map((entry) => entry.status), [404]);
-  const generic = result.diagnostics.filter((diagnostic) => diagnostic.code === "error-range-generic");
-  assert.equal(generic.length, 1);
-  assert.equal(generic[0]?.lossy, false);
+  const dropped = result.diagnostics.find((diagnostic) => diagnostic.code === "error-range-body-dropped");
+  const generic = result.diagnostics.find((diagnostic) => diagnostic.code === "error-range-generic");
+  assert.equal(dropped?.lossy, true);
+  assert.match(dropped?.message ?? "", /the 4XX response describes a JSON body/);
+  assert.equal(generic?.lossy, false);
+  assert.match(generic?.message ?? "", /the 5XX, default responses cover statuses/);
   assert.equal(codes(result).includes("response-ignored"), false);
 });
 
@@ -332,4 +336,12 @@ test("a discriminated union whose variants are not object models keeps the ones 
   assert.match(result.source, /union\("Shape", "kind", \{ Circle: Circle \}\)/);
   assert.ok(codes(result).filter((code) => code === "union-variant-not-ref").length >= 3);
   assert.ok(codes(result).includes("union-approximated"));
+});
+
+test("an operation whose only described response is default answers on it", async () => {
+  const result = importOpenApi(document({ "/x": { post: { operationId: "make", responses: { default: { description: "ok", content: { "application/json": { schema: { type: "string" } } } } } } } }));
+  const ir = await load(result.source);
+
+  assert.deepEqual(ir.operations[0]?.returns, { kind: "primitive", name: "string" });
+  assert.equal(codes(result).some((code) => code.startsWith("error-range")), false);
 });

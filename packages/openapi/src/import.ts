@@ -89,6 +89,12 @@ function serverUrl(server: Schema): string {
   });
 }
 
+/** Whether a response describes a JSON body (a schema under a JSON media type). */
+function hasJsonBody(document: Schema, response: Json | undefined): boolean {
+  const content = resolve(document, response)?.["content"];
+  return isRecord(content) && Object.entries(content).some(([type, entry]) => /json/i.test(type) && isRecord(entry) && isRecord(entry["schema"]));
+}
+
 class Importer {
   readonly #document: Schema;
   readonly #schemas: Schemas;
@@ -283,9 +289,11 @@ class Importer {
   #responses(operation: Schema, name: string): string[] {
     const responses = isRecord(operation["responses"]) ? operation["responses"] : {};
     const parts: string[] = [];
-    const success = Object.keys(responses)
+    const explicit = Object.keys(responses)
       .filter((status) => /^2(\d\d|XX)$/i.test(status))
       .sort()[0];
+    // An operation with no 2xx response at all (Petstore's createUser) answers on `default`: that is its result, not an error.
+    const success = explicit ?? (hasJsonBody(this.#document, responses["default"]) ? "default" : undefined);
     const response = success === undefined ? undefined : resolve(this.#document, responses[success]);
     const content = response !== undefined && isRecord(response["content"]) ? response["content"] : {};
     const types = Object.keys(content);
@@ -303,9 +311,12 @@ class Importer {
       parts.push("returns: t.bytes()");
     }
     // default and 4XX/5XX have no status to name an error after; they reach the caller as the generic ApiError.
-    const ranges = Object.keys(responses).filter((status) => status === "default" || /^[45]XX$/i.test(status));
-    if (ranges.length > 0) {
-      this.#warn("error-range-generic", name, `${name}: the ${ranges.join(", ")} response${ranges.length === 1 ? "" : "s"} cover${ranges.length === 1 ? "s" : ""} statuses no error is named after; they are the generic ApiError`, Object.fromEntries(ranges.map((status) => [status, responses[status] ?? null])));
+    const ranges = Object.keys(responses).filter((status) => status !== success && (status === "default" || /^[45]XX$/i.test(status)));
+    const hasBody = (status: string): boolean => hasJsonBody(this.#document, responses[status]);
+    for (const [code, group] of [["error-range-body-dropped", ranges.filter(hasBody)], ["error-range-generic", ranges.filter((status) => !hasBody(status))]] as const) {
+      if (group.length === 0) continue;
+      const verb = code === "error-range-generic" ? "cover statuses no error is named after; they are the generic ApiError" : "describe a JSON body that has no named error to type it; the caller gets the generic ApiError with the body untyped";
+      this.#warn(code, name, `${name}: the ${group.join(", ")} response${group.length === 1 ? "" : "s"} ${group.length === 1 ? verb.replace(/^cover /, "covers ").replace(/^describe /, "describes ") : verb}`, Object.fromEntries(group.map((status) => [status, responses[status] ?? null])));
     }
     const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status) && !ranges.includes(status));
     if (ignored.length > 0) {

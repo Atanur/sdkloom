@@ -404,3 +404,15 @@ test("an enum value added or removed inside a list, map, parameter, body, result
   // A list of another type is still a type change.
   assert.deepEqual(diffApi(ir(list(["a"])), ir(withPet({ id: t.string(), name: t.string(), tags: t.list(t.string()) }))).map((change) => change.rule), ["FIELD-TYPE-CHANGED"]);
 });
+
+test("a result that may now be null is major everywhere; one that no longer can be is major where the type changes", () => {
+  const getPet = (returns: ReturnType<typeof t.nullable> | typeof Pet): Ir =>
+    ir({ ...BASE, operations: { ...operations, getPet: get("/pets/{id}", { path: { id: t.string() }, query: { expand: t.optional(t.string()) }, returns, errors: { 404: "NotFound" } }) } });
+  const nowNull = diffApi(ir(), getPet(t.nullable(Pet)));
+  const notNull = diffApi(getPet(t.nullable(Pet)), ir());
+
+  assert.deepEqual(nowNull.map((change) => change.rule), ["RETURNS-NULLABLE"]);
+  assert.equal(nowNull[0]?.bump.typescript, "major");
+  assert.deepEqual(notNull.map((change) => change.rule), ["RETURNS-NOT-NULLABLE"]);
+  assert.deepEqual([notNull[0]?.bump.typescript, notNull[0]?.bump.go, notNull[0]?.bump.rust, notNull[0]?.bump.csharp], ["minor", "major", "major", "major"]);
+});

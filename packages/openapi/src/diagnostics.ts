@@ -41,6 +41,7 @@ const CODES = {
   "multiple-types": { lossy: true, suggestion: "a schema with several types is read as its first; split it into a oneOf of the types" },
   "response-ignored": { lossy: true, suggestion: "only the first 2xx response and explicit 4xx/5xx statuses are used; describe the others by hand if the SDK needs them" },
   "error-range-generic": { lossy: false, suggestion: "a default or 4XX/5XX response has no status to name an error after; such statuses reach the caller as an ApiError with the status, the decoded body and the request id" },
+  "error-range-body-dropped": { lossy: true, suggestion: "a default or 4XX/5XX response describes a JSON body, but no status names an error to type it with; the caller gets the generic ApiError with the body decoded untyped. Add the status the API really sends to the operation's errors if the typed body matters" },
   "webhooks-ignored": { lossy: true, suggestion: "the payload types are imported as models and listed in a comment; add webhook({ payload, signature: hmacSignature(...) }) with the way the API signs its requests, which the document does not say" },
   "callbacks-ignored": { lossy: true, suggestion: "sdkloom describes calls a client makes; callbacks are not part of the SDK" },
   "schema-keyword-ignored": { lossy: true, suggestion: "the keyword has no sdkloom type; the schema was imported without it" },

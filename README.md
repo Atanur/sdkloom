@@ -436,11 +436,13 @@ members, a schema of several types, `null` where sdkloom allows none (list items
 events, error bodies and parameters are read as non-null), parameters sdkloom cannot send as one value or a repeated
 list (a `oneOf`, a nested list or a free-form object, or an array in the `form` style without `explode`, or in the
 comma, pipe, space or path styles: each is a string you encode yourself), responses other than the first 2xx and
-explicit 4xx/5xx statuses, 3.1 webhooks (the document does not say how they are signed, so add
+explicit 4xx/5xx statuses, a `default` or `4XX`/`5XX` response that describes a JSON body (no status names an error to type
+it with, so the caller gets the generic `ApiError` with the body untyped; add the real status to the operation's
+`errors` if the typed body matters), 3.1 webhooks (the document does not say how they are signed, so add
 `webhook({ payload, signature: hmacSignature(...) })` yourself), callbacks, and `const`/`not`/`patternProperties`/`if`.
-**Notes** that carry no loss: a relative server URL (placeholder host), `default` and `4XX`/`5XX` responses (they reach
-the caller as the generic `ApiError` with the status, the decoded body and the request id, since no status names an
-error), empty or repeated enum members left out (decoding keeps a value the enum does not list), and a security scheme
+**Notes** that carry no loss: a relative server URL (placeholder host), a `default` or `4XX`/`5XX` response without a
+body (it reaches the caller as the generic `ApiError` with the status and the request id; a `default` that is an
+operation's only response is its result), empty or repeated enum members left out (decoding keeps a value the enum does not list), and a security scheme
 without a recipe.
 
 **Unsupported.** YAML documents and Swagger 2.0 are rejected with a message (convert them to OpenAPI 3 JSON). Everything
