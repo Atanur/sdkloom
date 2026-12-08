@@ -30,14 +30,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node scripts/check-pr.ts --base origin/${{ github.base_ref }}
+      - run: node scripts/check-pr.ts --base "origin/${BASE_REF}"
         env:
+          # The base branch name is data from the pull request: it reaches the shell as a variable, never as script text.
+          BASE_REF: ${{ github.base_ref }}
           SDKLOOM_NO_TESTS_NEEDED: ${{ contains(github.event.pull_request.labels.*.name, 'no-tests-needed') && '1' || '' }}
