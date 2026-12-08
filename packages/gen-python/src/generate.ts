@@ -185,7 +185,7 @@ function emitInit(ir: Ir, header: string, asynchronous: boolean): string {
 }
 
 function emitPyproject(input: PythonInput): string {
-  return python()
+  const writer = python()
     .line("[project]")
     .line(`name = ${str(input.packageName)}`)
     .line(`version = ${str(input.version)}`)
@@ -204,14 +204,11 @@ function emitPyproject(input: PythonInput): string {
     .line(`include = [${str(`${input.module}*`)}]`)
     .line()
     .line("[tool.setuptools.package-data]")
-    .line(`${str(input.module)} = ["py.typed"]`)
-    .line()
-    // Type checkers read the kit as the Python 3.8 it runs on: the Python 2.7 branches of the runtime are not checked.
-    .line("[tool.pyright]")
-    .line('pythonVersion = "3.8"')
-    .line("defineConstant = { PY2 = false }")
-    .line("reportPossiblyUnboundVariable = false")
-    .toString();
+    .line(`${str(input.module)} = ["py.typed"]`);
+  // Type checkers read the default package as the Python 3.8 it runs on: the Python 2.7 branches of the runtime are not checked.
+  // The py27 variant is not annotated and has no checker settings.
+  if (input.kit.syntax !== "py27") writer.line().line("[tool.pyright]").line('pythonVersion = "3.8"').line("defineConstant = { PY2 = false }").line("reportPossiblyUnboundVariable = false");
+  return writer.toString();
 }
 
 export function generatePython(input: PythonInput): PythonOutput {

@@ -76,7 +76,9 @@ test("the package builds with any PEP 517 front end and tells type checkers it t
   assert.match(pyproject, /^\[tool\.setuptools\.packages\.find\]\ninclude = \["acme_payments\*"\]$/m);
   assert.match(pyproject, /^"acme_payments" = \["py\.typed"\]$/m);
   assert.match(pyproject, /^\[tool\.pyright\]\npythonVersion = "3\.8"\ndefineConstant = \{ PY2 = false \}\nreportPossiblyUnboundVariable = false$/m);
-  assert.match(generatePython(input(MIDDLEWARE, "py27")).files.get("pyproject.toml") ?? "", /^requires = \["setuptools"\]$/m);
+  const py27 = generatePython(input(MIDDLEWARE, "py27")).files.get("pyproject.toml") ?? "";
+  assert.match(py27, /^requires = \["setuptools"\]$/m);
+  assert.doesNotMatch(py27, /tool\.pyright/);
 });
 
 test("annotations are valid for type checkers on Python 3.8: Optional for None defaults and nullable fields, no X | Y", () => {
