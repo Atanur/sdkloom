@@ -8,7 +8,7 @@ import { listFiles } from "./io.ts";
 import { DEFAULT_PROFILE, included, kitProfiles, type KitProfile } from "./profiles.ts";
 import { ProjectError } from "./project.ts";
 
-export const SDKLOOM_VERSION = "0.2.0";
+export const SDKLOOM_VERSION = "0.3.0";
 export const LOCK_FILE = "sdkloom.lock.json";
 export const API_FILE = "api.json";
 export const PYTHON_MIDDLEWARE_FILE = "custom/python/middleware.py";

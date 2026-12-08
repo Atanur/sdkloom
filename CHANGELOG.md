@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.3.0 (2026-12-08)
+
+### Features
+
+- HTTP protocols: form-urlencoded, custom media types, text results, 204 No Content, HEAD/OPTIONS, response headers and typed multipart (#88)
+- request lifecycle events, tracer and traceparent hooks, multiple listeners, request ids and Rust Error::source in all six SDKs (#28) (#87)
+- SDK packaging and ecosystem readiness for TypeScript, Python, Go, Rust, Java and C# (#86)
+- OpenAPI importer builds real-world documents, nullable results, and an offline corpus (#85)
+- .sdkloomignore, CRLF-safe build --check, CLI flags, error snippets and CI supply-chain hardening (#83)
+- t.int64() keeps 64-bit integers exact in all six SDKs (#82)
+- cursor pagination in the request body, and polling with several parameters and an int id (#79)
+- multi-SDK workspace manifest with organization defaults (#77)
+- OpenAPI import overlays, subset selection, strict diagnostics and drift check (#78)
+- string and array methods in the middleware subset (split, slice, indexOf, trim, case, replace, join, toSorted) (#80)
+- webhook secret rotation, composite signature headers and HMAC-SHA1/SHA512 (#31) (#81)
+- separate public and wire names for path, query and header parameters (#76)
+- sdkloom adapter rust ureq|reqwest writes a TLS transport crate so the Rust SDK can call https (#75)
+- organization-level policy checks and machine-readable audit reports (#46) (#74)
+- generated package READMEs with install, auth, pagination, errors and validated examples (#40) (#70)
+- populate the shared conformance suite and report skipped targets (#39) (#69)
+- scenarios assert the wire result, the decoded SDK result, or both (#36) (#68)
+- add sdkloom try, a safe OpenAPI trial command with an actionable report (#67)
+- release gate policy enforcing complete target/runtime matrices with zero skips (#45) (#65)
+- opt-in write operation checks for sdkloom contract (#64)
+- make multi-registry publish resumable and per-target (#16) (#62)
+- report operation and error coverage separately and group shared error mappings (#63)
+- contract --strict fails when a read operation was skipped (#51)
+- the release script continues from the bump, the release commit or the tag
+
+### Fixes
+
+- use %r in Python redaction repr tests for Python 2.7 compatibility
+- read-only sdkloom mount in containers, contained gpg signing paths, regression tests for CLI hardening (#73)
+- redact t.secret() values and credential headers across all six SDKs (#71)
+- record redacts bearer tokens, cookies and personal data by default (#19) (#66)
+- gate diff in CI, fail strict on skipped tests, and support C# on .NET 8+ (#61)
+- check output directories before deleting and write builds through staging (#52)
+- refuse Math.random and randomUUID in logic functions (SL-L003) (#50)
+- compare expectRequest.query with the parsed query string (#49)
+- harden containers, paths, registry uploads and secret input
+- refuse Link pagination URLs outside the base origin unless allow-listed
+- split doc comments on every line terminator and harden Javadoc, C# and TS names
+- harden redirects, OpenAPI import, int64 decoding and recorded scenarios
+
+### Other
+
+- allow partial typescript runtime in conformance-run CI test (#72)
+- remove local node_modules symlink
+
 ## 0.2.0 (2026-12-06)
 
 ### Features
