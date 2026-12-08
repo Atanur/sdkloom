@@ -7,3 +7,5 @@ export { npmPackage, rewriteImports, tarballName, toJavaScript } from "./npm.ts"
 export { nugetPackage, nuspec, type NuGetInput } from "./nuget.ts";
 export { cycloneDx, purl, type SbomInput } from "./sbom.ts";
 export { pythonWheel, wheelName, type WheelInput } from "./wheel.ts";
+export { toCommonJs } from "./cjs.ts";
+export { declarations, type ModuleExtension } from "./dts.ts";
