@@ -29,6 +29,7 @@ fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> R
         allowed_pagination_origins: vec![],
         sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "rust".into() },
         api_version: None,
+        tracer: None,
     }
 }
 
@@ -101,7 +102,7 @@ fn middleware_runs_in_order_with_config_and_context() {
     assert_eq!(response.status, 200);
     let second = &transport.calls()[1];
     assert_eq!((second.header("x-sdk").as_deref(), second.header("x-op").as_deref(), second.header("x-user").as_deref()), (Some("sdk:getItem:rust"), Some("op:getItem:rust"), Some("user:getItem:rust")));
-    assert_eq!((rt.clock.now(), events.lock().unwrap().clone()), (100, vec!["retry".to_string()]));
+    assert_eq!((rt.clock.now(), events.lock().unwrap().clone()), (100, ["request.start", "retry", "request.retry", "request.end"].iter().map(|name| name.to_string()).collect::<Vec<_>>()));
 }
 
 #[test]

@@ -146,7 +146,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
 /** Runtime types an application names (to implement a Transport, write middleware, match errors); the kit itself is internal. */
 const FACADE_TYPES = [
   "APIError", "ArgumentError", "CallOption", "Clock", "Context", "DecodeError", "Decimal", "EventListener", "HTTPTransport", "Header", "Middleware", "MiddlewareEntry", "MultipartForm", "MultipartPart", "Next",
-  "OperationInfo", "Request", "Response", "SdkInfo", "SendOptions", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
+  "OperationInfo", "Request", "Response", "SdkInfo", "SendOptions", "Span", "SpanResult", "Tracer", "Traceparent", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
 ];
 
 /** Runtime functions an application calls; the generic ones are wrapped, as Go before 1.24 cannot alias a generic type. */
@@ -160,6 +160,10 @@ const FACADE_FUNCTIONS: readonly (readonly [name: string, declaration: string, b
   ["NewRequest", "(method, url string) sdkruntime.Request", "sdkruntime.NewRequest(method, url)"],
   ["SystemClock", "() sdkruntime.Clock", "sdkruntime.SystemClock()"],
   ["Entry", "(name string, middleware sdkruntime.Middleware, config map[string]any) sdkruntime.MiddlewareEntry", "sdkruntime.Entry(name, middleware, config)"],
+  ["LogListener", "(log func(level, name string, fields map[string]any)) sdkruntime.EventListener", "sdkruntime.LogListener(log)"],
+  ["NewTraceparent", "() string", "sdkruntime.NewTraceparent()"],
+  ["FormatTraceparent", "(traceID, spanID string, sampled bool) (string, error)", "sdkruntime.FormatTraceparent(traceID, spanID, sampled)"],
+  ["ParseTraceparent", "(value string) (sdkruntime.Traceparent, bool)", "sdkruntime.ParseTraceparent(value)"],
 ];
 
 /** Names the SDK package declares at the top level in the given files. */

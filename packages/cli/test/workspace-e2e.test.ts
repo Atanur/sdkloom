@@ -61,7 +61,7 @@ test("build from the workspace root builds every SDK, each with the defaults it 
   const result = await sdkloom(root, "build");
 
   assert.equal(result.code, 0, result.err.join("\n"));
-  assert.deepEqual(result.out.filter((line) => line.startsWith("[")), ["[pets] built generated/typescript (22 files)", "[orders] built generated/typescript (22 files)", "[billing] built generated/typescript (22 files)"]);
+  assert.deepEqual(result.out.filter((line) => line.startsWith("[")), ["[pets] built generated/typescript (23 files)", "[orders] built generated/typescript (23 files)", "[billing] built generated/typescript (23 files)"]);
   assert.equal(result.out.at(-1), "workspace build passed: 3 SDKs");
   assert.equal(packageName("pets"), "@acme/pets");
   assert.equal(packageName("orders"), "@acme/orders-sdk");

@@ -7,7 +7,7 @@ import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, loc
 import { goName } from "@sdkloom/transpile";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["Server", "BaseURL", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock", "Proxy", "TLSConfig"];
+export const CLIENT_OPTIONS = ["Server", "BaseURL", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock", "Proxy", "TLSConfig"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -320,8 +320,12 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("AllowedPaginationOrigins []string");
     doc(body, ["Middleware runs after the SDK's own, in order."]);
     body.line(`Middleware []${RUNTIME}.MiddlewareEntry`);
-    doc(body, ["OnEvent receives every event middleware emits."]);
+    doc(body, ["OnEvent receives the request lifecycle events (request.start, request.retry, request.end, request.error) and every event middleware emits."]);
     body.line(`OnEvent ${RUNTIME}.EventListener`);
+    doc(body, ["OnEvents are more listeners; they run after OnEvent, in order."]);
+    body.line(`OnEvents []${RUNTIME}.EventListener`);
+    doc(body, ["Tracer starts a span per call and sends its traceparent header, e.g. an adapter over OpenTelemetry; nil for none."]);
+    body.line(`Tracer ${RUNTIME}.Tracer`);
     doc(body, ["Clock measures time and waits; the system clock when nil."]);
     body.line(`Clock ${RUNTIME}.Clock`);
     doc(body, ["Proxy routes requests through a proxy (default transport only); HTTP_PROXY and friends when empty."]);
@@ -375,6 +379,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     fn.line("if !timeout.Set {").indent((branch) => branch.line(`timeout = ${RUNTIME}.Some[int64](DefaultTimeoutMs)`)).line("}");
     fn.line(`var listeners []${RUNTIME}.EventListener`);
     fn.line("if options.OnEvent != nil {").indent((branch) => branch.line("listeners = append(listeners, options.OnEvent)")).line("}");
+    fn.line("listeners = append(listeners, options.OnEvents...)");
     if (ir.apiVersions !== undefined) {
       fn.line("apiVersion := options.APIVersion");
       fn.line('if apiVersion == "" {').indent((branch) => branch.line(`apiVersion = ${str(ir.apiVersions?.values.at(-1) ?? "")}`)).line("}");
@@ -388,6 +393,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fields.line(`Registry: map[string]${RUNTIME}.MiddlewareEntry{${opLevel.map((name) => `${str(name)}: ${configValue(ir, name)}`).join(", ")}},`);
       fields.line("UserMiddleware: options.Middleware,");
       fields.line("Listeners: listeners,");
+      fields.line("Tracer: options.Tracer,");
       fields.line("TimeoutMs: timeout,");
       fields.line("AllowedPaginationOrigins: options.AllowedPaginationOrigins,");
       fields.line(`SDK: ${RUNTIME}.SdkInfo{Name: ${str(sdk.name)}, Version: ${str(sdk.version)}, Language: "go"},`);

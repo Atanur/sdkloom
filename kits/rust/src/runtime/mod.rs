@@ -10,6 +10,7 @@ pub mod json;
 pub mod lang;
 pub mod models;
 pub mod multipart;
+pub mod observe;
 pub mod pagination;
 pub mod sse;
 pub mod testing;
@@ -25,6 +26,7 @@ pub use http::{is_sensitive_header, redact_headers, BodyStream, Redacted, Reques
 pub use json::Json;
 pub use models::{Decimal, ToJson};
 pub use multipart::MultipartForm;
+pub use observe::{format_traceparent, log_listener, new_traceparent, parse_traceparent, Span, SpanResult, Tracer, Traceparent};
 pub use pagination::{next_link, resolve_url, Pager};
 pub use sse::{EventStream, ServerSentEvent};
 pub use testing::{DecodeFn, FakeClock, MockRoute, MockTransport, OperationMock, RecordedEvent};

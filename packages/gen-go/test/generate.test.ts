@@ -105,6 +105,14 @@ import (
 	"example.com/acme/payments/paymentsmock"
 )
 
+type fixedTracer struct{ traceparent string }
+
+type fixedSpan struct{ traceparent string }
+
+func (t fixedTracer) StartSpan(string, map[string]any) payments.Span { return fixedSpan{t.traceparent} }
+func (s fixedSpan) Traceparent() string                                  { return s.traceparent }
+func (s fixedSpan) End(payments.SpanResult)                              {}
+
 func check(ok bool, what string) {
 	if !ok {
 		panic(what)
@@ -138,7 +146,21 @@ func main() {
 	client, mock = paymentsmock.New(payments.Options{})
 	mock.GetOrder.Fails(503).Then().Returns(paymentsmock.Examples.Order())
 	_, err = client.GetOrder(ctx, "3", payments.GetOrderParams{})
-	check(err == nil && len(mock.Events()) == 1 && mock.Events()[0].Name == "retry", fmt.Sprint("retry ", err, mock.Events()))
+	events := mock.Events()
+	check(err == nil && len(events) == 4 && events[0].Name == "request.start" && events[1].Name == "retry" && events[2].Name == "request.retry" && events[3].Name == "request.end", fmt.Sprint("retry ", err, events))
+
+	// SDKL-OBS-003: OnEvent, OnEvents and a tracer
+	var first, second []string
+	traceparent := "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+	traced, tracedMock := paymentsmock.New(payments.Options{
+		OnEvent:  func(name string, _ map[string]any) { first = append(first, name) },
+		OnEvents: []payments.EventListener{func(name string, _ map[string]any) { second = append(second, name) }},
+		Tracer:   fixedTracer{traceparent},
+	})
+	tracedMock.GetOrder.Returns(paymentsmock.Examples.Order())
+	_, err = traced.GetOrder(ctx, "5", payments.GetOrderParams{})
+	check(err == nil && strings.Join(first, ",") == "request.start,request.end" && strings.Join(second, ",") == "request.start,request.end", fmt.Sprint(err, first, second))
+	check(*tracedMock.GetOrder.Calls()[0].Header("traceparent") == traceparent, "traceparent")
 
 	mock.CreateOrder.Fails(422, map[string]any{"message": "bad"})
 	_, err = client.CreateOrder(ctx, payments.NewOrder{Amount: "1.00", Currency: "TRY"})

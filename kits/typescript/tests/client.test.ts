@@ -225,7 +225,7 @@ test("a throwing event listener never breaks the call", async () => {
   });
   await callOperation(client, GET_ORDER, { id: "1" });
 
-  assert.deepEqual(events, ["custom.event", "sdkloom.listener_error"]);
+  assert.deepEqual(events, ["request.start", "sdkloom.listener_error", "custom.event", "sdkloom.listener_error", "request.end", "sdkloom.listener_error"]);
 });
 
 test("call options override timeout, signal, headers and base URL", async () => {

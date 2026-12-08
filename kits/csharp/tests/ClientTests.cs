@@ -84,7 +84,9 @@ namespace Sdkloom.Runtime.Tests
             var response = await Call.Send(runtime, Spec("retry"), Args(), null, CancellationToken.None);
 
             Check.Equal(200, response.Status);
-            Check.Equal("retry{\"attempt\":1}", string.Join(";", events));
+            Check.Equal(
+                "request.start{\"operation\":\"getThing\",\"method\":\"GET\",\"path\":\"/things/{id}\",\"url\":\"http://api.test/things/a%201\",\"attempt\":1};retry{\"attempt\":1};request.retry{\"operation\":\"getThing\",\"method\":\"GET\",\"path\":\"/things/{id}\",\"url\":\"http://api.test/things/a%201\",\"attempt\":2,\"status\":500};request.end{\"operation\":\"getThing\",\"method\":\"GET\",\"path\":\"/things/{id}\",\"url\":\"http://api.test/things/a%201\",\"attempt\":2,\"status\":200,\"durationMs\":100}",
+                string.Join(";", events));
             Check.Equal(100L, runtime.Clock.Now());
         }
 

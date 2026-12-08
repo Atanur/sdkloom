@@ -9,6 +9,7 @@ from .errors import ApiError
 from .http import ArgumentError, HttpRequest, build_url, scalar
 from .models import UNSET, encode_json
 from .multipart import encode_multipart
+from .observe import observe_call
 from .pipeline import run_pipeline
 from .sse import decode_events, parse_events
 from .transport import SendOptions
@@ -36,6 +37,7 @@ except ImportError:  # pragma: no cover
 # @tests       tests/test_client.py
 # @requirement SDKL-ERR-001
 # @requirement SDKL-PIPE-001
+# @requirement SDKL-OBS-001
 if TYPE_CHECKING:
     Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
 else:
@@ -74,7 +76,7 @@ class OperationSpec(Record):
 class ClientRuntime(Record):
     """Everything a client shares between calls."""
 
-    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "allowed_pagination_origins", "sdk", "api_version")
+    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "allowed_pagination_origins", "sdk", "api_version", "tracer")
     _defaults = {
         "clock": factory(SystemClock),
         "state": None,
@@ -86,6 +88,7 @@ class ClientRuntime(Record):
         "allowed_pagination_origins": (),
         "sdk": UNKNOWN_SDK,
         "api_version": None,
+        "tracer": None,
     }
 
 
@@ -215,21 +218,30 @@ def call_operation(runtime, spec, args, options=None):
         # type: (HttpRequest) -> HttpResponse
         return runtime.transport(current, send_options)
 
+    emit = create_emitter(runtime.listeners)
+    observer = observe_call(emit, runtime.clock, runtime.tracer, OperationInfo(spec.name, spec.method, spec.path), request)
     base = Context(
         config=None,
         operation=OperationInfo(spec.name, spec.method, spec.path),
         clock=runtime.clock,
         state=runtime.state or State(runtime.clock),
-        emit=create_emitter(runtime.listeners),
+        emit=emit,
         send=send,
         sdk=runtime.sdk,
     )
     entries = list(runtime.middleware) + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
     handlers = [_bind(item, base) for item in entries]
 
-    response = run_pipeline(handlers, request, send)
+    try:
+        response = run_pipeline(handlers, observer.request, observer.wrap(send))
+    except Exception as error:
+        observer.fail(error)
+        raise
     if not 200 <= response.status <= 299:
-        raise _error_for(spec, response)
+        failure = _error_for(spec, response)
+        observer.fail(failure)
+        raise failure
+    observer.ok(response)
     return RawResult(_read_result(spec, response), response)
 
 

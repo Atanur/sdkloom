@@ -379,7 +379,7 @@ pub fn js_sort_numbers(items: &[Json], descending: bool) -> Result<Vec<Json>, Er
 // @tests       tests/lang.rs
 // @requirement SDKL-HELP-001
 
-fn random_bytes() -> [u8; 16] {
+pub(crate) fn random_bytes() -> [u8; 16] {
     use std::io::Read;
     let mut bytes = [0u8; 16];
     if std::fs::File::open("/dev/urandom").and_then(|mut file| file.read_exact(&mut bytes)).is_ok() {

@@ -6,7 +6,7 @@ import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultDecoder, resultType, textEvents, tsType } from "./types.ts";
 
-const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "clock"];
+const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "tracer", "clock"];
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -162,8 +162,10 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
       body.line("readonly allowedPaginationOrigins?: readonly string[];");
       docComment(body, ["Your own middleware, run after the SDK's middleware and before the transport."]);
       body.line("readonly middleware?: readonly MiddlewareEntry[];");
-      docComment(body, ["Receives events emitted by middleware. A listener that throws never breaks a call."]);
-      body.line("readonly onEvent?: EventListener;");
+      docComment(body, ["Receives the request lifecycle events (request.start, request.retry, request.end, request.error) and events emitted by middleware: one listener or a list. A listener that throws never breaks a call."]);
+      body.line("readonly onEvent?: EventListener | readonly EventListener[];");
+      docComment(body, ["Starts a span per call and sends its traceparent header, e.g. an adapter over OpenTelemetry. A tracer that throws never breaks a call."]);
+      body.line("readonly tracer?: Tracer;");
       body.line("readonly clock?: Clock;");
       const versions = ir.apiVersions;
       if (versions !== undefined) {
@@ -281,7 +283,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         runtime.line("userMiddleware: options.middleware ?? [],");
         runtime.line("clock,");
         runtime.line("state: createState(clock),");
-        runtime.line("listeners: options.onEvent === undefined ? [] : [options.onEvent],");
+        runtime.line("listeners: ([] as EventListener[]).concat(options.onEvent ?? []),");
+        runtime.line("...(options.tracer === undefined ? {} : { tracer: options.tracer }),");
         runtime.line("timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,");
         runtime.line("allowedPaginationOrigins: options.allowedPaginationOrigins ?? [],");
         runtime.line(`sdk: { name: ${quote(sdk.name)}, version: ${quote(sdk.version)}, language: "typescript" },`);
@@ -432,6 +435,7 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
 const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
   ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "MiddlewareEntry", "OperationSpec", "RawResult"]],
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
+  ["./runtime/observe.ts", [], ["Tracer"]],
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
   ["./runtime/pagination.ts", ["nextLink", "paginate", "resolvePageUrl"], []],

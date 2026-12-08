@@ -39,7 +39,8 @@ export function emitIndex(header: string, webhooks = false, logic = false): stri
     .line('export type { ServerSentEvent } from "./runtime/sse.ts";')
     .line('export { WaitTimeoutError } from "./runtime/wait.ts";')
     .line('export { MultipartForm } from "./runtime/multipart.ts";')
-    .line('export type { Clock, Context, EventFields, EventListener } from "./runtime/context.ts";');
+    .line('export type { Clock, Context, EventFields, EventListener } from "./runtime/context.ts";')
+    .line('export { formatTraceparent, logListener, newTraceparent, parseTraceparent, type Span, type SpanResult, type Traceparent, type Tracer } from "./runtime/observe.ts";');
   if (logic) writer.line('export * from "./logic.ts";');
   if (webhooks) writer.line('export * from "./webhooks.ts";').line('export { WebhookSignatureError, type WebhookHeaders } from "./runtime/webhooks.ts";');
   return writer.toString();

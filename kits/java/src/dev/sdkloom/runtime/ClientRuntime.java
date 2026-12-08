@@ -23,6 +23,7 @@ import java.util.Map;
 // @tests       tests/dev/sdkloom/runtime/ClientTest.java
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
+// @requirement SDKL-OBS-001
 public final class ClientRuntime {
     private static final String JSON = "application/json";
     private static final String EVENTS = "text/event-stream";
@@ -40,6 +41,7 @@ public final class ClientRuntime {
     private final List<String> allowedPaginationOrigins;
     private final SdkInfo sdk;
     private final ApiVersion apiVersion;
+    private final Observe.Tracer tracer;
 
     /** The API version a client is pinned to (value), the header that carries it and every version, oldest first. */
     public static final class ApiVersion {
@@ -82,6 +84,13 @@ public final class ClientRuntime {
 
     public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
             List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion, List<String> allowedPaginationOrigins) {
+        this(baseUrl, transport, clock, middleware, registry, userMiddleware, listeners, timeoutMs, sdk, apiVersion, allowedPaginationOrigins, null);
+    }
+
+    /** As above, with a tracer that gets a span per call and whose traceparent is sent; null for none. */
+    public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
+            List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion, List<String> allowedPaginationOrigins, Observe.Tracer tracer) {
+        this.tracer = tracer;
         this.apiVersion = apiVersion;
         this.sdk = sdk;
         this.baseUrl = baseUrl;
@@ -210,7 +219,9 @@ public final class ClientRuntime {
         HttpRequest request = buildRequest(spec, args, url);
         SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result));
         Next send = (current) -> transport.send(current, options);
-        Context base = new Context(null, new OperationInfo(spec.name, spec.method, spec.path), clock, state, emitter, send, sdk);
+        OperationInfo operation = new OperationInfo(spec.name, spec.method, spec.path);
+        Context base = new Context(null, operation, clock, state, emitter, send, sdk);
+        Observe.CallObserver observer = Observe.observe(emitter, clock, tracer, operation, request);
 
         List<MiddlewareEntry> entries = new ArrayList<>(middleware);
         for (String name : spec.use) {
@@ -222,10 +233,19 @@ public final class ClientRuntime {
         }
         entries.addAll(userMiddleware);
 
-        HttpResponse response = Pipeline.run(entries, base, request, send);
-        if (response.status() < 200 || response.status() > 299) {
-            throw errorFor(spec, response);
+        HttpResponse response;
+        try {
+            response = Pipeline.run(entries, base, observer.request(), observer.wrap(send));
+        } catch (RuntimeException error) {
+            observer.fail(error);
+            throw error;
         }
+        if (response.status() < 200 || response.status() > 299) {
+            ApiException failure = errorFor(spec, response);
+            observer.fail(failure);
+            throw failure;
+        }
+        observer.ok(response);
         return new RawResult<>((T) readResult(spec, response), response);
     }
 }

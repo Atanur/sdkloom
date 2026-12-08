@@ -6,6 +6,7 @@ import { ArgumentError, buildUrl, collectBytes, HttpRequest, INSPECT, REDACTED, 
 import { encodeJson, type Decoder } from "./models.ts";
 import { encodeMultipart, type MultipartForm } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
+import { observeCall, type Tracer } from "./observe.ts";
 import { decodeEvents, parseEvents } from "./sse.ts";
 import type { SendOptions, Transport } from "./transport.ts";
 
@@ -20,6 +21,7 @@ import type { SendOptions, Transport } from "./transport.ts";
 // @tests       tests/client.test.ts
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
+// @requirement SDKL-OBS-001
 export type Middleware<C> = (request: HttpRequest, next: Next, ctx: Context<C>) => Promise<HttpResponse>;
 
 export interface MiddlewareEntry {
@@ -82,6 +84,8 @@ export interface ClientRuntime {
   readonly clock: Clock;
   readonly state: State;
   readonly listeners: readonly EventListener[];
+  /** Starts a span per call and propagates its traceparent; see Tracer. */
+  readonly tracer?: Tracer;
   readonly timeoutMs?: number;
   /** Origins (scheme://host[:port]) a Link pagination URL may leave the base URL for; same-origin is always allowed. */
   readonly allowedPaginationOrigins?: readonly string[];
@@ -222,20 +226,33 @@ export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSp
     ...(spec.result === "events" ? { stream: true } : {}),
   };
   const send: Next = (current) => runtime.transport(current, sendOptions);
+  const emit = createEmitter(runtime.listeners);
+  const observer = observeCall(emit, runtime.clock, runtime.tracer, { name: spec.name, method: spec.method, path: spec.path }, request);
   const base: ContextBase = {
     operation: { name: spec.name, method: spec.method, path: spec.path },
     sdk: runtime.sdk ?? UNKNOWN_SDK,
     clock: runtime.clock,
     state: runtime.state,
-    emit: createEmitter(runtime.listeners),
+    emit,
     request: (method, url) => new HttpRequest(method, url),
     send,
   };
   const entries = [...runtime.middleware, ...spec.use.map((name) => lookup(runtime.registry, name)), ...runtime.userMiddleware];
   const handlers: Handler[] = entries.map((item) => (current, next) => item.run(current, next, base));
 
-  const response = await runPipeline(handlers, request, send);
-  if (response.status < FIRST_SUCCESS || response.status > LAST_SUCCESS) throw await errorFor(spec as OperationSpec<unknown>, response);
+  let response: HttpResponse;
+  try {
+    response = await runPipeline(handlers, observer.request, observer.wrap(send));
+  } catch (error: unknown) {
+    observer.fail(error);
+    throw error;
+  }
+  if (response.status < FIRST_SUCCESS || response.status > LAST_SUCCESS) {
+    const error = await errorFor(spec as OperationSpec<unknown>, response);
+    observer.fail(error);
+    throw error;
+  }
+  observer.ok(response);
   return { data: await readResult(spec, response), response };
 }
 // @end

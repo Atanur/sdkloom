@@ -130,6 +130,32 @@ using Acme.Payments.Testing;
 
 #pragma warning disable CS0618
 
+public sealed class FixedTracer : ITracer
+{
+    private readonly string _traceparent;
+
+    public FixedTracer(string traceparent)
+    {
+        _traceparent = traceparent;
+    }
+
+    public ISpan StartSpan(string name, System.Collections.Generic.IReadOnlyDictionary<string, string> attributes) => new FixedSpan(_traceparent);
+
+    private sealed class FixedSpan : ISpan
+    {
+        public FixedSpan(string traceparent)
+        {
+            Traceparent = traceparent;
+        }
+
+        public string? Traceparent { get; }
+
+        public void End(SpanResult result)
+        {
+        }
+    }
+}
+
 public static class Program
 {
     private static void Check(bool ok, string what)
@@ -161,7 +187,20 @@ public static class Program
         (client, mock) = MockClient.Create();
         mock.GetOrder.Fails(503).Then().Returns(Examples.Order());
         await client.GetOrderAsync("3");
-        Check(mock.Events().Count == 1 && mock.Events()[0].Name == "retry", "retry");
+        Check(string.Join(",", mock.Events().Select(item => item.Name)) == "request.start,retry,request.retry,request.end", "retry");
+
+        // SDKL-OBS-003: OnEvent combined with +=, OnEvents and a tracer
+        var first = new System.Collections.Generic.List<string>();
+        var second = new System.Collections.Generic.List<string>();
+        var third = new System.Collections.Generic.List<string>();
+        var options = new Options { OnEvents = new EventListener[] { (name, fields) => third.Add(name) }, Tracer = new FixedTracer("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01") };
+        options.OnEvent += (name, fields) => first.Add(name);
+        options.OnEvent += (name, fields) => second.Add(name);
+        var (traced, tracedMock) = MockClient.Create(options);
+        tracedMock.GetOrder.Returns(Examples.Order());
+        await traced.GetOrderAsync("5");
+        Check(string.Join(",", first) == "request.start,request.end" && string.Join(",", second) == string.Join(",", first) && string.Join(",", third) == string.Join(",", first), "listeners");
+        Check(tracedMock.GetOrder.Calls()[0].Header("traceparent") == "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01", "traceparent");
 
         mock.CreateOrder.Fails(422, Json.Parse("{\\"message\\":\\"bad\\"}"));
         try

@@ -4,7 +4,7 @@ package sdkruntime
 import "strconv"
 
 // @block       errors.api_error
-// @summary     The error for a non-2xx response; carries status, decoded body and request id, and marks 429 and 5xx as retryable.
+// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 429 and 5xx as retryable.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -13,6 +13,7 @@ import "strconv"
 // @retrieved   2026-12-05
 // @tests       tests/client_test.go
 // @requirement SDKL-ERR-001
+// @requirement SDKL-ERR-002
 
 const (
 	tooManyRequests  = 429
@@ -31,11 +32,15 @@ type APIError struct {
 
 // NewAPIError builds the error for a response.
 func NewAPIError(name string, status int, body any, response Response) *APIError {
-	return &APIError{Name: name, Status: status, Body: body, Response: response, RequestID: response.Header("x-request-id")}
+	return &APIError{Name: name, Status: status, Body: body, Response: response, RequestID: RequestIDOf(response)}
 }
 
 func (e *APIError) Error() string {
-	return e.Name + ": HTTP " + strconv.Itoa(e.Status)
+	text := e.Name + ": HTTP " + strconv.Itoa(e.Status)
+	if e.RequestID != nil {
+		text += " (request id " + *e.RequestID + ")"
+	}
+	return text
 }
 
 // Retryable is true for 429 and 5xx: sending the same request again may succeed.

@@ -47,7 +47,8 @@ function builtInOptions(ir: Ir): string[][] {
     ["timeoutMs", "`number`", "no", "Per-request timeout in milliseconds. Defaults to 60000."],
     ["allowedPaginationOrigins", "`readonly string[]`", "no", "Extra origins a `Link` pagination URL may point to."],
     ["middleware", "`readonly MiddlewareEntry[]`", "no", "Your own middleware, run after the SDK's and before the transport."],
-    ["onEvent", "`EventListener`", "no", "Receives events emitted by middleware."],
+    ["onEvent", "`EventListener \\| readonly EventListener[]`", "no", "One listener or a list; receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],
+    ["tracer", "`Tracer`", "no", "Starts a span per call and sends its `traceparent` header (OpenTelemetry adapter)."],
     ["clock", "`Clock`", "no", "Time source, replaced in tests."],
   ];
   const versions = ir.apiVersions;

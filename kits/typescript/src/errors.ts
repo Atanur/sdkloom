@@ -3,7 +3,7 @@
 import type { HttpResponse } from "./http.ts";
 
 // @block       errors.api_error
-// @summary     The error for a non-2xx response; carries status, decoded body and request id, and marks 429 and 5xx as retryable.
+// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 429 and 5xx as retryable.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -12,7 +12,19 @@ import type { HttpResponse } from "./http.ts";
 // @retrieved   2026-12-05
 // @tests       tests/client.test.ts
 // @requirement SDKL-ERR-001
+// @requirement SDKL-ERR-002
 const TOO_MANY_REQUESTS = 429;
+const REQUEST_ID_HEADERS = ["x-request-id", "request-id", "x-amzn-requestid"] as const;
+
+/** The request id a response carries: x-request-id, request-id or x-amzn-requestid (first found, any letter case). */
+export function requestIdOf(response: HttpResponse): string | undefined {
+  for (const name of REQUEST_ID_HEADERS) {
+    const value = response.header(name);
+    if (value !== undefined && value !== "") return value;
+  }
+  return undefined;
+}
+
 const FIRST_SERVER_ERROR = 500;
 
 export class ApiError extends Error {
@@ -22,12 +34,13 @@ export class ApiError extends Error {
   readonly requestId: string | undefined;
 
   constructor(status: number, body: unknown, response: HttpResponse, name = "ApiError") {
-    super(`${name}: HTTP ${status}`);
+    const requestId = requestIdOf(response);
+    super(`${name}: HTTP ${status}${requestId === undefined ? "" : ` (request id ${requestId})`}`);
     this.name = name;
     this.status = status;
     this.body = body;
     this.response = response;
-    this.requestId = response.header("x-request-id");
+    this.requestId = requestId;
   }
 
   /** True for 429 and 5xx: sending the same request again may succeed. */

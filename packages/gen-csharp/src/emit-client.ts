@@ -8,7 +8,7 @@ import { describeArgument, emitRedactedToString, propertyName } from "./emit-mod
 import { csharp, csType, decode, decodeNullable, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
+export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -328,7 +328,9 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     option(["Limits each call; Client.DefaultTimeoutMs when null."], "public long? TimeoutMs { get; set; }");
     option(["Extra origins (scheme://host[:port]) a Link pagination URL may leave BaseUrl for. Same-origin is always allowed."], "public IReadOnlyList<string> AllowedPaginationOrigins { get; set; } = Array.Empty<string>();");
     option(["Runs after the SDK's own middleware, in order."], "public IReadOnlyList<MiddlewareEntry> Middleware { get; set; } = Array.Empty<MiddlewareEntry>();");
-    option(["Receives every event middleware emits."], "public EventListener? OnEvent { get; set; }");
+    option(["Receives the request lifecycle events (request.start, request.retry, request.end, request.error) and every event middleware emits. Combine several handlers with += and each stays a listener of its own."], "public EventListener? OnEvent { get; set; }");
+    option(["More listeners; they run after OnEvent, in order."], "public IReadOnlyList<EventListener> OnEvents { get; set; } = Array.Empty<EventListener>();");
+    option(["Starts a span per call and sends its traceparent header, e.g. an adapter over System.Diagnostics.ActivitySource or OpenTelemetry; null for none."], "public ITracer? Tracer { get; set; }");
     doc(body, ["Measures time and waits; the system clock when null."]);
     body.line("public IClock? Clock { get; set; }");
     const versions = ir.apiVersions;
@@ -376,13 +378,13 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         args.line(`new MiddlewareEntry[] {${ir.use.length === 0 ? "" : ` ${ir.use.map((name) => configEntry(ir, name)).join(", ")} `}},`);
         args.line(`new Dictionary<string, MiddlewareEntry> {${opLevel.length === 0 ? "" : ` ${opLevel.map((name) => `[${str(name)}] = ${configEntry(ir, name)}`).join(", ")} `}},`);
         args.line("settings.Middleware.ToArray(),");
-        args.line("settings.OnEvent == null ? Array.Empty<EventListener>() : new[] { settings.OnEvent },");
+        args.line("Events.Combine(settings.OnEvent, settings.OnEvents),");
         args.line("settings.TimeoutMs ?? DefaultTimeoutMs,");
         const versions = ir.apiVersions;
-        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"), null, settings.AllowedPaginationOrigins);`);
+        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"), null, settings.AllowedPaginationOrigins, settings.Tracer);`);
         else {
           args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"),`);
-          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }), settings.AllowedPaginationOrigins);`);
+          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }), settings.AllowedPaginationOrigins, settings.Tracer);`);
         }
       });
       fn.line("_runtime = runtime;");

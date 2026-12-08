@@ -104,7 +104,7 @@ func TestMiddlewareRunsInOrderWithConfigAndContext(t *testing.T) {
 	if len(order) != len(want) || order[0] != want[0] || order[2] != want[2] || order[4] != want[4] {
 		t.Fatalf("order %v", order)
 	}
-	if runtime.Clock.Now() != 100 || len(events) != 1 || events[0] != "retry" {
+	if runtime.Clock.Now() != 100 || len(events) != 4 || events[1] != "retry" {
 		t.Fatalf("clock %d events %v", runtime.Clock.Now(), events)
 	}
 	if sent := transport.Calls()[1]; sent.Header("x-sdk") == nil || sent.Header("x-op") == nil || sent.Header("x-user") == nil {

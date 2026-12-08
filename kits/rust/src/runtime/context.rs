@@ -97,7 +97,7 @@ pub type EventListener = Arc<dyn Fn(&str, &Json) + Send + Sync>;
 /// The event that reports a listener that panicked; it is never delivered to that listener.
 pub const LISTENER_ERROR: &str = "sdkloom.listener_error";
 
-fn panic_text(cause: &(dyn std::any::Any + Send)) -> String {
+pub(crate) fn panic_text(cause: &(dyn std::any::Any + Send)) -> String {
     cause.downcast_ref::<&str>().map(|text| text.to_string()).or_else(|| cause.downcast_ref::<String>().cloned()).unwrap_or_else(|| "panic".to_string())
 }
 
