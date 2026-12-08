@@ -185,7 +185,7 @@ test("the runtime is internal: an application cannot import it, and the SDK pack
   write(join(dir, "sdk"), files);
   write(join(dir, "app"), new Map([["go.mod", "module app\n\ngo 1.18\n\nrequire example.com/acme/payments v0.0.0\n\nreplace example.com/acme/payments => ../sdk\n"], ["main.go", 'package main\n\nimport "example.com/acme/payments/internal/sdkruntime"\n\nfunc main() { _ = sdkruntime.Some(1) }\n']]));
   const built = goRun("go", join(dir, "app"), ["build", "."]);
-  assert.notEqual(built.status, 0);
+  assert.equal(built.status === 0, false);
   assert.match(built.output, /use of internal package example\.com\/acme\/payments\/internal\/sdkruntime not allowed/);
 });
 
