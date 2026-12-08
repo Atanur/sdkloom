@@ -17,20 +17,20 @@ import { testCommand } from "./test.ts";
 
 interface Step {
   readonly name: string;
-  readonly run: () => Promise<number>;
+  readonly run: (io: Io) => Promise<number>;
 }
 
 /** Fails when the API changed since the tag of the current version: that version is already out. */
 async function versionStep(io: Io): Promise<number> {
   try {
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const tags = releaseTags(project.config.version, project.workspaceSdk);
     const tag = tags.find((candidate) => gitHasRef(io.cwd, candidate));
     if (tag === undefined) {
       io.out(`${tags[0] ?? ""} is not tagged yet; nothing to compare`);
       return 0;
     }
-    const { changes } = await compare(io.cwd, tag);
+    const { changes } = await compare(io.cwd, tag, undefined, io.config);
     if (changes.length === 0) {
       io.out(`no API changes since ${tag}`);
       return 0;
@@ -46,30 +46,49 @@ async function versionStep(io: Io): Promise<number> {
 /** The release-gate policy the project is held to: the one its config (or its workspace) names, else sdkloom.gate.json. */
 async function gateOf(io: Io): Promise<{ readonly policy: string; readonly json: boolean } | undefined> {
   // A config that cannot be read is reported by the build step; here it only means there is no gate to look up.
-  const named = await loadConfig(io.cwd).then((config) => config.gate, () => undefined);
+  const named = await loadConfig(io.cwd, io.config).then((config) => config.gate, () => undefined);
   if (named !== undefined) return { policy: named, json: false };
   return existsSync(join(io.cwd, GATE_POLICY_FILE)) ? { policy: GATE_POLICY_FILE, json: false } : undefined;
 }
 
+interface StepReport {
+  readonly name: string;
+  readonly passed: boolean;
+  /** Everything the step printed, standard output and errors in order, when verify runs with --json. */
+  readonly output: readonly string[];
+}
+
+/** An Io that records what a step prints, so --json can report it inside one document. */
+function recording(io: Io, lines: string[]): Io {
+  return { ...io, out: (line) => void lines.push(line), err: (line) => void lines.push(line) };
+}
+
 /** A project that keeps a release-gate policy is held to it: verify runs the tests under the gate, never without. */
-export async function verifyCommand(io: Io, container = false): Promise<number> {
+export async function verifyCommand(io: Io, container = false, json = false): Promise<number> {
+  const stepIo = (lines: string[]): Io => (json ? recording(io, lines) : io);
   const gate = await gateOf(io);
   const steps: Step[] = [
-    { name: "build --check", run: () => buildCommand(io, true) },
-    { name: gate === undefined ? "test" : "test --gate", run: () => testCommand(io, gate !== undefined, container, gate) },
-    { name: "version", run: () => versionStep(io) },
+    { name: "build --check", run: (at) => buildCommand(at, true) },
+    { name: gate === undefined ? "test" : "test --gate", run: (at) => testCommand(at, gate !== undefined, container, gate) },
+    { name: "version", run: (at) => versionStep(at) },
     // An organization policy is checked the local way: SBOMs and release approvals only advise until CI runs `policy check --ci`.
-    ...(hasPolicy(io.cwd) ? [{ name: "policy check", run: () => policyCheckCommand(io, { dirs: [], json: false, ci: false, requireApprovals: false }) }] : []),
-    { name: "publish --dry-run", run: () => publishCommand(io, { dryRun: true, yes: false, targets: [] }) },
+    ...(hasPolicy(io.cwd) ? [{ name: "policy check", run: (at: Io) => policyCheckCommand(at, { dirs: [], json: false, ci: false, requireApprovals: false }) }] : []),
+    { name: "publish --dry-run", run: (at) => publishCommand(at, { dryRun: true, yes: false, targets: [] }) },
   ];
-  const results: [string, boolean][] = [];
+  const results: StepReport[] = [];
   for (const step of steps) {
-    io.out(`▶ ${step.name}`);
-    results.push([step.name, (await step.run()) === 0]);
+    const lines: string[] = [];
+    if (!json) io.out(`▶ ${step.name}`);
+    const passed = (await step.run(stepIo(lines))) === 0;
+    results.push({ name: step.name, passed, output: lines });
+  }
+  const failed = results.filter((result) => !result.passed).length;
+  if (json) {
+    io.out(JSON.stringify({ command: "verify", ok: failed === 0, steps: results }, null, 2));
+    return failed === 0 ? 0 : 1;
   }
   io.out("");
-  results.forEach(([name, passed]) => io.out(`${passed ? "✓" : "✗"} ${name}`));
-  const failed = results.filter(([, passed]) => !passed).length;
+  results.forEach(({ name, passed }) => io.out(`${passed ? "✓" : "✗"} ${name}`));
   io.out(failed === 0 ? "verify passed" : `verify failed: ${failed} of ${results.length} steps`);
   return failed === 0 ? 0 : 1;
 }

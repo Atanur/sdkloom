@@ -143,6 +143,8 @@ declare module "node:util" {
     readonly type: "string" | "boolean";
     /** The option may repeat; its value is then an array. */
     readonly multiple?: boolean;
+    /** A one-letter alias, used as -v. */
+    readonly short?: string;
   }
   export interface ParsedArgs {
     readonly values: Readonly<Record<string, string | boolean | readonly string[] | undefined>>;

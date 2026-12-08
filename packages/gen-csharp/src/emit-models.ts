@@ -48,7 +48,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
   doc(writer, [named.doc ?? name, "", "Fields the server adds later are kept in ExtraFields and sent back unchanged."]);
   deprecation(named).forEach((line) => writer.line(line));
   const implemented = ["IToJson", ...unionsOf(ir, named.name).map(unionInterface)];
-  writer.line(`public sealed class ${name} : ${implemented.join(", ")}`).line("{").indent((body) => {
+  writer.line(`public partial class ${name} : ${implemented.join(", ")}`).line("{").indent((body) => {
     node.fields.forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
       deprecation(item).forEach((line) => body.line(line));
@@ -87,7 +87,7 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
   writer.line(`public interface ${marker}`).line("{").line("}").line();
 
   doc(writer, [`A ${name} variant this SDK version does not know, kept as it came.`]);
-  writer.line(`public sealed class ${unknown} : ${marker}`).line("{").indent((body) => {
+  writer.line(`public partial class ${unknown} : ${marker}`).line("{").indent((body) => {
     body.line(`public ${unknown}(string tag, Json raw)`).line("{").indent((fn) => fn.line("Tag = tag;").line("Raw = raw;")).line("}").line();
     doc(body, [`The ${str(node.discriminator)} value.`]);
     body.line("public string Tag { get; }").line();
@@ -134,7 +134,7 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
   });
   doc(writer, [named.doc ?? name, "", `One of: ${variants.map((variant) => `${variant.label} (a JSON ${variant.kind})`).join(", ")}. Create one with ${variants.map((variant) => `From${variant.label}`).join(" or ")}; the property of the variant it holds is not null.`]);
   deprecation(named).forEach((line) => writer.line(line));
-  writer.line(`public sealed class ${name} : IToJson`).line("{").indent((body) => {
+  writer.line(`public partial class ${name} : IToJson`).line("{").indent((body) => {
     body.line(`private ${name}(${variants.map((variant) => `${variant.type}? ${variant.property.charAt(0).toLowerCase()}${variant.property.slice(1)}Value`).join(", ")})`).line("{").indent((fn) => {
       variants.forEach((variant) => fn.line(`${variant.property} = ${variant.property.charAt(0).toLowerCase()}${variant.property.slice(1)}Value;`));
     });

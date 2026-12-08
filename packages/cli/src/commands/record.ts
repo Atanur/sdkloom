@@ -136,7 +136,7 @@ export async function recordCommand(io: Io, options: RecordOptions): Promise<num
   try {
     const policy = parsePolicy(options.keep, options.redact);
     const report = createReport();
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const result = buildInMemory(project);
     const typescript = result.targets.find((target) => target.language === "typescript");
     if (typescript === undefined) throw new Error("sdkloom record calls the API through the TypeScript SDK; add targets.typescript");

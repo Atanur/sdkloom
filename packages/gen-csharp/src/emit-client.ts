@@ -77,7 +77,7 @@ export function signature(ir: Ir, operation: Operation): { parameters: string[];
 function emitParams(writer: CodeWriter, ir: Ir, operation: Operation): void {
   if (named(operation).length === 0) return;
   doc(writer, [`The query and header parameters of ${methodName(operation)}.`]);
-  writer.line(`public sealed class ${paramsType(operation)}`).line("{").indent((body) => {
+  writer.line(`public partial class ${paramsType(operation)}`).line("{").indent((body) => {
     named(operation).forEach((param, index) => {
       if (index > 0) body.line();
       doc(body, param.doc === undefined ? [] : [param.doc]);
@@ -308,7 +308,7 @@ function configEntry(ir: Ir, name: string): string {
 
 function emitOptions(writer: CodeWriter, ir: Ir): void {
   doc(writer, ["How a Client is configured; set what you need."]);
-  writer.line("public sealed class Options").line("{").indent((body) => {
+  writer.line("public partial class Options").line("{").indent((body) => {
     configFields(ir).forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
       const presence = { type: item.type, optional: item.optional, nullable: false };
@@ -350,7 +350,7 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
 function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }): void {
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it."]);
-  writer.line("public sealed class Client").line("{").indent((body) => {
+  writer.line("public partial class Client").line("{").indent((body) => {
     body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();").line();
     body.line("private readonly ClientRuntime _runtime;").line();
     doc(body, ["The API's servers by name."]);
@@ -397,7 +397,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
   writer.line("}").line();
 
   doc(writer, ["The same operations, returning the response too and taking per-call options."]);
-  writer.line("public sealed class RawClient").line("{").indent((body) => {
+  writer.line("public partial class RawClient").line("{").indent((body) => {
     body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();");
     body.line("private readonly ClientRuntime _runtime;").line();
     body.line("internal RawClient(ClientRuntime runtime)").line("{").indent((fn) => fn.line("_runtime = runtime;")).line("}").line();
@@ -416,7 +416,7 @@ export function emitErrors(ir: Ir, header: string, namespace: string): string {
     declared.forEach((error, index) => {
       if (index > 0) body.line();
       doc(body, [`The declared ${error.name} error.`]);
-      body.line(`public sealed class ${exceptionName(error.name)} : ApiException`).line("{").indent((cls) => {
+      body.line(`public partial class ${exceptionName(error.name)} : ApiException`).line("{").indent((cls) => {
         cls.line(`public ${exceptionName(error.name)}(int status, Json body, HttpResponse response)`).indent((base) => base.line(`: base(${str(error.name)}, status, body, response)`));
         cls.line("{").line("}");
       });

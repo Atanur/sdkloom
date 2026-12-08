@@ -113,7 +113,7 @@ async function uploadAll(pending: readonly Packaged[], version: string, statePat
 export async function publishCommand(io: Io, options: PublishOptions): Promise<number> {
   const workspace = mkdtempSync(join(tmpdir(), "sdkloom-publish-"));
   try {
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const result = buildInMemory(project);
     writeBuild(io.cwd, result);
     reportBuilt(result, io);

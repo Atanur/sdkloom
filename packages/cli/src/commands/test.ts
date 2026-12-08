@@ -133,7 +133,7 @@ export async function runSuite(io: Io, options: SuiteOptions): Promise<boolean> 
 export async function runSuiteObserved(io: Io, options: SuiteOptions): Promise<SuiteRun> {
   const ws = workspace();
   try {
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const result = buildInMemory(project);
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
@@ -187,7 +187,7 @@ export interface GateOptions {
 async function gatedTest(io: Io, gate: GateOptions, strict: boolean, container: boolean): Promise<number> {
   // The policy is read first: a missing or invalid file fails before anything runs.
   const policy = loadGatePolicy(resolve(io.cwd, gate.policy), gate.policy);
-  const project = await loadProject(io.cwd);
+  const project = await loadProject(io.cwd, io.config);
   const progress: Io = gate.json ? { ...io, out: io.err } : io;
   const { passed, observed } = await runSuiteObserved(progress, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict, container });
   const report = evaluateGate(policy, observed);
@@ -199,7 +199,7 @@ async function gatedTest(io: Io, gate: GateOptions, strict: boolean, container: 
 export async function testCommand(io: Io, strict = false, container = false, gate?: GateOptions): Promise<number> {
   try {
     if (gate !== undefined) return await gatedTest(io, gate, strict, container);
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const passed = await runSuite(io, { scenariosDir: project.config.scenarios ?? "scenarios", testsDir: project.config.tests ?? "tests", full: true, strict, container });
     return passed ? 0 : 1;
   } catch (error: unknown) {

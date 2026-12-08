@@ -148,7 +148,7 @@ export async function serveCommand(io: Io, portArg: string | undefined): Promise
     return 1;
   }
   try {
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const server = await startServer(project, port, (line) => io.out(line));
     const { ir } = extract(project.definition);
     io.out(`fake ${ir.name} API on ${server.url} (example data; ask for a status with the ${STATUS_HEADER} header)`);

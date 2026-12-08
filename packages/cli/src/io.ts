@@ -6,6 +6,8 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 export interface Io {
   /** Directory relative paths are resolved against. */
   readonly cwd: string;
+  /** The config file named by --config (relative to cwd); undefined means sdkloom.config.ts. */
+  readonly config?: string;
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
   /** Called for every test the transpiler could not translate, for `sdkloom test --strict`. */

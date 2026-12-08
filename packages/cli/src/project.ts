@@ -1,12 +1,17 @@
 // Loads an SDK project: sdkloom.config.ts and the definition it points to.
 
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import type { SdkDef, SdkloomConfig } from "@sdkloom/core";
 import { importDefault, isRecord } from "./import-default.ts";
 import { layersOf, membershipOf, mergeSettings, type Settings } from "./workspace.ts";
 
 export const CONFIG_FILE = "sdkloom.config.ts";
+
+/** The config file of the project in `root`: sdkloom.config.ts, or the file `--config` names (relative to `root`). */
+export function configPathOf(root: string, configFile?: string): string {
+  return configFile === undefined ? join(root, CONFIG_FILE) : resolve(root, configFile);
+}
 
 export class ProjectError extends Error {
   constructor(message: string) {
@@ -46,11 +51,13 @@ interface LoadedConfig {
  * sdkloom.config.ts on top of what its workspace gives it: the organization defaults, then the manifest entry. A
  * project no manifest lists is just its own file.
  */
-async function readConfig(root: string): Promise<LoadedConfig> {
-  const configPath = join(root, CONFIG_FILE);
-  if (!existsSync(configPath)) throw new ProjectError(`${CONFIG_FILE} not found in ${root}; run "sdkloom init" to create a project`);
+async function readConfig(root: string, configFile?: string): Promise<LoadedConfig> {
+  const configPath = configPathOf(root, configFile);
+  if (!existsSync(configPath)) {
+    throw new ProjectError(configFile === undefined ? `${CONFIG_FILE} not found in ${root}; run "sdkloom init" to create a project` : `--config ${configFile} not found in ${root}`);
+  }
   const own = await importDefault(configPath);
-  if (!isRecord(own)) throw new ProjectError(`${CONFIG_FILE} must export default defineConfig({ ... })`);
+  if (!isRecord(own)) throw new ProjectError(`${basename(configPath)} must export default defineConfig({ ... })`);
   const membership = await membershipOf(root);
   if (membership === undefined) return { config: checkConfig(own) };
   const merged = [...layersOf(membership.workspace, membership.member), own as Settings].reduce<Settings | undefined>((lower, layer) => mergeSettings(lower, layer), undefined);
@@ -58,12 +65,12 @@ async function readConfig(root: string): Promise<LoadedConfig> {
 }
 
 /** The project's sdkloom.config.ts alone (with its workspace's settings), without loading the definition it points to. */
-export async function loadConfig(root: string): Promise<SdkloomConfig> {
-  return (await readConfig(root)).config;
+export async function loadConfig(root: string, configFile?: string): Promise<SdkloomConfig> {
+  return (await readConfig(root, configFile)).config;
 }
 
-export async function loadProject(root: string): Promise<Project> {
-  const { config, workspaceSdk } = await readConfig(root);
+export async function loadProject(root: string, configFile?: string): Promise<Project> {
+  const { config, workspaceSdk } = await readConfig(root, configFile);
 
   const sourcePath = join(root, config.source);
   if (!existsSync(sourcePath)) throw new ProjectError(`${config.source} not found (set by "source" in ${CONFIG_FILE})`);

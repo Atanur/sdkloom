@@ -1,5 +1,5 @@
 export type { Expr, MiddlewareFunction, Stmt } from "./ast.ts";
-export { TranspileError } from "./errors.ts";
+export { sourceSnippet, TranspileError, withSource, type ErrorPosition } from "./errors.ts";
 export { parseLogic, parseMiddleware } from "./parser.ts";
 export { checkLogic, checkMiddleware, inputType, logicArgs, type Base, type Builtin, type Checked, type Type } from "./check.ts";
 export { csharpName, csharpString, csharpType, emitCSharp } from "./emit-csharp.ts";

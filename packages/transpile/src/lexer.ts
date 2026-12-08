@@ -10,6 +10,8 @@ export interface Token {
   /** Decoded value of a string literal; raw body of a template literal. */
   readonly value: string;
   readonly line: number;
+  /** 1-based column of the token's first character; synthetic tokens have none. */
+  readonly column?: number;
 }
 
 const PUNCTUATORS = [
@@ -50,14 +52,17 @@ export function tokenize(middleware: string, source: string): Token[] {
   const tokens: Token[] = [];
   let index = 0;
   let line = 1;
+  let tokenStart = 0;
+  const columnAt = (position: number): number => position - source.lastIndexOf("\n", position - 1);
   const fail = (message: string): never => {
-    throw new TranspileError(middleware, line, message);
+    throw new TranspileError(middleware, line, message, undefined, { column: columnAt(Math.min(index, source.length)) });
   };
   const push = (kind: TokenKind, text: string, value: string, at: number): void => {
-    tokens.push({ kind, text, value, line: at });
+    tokens.push({ kind, text, value, line: at, column: columnAt(tokenStart) });
   };
 
   while (index < source.length) {
+    tokenStart = index;
     const char = source[index] ?? "";
     if (char === "\n") {
       line += 1;
@@ -138,6 +143,7 @@ export function tokenize(middleware: string, source: string): Token[] {
       index += (punct ?? char).length;
     }
   }
+  tokenStart = source.length;
   push("end", "end of source", "", line);
   return tokens;
 }

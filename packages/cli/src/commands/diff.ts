@@ -52,8 +52,8 @@ function supportOf(lockText: string | undefined): Partial<Record<Language, strin
   );
 }
 
-export async function compare(root: string, against: string | undefined, baseline?: string): Promise<Comparison> {
-  const project = await loadProject(root);
+export async function compare(root: string, against: string | undefined, baseline?: string, configFile?: string): Promise<Comparison> {
+  const project = await loadProject(root, configFile);
   const build = buildInMemory(project);
   const after = build.ir;
   // A baseline file comes on its own: without the released lock there are no supported ranges to compare.
@@ -134,7 +134,7 @@ async function behavior(comparison: Comparison, io: Io): Promise<boolean> {
 export async function diffCommand(io: Io, options: DiffOptions): Promise<number> {
   try {
     if (options.behavior === true && options.baseline !== undefined) throw new Error("--behavior needs --against <ref>: a baseline file comes without scenarios or tests");
-    const comparison = await compare(io.cwd, options.against, options.baseline);
+    const comparison = await compare(io.cwd, options.against, options.baseline, io.config);
     // Progress and test output would break a JSON or SARIF document, so they go to stderr there.
     const progress: Io = options.format === undefined ? io : { ...io, out: io.err };
     const passed = options.behavior === true ? await behavior(comparison, progress) : undefined;
