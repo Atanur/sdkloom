@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info:
+  title: A YAML document
+  version: '1'
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        '200':
+          description: ok

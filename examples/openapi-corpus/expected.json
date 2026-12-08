@@ -1,0 +1,11 @@
+{
+  "asana-like": "lossy",
+  "bookshop": "buildable",
+  "digitalocean-like": "lossy",
+  "github-like": "lossy",
+  "petstore3": "buildable",
+  "stripe-like": "lossy",
+  "unsupported-swagger2": "unsupported",
+  "unsupported-yaml": "unsupported",
+  "webhooks-31": "lossy"
+}

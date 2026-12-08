@@ -305,3 +305,11 @@ for (const [place, wrap] of Object.entries(PLACES)) {
     }
   });
 }
+
+test("an allOf of one nullable component keeps it nullable", async () => {
+  const schemas = { Maybe: { nullable: true, type: "object", properties: { id: { type: "string" } } } };
+  const result = importOpenApi(document({ "/x": { get: { operationId: "op", responses: ok({ allOf: [ref("Maybe")] }) } } }, schemas));
+  const ir = await load(result.source);
+
+  assert.equal(ir.operations[0]?.returnsNullable, true);
+});

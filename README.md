@@ -410,17 +410,43 @@ See [examples/payments](examples/payments): its middleware and tests exist only 
 pass in all six languages.
 
 An existing API can start from its OpenAPI 3.0 or 3.1 document (JSON): `sdkloom import openapi openapi.json` writes
-`sdk/index.ts` once, and from then on that file is the definition you edit. Component schemas become models,
-`allOf` is merged, `oneOf`/`anyOf` with a discriminator becomes a union, nullable fields (3.0 `nullable` or 3.1
-`type: [..., "null"]`) stay nullable, multipart bodies become `t.multipart()`, `text/event-stream` responses become
-`events`, 4xx/5xx responses become named errors, and `integer` becomes `t.int()` (an `int64` format is counted in a
-warning: change the ids that can exceed 2^53 to `t.int64()`). Relative server URLs get a placeholder host and a warning.
-Security schemes are listed with the recipe to add. Whatever cannot be carried over exactly (recursive schemas, cookie
-parameters, HEAD operations, a `oneOf` without a discriminator whose options share a JSON kind) is printed as a warning;
-a `oneOf` of options with different JSON kinds in a model field (a string or an array) becomes `t.oneOf`. The import
-then builds the definition; if that fails, it prints the build errors, leaves the file for you to fix, and exits
-nonzero. [examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six
-languages.
+`sdk/index.ts` once, and from then on that file is the definition you edit. The import then builds the definition; if
+that fails, it prints the build errors, leaves the file for you to fix, and exits nonzero.
+[examples/openapi-shop](examples/openapi-shop) is generated this way and passes its scenarios in all six languages.
+Warnings are summarized by kind with a count (`warning: … (and 41 more cookie-parameter)`); `--diagnostics` and
+`--checklist` list every one.
+
+**Carried over.** Component schemas become models; `allOf` is merged; `oneOf`/`anyOf` with a discriminator becomes a
+union, and a `oneOf` of options with different JSON kinds in a model field (a string or an array) becomes `t.oneOf`.
+Nullable schemas (3.0 `nullable`, 3.1 `type: [..., "null"]`) stay nullable in model fields, and a response body that
+can be `null` is a nullable result (`returns: t.nullable(Pet)`; the SDK returns null, in every language). Enums keep
+their non-empty, distinct string members. `readOnly` properties are left out of request models and `writeOnly` ones out
+of response models: a model that has either (directly or through the models it uses) is declared once per direction,
+`Pet` for responses and `PetInput` for requests. A query parameter that is a list is sent as repeated parameters
+(`style: form`, `explode: true`), and a flat object in `form`/`deepObject` style becomes one parameter per property
+(`filter[kind]`). Multipart bodies become `t.multipart()`, `text/event-stream` responses become `events`, 4xx/5xx
+responses become named errors (the first 2xx, or a `2XX` range, is the result), and `integer` becomes `t.int()` (an
+`int64` format is counted in a warning: change the ids that can exceed 2^53 to `t.int64()`). Security schemes are
+listed with the recipe to add. In 3.1, top-level `webhooks` have their payload types imported as models and each one
+listed in a comment.
+
+**Lossy** (a warning that `--strict` fails on): recursive schemas (the reference becomes a map of strings), cookie
+parameters, HEAD operations, a `oneOf` without a discriminator whose options share a JSON kind, non-string enum
+members, a schema of several types, `null` where sdkloom allows none (list items, map values, request bodies,
+events, error bodies and parameters are read as non-null), parameters sdkloom cannot send as one value or a repeated
+list (a `oneOf`, a nested list or a free-form object, or an array in the `form` style without `explode`, or in the
+comma, pipe, space or path styles: each is a string you encode yourself), responses other than the first 2xx and
+explicit 4xx/5xx statuses, 3.1 webhooks (the document does not say how they are signed, so add
+`webhook({ payload, signature: hmacSignature(...) })` yourself), callbacks, and `const`/`not`/`patternProperties`/`if`.
+**Notes** that carry no loss: a relative server URL (placeholder host), `default` and `4XX`/`5XX` responses (they reach
+the caller as the generic `ApiError` with the status, the decoded body and the request id, since no status names an
+error), empty or repeated enum members left out (decoding keeps a value the enum does not list), and a security scheme
+without a recipe.
+
+**Unsupported.** YAML documents and Swagger 2.0 are rejected with a message (convert them to OpenAPI 3 JSON). Everything
+else imports, and the importer never writes a type the IR refuses: [examples/openapi-corpus](examples/openapi-corpus)
+imports documents shaped like GitHub, Stripe, Petstore 3, DigitalOcean and Asana, builds each for all six languages and
+reports it as buildable, lossy or unsupported (`node scripts/openapi-corpus.ts`, offline; `npm run verify` runs it).
 
 ### Overlays, subsets, diagnostics and drift
 
@@ -457,8 +483,7 @@ overlay is the same list kept in the file; the command line adds to it, and `exc
 matches nothing is an error.
 
 **Diagnostics.** Everything the importer could not carry over exactly is a diagnostic with a stable `code`, a
-`location`, whether it is `lossy` (omitted or approximated: a cookie parameter, a HEAD operation, a recursive schema, a
-free-form object, a `oneOf` without a discriminator, a non-string enum, a schema of several types, responses other than the first 2xx and explicit 4xx/5xx statuses, webhooks, callbacks, `const`/`not`/`patternProperties`/`if`…), a `suggestion` and the `fragment` of the document
+`location`, whether it is `lossy` (omitted or approximated: see the list under **Lossy** above), a `suggestion` and the `fragment` of the document
 it is about:
 
 ```sh

@@ -249,7 +249,10 @@ export class Schemas {
     if (Array.isArray(schema["allOf"])) {
       const single = this.#singlePart(schema);
       if (single !== undefined) return this.#typed(single, hint, place);
-      return this.#plain(this.#declareInline(hint, (constant) => this.#model(constant, this.#merge(schema), doc)));
+      // allOf of a single nullable component is that component and stays nullable.
+      const only = schema["allOf"].length === 1 ? schema["allOf"][0] : undefined;
+      const inherited = isRecord(only) && typeof only["$ref"] === "string" && this.#nullableRef(only["$ref"]);
+      return { code: this.#declareInline(hint, (constant) => this.#model(constant, this.#merge(schema), doc)), nullable: inherited };
     }
     if (Array.isArray(schema["oneOf"]) || Array.isArray(schema["anyOf"])) return this.#union(schema, hint, place);
     if (Array.isArray(schema["enum"])) {
@@ -291,6 +294,12 @@ export class Schemas {
         this.#warn("unsupported-type", hint, `${hint}: unsupported type ${JSON.stringify(type)}; used a string`, schema);
         return this.#plain(`t.string(${doc})`);
     }
+  }
+
+  /** Whether the component schema a $ref names is nullable. */
+  #nullableRef(ref: string): boolean {
+    const target = ref.startsWith(SCHEMA_REF) ? this.#components[ref.slice(SCHEMA_REF.length)] : undefined;
+    return isRecord(target) && this.#withoutNull(target).nullable;
   }
 
   /** The key a component is declared under: one per direction when it has readOnly or writeOnly properties. */
