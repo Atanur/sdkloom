@@ -97,6 +97,27 @@ test("the package declares no dependencies and targets Java 11", () => {
   assert.doesNotMatch(pom, /<dependencies>/);
 });
 
+test("Java 11 SDKs are named modules that export what their API exposes; the Java 8 variant has no module descriptor", () => {
+  const base = input();
+  const info = generateJava(base).files.get("src/main/java/module-info.java") ?? "";
+
+  assert.match(info, /^module com\.acme\.payments \{\n    requires java\.net\.http;\n\n    exports com\.acme\.payments;\n    exports com\.acme\.payments\.runtime;\n    exports com\.acme\.payments\.testing;\n\}$/m);
+  const jdk8 = generateJava({ ...base, kit: { ...base.kit, release: "8", transport: "UrlConnectionTransport" } }).files;
+  assert.ok(![...jdk8.keys()].some((path) => path.endsWith("module-info.java")));
+});
+
+test("nullability annotations live in the SDK's runtime package, with no dependency, and mark accessors and setters", () => {
+  const files = generateJava(input()).files;
+  const nullable = files.get("src/main/java/com/acme/payments/runtime/Nullable.java") ?? "";
+  const order = files.get("src/main/java/com/acme/payments/Order.java") ?? "";
+
+  assert.match(nullable, /^package com\.acme\.payments\.runtime;$/m);
+  assert.match(nullable, /@Target\(\{ElementType\.METHOD, ElementType\.PARAMETER, ElementType\.FIELD\}\)\npublic @interface Nullable \{/);
+  assert.match(files.get("src/main/java/com/acme/payments/runtime/NonNull.java") ?? "", /public @interface NonNull \{/);
+  assert.match(order, /@NonNull\n\s+public String id\(\) \{/);
+  assert.doesNotMatch(nullable + order, /import (?!java\.|com\.acme\.payments)/);
+});
+
 test("generation is deterministic", () => {
   assert.deepEqual([...generateJava(input()).files], [...generateJava(input()).files]);
 });

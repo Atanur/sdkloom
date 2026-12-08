@@ -158,6 +158,37 @@ function emitCustom(custom: string, header: string, pkg: string): string {
   return `${writer.line().toString()}${custom}`;
 }
 
+/** The two annotations the generated API uses; the SDK has no dependencies, so they live in its runtime package. */
+function emitAnnotation(name: "Nullable" | "NonNull", header: string, pkg: string): string {
+  const meaning = name === "Nullable" ? "The annotated value may be null." : "The annotated value is never null.";
+  return java()
+    .line(header)
+    .line(`package ${pkg}.runtime;`)
+    .line()
+    .line("import java.lang.annotation.ElementType;")
+    .line("import java.lang.annotation.Retention;")
+    .line("import java.lang.annotation.RetentionPolicy;")
+    .line("import java.lang.annotation.Target;")
+    .line()
+    .line(`/** ${meaning} Tools such as IDEs, Kotlin and NullAway read it; it has no effect at run time. */`)
+    .line("@Retention(RetentionPolicy.CLASS)")
+    .line("@Target({ElementType.METHOD, ElementType.PARAMETER, ElementType.FIELD})")
+    .line(`public @interface ${name} {`)
+    .line("}")
+    .toString();
+}
+
+/** module-info.java: the SDK as a named module (Java 9 and later). The module is named like the jar's Automatic-Module-Name. */
+export function emitModuleInfo(input: JavaInput, header: string, packages: readonly string[]): string {
+  const writer = java().line(header).line(`/** The ${input.ir.name} SDK. */`).line(`module ${input.javaPackage} {`);
+  writer.indent((body) => {
+    // JdkTransport, the default transport, is built on java.net.http.
+    body.line("requires java.net.http;").line();
+    packages.forEach((name) => body.line(`exports ${name};`));
+  });
+  return writer.line("}").toString();
+}
+
 function xml(text: string): string {
   return splitLines(text).join(" ").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
@@ -207,6 +238,7 @@ export function generateJava(input: JavaInput): JavaOutput {
     add(`${src}/runtime/${file.path}`, vendored.text, vendored.blocks.map((block) => `block:${block.id}`));
     vendored.blocks.forEach((block) => blocks.push({ id: block.id, versions: block.versions ?? "*", code: block.code }));
   }
+  (["Nullable", "NonNull"] as const).forEach((name) => add(`${src}/runtime/${name}.java`, emitAnnotation(name, header, pkg), ["config"]));
   emitModels(ir, header, pkg).forEach((text, name) => add(`${src}/${name}.java`, text, [...types, ...operations]));
   ir.operations
     .filter((operation) => operation.params.some((param) => param.in !== "path"))
@@ -220,6 +252,8 @@ export function generateJava(input: JavaInput): JavaOutput {
   if ((ir.webhooks ?? []).length > 0) add(`${src}/${webhooksClass(ir)}.java`, emitWebhooks(ir, header, pkg), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add(`${src}/testing/${ir.name}Mock.java`, emitMock(ir, header, pkg), operations);
   add(`${src}/testing/${ir.name}Examples.java`, emitExamples(ir, header, pkg), types);
+  // A module descriptor needs Java 9; the Java 8 variant has none.
+  if (Number(input.kit.release) >= 9) add("src/main/java/module-info.java", emitModuleInfo(input, header, [pkg, `${pkg}.runtime`, `${pkg}.testing`]), ["config"]);
   add("pom.xml", emitPom(input), ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);
   return { files: createFileTree(files), trace, blocks };
