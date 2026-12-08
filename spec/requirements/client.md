@@ -18,6 +18,9 @@ A field the definition gives a wire name is sent and read under that name, neste
 ### SDKL-JSON-006 (MUST) — status: draft
 A 64-bit integer (`t.int64()`, from -2^63 to 2^63-1) keeps every digit: it is decoded from a JSON number, and encoded in a body, a path and a query, without passing through a floating-point number. In TypeScript it is a `bigint`, in the other SDKs the language's own 64-bit integer. A value outside the 64-bit range is a decode error.
 
+### SDKL-JSON-007 (MUST) — status: draft
+An operation whose result is nullable (`returns: t.nullable(...)`) decodes a JSON `null` response body as null, and a body of the type as that type. A result that is not nullable still fails on `null`.
+
 ### SDKL-ERR-001 (MUST) — status: stable
 Every non-2xx response becomes an error that carries the status, the decoded body and the request id. Statuses the definition declares use their named error. 429 and 5xx responses are marked retryable.
 

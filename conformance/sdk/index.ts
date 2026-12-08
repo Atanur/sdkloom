@@ -94,6 +94,11 @@ export default sdk("Conformance", {
   use: [stamp],
   operations: {
     getItem: get("/items/{id}", { path: id, returns: Item, errors: { 404: "ItemNotFound" }, doc: "Returns one item; a 404 is ItemNotFound." }),
+    findItem: get("/items/find", {
+      query: { q: t.string() },
+      returns: t.nullable(Item),
+      doc: "A nullable result: the body is an item, or JSON null when nothing matches.",
+    }),
     createItem: post("/items", {
       body: NewItem,
       returns: Item,

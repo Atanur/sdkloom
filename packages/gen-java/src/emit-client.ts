@@ -4,7 +4,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, holdsSecret, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
-import { camel, decoder, encoder, javadoc, javaType, pascal, str } from "./names.ts";
+import { camel, decoder, encoder, javadoc, javaType, nullableDecoder, pascal, str } from "./names.ts";
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -95,7 +95,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     ...operation.params.map((param) => `.param(${str(paramWireName(param))}, ${str(param.in)})`),
     ...(operation.body === undefined ? [] : [`.body(${str(kind(operation.body) ?? "json")})`]),
     ...(result === undefined ? [] : [`.result(${str(result)})`]),
-    ...(result === "json" && operation.returns !== undefined ? [`.decode(${decoder(ir, operation.returns, `operations.${operation.name}.returns`)})`] : []),
+    ...(result === "json" && operation.returns !== undefined ? [`.decode(${(operation.returnsNullable === true ? nullableDecoder : decoder)(ir, operation.returns, `operations.${operation.name}.returns`)})`] : []),
     ...(operation.events !== undefined && !textEvents(operation.events) ? [`.decode(${decoder(ir, operation.events, `operations.${operation.name}.events`)})`] : []),
     ...operation.errors.map((error) => `.error(${error.status}, ${exceptionName(error.name)}::new)`),
     ...operation.use.map((name) => `.use(${str(name)})`),

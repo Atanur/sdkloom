@@ -200,6 +200,11 @@ export function decode(ir: Ir, node: TypeNode, path: string, value: string, at: 
   return fn.includes("=>") ? `((Func<Json, string, ${csType(ir, node)}>)(${fn}))(${value}, ${at})` : `${fn}(${value}, ${at})`;
 }
 
+/** Reads a nullable result: JSON null (or an empty body) is null, anything else is read by the type's decoder. */
+export function decodeNullable(ir: Ir, node: TypeNode, path: string, value: string, at: string): string {
+  return `${nullableDecoder(ir, node, path)}(${value}, ${at})`;
+}
+
 /** Reads one model field from the object `json` at `path`. */
 export function fieldDecoder(ir: Ir, item: Field, path: string): string {
   const at = `types.${path}`;

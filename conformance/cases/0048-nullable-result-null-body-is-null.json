@@ -1,0 +1,27 @@
+{
+  "id": "0048-nullable-result-null-body-is-null",
+  "name": "a JSON null response body is the result null when the operation's result is nullable",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "findItem",
+    "args": {
+      "q": "widget"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/find?q=widget"
+  },
+  "respond": {
+    "status": 200,
+    "json": null
+  },
+  "expect": {
+    "equals": null,
+    "decoded": null
+  }
+}

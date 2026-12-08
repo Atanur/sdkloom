@@ -178,6 +178,18 @@ export function encodeField(ir: Ir, item: Pick<Field, "type" | "nullable">, expr
   return item.nullable ? `${RUNTIME}.EncodeNullable(${expr}, ${encoderFunc(ir, item.type, prefix)})` : encode(ir, item.type, expr, prefix);
 }
 
+/** The decoder of an operation's JSON result: a nullable result is a pointer, nil for JSON null (or an empty body). */
+export function resultDecoder(ir: Ir, operation: { readonly name: string; readonly returnsNullable?: boolean }, node: TypeNode, prefix = ""): string {
+  const base = decoder(ir, node, `operations.${operation.name}.returns`, prefix);
+  return operation.returnsNullable === true ? `${RUNTIME}.Nullable(${base})` : base;
+}
+
+/** The function turning a mock's result into JSON; for a nullable result it takes the pointer. */
+export function resultEncoderFunc(ir: Ir, operation: { readonly returnsNullable?: boolean }, node: TypeNode, prefix = ""): string {
+  if (operation.returnsNullable !== true) return encoderFunc(ir, node, prefix);
+  return `func(value *${goType(node, prefix)}) any { return ${RUNTIME}.EncodeNullable(value, ${encoderFunc(ir, node, prefix)}) }`;
+}
+
 const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: str("string"),
   secret: str("secret"),

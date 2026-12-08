@@ -52,6 +52,30 @@
       "use": []
     },
     {
+      "errors": [],
+      "method": "GET",
+      "name": "findItem",
+      "params": [
+        {
+          "in": "query",
+          "name": "q",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items/find",
+      "returns": {
+        "kind": "ref",
+        "name": "Item"
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
       "body": {
         "kind": "ref",
         "name": "NewItem"

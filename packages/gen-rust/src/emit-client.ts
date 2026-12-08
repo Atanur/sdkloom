@@ -4,7 +4,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
 import { debugField, emitRedactedDebug } from "./emit-models.ts";
-import { constant, decoder, doc, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
+import { constant, decoder, doc, fieldDecoder, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "clock", "proxy"];
@@ -33,7 +33,7 @@ export function resultType(operation: Operation): string {
   const kind = kindOf(operation.returns);
   if (kind === undefined) return "()";
   if (kind !== "json") return "Vec<u8>";
-  return rustType(operation.returns as TypeNode);
+  return fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
 }
 
 /** An event stream whose data stays text: no decoder, the data is a String. */
@@ -163,7 +163,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     else if (kind !== "json") fn.line("Ok(RawResult { data: response.body.clone(), response })");
     else {
       fn.line("let value = response.json()?;");
-      fn.line(`let data = (${decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)})(&value, "$")?;`);
+      fn.line(`let data = (${fieldDecoder(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, `operations.${operation.name}.returns`)})(&value, "$")?;`);
       fn.line("Ok(RawResult { data, response })");
     }
   });

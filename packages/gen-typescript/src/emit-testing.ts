@@ -5,7 +5,7 @@ import { wireTypes, type Field, type Ir, type NamedType, type Operation } from "
 import { clientName, configFields } from "./emit-client.ts";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { docComment, importLine, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, decoderExpr, encoderFn, exampleExpr, resultType, textEvents, tsType } from "./types.ts";
+import { bodyKind, decoderExpr, encoderFn, exampleExpr, resultDecoder, resultEncoder, resultType, textEvents, tsType } from "./types.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -25,7 +25,7 @@ function placeholder(field: Field): string {
 function mockType(operation: Operation): string {
   if (operation.events !== undefined) return `readonly ServerSentEvent<${tsType(operation.events)}>[]`;
   const kind = bodyKind(operation.returns);
-  return kind === "stream" || kind === "bytes" ? "Uint8Array" : resultType(operation.returns);
+  return kind === "stream" || kind === "bytes" ? "Uint8Array" : resultType(operation.returns, operation.returnsNullable === true);
 }
 
 function mockExpr(operation: Operation, wired: ReadonlySet<string>): string {
@@ -36,8 +36,8 @@ function mockExpr(operation: Operation, wired: ReadonlySet<string>): string {
     return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}, ${check}, "events"${encode === undefined ? "" : `, ${encode}`})`;
   }
   const json = bodyKind(operation.returns) === "json" && operation.returns !== undefined;
-  const decoder = json && operation.returns !== undefined ? `, ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)}` : "";
-  const encode = json && operation.returns !== undefined ? encoderFn(operation.returns, wired) : undefined;
+  const decoder = json && operation.returns !== undefined ? `, ${resultDecoder(operation, operation.returns)}` : "";
+  const encode = json && operation.returns !== undefined ? resultEncoder(operation, operation.returns, wired) : undefined;
   // The encoder is the fifth argument: the answer's kind ("events") and, without a decoder, the decoder are skipped.
   const skipped = encode === undefined ? "" : decoder === "" ? ", undefined, undefined" : ", undefined";
   return `new OperationMock<${mockType(operation)}>(${quote(operation.name)}, ${route}${decoder}${skipped}${encode === undefined ? "" : `, ${encode}`})`;

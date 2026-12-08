@@ -146,12 +146,26 @@ export function textEvents(node: TypeNode): boolean {
 
 /** What an operation's raw call resolves to: its result, or the stream of its events. */
 export function operationResultType(operation: Operation): string {
-  return operation.events === undefined ? resultType(operation.returns) : `AsyncIterable<ServerSentEvent<${tsType(operation.events)}>>`;
+  return operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : `AsyncIterable<ServerSentEvent<${tsType(operation.events)}>>`;
 }
 
 /** TypeScript type of an operation result. */
-export function resultType(node: TypeNode | undefined): string {
-  return node === undefined ? "undefined" : tsType(node);
+export function resultType(node: TypeNode | undefined, nullable = false): string {
+  if (node === undefined) return "undefined";
+  return nullable ? `${tsType(node)} | null` : tsType(node);
+}
+
+/** The decoder of an operation's JSON result; a nullable result also accepts null (and an empty body, which reads as null). */
+export function resultDecoder(operation: Operation, node: TypeNode): string {
+  const decoder = decoderExpr(node, `operations.${operation.name}.returns`);
+  return operation.returnsNullable === true ? `(value: unknown, path: string) => (value === null || value === undefined ? null : (${decoder})(value, path))` : decoder;
+}
+
+/** The encoder of a mock's JSON result, or undefined when the value already is its JSON. */
+export function resultEncoder(operation: Operation, node: TypeNode, wired: ReadonlySet<string>): string | undefined {
+  const encode = encoderFn(node, wired);
+  if (encode === undefined || operation.returnsNullable !== true) return encode;
+  return `(value: ${tsType(node)} | null) => (value === null ? null : (${encode})(value))`;
 }
 
 /** TypeScript type accepted as an operation body. */

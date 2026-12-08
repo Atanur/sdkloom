@@ -46,7 +46,7 @@ function renderParams(params: readonly Param[]): string {
 }
 
 function operationRow(ir: Ir, operation: Operation): string[] {
-  const returns = operation.events === undefined ? resultType(operation.returns) : "Iterator[ServerSentEvent]";
+  const returns = operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : "Iterator[ServerSentEvent]";
   return [
     `\`client.${snake(operation.name)}(${renderParams(parameters(ir, operation).params)}) -> ${returns}\``,
     `\`${operation.method} ${operation.path}\``,

@@ -1,0 +1,42 @@
+{
+  "id": "0049-nullable-result-body-is-decoded",
+  "name": "a body of the type is decoded when the operation's result is nullable",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "findItem",
+    "args": {
+      "q": "widget"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/find?q=widget"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    },
+    "decoded": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

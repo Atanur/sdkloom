@@ -109,6 +109,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -124,13 +125,14 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "d800187a142ee5de1e88ed4425e8418270fdeb2d4d055091e5d3dc6bff45fc4b"
+          "sha256": "0e9e81e6eb8217a01e55786b6696953c4beeea9cb527e745dbaa8092ae4dd528"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -183,7 +185,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "99e62d5acb736b472dae3d268fbe5a0ebe057410d170116cb398b18f8d1ff6d5"
+          "sha256": "125a3c21a87d9f300d2e01f2c76643abe97f57c7dee740fa889c576396f44441"
         },
         {
           "from": [
@@ -301,6 +303,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -331,11 +334,11 @@
             "ir:types.StoredFile"
           ],
           "path": "Testing.cs",
-          "sha256": "1ea6967b787b6ea392db596dd7ceaa4220ecb33deb2a25bf9ffbb0efbb64e05e"
+          "sha256": "bb04db297a4006235723d8876583a990411f001d716f9e51cc6b3192fdd4f1a8"
         }
       ],
       "ir": {
-        "sha256": "f179d8ba9459e684e441522d0d8aff5010328a0e621362b23a0fc3acaa0c8bc1"
+        "sha256": "467ca8b20d914d8c1de67a75b52c69db11821b8e68cde3ad38a69e794dae74b2"
       },
       "kits": [
         {
@@ -345,7 +348,7 @@
         }
       ],
       "output": {
-        "sha256": "20b59623c69c4edb0da9ecd7c850bf31f3651cb9dfa295fd4d7b8e61817f2e8f"
+        "sha256": "e314abe9e4f55d6529d87f8d3c0bd1a33fb92b5c627fbf60f8d3cf3fab60f089"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -465,13 +468,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "8205d4d67632f4a8a5bd20f290b9fb4aa839f87ea492d93214cedf3d5c0cfce4"
+          "sha256": "edcc4646b1fa126a5f123ca0f8646ba8ddad4559bb6fa1c016bc343e989f43b8"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -487,13 +491,14 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "844e7c3479cdc21264a25e76c955594f088c1d4e27892b98fe75c2cc89e19847"
+          "sha256": "a6e8f29fdf44817d6e570a24c708dded182fd987371637890bd320752fff7d2a"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -524,13 +529,14 @@
             "ir:types.StoredFile"
           ],
           "path": "conformancemock/mock.go",
-          "sha256": "08bfa9eb52700e96e123b204ac402c7f02ab74012aa56b2bc40bb29ca9494c5c"
+          "sha256": "5a2bca0eba9aa1c3af4bc806edc65914bb0626432bcf7e19e7943187c39a0029"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -685,7 +691,7 @@
         }
       ],
       "ir": {
-        "sha256": "f179d8ba9459e684e441522d0d8aff5010328a0e621362b23a0fc3acaa0c8bc1"
+        "sha256": "467ca8b20d914d8c1de67a75b52c69db11821b8e68cde3ad38a69e794dae74b2"
       },
       "kits": [
         {
@@ -695,7 +701,7 @@
         }
       ],
       "output": {
-        "sha256": "a3c59f42891ecbf0fa968ebfd90dd5d3799300f7b856558f66e3bea76ae3d928"
+        "sha256": "470bf8a28f20bbc959ec447841234e183a51cdaaf52086f7330cf7f1acf2c2a0"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -945,7 +951,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "64fe9fa8aff20b913d9283bb7366dfc2b70171fd53fa4bcd5a05697a9b8f2271"
+          "sha256": "43364f86bf18092ba9a6868053205761db29da047c2877c1ca7c8985dca2cd44"
         },
         {
           "from": [
@@ -959,6 +965,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -996,6 +1003,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1011,13 +1019,14 @@
             "ir:servers"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ConformanceClient.java",
-          "sha256": "f1ab0a648dd1a3851acce6c8cfd7dbfafaf7d482042741cc91497115a0f51a32"
+          "sha256": "ee18ea4b1b2da879430bbb484754f1cf66acd596853a660666cd7a766a01687d"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1055,6 +1064,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1089,6 +1099,13 @@
         },
         {
           "from": [
+            "ir:operations.findItem"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/FindItemParams.java",
+          "sha256": "5440e53717d97ed9f2517b71fe50b306337108455a02f0fea45f2b5aed952468"
+        },
+        {
+          "from": [
             "ir:operations.getJob"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/GetJobParams.java",
@@ -1106,6 +1123,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1143,6 +1161,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1180,6 +1199,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1217,6 +1237,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1254,6 +1275,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1291,6 +1313,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1356,6 +1379,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1393,6 +1417,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1430,6 +1455,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1467,6 +1493,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1504,6 +1531,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1541,6 +1569,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1585,6 +1614,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1622,6 +1652,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -1666,6 +1697,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2062,6 +2094,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2076,11 +2109,11 @@
             "ir:operations.tagItem"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/testing/ConformanceMock.java",
-          "sha256": "77684d5207c05a1378775e6eb14596efe40833f09aa1b30c2a39928d65421f4a"
+          "sha256": "29e6c9fafed25920b47ab3e42ed33f32f2cc5ec16a3f37edf31cabe575a1ba4a"
         }
       ],
       "ir": {
-        "sha256": "f179d8ba9459e684e441522d0d8aff5010328a0e621362b23a0fc3acaa0c8bc1"
+        "sha256": "467ca8b20d914d8c1de67a75b52c69db11821b8e68cde3ad38a69e794dae74b2"
       },
       "kits": [
         {
@@ -2090,7 +2123,7 @@
         }
       ],
       "output": {
-        "sha256": "d8b429921c6695140cb619ba5eb0f047657d0d97449fea68848c4cec98bee1f7"
+        "sha256": "7ae9a461392939215109c5f5c593b5d7bed1003fffe162f01d9ee373d9b9d31f"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2220,7 +2253,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "2cf97075a88b70d9577d85afabc482cf5b1df81661a6a11c9f0d57b67986b121"
+          "sha256": "e6228a541f346eab48a913124a1849a2203e0f86cb071efc3993ea0246a979a0"
         },
         {
           "from": [
@@ -2352,6 +2385,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2367,13 +2401,14 @@
             "ir:servers"
           ],
           "path": "conformance_api/client.py",
-          "sha256": "7fe98528ab72b61bd85ee21762374f9db5f69a3c1c12fd4bea1ba6e1ff54ac98"
+          "sha256": "45fb13516b14f262c3d4cce3c3ab1f6d411352d6912a21ed51f24ad3324f8357"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2432,6 +2467,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2462,7 +2498,7 @@
             "ir:types.StoredFile"
           ],
           "path": "conformance_api/testing.py",
-          "sha256": "b00193dbdb14bee5d6e6ce4b847245afda72cbbbab4f74a7281f9bdb6a72849b"
+          "sha256": "5de41b7353b1946661a5c8d4e9a97adcd90b77bf5f123d1366b398d921cb0d91"
         },
         {
           "from": [
@@ -2473,7 +2509,7 @@
         }
       ],
       "ir": {
-        "sha256": "f179d8ba9459e684e441522d0d8aff5010328a0e621362b23a0fc3acaa0c8bc1"
+        "sha256": "467ca8b20d914d8c1de67a75b52c69db11821b8e68cde3ad38a69e794dae74b2"
       },
       "kits": [
         {
@@ -2483,7 +2519,7 @@
         }
       ],
       "output": {
-        "sha256": "bbfc16156b59cb9ec97baf8b0f676ac71b4fd6676e15cac7795cf4ef82fc6193"
+        "sha256": "aa059464414ac86522ba60e366f920706185333280213924c3086518d05ed92d"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -2620,13 +2656,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "e5bc135d3b6cd7a2683ab4dd0e363627b4238eb6d9668dfa77bee20878546891"
+          "sha256": "ac803a4863c2be5c970de80d5d016703ca8acdd52d44ef921f9a540981a6ea2b"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2642,7 +2679,7 @@
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "b25f6b4658a1e3b9001a109ce9cd9b1e50ee06e8afcf729be6e911f555c2f8f1"
+          "sha256": "bcba53716c6f2377d2798147c816c975266c4488cb04834eda9ed8b36a5aacea"
         },
         {
           "from": [
@@ -2664,6 +2701,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -2694,7 +2732,7 @@
             "ir:types.StoredFile"
           ],
           "path": "src/mock.rs",
-          "sha256": "35a501b0dab63f365fb33612c46f8c54de75792676c79dd6d10266a3c66cde02"
+          "sha256": "fe78bcab061a4192e0250012f54b714a2160e159fbeeab7daca6f18bf9268591"
         },
         {
           "from": [
@@ -2838,7 +2876,7 @@
         }
       ],
       "ir": {
-        "sha256": "f179d8ba9459e684e441522d0d8aff5010328a0e621362b23a0fc3acaa0c8bc1"
+        "sha256": "467ca8b20d914d8c1de67a75b52c69db11821b8e68cde3ad38a69e794dae74b2"
       },
       "kits": [
         {
@@ -2848,7 +2886,7 @@
         }
       ],
       "output": {
-        "sha256": "3380cb2a4e89f97e120dd8f6e5eac16f04fda38bf55ccd28d9049081015a973f"
+        "sha256": "4a81e7d4bb18a989e045e6e07aa31f3dc7ccee6523e41d6492cfce03305f8f03"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -2983,7 +3021,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "0fa100c4dcbae8705ad3364c4b9c19f06827d22da93662c480f4a9072bd29242"
+          "sha256": "769bc81248abd2d809d839aa8c8804fd0a0ad8c60163e55a4cf5e9411d3064bb"
         },
         {
           "from": [
@@ -2997,6 +3035,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -3012,13 +3051,14 @@
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "193abe056671ecaf02428a8c022d52078f76f0c58949efc061d3997c959054b4"
+          "sha256": "43bb581b2a340328d177dc03856a6e2c02cdb53bb571a3a04ae911a547e3cd84"
         },
         {
           "from": [
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -3185,6 +3225,7 @@
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.findItem",
             "ir:operations.getFile",
             "ir:operations.getItem",
             "ir:operations.getJob",
@@ -3215,11 +3256,11 @@
             "ir:types.StoredFile"
           ],
           "path": "src/testing.ts",
-          "sha256": "c7357f8e655508183cb77ecf7598ad3041bc53cc4fd27b4c4be63474186a6244"
+          "sha256": "3c8e05a7ae6a9711365999c02122a937cfff2e7a90eafdca9924d765cec10537"
         }
       ],
       "ir": {
-        "sha256": "f179d8ba9459e684e441522d0d8aff5010328a0e621362b23a0fc3acaa0c8bc1"
+        "sha256": "467ca8b20d914d8c1de67a75b52c69db11821b8e68cde3ad38a69e794dae74b2"
       },
       "kits": [
         {
@@ -3229,7 +3270,7 @@
         }
       ],
       "output": {
-        "sha256": "2d43752e08435d44fd2b8af940be35e6f81d8bd12ca121164ca149ceb11cd89b"
+        "sha256": "14511b7abf29fb19e6414780261a3b81508ea40bfe79735f9ce32bf40d692f1d"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

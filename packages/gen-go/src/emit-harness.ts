@@ -6,7 +6,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, paramsType, signature } from "./emit-client.ts";
-import { decoder, encode, exported, go, local, RUNTIME, str } from "./names.ts";
+import { decoder, encode, encodeField, exported, go, local, RUNTIME, str } from "./names.ts";
 import { webhookFunction } from "./emit-webhooks.ts";
 
 /** The item type of a paginated operation, or undefined. */
@@ -88,7 +88,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string)
       body.line("if err != nil {").indent((branch) => branch.line("return nil, err")).line("}");
       if (result === "bytes") body.line("return string(result), nil");
       else if (result === "stream") body.line("data, err := io.ReadAll(result)").line("return string(data), err");
-      else body.line(`return ${encode(ir, operation.returns as TypeNode, "result", prefix)}, nil`);
+      else body.line(`return ${encodeField(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, "result", prefix)}, nil`);
     }
   });
 }

@@ -47,6 +47,8 @@
     "0044-int64-in-a-response-keeps-every-digit",
     "0045-int64-in-a-request-body-is-sent-with-every-digit",
     "0046-int64-in-a-path-and-a-query-is-sent-with-every-digit",
-    "0047-int64-in-a-decoded-result-keeps-every-digit"
+    "0047-int64-in-a-decoded-result-keeps-every-digit",
+    "0048-nullable-result-null-body-is-null",
+    "0049-nullable-result-body-is-decoded"
   ]
 }
