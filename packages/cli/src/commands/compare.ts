@@ -56,7 +56,7 @@ export async function compareCommand(language: string | undefined, path: string 
     return 1;
   }
   try {
-    const project = await loadProject(io.cwd);
+    const project = await loadProject(io.cwd, io.config);
     const target = buildInMemory(project).targets.find((candidate) => candidate.name === language);
     if (target === undefined) {
       io.err(`no ${language} target in sdkloom.config.ts; add targets.${language} to compare against it`);

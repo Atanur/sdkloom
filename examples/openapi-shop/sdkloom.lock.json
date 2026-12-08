@@ -116,7 +116,7 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "8b9f1251b6b16c52598eeb638378c7959e19cb67d918e2dfcae82e8a814cafb6"
+          "sha256": "242a021172df137f3d7dff8d00cf415abadd65af4e5d1672735a3b2212893210"
         },
         {
           "from": [
@@ -129,7 +129,7 @@
             "ir:operations.watchOrders"
           ],
           "path": "Errors.cs",
-          "sha256": "cc14eae147d0539e98ac04faaf724458e46f82b4f22e8535293b0846e4b06136"
+          "sha256": "dc9f59c3db2c0f5a790e47834560dd7001e5bb421a2c2e756ca9fb4ce1f76f7b"
         },
         {
           "from": [
@@ -155,7 +155,7 @@
             "ir:types.Product"
           ],
           "path": "Models.cs",
-          "sha256": "b461be7ffe24d81c7e798ab9150ed40737fbc76edd00bde3f7971693292afee4"
+          "sha256": "a0c260d3ecc4e47f1a7aeef8ca63d62530842ca6995732cf2eb93dcbd70a3ee1"
         },
         {
           "from": [
@@ -302,7 +302,7 @@
         }
       ],
       "output": {
-        "sha256": "28e44c14558bfafad8dc0b20c95e81e5136f23ca7dc0c3fa311ae59bb6d649eb"
+        "sha256": "7100e38045c98f97dca330a180a4f3112634dc433ae0f40cbb028a544719e91c"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -978,7 +978,7 @@
             "ir:types.Product"
           ],
           "path": "src/main/java/com/example/shop/NotFoundException.java",
-          "sha256": "305efeec15d1a147b43f3253be1a60e73058bb3baeb3ca3a79947ad012fee1b9"
+          "sha256": "e344b8fac951c574abeb9c04bc37f8e348d08795064cf37bb1638a1225177316"
         },
         {
           "from": [
@@ -1076,7 +1076,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/shop/ShopClient.java",
-          "sha256": "46e56b74d04d3287482ae2fac458520e6740e153da6c180e16d58a2ebf234ab5"
+          "sha256": "0e02785d3f9ccec03623c99c7bf974c32986faf586d5d6376b4fd42c57cadd81"
         },
         {
           "from": [
@@ -1118,7 +1118,7 @@
             "ir:types.Product"
           ],
           "path": "src/main/java/com/example/shop/UnprocessableEntityException.java",
-          "sha256": "9cd80f9b18ae2c7ba0137226ceda69c91e70b487ba105d0947492299b2d2f613"
+          "sha256": "05e6e4a0d19c900274fdeda1a58905a6178ce6ff3e3c1aa2e04393e28f0806a7"
         },
         {
           "from": [
@@ -1488,7 +1488,7 @@
         }
       ],
       "output": {
-        "sha256": "2c7059e8ab4c83cb2a558fe50e3b759700776aeaee904c1e9d37dbb1578f89e9"
+        "sha256": "f8350daa3aa228e95e5d275ce21e7e6b2e7db13695029dbc14f283a205c8404c"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"

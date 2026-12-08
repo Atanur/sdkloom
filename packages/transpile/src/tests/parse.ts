@@ -1,7 +1,7 @@
 // Parses a TypeScript test file in the test subset. Types are stripped first with Node's own stripTypeScriptTypes.
 
 import { stripTypeScriptTypes } from "node:module";
-import { TranspileError } from "../errors.ts";
+import { TranspileError, withSource } from "../errors.ts";
 import { tokenize, type Token } from "../lexer.ts";
 import type { ObjectEntry, TestCase, TestFile, TExpr, TStmt } from "./ast.ts";
 
@@ -372,5 +372,9 @@ class TestParser {
 
 /** Parses a test file; a whole-file problem throws TranspileError, a problem inside one test only skips that test. */
 export function parseTestFile(file: string, source: string): TestFile {
-  return new TestParser(file, tokenize(file, stripTypes(source))).parseFile();
+  try {
+    return new TestParser(file, tokenize(file, stripTypes(source))).parseFile();
+  } catch (error: unknown) {
+    throw error instanceof TranspileError ? withSource(error, source) : error;
+  }
 }

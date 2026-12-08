@@ -7,7 +7,7 @@ import { emitJava } from "./emit-java.ts";
 import { emitCSharp } from "./emit-csharp.ts";
 import { emitRust } from "./emit-rust.ts";
 import { emitPython } from "./emit-python.ts";
-import { TranspileError } from "./errors.ts";
+import { TranspileError, withSource } from "./errors.ts";
 import { parseLogic, parseMiddleware } from "./parser.ts";
 
 export interface MiddlewareSource {
@@ -30,7 +30,11 @@ export interface TranspileOptions {
 
 /** Transpiles one middleware; throws TranspileError (with a subset rule number) when it is outside the subset. */
 export function transpileMiddleware(middleware: MiddlewareSource, target: Target, options: TranspileOptions = {}): string {
-  return emit(checkMiddleware(parseMiddleware(middleware.name, middleware.source), middleware.config, options.functions ?? []), target, options);
+  try {
+    return emit(checkMiddleware(parseMiddleware(middleware.name, middleware.source), middleware.config, options.functions ?? []), target, options);
+  } catch (error: unknown) {
+    throw error instanceof TranspileError ? withSource(error, middleware.source) : error;
+  }
 }
 
 /**
@@ -42,9 +46,9 @@ export function transpileLogic(logic: LogicFunction, source: string, target: Tar
     return emit(checkLogic(parseLogic(logic.name, source), logic.input, logic.returns, options.functions ?? []), target, options);
   } catch (error: unknown) {
     if (!(error instanceof TranspileError)) throw error;
-    const renamed = new TranspileError(logic.name, error.line, "", error.rule);
+    const renamed = new TranspileError(logic.name, error.line, "", error.rule, error.column === undefined ? undefined : { column: error.column });
     renamed.message = error.message.replace(`middleware ${logic.name},`, `logic function ${logic.name},`);
-    throw renamed;
+    throw withSource(renamed, source);
   }
 }
 

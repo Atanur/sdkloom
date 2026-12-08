@@ -7,8 +7,10 @@
 // stripTypeScriptTypes, imports rewritten). @sdkloom/core also ships its .ts sources as its type declarations.
 // The repository layout is kept inside the sdkloom package, so paths computed from import.meta.dirname still work.
 //
-//   node scripts/pack-npm.ts [--out dist-npm]     write sdkloom-<version>.tgz and sdkloom-core-<version>.tgz
+//   node scripts/pack-npm.ts [--out dist-npm]     write sdkloom-<version>.tgz and sdkloom-core-<version>.tgz, and SHA256SUMS.txt
+//                                                 beside them (`sha256sum -c SHA256SUMS.txt` checks the files; same inputs, same bytes)
 
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, join, posix, relative } from "node:path";
@@ -146,20 +148,35 @@ function cliPackage(): Files {
   return files;
 }
 
+export const CHECKSUMS_FILE = "SHA256SUMS.txt";
+
+/** The text of SHA256SUMS.txt, in the format of `sha256sum`: "<hex>  <file name>", sorted by name, one LF-ended line each. */
+export function checksums(files: ReadonlyMap<string, Uint8Array>): string {
+  return [...files.entries()]
+    .sort(([a], [b]) => (a === b ? 0 : a < b ? -1 : 1))
+    .map(([name, bytes]) => `${createHash("sha256").update(bytes).digest("hex")}  ${name}\n`)
+    .join("");
+}
+
+/** Writes the two packages and SHA256SUMS.txt into `out`; returns the two package paths (core first, then sdkloom). */
 export function pack(out: string): readonly string[] {
   mkdirSync(out, { recursive: true });
   const written: string[] = [];
+  const packed = new Map<string, Uint8Array>();
   for (const [fileName, files] of [[`sdkloom-core-${SDKLOOM_VERSION}.tgz`, corePackage()], [`sdkloom-${SDKLOOM_VERSION}.tgz`, cliPackage()]] as const) {
     const path = join(out, fileName);
+    const bytes = tarGz(files);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, tarGz(files));
+    writeFileSync(path, bytes);
+    packed.set(fileName, bytes);
     written.push(path);
   }
+  writeFileSync(join(out, CHECKSUMS_FILE), checksums(packed));
   return written;
 }
 
 if (import.meta.main) {
   const at = process.argv.indexOf("--out");
   const out = at >= 0 && process.argv[at + 1] !== undefined ? process.argv[at + 1] ?? "" : join(ROOT, "dist-npm");
-  for (const path of pack(out)) console.log(`wrote ${relative(process.cwd(), path)}`);
+  for (const path of [...pack(out), join(out, CHECKSUMS_FILE)]) console.log(`wrote ${relative(process.cwd(), path)}`);
 }

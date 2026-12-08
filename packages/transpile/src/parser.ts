@@ -47,7 +47,8 @@ class Parser {
   }
 
   fail(message: string, rule?: string, line = this.current.line): never {
-    throw new TranspileError(this.middleware, line, message, rule);
+    const column = line === this.current.line ? this.current.column : undefined;
+    throw new TranspileError(this.middleware, line, message, rule, column === undefined ? undefined : { column });
   }
 
   private is(text: string): boolean {

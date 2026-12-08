@@ -1,10 +1,11 @@
 // Builds every configured target in memory, writes them, and checks a previous build without writing anything.
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { canonicalJson, createFileTree, verifyLock, type FileTree } from "@sdkloom/codegen";
 import { extract } from "@sdkloom/core";
 import { apiSurface, type Ir } from "@sdkloom/ir";
+import { IGNORE_FILE, isIgnored, parseIgnore } from "./ignore.ts";
 import { listFiles, containedPath, toPosix } from "./io.ts";
 import { API_FILE, LOCK_FILE, type TargetBuild } from "./kits.ts";
 import { LANGUAGE_MODULES } from "./languages/index.ts";
@@ -82,10 +83,38 @@ function outputDir(root: string, target: TargetBuild, others: readonly TargetBui
   return outDir;
 }
 
+const readText = (path: string): string => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+
+/**
+ * Whether a path below a target's output directory is the author's own: named by .sdkloomignore in the project root
+ * (patterns relative to the root, so they start with the outDir) or in the output directory (patterns relative to it).
+ * The output directory's own .sdkloomignore is always the author's.
+ */
+function preservedBy(root: string, outDir: string): (path: string) => boolean {
+  const rootFile = join(root, IGNORE_FILE);
+  const outFile = join(outDir, IGNORE_FILE);
+  const rootRules = existsSync(rootFile) ? parseIgnore(readText(rootFile)) : [];
+  const outRules = existsSync(outFile) ? parseIgnore(readText(outFile)) : [];
+  const prefix = toPosix(relative(root, outDir));
+  return (path) => path === IGNORE_FILE || isIgnored(outRules, path) || isIgnored(rootRules, `${prefix}/${path}`);
+}
+
+/** Copies the author's own files from the old output into the staged one: they win over generated files at the same path. */
+function carryOver(root: string, outDir: string, staging: string, target: TargetBuild): void {
+  if (!existsSync(outDir)) return;
+  const preserved = preservedBy(root, outDir);
+  for (const path of listFiles(outDir).filter(preserved)) {
+    const to = containedPath(staging, path, `${target.name} preserved file`);
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(join(outDir, path), to);
+  }
+}
+
 /**
  * Replaces every output directory and writes the lock and API surface next to the config. Every path is checked first and
  * every target is written to a staging directory beside its output; the old output is replaced only once all of them are
- * complete, so a refused path or a failure while writing deletes nothing.
+ * complete, so a refused path or a failure while writing deletes nothing. Files named by .sdkloomignore (in the project
+ * root or in an output directory) are carried into the new output unchanged.
  */
 export function writeBuild(root: string, result: BuildResult): void {
   const outDirs = result.targets.map((target) => outputDir(root, target, result.targets));
@@ -96,6 +125,7 @@ export function writeBuild(root: string, result: BuildResult): void {
       rmSync(staging, { recursive: true, force: true });
       mkdirSync(staging, { recursive: true });
       target.files.forEach((text, path) => write(containedPath(staging, path, `${target.name} file`), text));
+      carryOver(root, outDirs[index] as string, staging, target);
     });
   } catch (error: unknown) {
     staged.forEach((staging) => rmSync(staging, { recursive: true, force: true }));
@@ -112,11 +142,12 @@ export function writeBuild(root: string, result: BuildResult): void {
 /** Bytecode caches appear whenever Python imports the package; they are not part of the build. */
 const isCache = (path: string): boolean => path.split("/").includes("__pycache__");
 
-function readTree(dir: string): FileTree {
+/** The files under `dir` except those `skip` names; CRLF line ends (a checkout with core.autocrlf) read as LF. */
+function readTree(dir: string, skip: (path: string) => boolean): FileTree {
   return createFileTree(
     listFiles(dir)
-      .filter((path) => !isCache(path))
-      .map((path): [string, string] => [path, readFileSync(join(dir, path), "utf8")]),
+      .filter((path) => !isCache(path) && !skip(path))
+      .map((path): [string, string] => [path, readText(join(dir, path))]),
   );
 }
 
@@ -126,14 +157,20 @@ export function checkBuild(root: string, result: BuildResult): string[] {
   const compare = (file: string, expected: string): void => {
     const path = join(root, file);
     if (!existsSync(path)) issues.push(`${file} is missing; run sdkloom build`);
-    else if (readFileSync(path, "utf8") !== expected) issues.push(`${file} is out of date; run sdkloom build`);
+    else if (readText(path) !== expected) issues.push(`${file} is out of date; run sdkloom build`);
   };
   compare(LOCK_FILE, result.lock);
   compare(API_FILE, result.api);
 
   for (const target of result.targets) {
     const outDir = containedPath(root, target.outDir, `${target.name} outDir`);
-    if (existsSync(outDir)) verifyLock(target.lockFile, readTree(outDir)).forEach((message) => issues.push(`${target.outDir}: ${message}`));
+    if (!existsSync(outDir)) {
+      issues.push(`${target.outDir} is missing; run sdkloom build`);
+      continue;
+    }
+    const preserved = preservedBy(root, outDir);
+    const lock = { ...target.lockFile, files: target.lockFile.files.filter((file) => !preserved(file.path)) };
+    verifyLock(lock, readTree(outDir, preserved)).forEach((message) => issues.push(`${target.outDir}: ${message}`));
   }
   return issues;
 }

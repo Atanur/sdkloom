@@ -374,7 +374,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
-  writer.line(`public final class ${client} {`).indent((body) => {
+  writer.line(`public class ${client} {`).indent((body) => {
     javadoc(body, ["Server names and their base URLs."]);
     body.line("public static final Map<String, String> SERVERS = servers$();");
     javadoc(body, ["The server used when none is chosen."]);
@@ -383,7 +383,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     ir.operations.forEach((operation) => emitSpec(body, ir, operation));
     body.line().line("private final ClientRuntime runtime;").line("private final Raw raw = new Raw();").line();
 
-    body.line(`private ${client}(Builder builder) {`).indent((fn) => {
+    body.line(`protected ${client}(Builder builder) {`).indent((fn) => {
       fn.line("Clock clock = builder.clock == null ? Clock.system() : builder.clock;");
       fn.line(`Transport transport = builder.transport == null ? new ${transport}(builder.proxy, builder.sslContext) : builder.transport;`);
       fn.line(`List<MiddlewareEntry> sdk = Arrays.asList(${ir.use.map((name) => entryFor(ir, name, native)).join(", ")});`);

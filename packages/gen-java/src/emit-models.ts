@@ -394,7 +394,7 @@ export function emitException(name: string, statuses: readonly number[], header:
   const className = exceptionName(name);
   const writer = fileStart(header, pkg, [`${pkg}.runtime.ApiException`, `${pkg}.runtime.HttpResponse`]);
   javadoc(writer, [`Thrown for HTTP ${statuses.join(", ")} (${name}).`]);
-  writer.line(`public final class ${className} extends ApiException {`).indent((body) => {
+  writer.line(`public class ${className} extends ApiException {`).indent((body) => {
     body.line("private static final long serialVersionUID = 1L;").line();
     javadoc(body, ["Created by the client from the response."]);
     body.line(`public ${className}(int status, Object body, HttpResponse response) {`).indent((fn) => fn.line(`super(status, body, response, ${str(name)});`)).line("}");

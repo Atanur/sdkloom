@@ -113,6 +113,11 @@ sdkloom init --targets go,rust --empty   # --empty: definition and config only, 
                        # every init also writes a SECURITY.md template for your SDK (kept if you already have one)
 sdkloom build          # generated/<language>/ + sdkloom.lock.json + api.json
 sdkloom build --check  # fails if anything was edited by hand or is out of date
+                       # .sdkloomignore (project root, patterns start with the outDir; or inside an outDir, patterns relative to it)
+                       # lists your own files there: a build carries them over and --check does not count them as edits
+                       # (gitignore-style: *, **, ?, dir/, !pattern). Generated C# classes are partial, the Java client is extensible
+                       # (protected constructor), so custom code lives beside them. --json prints build, doctor and verify as one document.
+sdkloom --cwd apis/billing build --config billing.config.ts   # --cwd: another directory; --config: another config file; -v / --version
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
 sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)

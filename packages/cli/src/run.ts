@@ -1,5 +1,7 @@
 // Entry point of the sdkloom CLI, kept free of process globals so it can be tested.
 
+import { statSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseArgs, type ParsedArgs } from "node:util";
 import { adapterCommand } from "./commands/adapter.ts";
 import { buildCommand } from "./commands/build.ts";
@@ -24,6 +26,7 @@ import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
 import { versionCommand } from "./commands/version.ts";
 import type { Io } from "./io.ts";
+import { SDKLOOM_VERSION } from "./kits.ts";
 import { runInWorkspace } from "./workspace-run.ts";
 import type { Bump } from "@sdkloom/differ";
 
@@ -35,7 +38,9 @@ const USAGE = [
   "Commands:",
   "  init [--targets <list>] [--empty]            Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
   "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
-  "  build [--check]                              Generate the SDK; --check verifies without writing",
+  "  build [--check] [--json]                     Generate the SDK; --check verifies without writing; --json prints the result as one",
+  "                                               document. Files named in .sdkloomignore (project root or output directory) are kept",
+  "                                               across builds and ignored by --check",
   "  test [--strict] [--container] [--gate <file>] [--json]",
   "                                               Build, run scenarios and your tests on every tested version; --gate holds the run to",
   "                                               a release-gate policy (sdkloom.gate.json): every target, runtime version, scenario",
@@ -44,7 +49,7 @@ const USAGE = [
   "                                               See whether sdkloom can build a useful SDK from an OpenAPI 3.x document (JSON): imports,",
   "                                               builds and tests it in a temporary workspace and reports per language; changes nothing here;",
   "                                               --strict also fails when a tested runtime version is not installed; --json prints the report",
-  "  verify [--container]                         Every check before a release: build, tests, version, packages (the gate, when",
+  "  verify [--container] [--json]                Every check before a release: build, tests, version, packages (the gate, when",
   "                                               sdkloom.gate.json exists; the organization policy, when one applies)",
   "  policy check [<dir>...] [--policy <file>] [--ci] [--require-approvals] [--approvals <file>] [--json] [--out <file>]",
   "                                               Hold projects to the organization policy (sdkloom.policy.json, found in the project or a",
@@ -52,7 +57,7 @@ const USAGE = [
   "                                               naming, runtime baselines, API versioning, generated-code provenance and release",
   "                                               approvals. A local run reports SBOMs and approvals as advisory; --ci enforces them and",
   "                                               --require-approvals enforces approvals alone; --json prints the audit report, --out saves it",
-  "  doctor                                       Supported versions, runtimes found here, end-of-life notes",
+  "  doctor [--json]                              Supported versions, runtimes found here, end-of-life notes",
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
   "                                               API changes since the last release, per language; --behavior also runs",
@@ -99,6 +104,10 @@ const USAGE = [
   "                                               (the SDK itself has no dependencies; the adapter is your application's)",
   "  help                                         Show this help",
   "",
+  "Global flags: --cwd <dir> runs the command in that directory; --config <file> reads that config file instead of",
+  "sdkloom.config.ts (not for record and contract, where --config is the SDK's configuration as JSON); --version or -v",
+  "prints the sdkloom version.",
+  "",
   "Workspaces: a directory with sdkloom.workspace.json (or .ts) listing several SDK projects plus organization defaults they",
   "inherit. There, build, test, verify, diff and publish run for every SDK, one after the other, and a failure in one SDK does",
   "not stop the others; every line names its SDK and the end lists what failed. Add --sdk <name> (repeatable, or a,b) to run",
@@ -113,12 +122,32 @@ function usageError(message: string, io: Io): number {
   return EXIT_USAGE;
 }
 
-export async function run(argv: readonly string[], io: Io): Promise<number> {
+/** `argv` without the flag `name` and its value (`--name value` or `--name=value`). */
+function withoutFlag(argv: readonly string[], name: string): readonly string[] {
+  const out: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index] as string;
+    if (arg === name) index += 1;
+    else if (!arg.startsWith(`${name}=`)) out.push(arg);
+  }
+  return out;
+}
+
+const isDirectory = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+export async function run(argv: readonly string[], callerIo: Io): Promise<number> {
+  let io = callerIo;
   let parsed: ParsedArgs;
   try {
     parsed = parseArgs({
       args: argv,
-      options: { policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
+      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
       allowPositionals: true,
       strict: true,
     });
@@ -126,11 +155,26 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     return usageError(error instanceof Error ? error.message : String(error), io);
   }
 
+  if (parsed.values["version"] === true) {
+    io.out(SDKLOOM_VERSION);
+    return 0;
+  }
+  const cwd = parsed.values["cwd"];
+  if (typeof cwd === "string") {
+    const dir = resolve(io.cwd, cwd);
+    if (!isDirectory(dir)) return usageError(`--cwd ${cwd} is not a directory`, io);
+    return run(withoutFlag(argv, "--cwd"), { ...io, cwd: dir });
+  }
+
   const [command, subcommand, target] = parsed.positionals;
+  // --config names the project's config file; record and contract already use it for the SDK's configuration (JSON).
+  const configFile = parsed.values["config"];
+  const projectConfig = typeof configFile === "string" && command !== "record" && command !== "contract";
+  if (projectConfig) io = { ...io, config: configFile };
   // In a workspace root build, test, verify, diff and publish run for every SDK, or for those named with --sdk.
   const sdks = (Array.isArray(parsed.values["sdk"]) ? (parsed.values["sdk"] as readonly string[]) : []).flatMap((value) => value.split(",")).filter((value) => value !== "");
   const singleSdk = parsed.values.json === true || parsed.values.sarif === true || typeof parsed.values["baseline"] === "string";
-  const workspaced = await runInWorkspace({ command, argv, sdks, singleSdk }, io, run);
+  const workspaced = projectConfig ? undefined : await runInWorkspace({ command, argv, sdks, singleSdk }, io, run);
   if (workspaced !== undefined) return workspaced;
   const allowedSources = parsed.values["allowed-sources"];
 
@@ -142,7 +186,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "init":
       return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true);
     case "build":
-      return buildCommand(io, parsed.values["check"] === true);
+      return buildCommand(io, parsed.values["check"] === true, parsed.values.json === true);
     case "test": {
       const gate = parsed.values["gate"];
       const json = parsed.values.json === true;
@@ -172,9 +216,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "version":
       return versionCommand(io, typeof parsed.values["bump"] === "string" ? parsed.values["bump"] : undefined, typeof parsed.values["date"] === "string" ? parsed.values["date"] : undefined);
     case "verify":
-      return verifyCommand(io, parsed.values["container"] === true);
+      return verifyCommand(io, parsed.values["container"] === true, parsed.values.json === true);
     case "doctor":
-      return doctorCommand(io);
+      return doctorCommand(io, parsed.values.json === true);
     case "variants":
       return variantsCommand(subcommand, io);
     case "publish":

@@ -281,7 +281,7 @@
             "ir:types.Pet"
           ],
           "path": "src/main/java/com/example/petstore/NotFoundException.java",
-          "sha256": "63d8880cce473e59413da03550d42ce8b031694537552ec06e081fb7a4ec48ac"
+          "sha256": "d3519ed6ec268974fe8e25934137ff47f3faa620257bca1147107abce0edefdc"
         },
         {
           "from": [
@@ -302,7 +302,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/com/example/petstore/PetstoreClient.java",
-          "sha256": "6a24e9d4b6203e1633cc98d49ff63dd89ade572553b15585d6ca471c64b9b7de"
+          "sha256": "e027be7dadc2250be20e2cbfb7a1139e1852c576e81e3a9852679535330fe517"
         },
         {
           "from": [
@@ -671,7 +671,7 @@
         }
       ],
       "output": {
-        "sha256": "d8ee8545dc9f09a17c2a852a1733c0ab46b080d4ae4d86238135944f8a1a029b"
+        "sha256": "42aa8586122672ca1e20f2778d04d19a0fbd3d55a0796129952ef0e6fc06f939"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"

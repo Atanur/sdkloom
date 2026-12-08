@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { bumpOf, changelogEntry, migrationGuide, nextVersion, type Bump } from "@sdkloom/differ";
 import { buildInMemory, writeBuild } from "../build.ts";
 import type { Io } from "../io.ts";
-import { CONFIG_FILE, loadProject, releaseTags } from "../project.ts";
+import { CONFIG_FILE, configPathOf, loadProject, releaseTags } from "../project.ts";
 import { messageOf, reportBuilt } from "./build.ts";
 import { compare, reportChanges } from "./diff.ts";
 
@@ -23,7 +23,7 @@ export async function versionCommand(io: Io, requested: string | undefined, date
     if (requested !== undefined && !["major", "minor", "patch"].includes(requested)) throw new Error(`--bump must be major, minor or patch, not ${requested}`);
     const date = dateArg ?? today();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`--date must be YYYY-MM-DD, not ${date}`);
-    const comparison = await compare(io.cwd, undefined);
+    const comparison = await compare(io.cwd, undefined, undefined, io.config);
     reportChanges(comparison, io);
     const needed = bumpOf(comparison.changes, comparison.languages);
     const bump = (requested as Bump | undefined) ?? needed;
@@ -31,7 +31,7 @@ export async function versionCommand(io: Io, requested: string | undefined, date
 
     const current = comparison.project.config.version;
     const next = nextVersion(current, bump);
-    const configPath = join(io.cwd, CONFIG_FILE);
+    const configPath = configPathOf(io.cwd, io.config);
     const config = readFileSync(configPath, "utf8");
     const pattern = new RegExp(`(version:\\s*["'])${current.replaceAll(".", "\\.")}(["'])`);
     if (!pattern.test(config)) throw new Error(`could not find version: "${current}" in ${CONFIG_FILE}`);
@@ -51,7 +51,7 @@ export async function versionCommand(io: Io, requested: string | undefined, date
       .filter((change) => change.rule === "OPERATION-REMOVED" && change.message.includes("without being deprecated first"))
       .forEach((change) => io.out(`warning: ${change.path} was removed without being deprecated in an earlier release`));
 
-    const result = buildInMemory(await loadProject(io.cwd));
+    const result = buildInMemory(await loadProject(io.cwd, io.config));
     writeBuild(io.cwd, result);
     reportBuilt(result, io);
     io.out(`version ${current} → ${next}. Next: commit, then tag ${releaseTags(next, comparison.project.workspaceSdk)[0] ?? `v${next}`}`);

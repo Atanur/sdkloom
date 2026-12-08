@@ -86,7 +86,7 @@ async function addRust(name: string | undefined, io: Io): Promise<number> {
   }
   let target;
   try {
-    target = (await loadConfig(io.cwd)).targets.rust;
+    target = (await loadConfig(io.cwd, io.config)).targets.rust;
   } catch (error: unknown) {
     if (!(error instanceof ProjectError)) throw error;
     io.err(error.message);

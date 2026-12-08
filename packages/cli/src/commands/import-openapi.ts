@@ -172,7 +172,7 @@ export async function importOpenApiCommand(file: string | undefined, options: Im
   if (!json) printText(io, imported, sample ? `wrote ${out} (replaced the sample from sdkloom init)` : exists ? `wrote ${out} (replaced the previous import)` : `wrote ${out}`);
   if (existsSync(join(io.cwd, CONFIG_FILE))) {
     try {
-      buildInMemory(await loadProject(io.cwd));
+      buildInMemory(await loadProject(io.cwd, io.config));
     } catch (error: unknown) {
       io.err(`the imported definition does not build: ${messageOf(error)}`);
       io.err("the file was written so you can fix the reported problems; nothing else was changed.");
