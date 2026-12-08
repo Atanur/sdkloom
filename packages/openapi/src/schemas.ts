@@ -119,6 +119,8 @@ export class Schemas {
   readonly #directional: ReadonlySet<string>;
   #direction: Direction = "response";
   readonly #declared = new Map<string, string>();
+  /** The constants declared as models (a union's variants must be one). */
+  readonly #models = new Set<string>();
   readonly #inProgress = new Set<string>();
   readonly #inlining = new Set<string>();
   readonly #taken = new Set<string>(["model", "union", "t", "sdk", "get", "post", "put", "patch", "del", "page"]);
@@ -363,6 +365,7 @@ export class Schemas {
       ? this.#unionDeclaration(constant, schema, doc)
       : this.#model(constant, Array.isArray(schema["allOf"]) ? this.#merge(schema) : schema, doc, this.#variantTags.get(name));
     this.declarations.push(`const ${constant} = ${code};`);
+    if (code.startsWith("model(")) this.#models.add(constant);
     this.#inProgress.delete(marker);
     this.#declared.set(marker, constant);
     return constant;
@@ -370,7 +373,9 @@ export class Schemas {
 
   #declareInline(hint: string, build: (constant: string) => string): string {
     const constant = unique(pascal(hint), this.#taken);
-    this.declarations.push(`const ${constant} = ${build(constant)};`);
+    const code = build(constant);
+    this.declarations.push(`const ${constant} = ${code};`);
+    if (code.startsWith("model(")) this.#models.add(constant);
     return constant;
   }
 
@@ -484,7 +489,17 @@ export class Schemas {
       }
       const name = ref.slice(SCHEMA_REF.length);
       this.#variantTags.set(name, property);
-      variants.push(`${key(tagOf.get(ref) ?? name)}: ${this.#ref(ref, constant, "field").code}`);
+      const code = this.#ref(ref, constant, "field").code;
+      // A variant is a model: a reference that became a map (recursion) or is itself a union or a plain type is not one.
+      if (!this.#models.has(code)) {
+        this.#warn("union-variant-not-ref", constant, `${constant}: variant ${name} is not an object model (a recursive reference, a union or a plain type); left one out`, variant);
+        continue;
+      }
+      variants.push(`${key(tagOf.get(ref) ?? name)}: ${code}`);
+    }
+    if (variants.length === 0) {
+      this.#warn("union-approximated", constant, `${constant}: no variant of the union is an object model; used the schema's properties and left the union out`, schema);
+      return this.#model(constant, schema, doc);
     }
     return `union(${str(constant)}, ${str(property)}, { ${variants.join(", ")} }${doc === "" ? "" : `, ${doc}`})`;
   }

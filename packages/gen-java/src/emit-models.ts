@@ -61,13 +61,18 @@ interface FieldInfo {
 }
 
 function fieldInfos(owner: string, items: readonly Field[]): FieldInfo[] {
-  const infos = items.map((item): FieldInfo => ({
+  const infos: FieldInfo[] = items.map((item): FieldInfo => ({
     field: item,
     name: camel(item.name),
     has: `has${pascal(item.name)}`,
     type: javaType(item.type, `types.${owner}.${item.name}`),
     path: `types.${owner}.${item.name}`,
   }));
+  // An optional field's presence method (hasNext) must not be another field's accessor: the field keeps its name and the
+  // presence method becomes hasNextSet.
+  const accessors = new Set(infos.map((info) => info.name));
+  const settled = infos.map((info) => (info.field.optional && accessors.has(info.has) ? { ...info, has: `${info.has}Set` } : info));
+  infos.splice(0, infos.length, ...settled);
   const taken = new Set([...RESERVED, ...infos.filter((info) => info.field.optional).map((info) => info.has)]);
   for (const info of infos) {
     if (taken.has(info.name)) throw new Error(`types.${owner}.${info.field.name}: the Java name ${info.name} is reserved for model methods; rename the field`);

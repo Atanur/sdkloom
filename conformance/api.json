@@ -76,6 +76,116 @@
       "use": []
     },
     {
+      "errors": [],
+      "method": "GET",
+      "name": "findCount",
+      "params": [],
+      "path": "/nullable/count",
+      "returns": {
+        "kind": "primitive",
+        "name": "int"
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findFlag",
+      "params": [],
+      "path": "/nullable/flag",
+      "returns": {
+        "kind": "primitive",
+        "name": "bool"
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findLabel",
+      "params": [],
+      "path": "/nullable/label",
+      "returns": {
+        "kind": "primitive",
+        "name": "string"
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findState",
+      "params": [],
+      "path": "/nullable/state",
+      "returns": {
+        "kind": "enum",
+        "values": [
+          "open",
+          "closed"
+        ]
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findNames",
+      "params": [],
+      "path": "/nullable/names",
+      "returns": {
+        "item": {
+          "kind": "primitive",
+          "name": "string"
+        },
+        "kind": "list"
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findItems",
+      "params": [],
+      "path": "/nullable/items",
+      "returns": {
+        "item": {
+          "kind": "ref",
+          "name": "Item"
+        },
+        "kind": "list"
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findScores",
+      "params": [],
+      "path": "/nullable/scores",
+      "returns": {
+        "kind": "map",
+        "value": {
+          "kind": "primitive",
+          "name": "int"
+        }
+      },
+      "returnsNullable": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
       "body": {
         "kind": "ref",
         "name": "NewItem"

@@ -1,0 +1,25 @@
+{
+  "id": "0050-nullable-int-result-null-body-is-null",
+  "name": "a JSON null body is null for a nullable int result (a value type in C# and Java)",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "findCount",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/nullable/count"
+  },
+  "respond": {
+    "status": 200,
+    "json": null
+  },
+  "expect": {
+    "equals": null,
+    "decoded": null
+  }
+}

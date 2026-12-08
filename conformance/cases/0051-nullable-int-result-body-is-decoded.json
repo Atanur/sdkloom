@@ -1,0 +1,25 @@
+{
+  "id": "0051-nullable-int-result-body-is-decoded",
+  "name": "a number body is decoded for a nullable int result",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "findCount",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/nullable/count"
+  },
+  "respond": {
+    "status": 200,
+    "json": 3
+  },
+  "expect": {
+    "equals": 3,
+    "decoded": 3
+  }
+}

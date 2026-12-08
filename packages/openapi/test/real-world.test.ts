@@ -313,3 +313,23 @@ test("an allOf of one nullable component keeps it nullable", async () => {
 
   assert.equal(ir.operations[0]?.returnsNullable, true);
 });
+
+test("a discriminated union whose variants are not object models keeps the ones that are and reports the rest", async () => {
+  // Found by importing api.github.com: a variant that is a union itself, a plain type, or refers back to the union.
+  const schemas = {
+    Shape: { oneOf: [ref("Circle"), ref("Nested"), ref("Plain"), ref("Shape")], discriminator: { propertyName: "kind" } },
+    Circle: { type: "object", required: ["kind"], properties: { kind: { type: "string" }, radius: { type: "number" } } },
+    Nested: { oneOf: [ref("Circle")], discriminator: { propertyName: "kind" } },
+    Plain: { type: "string" },
+    OnlyUnions: { oneOf: [ref("Nested")], discriminator: { propertyName: "kind" } },
+  };
+  const result = importOpenApi(
+    document({ "/shape": { get: { operationId: "shape", responses: ok(ref("Shape")) } }, "/only": { get: { operationId: "only", responses: ok(ref("OnlyUnions")) } } }, schemas),
+  );
+  const ir = await load(result.source);
+
+  assert.deepEqual(ir.operations.map((operation) => operation.name), ["shape", "only"]);
+  assert.match(result.source, /union\("Shape", "kind", \{ Circle: Circle \}\)/);
+  assert.ok(codes(result).filter((code) => code === "union-variant-not-ref").length >= 3);
+  assert.ok(codes(result).includes("union-approximated"));
+});

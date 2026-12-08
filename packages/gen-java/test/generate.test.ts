@@ -349,7 +349,8 @@ test("names that would not compile in Java stop generation with a clear message"
   assert.throws(() => generateJava(edgeInput(withType("List"))), /type List collides with java\.util\.List; rename the model/);
   assert.throws(() => generateJava(edgeInput(withType("Builder"))), /type Builder collides with the nested Builder class; rename the model/);
   assert.throws(() => generateJava(edgeInput(withField("wait"))), /types\.Leaf\.wait: the Java name wait is reserved/);
-  assert.throws(() => generateJava(edgeInput(withField("hasObj", "Box"))), /types\.Box\.hasObj: the Java name hasObj is reserved/);
+  // An accessor that would clash with an optional field's presence method moves the presence method instead.
+  assert.match(generateJava(edgeInput(withField("hasObj", "Box"))).files.get("src/main/java/com/acme/edge/Box.java") ?? "", /public boolean hasObjSet\(\)/);
   assert.throws(() => generateJava(edgeInput(withPathParam("body"))), /operations\.putBox: path parameter body collides with the body argument/);
 });
 
@@ -357,4 +358,18 @@ test("a nullable self-reference gets null in examples instead of recursing", () 
   const examples = generateJava(edgeInput()).files.get("src/main/java/com/acme/edge/testing/EdgeExamples.java") ?? "";
 
   assert.doesNotMatch(examples, /\.next\(/);
+});
+
+test("an optional field's presence method does not clash with another field's accessor", () => {
+  // GitHub's page_info has an optional `next` and a required `has_next`: hasNext() would be both.
+  const base = input();
+  const field = (name: string, optional: boolean) => ({ name, type: { kind: "primitive", name: "string" } as const, optional, nullable: false });
+  const ir = { ...base.ir, types: base.ir.types.map((named, index) => (index === 0 ? { ...named, type: { kind: "object" as const, fields: [field("next", true), field("has_next", false)] } } : named)) };
+  const owner = ir.types[0]?.name ?? "";
+
+  const source = generateJava({ ...base, ir }).files.get(`${SRC}/${owner}.java`) ?? "";
+
+  assert.match(source, /public boolean hasNextSet\(\)/);
+  assert.match(source, /public String hasNext\(\)/);
+  assert.equal((source.match(/ hasNext\(\)/g) ?? []).length, 1);
 });
