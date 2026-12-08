@@ -2,7 +2,7 @@
 // body into the payload type.
 
 import type { Ir, Webhook } from "@sdkloom/ir";
-import { decoder, doc, exported, go, goType, RUNTIME, str } from "./names.ts";
+import { decoder, doc, exported, go, goType, RUNTIME, str, runtimeImport } from "./names.ts";
 
 export function webhookFunction(name: string): string {
   return `Verify${exported(name)}Webhook`;
@@ -33,7 +33,7 @@ export function emitWebhooks(ir: Ir, header: string, pkg: string, module: string
   const taken = new Set(ir.types.map((named) => exported(named.name)));
   if (taken.has("WebhookSignatureError")) throw new Error("type WebhookSignatureError collides with the webhook error type; rename the model");
   const writer = go().line(header).line(`package ${pkg}`).line();
-  writer.line("import (").indent((block) => block.line('"net/http"').line('"time"').line().line(str(`${module}/${RUNTIME}`))).line(")").line();
+  writer.line("import (").indent((block) => block.line('"net/http"').line('"time"').line().line(str(runtimeImport(module)))).line(")").line();
   doc(writer, ["WebhookSignatureError means a webhook was not signed with the secret, or is too old or too new; match it with errors.As."]);
   writer.line(`type WebhookSignatureError = ${RUNTIME}.WebhookSignatureError`).line();
   for (const hook of ir.webhooks ?? []) {

@@ -3,7 +3,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { emitRedactedString, errorType, formatArgument } from "./emit-models.ts";
-import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, resultDecoder, RUNTIME, str } from "./names.ts";
+import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, resultDecoder, RUNTIME, runtimeImport, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
 
 /** Options every client has besides middleware configuration. */
@@ -94,7 +94,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     if (result !== undefined) spec.line(`Result: ${str(result)},`);
     spec.line(`Errors: map[int]${RUNTIME}.ErrorFactory{`).indent((errors) =>
       operation.errors.forEach((error) =>
-        errors.line(`${error.status}: func(status int, body any, response ${RUNTIME}.Response) error { return ${errorType(error.name)}{${RUNTIME}.NewAPIError(${str(error.name)}, status, body, response)} },`),
+        errors.line(`${error.status}: func(status int, body any, response ${RUNTIME}.Response) error { return &${errorType(error.name)}{${RUNTIME}.NewAPIError(${str(error.name)}, status, body, response)} },`),
       ),
     );
     spec.line("},");
@@ -427,7 +427,7 @@ export function emitClientFile(ir: Ir, header: string, pkg: string, module: stri
   ir.operations.forEach((operation) => emitRaw(body, ir, operation));
   const text = body.toString();
 
-  const imports = ["context", "crypto/tls", "fmt", ...(/\bbytes\./.test(text) ? ["bytes"] : []), ...(/\bio\./.test(text) ? ["io"] : []), `${module}/${RUNTIME}`].sort();
+  const imports = ["context", "crypto/tls", "fmt", ...(/\bbytes\./.test(text) ? ["bytes"] : []), ...(/\bio\./.test(text) ? ["io"] : []), runtimeImport(module)].sort();
   const writer = go().line(header).line(`package ${pkg}`).line().line("import (");
   writer.indent((block) => imports.forEach((path) => block.line(str(path))));
   writer.line(")").line();

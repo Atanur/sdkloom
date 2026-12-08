@@ -9,7 +9,7 @@ import { emitMock } from "./emit-mock.ts";
 import { emitReadme } from "./emit-readme.ts";
 import { emitErrors, emitModels } from "./emit-models.ts";
 import { emitWebhooks } from "./emit-webhooks.ts";
-import { exported, go, RUNTIME, str } from "./names.ts";
+import { doc, exported, go, RUNTIME, RUNTIME_DIR, str, runtimeImport } from "./names.ts";
 
 export interface GoKit {
   readonly name: string;
@@ -110,7 +110,7 @@ function transpile(ir: Ir, name: string, sources: ReadonlyMap<string, string>): 
 
 function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, native: ReadonlySet<string>, header: string, pkg: string, module: string): string {
   const writer = go().line(header).line("// Middleware transpiled from the TypeScript definition (spec/subset.md).").line(`// Functions in ${CUSTOM_FILE} replace transpiled ones of the same name.`).line(`package ${pkg}`).line().line("import (");
-  writer.indent((block) => ["math", "math/rand", `${module}/${RUNTIME}`].forEach((path) => block.line(str(path))));
+  writer.indent((block) => ["math", "math/rand", runtimeImport(module)].forEach((path) => block.line(str(path))));
   writer.line(")").line();
   writer.line("var (").indent((block) => block.line("_ = math.Abs").line("_ = rand.Float64").line(`_ = ${RUNTIME}.JsStr`)).line(")");
   ir.middlewares
@@ -125,7 +125,7 @@ function emitMiddleware(ir: Ir, sources: ReadonlyMap<string, string>, native: Re
 /** logic.go: the definition's logic functions, transpiled and exported; each also returns an error. */
 function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string, pkg: string, module: string): string {
   const writer = go().line(header).line("// Logic functions transpiled from the TypeScript definition (spec/subset.md).").line(`package ${pkg}`).line().line("import (");
-  writer.indent((block) => ["math", "math/rand", `${module}/${RUNTIME}`].forEach((path) => block.line(str(path))));
+  writer.indent((block) => ["math", "math/rand", runtimeImport(module)].forEach((path) => block.line(str(path))));
   writer.line(")").line();
   writer.line("var (").indent((block) => block.line("_ = math.Abs").line("_ = rand.Float64").line(`_ = ${RUNTIME}.JsStr`)).line(")");
   for (const logic of ir.logic ?? []) {
@@ -143,9 +143,52 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
   return writer.toString();
 }
 
+/** Runtime types an application names (to implement a Transport, write middleware, match errors); the kit itself is internal. */
+const FACADE_TYPES = [
+  "APIError", "ArgumentError", "CallOption", "Clock", "Context", "DecodeError", "Decimal", "EventListener", "HTTPTransport", "Header", "Middleware", "MiddlewareEntry", "MultipartForm", "MultipartPart", "Next",
+  "OperationInfo", "Request", "Response", "SdkInfo", "SendOptions", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
+];
+
+/** Runtime functions an application calls; the generic ones are wrapped, as Go before 1.24 cannot alias a generic type. */
+const FACADE_FUNCTIONS: readonly (readonly [name: string, declaration: string, body: string])[] = [
+  ["Some", "[T any](value T) sdkruntime.Opt[T]", "sdkruntime.Some(value)"],
+  ["Ptr", "[T any](value T) *T", "sdkruntime.Ptr(value)"],
+  ["WithTimeout", "(ms int64) sdkruntime.CallOption", "sdkruntime.WithTimeout(ms)"],
+  ["WithHeader", "(name, value string) sdkruntime.CallOption", "sdkruntime.WithHeader(name, value)"],
+  ["WithBaseURL", "(url string) sdkruntime.CallOption", "sdkruntime.WithBaseURL(url)"],
+  ["WithURL", "(url string) sdkruntime.CallOption", "sdkruntime.WithURL(url)"],
+  ["NewRequest", "(method, url string) sdkruntime.Request", "sdkruntime.NewRequest(method, url)"],
+  ["SystemClock", "() sdkruntime.Clock", "sdkruntime.SystemClock()"],
+  ["Entry", "(name string, middleware sdkruntime.Middleware, config map[string]any) sdkruntime.MiddlewareEntry", "sdkruntime.Entry(name, middleware, config)"],
+];
+
+/** Names the SDK package declares at the top level in the given files. */
+function declaredNames(files: readonly string[]): Set<string> {
+  const names = new Set<string>();
+  for (const text of files) for (const match of text.matchAll(/^(?:type|func|var|const)\s+([A-Za-z_]\w*)/gm)) names.add(match[1] ?? "");
+  return names;
+}
+
+/**
+ * runtime.go: what an application needs from the kit. The kit lives in internal/sdkruntime, so the application cannot
+ * import it; these aliases and wrappers keep every type and helper of the API usable. A name the SDK already declares
+ * (a model called Request, say) keeps its meaning and is not re-exported.
+ */
+function emitFacade(header: string, pkg: string, module: string, taken: ReadonlySet<string>): string {
+  const writer = go().line(header).line(`package ${pkg}`).line().line(`import ${str(runtimeImport(module))}`).line();
+  const types = FACADE_TYPES.filter((name) => !taken.has(name));
+  doc(writer, ["Types of the SDK's runtime that an application names. The runtime package itself is internal to the module.", "", "Generic runtime types (Opt, Pager, Result, EventStream) are returned and accepted as they are: use Some to make an Opt, and let type inference name the rest."]);
+  writer.line("type (").indent((block) => types.forEach((name) => block.line(`${name} = ${RUNTIME}.${name}`))).line(")").line();
+  for (const [name, declaration, body] of FACADE_FUNCTIONS.filter(([name]) => !taken.has(name))) {
+    doc(writer, [`${name} is ${RUNTIME}.${name}.`]);
+    writer.line(`func ${name}${declaration} {`).indent((fn) => fn.line(`return ${body}`)).line("}").line();
+  }
+  return writer.toString();
+}
+
 /** The author's native middleware with its package and kit import pointed at the generated module. */
 function emitCustom(custom: string, header: string, pkg: string, module: string): string {
-  const text = custom.replace(/^package\s+\w+/m, `package ${pkg}`).replaceAll(`"${RUNTIME}"`, str(`${module}/${RUNTIME}`));
+  const text = custom.replace(/^package\s+\w+/m, `package ${pkg}`).replaceAll(`"${RUNTIME}"`, str(runtimeImport(module)));
   return `${header}\n// Copied from ${CUSTOM_FILE}.\n${text}`;
 }
 
@@ -172,7 +215,7 @@ export function generateGo(input: GoInput): GoOutput {
   const blocks: LockBlockInput[] = [];
   for (const file of [...input.kit.files].sort((a, b) => (a.path < b.path ? -1 : 1))) {
     const vendored = vendor(file, input.kit, header);
-    add(`${RUNTIME}/${file.path}`, vendored.text, vendored.blocks.map((block) => `block:${block.id}`));
+    add(`${RUNTIME_DIR}/${file.path}`, vendored.text, vendored.blocks.map((block) => `block:${block.id}`));
     vendored.blocks.forEach((block) => blocks.push({ id: block.id, versions: block.versions ?? "*", code: block.code }));
   }
   const native = nativeMiddleware(ir, input.middleware);
@@ -183,8 +226,10 @@ export function generateGo(input: GoInput): GoOutput {
   if ((ir.logic ?? []).length > 0) add("logic.go", emitLogic(ir, input.logicSources ?? new Map(), header, input.packageName, input.module), (ir.logic ?? []).map((entry) => `ir:logic.${entry.name}`));
   if ((ir.webhooks ?? []).length > 0) add("webhooks.go", emitWebhooks(ir, header, input.packageName, input.module), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("client.go", emitClientFile(ir, header, input.packageName, input.module, { name: input.module, version: input.version }), ["ir:servers", ...operations]);
+  const taken = declaredNames([...files.filter(([path]) => !path.includes("/")).map(([, text]) => text)]);
+  add("runtime.go", emitFacade(header, input.packageName, input.module, taken), ["config"]);
   add(`${input.packageName}mock/mock.go`, emitMock(ir, header, input.packageName, input.module), [...types, ...operations]);
-  add("go.mod", `module ${input.module}\n\ngo 1.18\n`, ["config"]);
+  add("go.mod", `module ${input.module}\n\ngo ${input.kit.supports.replace(/^>=\s*/, "")}\n`, ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);
   return { files: createFileTree(files), trace, blocks };
 }

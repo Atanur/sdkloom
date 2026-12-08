@@ -3,7 +3,7 @@
 
 import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
-import { decoder, doc, encoderFunc, example, exported, go, goType, resultDecoder, resultEncoderFunc, RUNTIME, str } from "./names.ts";
+import { decoder, doc, encoderFunc, example, exported, go, goType, resultDecoder, resultEncoderFunc, RUNTIME, runtimeImport, str } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -25,7 +25,7 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
   const writer = go().line(header);
   doc(writer, [`Package ${mockPkg} tests code that uses ${pkg}: a client answered by typed mocks, a fake clock and recorded events.`]);
   writer.line(`package ${mockPkg}`).line().line("import (");
-  writer.indent((block) => ["sync", module, `${module}/${RUNTIME}`].forEach((path) => block.line(path === module ? `${pkg} ${str(path)}` : str(path))));
+  writer.indent((block) => ["sync", module, runtimeImport(module)].forEach((path) => block.line(path === module ? `${pkg} ${str(path)}` : str(path))));
   writer.line(")").line();
 
   doc(writer, ["Mock has one typed mock per operation, plus the transport, the fake clock and the events middleware emitted."]);
