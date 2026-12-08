@@ -1,7 +1,7 @@
 # sdkloom Python kit: errors.
 from __future__ import absolute_import, division, unicode_literals
 
-from .compat import text_type
+from .compat import TYPE_CHECKING, text_type
 
 try:  # type names for type checkers; Python 2.7 has no typing module
     from typing import Any, Callable, Optional  # noqa: F401
@@ -41,10 +41,13 @@ class ApiError(Exception):
         return self.status == _TOO_MANY_REQUESTS or self.status >= _FIRST_SERVER_ERROR
 
 
-try:
+if TYPE_CHECKING:
     ErrorFactory = Callable[[int, Any, HttpResponse], ApiError]
-except NameError:  # pragma: no cover - Python 2.7
-    ErrorFactory = object
+else:
+    try:
+        ErrorFactory = Callable[[int, Any, HttpResponse], ApiError]
+    except NameError:  # pragma: no cover - Python 2.7
+        ErrorFactory = object
 # @end
 
 # @block       errors.transport_error

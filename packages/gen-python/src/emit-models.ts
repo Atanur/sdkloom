@@ -24,7 +24,8 @@ function emitFields(body: CodeWriter, style: PythonStyle, ordered: readonly Obje
     return;
   }
   ordered.forEach((item) => {
-    const type = `${pyType(item.type)}${item.nullable ? " | None" : ""}`;
+    // Optional[...], not `X | None`: that is a TypeError at runtime on Python 3.8 and 3.9 wherever annotations are evaluated.
+    const type = item.nullable ? `Optional[${pyType(item.type)}]` : pyType(item.type);
     body.line(`${snake(item.name)}: "${type}"${item.optional ? " = UNSET" : ""}`);
   });
   body.line("extra_fields: Dict[str, Any] = _field(default_factory=dict, repr=False, compare=False)").line();
@@ -166,7 +167,7 @@ export function emitModels(ir: Ir, header: string, style: PythonStyle = PY3): st
   const writer = preamble(python().line(header), style);
   if (!style.py27) writer.line("from dataclasses import dataclass, field as _field");
   writer.line("from decimal import Decimal  # noqa: F401");
-  typingImport(writer, style, "Any, Dict, Iterable, List, Union").line();
+  typingImport(writer, style, "Any, Dict, Iterable, List, Optional, Union").line();
   if (style.py27) writer.line(`from ._runtime.compat import Record, factory${/\btext_type\b/.test(text) ? ", text_type" : ""}`);
   else if (/\bredacted_repr\b/.test(text)) writer.line("from ._runtime.compat import redacted_repr");
   if (used.length > 0) writer.line(`from ._runtime.models import ${used.join(", ")}`);

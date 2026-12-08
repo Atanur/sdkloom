@@ -120,12 +120,12 @@ def verify_webhook(signature, body, headers, secret, now_seconds):
     for text in secrets:
         key_text = text[len(secret_prefix):] if secret_prefix and text.startswith(secret_prefix) else text
         try:
-            key = base64.b64decode(key_text) if signature["secret"] == "base64" else key_text.encode("utf-8")
+            key = base64.b64decode(key_text) if signature["secret"] == "base64" else key_text.encode("utf-8")  # type: ignore[union-attr]
         except (TypeError, ValueError):  # binascii.Error is a ValueError; Python 2.7 raises TypeError
             unusable += 1
             continue
         digest = hmac.new(key, message, _ALGORITHMS[algorithm]).digest()
-        expected = digest.hex() if hasattr(digest, "hex") else digest.encode("hex")  # Python 2.7 has no bytes.hex
+        expected = digest.hex() if hasattr(digest, "hex") else digest.encode("hex")  # type: ignore[attr-defined]  # Python 2.7 has no bytes.hex
         if signature["encoding"] == "base64":
             expected = base64.b64encode(digest).decode("ascii")
         # Every candidate is compared with every secret: where the match is does not show in the time taken.

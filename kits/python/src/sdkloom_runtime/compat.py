@@ -7,6 +7,11 @@ import sys
 import time
 from collections import OrderedDict
 
+try:  # for type checkers; Python 2.7 has no typing module
+    from typing import TYPE_CHECKING, Any, NoReturn  # noqa: F401
+except ImportError:  # pragma: no cover
+    TYPE_CHECKING = False  # type: ignore[misc]
+
 # @block       compat.py2
 # @summary     The few names that differ between Python 2.7 and 3: text and integer types, urllib, a monotonic clock, and immutable records that replace dataclasses.
 # @versions    >=2.7
@@ -32,7 +37,7 @@ if PY2:  # pragma: no cover - exercised by the Python 2.7 variant
     URLError = _request.URLError
 
     def to_text(value):
-        # type: (object) -> object
+        # type: (Any) -> Any
         """A native str (bytes on 2.7, written without a u prefix) as text, read as UTF-8; anything else unchanged."""
         return value.decode("utf-8") if isinstance(value, str) else value
 
@@ -59,7 +64,7 @@ else:
     from urllib.parse import quote, quote_plus, urlsplit  # noqa: F401
 
     def to_text(value):
-        # type: (object) -> object
+        # type: (Any) -> Any
         return value
 
     monotonic = time.monotonic
@@ -88,7 +93,7 @@ def message_of(error):
     try:
         return text_type(error)
     except UnicodeError:  # pragma: no cover - Python 2.7
-        return str(error).decode("utf-8", "replace")
+        return str(error).decode("utf-8", "replace")  # type: ignore[attr-defined]
 
 
 def is_text(value):
@@ -118,7 +123,7 @@ def redact_headers(headers):
     """Headers (pairs or a mapping) with the value of every sensitive header replaced by "[REDACTED]"."""
     if headers is None:
         return headers
-    pairs = headers.items() if hasattr(headers, "items") else headers
+    pairs = headers.items() if hasattr(headers, "items") else headers  # type: ignore
     try:
         redacted = [(name, REDACTED if name.lower() in SENSITIVE_HEADERS else value) for name, value in pairs]  # type: ignore
     except (TypeError, ValueError, AttributeError):
@@ -149,6 +154,12 @@ class Record(object):
     """
 
     __slots__ = ()
+    if TYPE_CHECKING:  # pragma: no cover - for type checkers only: the fields named in _fields are set when the record is made
+
+        def __getattr__(self, name):
+            # type: (str) -> Any
+            raise AttributeError(name)
+
     _fields = ()  # type: tuple
     _defaults = {}  # type: dict
     _hidden = ()  # type: tuple
@@ -229,6 +240,7 @@ def replace(value, **changes):
 
 
 def raise_from(error, cause):
+    # type: (BaseException, BaseException) -> NoReturn
     """`raise error from cause`, which is a syntax error on 2.7."""
     error.__cause__ = cause
     error.__suppress_context__ = True

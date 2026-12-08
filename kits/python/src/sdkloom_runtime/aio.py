@@ -2,6 +2,7 @@
 
 import asyncio
 import contextvars
+from typing import Any, AsyncGenerator
 
 from .client import call_operation
 from .context import SystemClock
@@ -25,7 +26,7 @@ _DONE = object()
 async def run_blocking(function, *args):
     """function(*args) on an executor thread; the caller's context variables are copied to it."""
     context = contextvars.copy_context()
-    return await asyncio.get_running_loop().run_in_executor(None, context.run, function, *args)
+    return await asyncio.get_running_loop().run_in_executor(None, context.run, function, *args)  # type: ignore[arg-type]
 
 
 def _next(iterator):
@@ -33,6 +34,7 @@ def _next(iterator):
 
 
 async def iterate_blocking(iterator):
+    # type: (Any) -> AsyncGenerator[Any, None]
     """The items of a blocking iterator as an async generator: one item is produced per await, and the iterator is closed
     when the generator ends or is closed."""
     try:

@@ -5,7 +5,7 @@ import json as _json
 import re
 from decimal import Decimal
 
-from .compat import integer_types, is_text, number_text, ordered_dict, text_type, to_text
+from .compat import TYPE_CHECKING, integer_types, is_text, number_text, ordered_dict, text_type, to_text
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
     from typing import Any, Callable, Dict, List, Mapping, Sequence, TypeVar  # noqa: F401
@@ -26,10 +26,13 @@ except ImportError:  # pragma: no cover
 # @requirement SDKL-JSON-001
 # @requirement SDKL-JSON-002
 # @requirement SDKL-JSON-003
-try:
+if TYPE_CHECKING:
     Decoder = Callable[[Any, str], T]
-except NameError:  # pragma: no cover - Python 2.7
-    Decoder = object
+else:
+    try:
+        Decoder = Callable[[Any, str], T]
+    except NameError:  # pragma: no cover - Python 2.7
+        Decoder = object
 
 
 class _Unset(object):
@@ -189,7 +192,7 @@ def as_list(value, path, item):
     # type: (Any, str, Decoder[T]) -> List[T]
     if not isinstance(value, list):
         raise _mismatch(path, "an array", value)
-    return [item(entry, path + "[" + text_type(index) + "]") for index, entry in enumerate(value)]
+    return [item(entry, path + "[" + text_type(index) + "]") for index, entry in enumerate(value)]  # type: ignore[no-any-return]
 
 
 def as_map(value, path, item):

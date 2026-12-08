@@ -183,7 +183,7 @@ def build_url(base, template, path_params, query):
         return path_segment(name, path_params[name])
 
     path = _PLACEHOLDER.sub(substitute, template)
-    pairs = []
+    pairs = []  # type: list
     for name, value in query:
         if value is None:
             continue

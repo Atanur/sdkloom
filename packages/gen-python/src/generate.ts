@@ -193,6 +193,24 @@ function emitPyproject(input: PythonInput): string {
     .line('readme = "README.md"')
     .line(`requires-python = ${str(pep440(input.kit.supports))}`)
     .line("dependencies = []")
+    .line()
+    // PEP 517/518: pip, build and uv need to know how to build the package; setuptools finds the module by its folder.
+    .line("[build-system]")
+    // setuptools 61 reads the [project] table; its last release for Python 2.7 is older, so the py27 variant asks for no minimum.
+    .line(`requires = [${str(input.kit.syntax === "py27" ? "setuptools" : "setuptools>=61")}]`)
+    .line('build-backend = "setuptools.build_meta"')
+    .line()
+    .line("[tool.setuptools.packages.find]")
+    .line(`include = [${str(`${input.module}*`)}]`)
+    .line()
+    .line("[tool.setuptools.package-data]")
+    .line(`${str(input.module)} = ["py.typed"]`)
+    .line()
+    // Type checkers read the kit as the Python 3.8 it runs on: the Python 2.7 branches of the runtime are not checked.
+    .line("[tool.pyright]")
+    .line('pythonVersion = "3.8"')
+    .line("defineConstant = { PY2 = false }")
+    .line("reportPossiblyUnboundVariable = false")
     .toString();
 }
 

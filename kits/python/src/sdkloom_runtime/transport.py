@@ -4,12 +4,12 @@ from __future__ import absolute_import, division, unicode_literals
 import socket
 import ssl
 
-from .compat import PY2, HTTPError, HTTPException, Record, URLError, raise_from, request, to_text, urlsplit
+from .compat import PY2, TYPE_CHECKING, HTTPError, HTTPException, Record, URLError, raise_from, request, to_text, urlsplit
 from .errors import TransportError
 from .http import HttpResponse
 
 try:  # type names for type checkers; Python 2.7 has no typing module
-    from typing import Callable, Iterator, Optional  # noqa: F401
+    from typing import Any, Callable, Iterator, Optional  # noqa: F401
 
     from .http import HttpRequest  # noqa: F401
 except ImportError:  # pragma: no cover
@@ -37,10 +37,13 @@ class SendOptions(Record):
     _defaults = {"timeout_ms": None, "stream": False}
 
 
-try:
+if TYPE_CHECKING:
     Transport = Callable[[HttpRequest, SendOptions], HttpResponse]
-except NameError:  # pragma: no cover - Python 2.7
-    Transport = object
+else:
+    try:
+        Transport = Callable[[HttpRequest, SendOptions], HttpResponse]
+    except NameError:  # pragma: no cover - Python 2.7
+        Transport = object
 
 
 def _is_timeout(error):
@@ -49,14 +52,14 @@ def _is_timeout(error):
 
 
 def _headers(message):
-    # type: (object) -> tuple
+    # type: (Any) -> tuple
     if PY2:  # pragma: no cover - mimetools.Message keeps the raw lines
         return tuple((line.split(":", 1)[0].strip(), line.split(":", 1)[1].strip()) for line in message.headers if ":" in line)
     return tuple(message.items())
 
 
 def _status(response):
-    # type: (object) -> int
+    # type: (Any) -> int
     status = getattr(response, "status", None)  # Python 3; urllib2 responses only have getcode()
     return status if status is not None else response.getcode()
 
@@ -112,7 +115,7 @@ class UrllibTransport(object):
         # type: (HttpRequest, SendOptions) -> HttpResponse
         raw = request.Request(_native(http_request.url), data=http_request.body, headers=dict((_native(name), _native(value)) for name, value in http_request.headers))
         method = _native(http_request.method)
-        raw.get_method = lambda: method
+        raw.get_method = lambda: method  # type: ignore[method-assign]
         timeout = None if options.timeout_ms is None else options.timeout_ms / 1000
         try:
             response = self._opener.open(raw, timeout=timeout)
@@ -151,7 +154,7 @@ def _line(response):
 
 
 def _chunks(response):
-    # type: (object) -> Iterator[bytes]
+    # type: (Any) -> Iterator[bytes]
     """The body as it arrives. read1 returns what is there instead of waiting for a full buffer; Python 2.7 reads lines."""
     read = getattr(response, "read1", None)
     try:
