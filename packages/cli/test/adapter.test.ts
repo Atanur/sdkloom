@@ -85,7 +85,7 @@ test("ureq: writes a crate that depends on the generated crate and ureq, and say
 
   const lib = readFileSync(join(dir, "adapters", "rust-ureq", "src", "lib.rs"), "utf8");
   assert.doesNotMatch(lib, /\{\{/);
-  assert.match(lib, /use shop_sdk::runtime::\{BodyStream, SendOptions\};/);
+  assert.match(lib, /use shop_sdk::\{BodyStream, SendOptions\};/);
   assert.match(lib, /use shop_sdk_ureq::UreqTransport;/);
   assert.match(lib, /impl Transport for UreqTransport/);
 

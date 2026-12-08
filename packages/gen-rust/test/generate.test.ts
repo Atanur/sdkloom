@@ -217,6 +217,28 @@ test("async: true adds the async client, its runtime blocks and an async mock, a
   assert.deepEqual([...generateRust({ ...input(), async: true }).files], [...generateRust({ ...input(), async: true }).files]);
 });
 
+test("the manifest lists its features, and the async client is the one the async feature switches", () => {
+  const sync = generateRust(input()).files;
+  const asynchronous = generateRust({ ...input(), async: true }).files;
+
+  assert.match(sync.get("Cargo.toml") ?? "", /\[features\]\ndefault = \[\]\n\n\[dependencies\]/);
+  assert.match(asynchronous.get("Cargo.toml") ?? "", /\[features\]\ndefault = \["async"\]\nasync = \[\]\n\n\[dependencies\]/);
+  assert.match(asynchronous.get("src/lib.rs") ?? "", /#\[cfg\(feature = "async"\)\]\npub mod async_client;/);
+  assert.match(asynchronous.get("src/lib.rs") ?? "", /#\[cfg\(feature = "async"\)\]\npub use async_client::AsyncClient;/);
+  assert.match(asynchronous.get("src/mock.rs") ?? "", /#\[cfg\(feature = "async"\)\]\npub fn async_mock_client\(/);
+});
+
+test("the runtime module is private to the crate; its public types are re-exported and oneOf enums can grow", () => {
+  const files = generateRust(input()).files;
+  const lib = files.get("src/lib.rs") ?? "";
+
+  assert.match(lib, /pub\(crate\) mod runtime;/);
+  assert.doesNotMatch(lib, /pub mod runtime;/);
+  assert.match(lib, /pub use runtime::\{ApiError, CallOptions,[^}]*SendOptions[^}]*Transport\};\npub use runtime::BodyStream;/);
+  assert.match(lib, /#\[doc\(hidden\)\]\npub mod support \{\n\s+pub use crate::runtime::models::\*;\n\s+pub use crate::runtime::\{Clock, DecodeError\};/);
+  assert.match(files.get("src/models.rs") ?? "", /#\[derive\(Clone, Debug, PartialEq\)\]\n#\[non_exhaustive\]\npub enum PaymentMethod /);
+});
+
 const ASYNC_PROGRAM = `use acme_payments::mock::{async_mock_client, examples};
 use acme_payments::{GetOrderParams, Options};
 use std::future::Future;
