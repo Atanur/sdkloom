@@ -67,7 +67,9 @@ function builtInOptions(ir: Ir): string[][] {
     ["timeout_ms", "`Option<i64>`", "Per-call timeout in milliseconds. Defaults to 60000."],
     ["allowed_pagination_origins", "`Vec<String>`", "Extra origins a `Link` pagination URL may point to."],
     ["middleware", "`Vec<MiddlewareEntry>`", "Your own middleware, run after the SDK's."],
-    ["on_event", "`Option<EventListener>`", "Receives events emitted by middleware."],
+    ["on_event", "`Option<EventListener>`", "Receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],
+    ["on_events", "`Vec<EventListener>`", "More listeners; they run after `on_event`."],
+    ["tracer", "`Option<Arc<dyn Tracer>>`", "Starts a span per call and sends its `traceparent` header (OpenTelemetry adapter)."],
     ["clock", "`Option<Arc<dyn Clock>>`", "Time source, replaced in tests."],
     ["proxy", "`Option<String>`", "`http://host:port` of an HTTP proxy (default transport only)."],
   ];

@@ -8,7 +8,7 @@ import { propertyName } from "./emit-models.ts";
 import { csharp, csType, decoder, doc, encoder, example, nullableDecoder, nullableEncoder, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
-const OPTION_NAMES = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
+const OPTION_NAMES = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock"];
 
 function placeholder(type: TypeNode): string | undefined {
   if (type.kind === "enum") return str(type.values[0] ?? "");
@@ -68,16 +68,16 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
       body.line(`public static (${q("Client")} Client, Mock Mock) Create(${q("Options")}? options = null)`).line("{").indent((fn) => {
         fn.line(`var settings = options ?? new ${q("Options")}();`);
         fn.line("var transport = new MockTransport();").line("var clock = new FakeClock();").line("var mock = new Mock(transport, clock);");
-        fn.line("var user = settings.OnEvent;");
         fn.line(`var copy = new ${q("Options")}`).line("{").indent((fields) => {
           configFields(ir).forEach((item) => {
             const name = pascal(item.name);
             const value = placeholder(item.type);
             fields.line(`${name} = ${!item.optional && value !== undefined ? `settings.${name}.Length == 0 ? ${value} : settings.${name}` : `settings.${name}`},`);
           });
-          OPTION_NAMES.filter((name) => !["BaseUrl", "Transport", "Clock", "OnEvent"].includes(name)).forEach((name) => fields.line(`${name} = settings.${name},`));
+          OPTION_NAMES.filter((name) => !["BaseUrl", "Transport", "Clock", "OnEvent", "OnEvents"].includes(name)).forEach((name) => fields.line(`${name} = settings.${name},`));
           fields.line(`BaseUrl = ${str(MOCK_BASE_URL)},`).line("Transport = transport,").line("Clock = clock,");
-          fields.line("OnEvent = (name, fields) =>").line("{").indent((fn2) => fn2.line("mock.Record(name, fields);").line("user?.Invoke(name, fields);")).line("},");
+          fields.line("OnEvent = (name, fields) =>").line("{").indent((fn2) => fn2.line("mock.Record(name, fields);")).line("},");
+          fields.line("OnEvents = Events.Combine(settings.OnEvent, settings.OnEvents),");
         });
         fn.line("};");
         fn.line(`return (new ${q("Client")}(copy), mock);`);

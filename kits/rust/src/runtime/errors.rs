@@ -5,7 +5,7 @@ use super::json::Json;
 use std::fmt;
 
 // @block       errors.api_error
-// @summary     One error type for every failure: an HTTP error response (with status, decoded body, request id and whether a retry may succeed), a failed request, an unexpected response body, an argument the SDK cannot send, a webhook whose signature does not match, a wait that timed out, or an error a middleware threw.
+// @summary     One error type for every failure: an HTTP error response (with status, decoded body, request id from x-request-id, request-id or x-amzn-requestid, and whether a retry may succeed), a failed request, an unexpected response body, an argument the SDK cannot send, a webhook whose signature does not match, a wait that timed out, or an error a middleware threw; each implements std::error::Error and Error reports its inner error through source().
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -16,9 +16,17 @@ use std::fmt;
 // @retrieved   2026-12-05
 // @tests       tests/client.rs
 // @requirement SDKL-ERR-001
+// @requirement SDKL-ERR-002
+// @requirement SDKL-ERR-003
 
+const REQUEST_ID_HEADERS: [&str; 3] = ["x-request-id", "request-id", "x-amzn-requestid"];
 const TOO_MANY_REQUESTS: u16 = 429;
 const FIRST_SERVER_ERROR: u16 = 500;
+
+/// The request id a response carries: x-request-id, request-id or x-amzn-requestid (first found, any letter case).
+pub fn request_id_of(response: &Response) -> Option<String> {
+    REQUEST_ID_HEADERS.iter().find_map(|name| response.header(name).filter(|value| !value.is_empty()))
+}
 
 /// A non-2xx response. `name` is the declared error's name, e.g. "PaymentNotFound", or "ApiError".
 #[derive(Clone, Debug, PartialEq)]
@@ -32,7 +40,7 @@ pub struct ApiError {
 
 impl ApiError {
     pub fn new(name: &str, status: u16, body: Json, response: Response) -> ApiError {
-        let request_id = response.header("x-request-id");
+        let request_id = request_id_of(&response);
         ApiError { name: name.to_string(), status, body, response, request_id }
     }
 
@@ -42,6 +50,18 @@ impl ApiError {
     }
 }
 
+impl fmt::Display for ApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: HTTP {}", self.name, self.status)?;
+        match &self.request_id {
+            Some(id) => write!(f, " (request id {})", id),
+            None => Ok(()),
+        }
+    }
+}
+
+impl std::error::Error for ApiError {}
+
 /// A request that got no response; `reason` is "timeout" or "network".
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransportError {
@@ -49,12 +69,32 @@ pub struct TransportError {
     pub cause: String,
 }
 
+impl fmt::Display for TransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.cause.is_empty() {
+            write!(f, "TransportError: request failed: {}", self.reason)
+        } else {
+            write!(f, "TransportError: request failed: {} ({})", self.reason, self.cause)
+        }
+    }
+}
+
+impl std::error::Error for TransportError {}
+
 /// A JSON value that did not match the expected type, e.g. at "$.items[0].amount".
 #[derive(Clone, Debug, PartialEq)]
 pub struct DecodeError {
     pub path: String,
     pub message: String,
 }
+
+impl fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.path, self.message)
+    }
+}
+
+impl std::error::Error for DecodeError {}
 
 impl DecodeError {
     pub fn new(path: &str, message: &str) -> DecodeError {
@@ -124,16 +164,25 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Api(error) => write!(f, "{}: HTTP {}", error.name, error.status),
-            Error::Transport(error) if error.cause.is_empty() => write!(f, "TransportError: request failed: {}", error.reason),
-            Error::Transport(error) => write!(f, "TransportError: request failed: {} ({})", error.reason, error.cause),
-            Error::Decode(error) => write!(f, "{}: {}", error.path, error.message),
+            Error::Api(error) => error.fmt(f),
+            Error::Transport(error) => error.fmt(f),
+            Error::Decode(error) => error.fmt(f),
             Error::Thrown(message) | Error::Argument(message) | Error::WebhookSignature(message) | Error::WaitTimeout(message) => f.write_str(message),
         }
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    /// The inner error of an HTTP error, a failed request or an unexpected response body; the other kinds have none.
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Api(error) => Some(error.as_ref()),
+            Error::Transport(error) => Some(error),
+            Error::Decode(error) => Some(error),
+            Error::Thrown(_) | Error::Argument(_) | Error::WebhookSignature(_) | Error::WaitTimeout(_) => None,
+        }
+    }
+}
 
 impl From<DecodeError> for Error {
     fn from(error: DecodeError) -> Error {

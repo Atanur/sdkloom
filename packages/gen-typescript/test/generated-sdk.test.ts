@@ -89,8 +89,31 @@ test("operation middleware runs and emits events", async () => {
   assert.equal(mock.getOrder.calls.length, 2);
   assert.deepEqual(
     mock.events.map((event: { name: string }) => event.name),
-    ["retry"],
+    ["request.start", "retry", "request.retry", "request.end"],
   );
+});
+
+test("onEvent takes one listener or a list, and a tracer's traceparent is sent (SDKL-OBS-001, -002, -003)", async () => {
+  const one: string[] = [];
+  const first: string[] = [];
+  const second: string[] = [];
+  const names = (into: string[]) => (name: string) => void into.push(name);
+  const single = testing.mockClient({ onEvent: names(one) });
+  single.mock.getOrder.returns(testing.examples.Order());
+  await single.client.getOrder({ id: "1" });
+  assert.deepEqual(one, ["request.start", "request.end"]);
+
+  const ended: unknown[] = [];
+  const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+  const tracer = { startSpan: () => ({ traceparent, end: (result: unknown) => void ended.push(result) }) };
+  const many = testing.mockClient({ onEvent: [names(first), names(second)], tracer });
+  many.mock.getOrder.returns(testing.examples.Order());
+  await many.client.getOrder({ id: "1" });
+  assert.deepEqual(first, ["request.start", "request.end"]);
+  assert.deepEqual(second, first);
+  assert.equal(many.mock.getOrder.calls[0].header("traceparent"), traceparent);
+  assert.equal(ended.length, 1);
+  assert.equal(many.mock.events.length, 2);
 });
 
 test("supports void, stream, bytes and primitive operations and raw results", async () => {

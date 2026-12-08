@@ -5,7 +5,7 @@ using System;
 namespace Sdkloom.Runtime
 {
     // @block       errors.api_error
-    // @summary     One exception family for every failure: ApiException for an HTTP error response (with status, decoded body, request id and whether a retry may succeed; each declared error is a subclass), TransportException for a failed request, DecodeException for an unexpected response body, and SdkException for an error a middleware threw.
+    // @summary     One exception family for every failure: ApiException for an HTTP error response (with status, decoded body, request id (x-request-id, request-id or x-amzn-requestid, also in its message) and whether a retry may succeed; each declared error is a subclass), TransportException for a failed request, DecodeException for an unexpected response body, and SdkException for an error a middleware threw.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
     // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -14,6 +14,7 @@ namespace Sdkloom.Runtime
     // @retrieved   2026-12-05
     // @tests       tests/ClientTests.cs
     // @requirement SDKL-ERR-001
+    // @requirement SDKL-ERR-002
 
     /// <summary>Every failure of a call; Name is the declared error's name for HTTP errors, else "TransportError", "DecodeError" or "Error".</summary>
     public class SdkException : Exception
@@ -45,7 +46,7 @@ namespace Sdkloom.Runtime
             Status = status;
             Body = body;
             Response = response;
-            RequestId = response.Header("x-request-id");
+            RequestId = Observe.RequestIdOf(response);
         }
 
         public override string Name => _name;
@@ -53,7 +54,7 @@ namespace Sdkloom.Runtime
         /// <summary>"NotFound: HTTP 404 (request id r1)". The body is not in the message: it can echo credentials, so logs and exception text never carry it; read Body when you need it.</summary>
         private static string Describe(string name, int status, HttpResponse response)
         {
-            var requestId = response.Header("x-request-id");
+            var requestId = Observe.RequestIdOf(response);
             return name + ": HTTP " + status + (requestId == null ? "" : " (request id " + requestId + ")");
         }
 

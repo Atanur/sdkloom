@@ -165,7 +165,7 @@ function emitInit(ir: Ir, header: string, asynchronous: boolean): string {
   const models = ir.types.flatMap((named) => (named.type.kind === "union" ? [`Unknown${named.name}`, named.name] : [named.name]));
   const hooks = (ir.webhooks ?? []).map(webhookFunction);
   const logic = (ir.logic ?? []).map((entry) => pythonName(entry.name));
-  const names = [clientName(ir), ...(asynchronous ? [asyncClientName(ir)] : []), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
+  const names = [clientName(ir), ...(asynchronous ? [asyncClientName(ir)] : []), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", "Tracer", "Span", "SpanResult", "log_listener", "new_traceparent", "format_traceparent", "parse_traceparent", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
   const writer = python().line(header);
   writer.line(`from .client import ${clientName(ir)}, ${asynchronous ? `${asyncClientName(ir)}, ` : ""}SERVERS`);
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
@@ -177,6 +177,7 @@ function emitInit(ir: Ir, header: string, asynchronous: boolean): string {
   writer.line("from ._runtime.sse import ServerSentEvent");
   writer.line("from ._runtime.wait import WaitTimeoutError");
   writer.line("from ._runtime.multipart import MultipartForm");
+  writer.line("from ._runtime.observe import Span, SpanResult, Tracer, format_traceparent, log_listener, new_traceparent, parse_traceparent");
   if (logic.length > 0) writer.line(`from .logic import ${logic.join(", ")}`);
   if (hooks.length > 0) writer.line(`from .webhooks import ${[...hooks, "WebhookSignatureError"].join(", ")}`);
   writer.line();

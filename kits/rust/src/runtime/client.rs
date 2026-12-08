@@ -2,6 +2,7 @@
 
 use super::context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State};
 use super::errors::{Error, ErrorFactory};
+use super::observe::{observe_call, Tracer};
 use super::http::{build_url, redact_headers, scalar, Request, Response};
 use super::json::Json;
 use super::transport::{SendOptions, Transport};
@@ -20,6 +21,7 @@ use std::sync::Arc;
 // @tests       tests/client.rs
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
+// @requirement SDKL-OBS-001
 
 /// Sends a request on to the rest of the chain.
 pub type Next<'a> = &'a dyn Fn(Request) -> Result<Response, Error>;
@@ -111,6 +113,8 @@ pub struct Runtime {
     pub sdk: SdkInfo,
     /// The API version the client is pinned to, or None when the API has none.
     pub api_version: Option<ApiVersion>,
+    /// Starts a span per call and sends its traceparent; None for none.
+    pub tracer: Option<Arc<dyn Tracer>>,
 }
 
 /// The API version a client is pinned to (value), the header that carries it and every version, oldest first.
@@ -198,12 +202,14 @@ pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallO
         version.check(spec.name, spec.since)?;
     }
     let request = build_request(runtime, spec, args, options)?;
+    let operation = OperationInfo { name: spec.name.to_string(), method: spec.method.to_string(), path: spec.path.to_string() };
+    let observer = observe_call(&runtime.listeners, runtime.clock.as_ref(), runtime.tracer.as_ref(), &operation, request);
     let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms), stream: matches!(spec.result, Some(Kind::Events)) };
     let transport = runtime.transport.clone();
     let send = move |current: Request| transport.send(&current, &send_options);
     let ctx = Context {
         config: Vec::new(),
-        operation: OperationInfo { name: spec.name.to_string(), method: spec.method.to_string(), path: spec.path.to_string() },
+        operation: operation.clone(),
         clock: runtime.clock.clone(),
         state: runtime.state.clone(),
         sdk: runtime.sdk.clone(),
@@ -216,10 +222,20 @@ pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallO
         handlers.push(found.run.clone());
     }
     handlers.extend(runtime.user_middleware.iter().map(|entry| entry.run.clone()));
-    let response = run_chain(&handlers, 0, request, &ctx, &send)?;
+    let attempt = |current: Request| observer.attempt(&send, current);
+    let response = match run_chain(&handlers, 0, observer.request(), &ctx, &attempt) {
+        Ok(response) => response,
+        Err(error) => {
+            observer.fail(&error);
+            return Err(error);
+        }
+    };
     if !(200..=299).contains(&response.status) {
-        return Err(error_for(spec, response));
+        let error = error_for(spec, response);
+        observer.fail(&error);
+        return Err(error);
     }
+    observer.ok(&response);
     Ok(response)
 }
 

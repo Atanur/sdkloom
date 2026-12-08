@@ -20,6 +20,7 @@
     "developer.mozilla.org",
     "fetch.spec.whatwg.org",
     "html.spec.whatwg.org/multipage/server-sent-events.html",
-    "url.spec.whatwg.org"
+    "url.spec.whatwg.org",
+    "w3.org/TR/trace-context"
   ]
 }

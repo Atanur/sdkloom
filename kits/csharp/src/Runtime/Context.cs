@@ -99,6 +99,23 @@ namespace Sdkloom.Runtime
 
         public static void Emit(IReadOnlyList<EventListener> listeners, string name, Json fields) => Deliver(listeners, name, fields, -1);
 
+        /// <summary>The listeners of a client's options: each handler combined into one OnEvent delegate (+=) is a listener of its own, so one that throws never stops the others; then the list.</summary>
+        public static IReadOnlyList<EventListener> Combine(EventListener? one, IReadOnlyList<EventListener>? more)
+        {
+            var listeners = new List<EventListener>();
+            if (one != null)
+            {
+                listeners.AddRange(one.GetInvocationList().Cast<EventListener>());
+            }
+
+            if (more != null)
+            {
+                listeners.AddRange(more);
+            }
+
+            return listeners;
+        }
+
         private static void Deliver(IReadOnlyList<EventListener> listeners, string name, Json fields, int skip)
         {
             var failures = new List<(int Index, string Message)>();

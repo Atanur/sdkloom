@@ -7,7 +7,7 @@ import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldDecoder, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "clock", "proxy"];
+export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "on_events", "tracer", "clock", "proxy"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -316,8 +316,12 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub allowed_pagination_origins: Vec<String>,");
     doc(body, ["Runs after the SDK's own middleware, in order."]);
     body.line("pub middleware: Vec<MiddlewareEntry>,");
-    doc(body, ["Receives every event middleware emits."]);
+    doc(body, ["Receives the request lifecycle events (request.start, request.retry, request.end, request.error) and every event middleware emits."]);
     body.line("pub on_event: Option<EventListener>,");
+    doc(body, ["More listeners; they run after on_event, in order."]);
+    body.line("pub on_events: Vec<EventListener>,");
+    doc(body, ["Starts a span per call and sends its traceparent header, e.g. an adapter over OpenTelemetry; None for none."]);
+    body.line("pub tracer: Option<Arc<dyn Tracer>>,");
     doc(body, ["Measures time and waits; the system clock when None."]);
     body.line("pub clock: Option<Arc<dyn Clock>>,");
     doc(body, ["\"http://host:port\" of an HTTP proxy (default transport only)."]);
@@ -369,7 +373,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         fields.line(`middleware: vec![${ir.use.map((name) => configEntry(ir, name)).join(", ")}],`);
         fields.line(`registry: HashMap::from([${opLevel.map((name) => `(${str(name)}.to_string(), ${configEntry(ir, name)})`).join(", ")}]),`);
         fields.line("user_middleware: options.middleware.clone(),");
-        fields.line("listeners: options.on_event.clone().into_iter().collect(),");
+        fields.line("listeners: options.on_event.clone().into_iter().chain(options.on_events.iter().cloned()).collect(),");
+        fields.line("tracer: options.tracer.clone(),");
         fields.line("timeout_ms: Some(options.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),");
         fields.line("allowed_pagination_origins: options.allowed_pagination_origins.clone(),");
         fields.line(`sdk: SdkInfo { name: ${str(sdk.name)}.to_string(), version: ${str(sdk.version)}.to_string(), language: "rust".to_string() },`);
@@ -409,7 +414,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
   writer.line("use crate::runtime::pagination::{next_link, resolve_page_url};");
   writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();

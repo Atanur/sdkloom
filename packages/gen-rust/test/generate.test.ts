@@ -117,8 +117,38 @@ fn main() {
     let (client, mock) = mock_client(Options::default());
     mock.get_order.fails(503, None).then().returns(examples::order());
     client.get_order("3", &GetOrderParams::default()).unwrap();
-    assert_eq!(mock.events().len(), 1);
-    assert_eq!(mock.events()[0].name, "retry");
+    let names: Vec<String> = mock.events().iter().map(|event| event.name.clone()).collect();
+    assert_eq!(names, ["request.start", "retry", "request.retry", "request.end"]);
+
+    // SDKL-OBS-003: on_event, on_events and a tracer
+    let first = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let second = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (one, two) = (first.clone(), second.clone());
+    let traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+    struct Fixed(&'static str);
+    struct FixedSpan(&'static str);
+    impl acme_payments::Span for FixedSpan {
+        fn traceparent(&self) -> Option<String> {
+            Some(self.0.to_string())
+        }
+        fn end(&self, _: &acme_payments::SpanResult) {}
+    }
+    impl acme_payments::Tracer for Fixed {
+        fn start_span(&self, _: &str, _: &Json) -> Box<dyn acme_payments::Span> {
+            Box::new(FixedSpan(self.0))
+        }
+    }
+    let (traced, traced_mock) = mock_client(Options {
+        on_event: Some(std::sync::Arc::new(move |name: &str, _: &Json| one.lock().unwrap().push(name.to_string()))),
+        on_events: vec![std::sync::Arc::new(move |name: &str, _: &Json| two.lock().unwrap().push(name.to_string()))],
+        tracer: Some(std::sync::Arc::new(Fixed(traceparent))),
+        ..Options::default()
+    });
+    traced_mock.get_order.returns(examples::order());
+    traced.get_order("5", &GetOrderParams::default()).unwrap();
+    assert_eq!(*first.lock().unwrap(), ["request.start", "request.end"]);
+    assert_eq!(*second.lock().unwrap(), ["request.start", "request.end"]);
+    assert_eq!(traced_mock.get_order.calls()[0].header("traceparent").as_deref(), Some(traceparent));
 
     mock.create_order.fails(422, Some(Json::parse(r#"{"message":"bad"}"#).unwrap()));
     let error = client.create_order(&NewOrder { amount: Decimal::new("1.00"), ..examples::new_order() }).unwrap_err();

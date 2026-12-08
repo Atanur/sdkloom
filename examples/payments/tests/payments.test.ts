@@ -42,9 +42,9 @@ test("5xx responses are retried with backoff on the fake clock", async () => {
   assert.equal(mock.clock.now(), 300);
   assert.deepEqual(
     mock.events.map((event) => event.name),
-    ["retry", "retry", "http.request"],
+    ["request.start", "retry", "request.retry", "retry", "request.retry", "http.request", "request.end"],
   );
-  assert.deepEqual(mock.events.at(-1)?.fields, { operation: "getPayment", status: 200, ms: 300 });
+  assert.deepEqual(mock.events.at(-1)?.fields, { operation: "getPayment", method: "GET", path: "/payments/{id}", url: "http://mock.sdkloom.invalid/payments/pay_2", attempt: 3, status: 200, durationMs: 300 });
 });
 
 test("a 5xx POST without an idempotency key is not retried, so a payment is never charged twice", async () => {

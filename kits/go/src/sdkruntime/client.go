@@ -18,6 +18,7 @@ import (
 // @tests       tests/client_test.go
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
+// @requirement SDKL-OBS-001
 
 // Next sends a request on to the rest of the chain.
 type Next func(request Request) (Response, error)
@@ -120,6 +121,8 @@ type Runtime struct {
 	SDK            SdkInfo
 	// APIVersion is the API version the client is pinned to, or nil when the API has none.
 	APIVersion *APIVersion
+	// Tracer starts a span per call and sends its traceparent; nil for none.
+	Tracer Tracer
 }
 
 // APIVersion is the version a client is pinned to (Value), the header that carries it and every version, oldest first.
@@ -273,13 +276,15 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 	if state == nil {
 		state = NewState(runtime.Clock)
 	}
+	emit := Emitter(runtime.Listeners)
+	observer := observeCall(emit, runtime.Clock, runtime.Tracer, OperationInfo{Name: spec.Name, Method: spec.Method, Path: spec.Path}, request)
 	base := Context{
 		Go:        goContext,
 		Operation: OperationInfo{Name: spec.Name, Method: spec.Method, Path: spec.Path},
 		Clock:     runtime.Clock,
 		State:     state,
 		SDK:       runtime.SDK,
-		emit:      Emitter(runtime.Listeners),
+		emit:      emit,
 		send:      send,
 	}
 	entries := append([]MiddlewareEntry{}, runtime.Middleware...)
@@ -296,13 +301,17 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		run := entry.Run
 		handlers[i] = func(current Request, next Next) (Response, error) { return run(current, next, base) }
 	}
-	response, err := runPipeline(handlers, request, send)
+	response, err := runPipeline(handlers, observer.request, observer.wrap(send))
 	if err != nil {
+		observer.fail(err)
 		return Response{}, err
 	}
 	if response.Status < 200 || response.Status > 299 {
-		return response, errorFor(spec, response)
+		failure := errorFor(spec, response)
+		observer.fail(failure)
+		return response, failure
 	}
+	observer.ok(response)
 	return response, nil
 }
 

@@ -19,6 +19,7 @@ namespace Sdkloom.Runtime
     // @tests       tests/ClientTests.cs
     // @requirement SDKL-ERR-001
     // @requirement SDKL-PIPE-001
+    // @requirement SDKL-OBS-001
 
     /// <summary>Sends a request on to the rest of the chain.</summary>
     public delegate Task<HttpResponse> Next(HttpRequest request);
@@ -130,8 +131,9 @@ namespace Sdkloom.Runtime
     /// <summary>Everything a client shares between calls. Thread-safe.</summary>
     public sealed class ClientRuntime
     {
-        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null)
+        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null, ITracer? tracer = null)
         {
+            Tracer = tracer;
             ApiVersion = apiVersion;
             BaseUrl = baseUrl;
             Transport = transport;
@@ -161,6 +163,9 @@ namespace Sdkloom.Runtime
         public IReadOnlyList<MiddlewareEntry> UserMiddleware { get; }
 
         public IReadOnlyList<EventListener> Listeners { get; }
+
+        /// <summary>Starts a span per call and sends its traceparent; null for none.</summary>
+        public ITracer? Tracer { get; }
 
         public long? TimeoutMs { get; }
 
@@ -277,7 +282,9 @@ namespace Sdkloom.Runtime
             var request = BuildRequest(runtime, spec, args, settings);
             var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events);
             Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);
-            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), new OperationInfo(spec.Name, spec.Method, spec.Path), runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
+            var operation = new OperationInfo(spec.Name, spec.Method, spec.Path);
+            var observer = Observe.Begin(runtime.Listeners, runtime.Clock, runtime.Tracer, operation, request);
+            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), operation, runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
             var handlers = runtime.Middleware.Select(entry => entry.Run).ToList();
             foreach (var name in spec.Uses)
             {
@@ -285,12 +292,25 @@ namespace Sdkloom.Runtime
             }
 
             handlers.AddRange(runtime.UserMiddleware.Select(entry => entry.Run));
-            var response = await RunChain(handlers, 0, request, ctx, Transmit).ConfigureAwait(false);
-            if (response.Status < 200 || response.Status > 299)
+            HttpResponse response;
+            try
             {
-                throw ErrorFor(spec, response);
+                response = await RunChain(handlers, 0, observer.Request, ctx, observer.Wrap(Transmit)).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                observer.Fail(error);
+                throw;
             }
 
+            if (response.Status < 200 || response.Status > 299)
+            {
+                var failure = ErrorFor(spec, response);
+                observer.Fail(failure);
+                throw failure;
+            }
+
+            observer.Ok(response);
             return response;
         }
     }

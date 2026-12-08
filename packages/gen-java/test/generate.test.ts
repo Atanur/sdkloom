@@ -170,6 +170,8 @@ const CHECK = `
 import com.acme.payments.*;
 import com.acme.payments.runtime.ApiException;
 import com.acme.payments.runtime.DecodeException;
+import com.acme.payments.runtime.EventListener;
+import com.acme.payments.runtime.Observe;
 import com.acme.payments.testing.PaymentsExamples;
 import com.acme.payments.testing.PaymentsMock;
 import java.io.ByteArrayInputStream;
@@ -213,7 +215,27 @@ public class Check {
         client = mock.client();
         mock.getOrder().fails(503).then().returns(PaymentsExamples.order().id("after-retry").build());
         check(client.getOrder("3").id().equals("after-retry"), "retry");
-        check(mock.events().size() == 1 && mock.events().get(0).name().equals("retry"), mock.events());
+        check(mock.events().size() == 4 && mock.events().get(0).name().equals("request.start") && mock.events().get(1).name().equals("retry") && mock.events().get(2).name().equals("request.retry") && mock.events().get(3).name().equals("request.end"), mock.events());
+        // SDKL-OBS-003: several listeners and a tracer
+        java.util.List<String> first = new java.util.ArrayList<>();
+        java.util.List<String> second = new java.util.ArrayList<>();
+        String traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
+        Observe.Tracer tracer = (name, attributes) -> new Observe.Span() {
+            @Override
+            public String traceparent() {
+                return traceparent;
+            }
+
+            @Override
+            public void end(Observe.SpanResult result) {
+                first.add("span " + result.attempts());
+            }
+        };
+        PaymentsMock traced = PaymentsMock.create((builder) -> builder.onEvent((event, fields) -> first.add(event)).onEvents(java.util.Arrays.<EventListener>asList((event, fields) -> second.add(event))).tracer(tracer));
+        traced.getOrder().returns(PaymentsExamples.order().build());
+        traced.client().getOrder("5");
+        check(first.equals(java.util.Arrays.asList("request.start", "request.end", "span 1")) && second.equals(java.util.Arrays.asList("request.start", "request.end")), first + " " + second);
+        check(traceparent.equals(traced.getOrder().calls().get(0).header("traceparent")), "traceparent");
         mock.createOrder().fails(422, Map.of("message", "bad"));
         try {
             client.createOrder(NewOrder.builder().amount(new BigDecimal("1.00")).currency("TRY").build());

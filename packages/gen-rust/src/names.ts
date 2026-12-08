@@ -44,7 +44,7 @@ export function pascal(name: string): string {
 }
 
 /** Names a model may not take: they would hide std, prelude or runtime types the generated code uses. */
-const TAKEN_TYPES = new Set(["Kind", "Runtime", "Args", "CallOptions", "Clock", "State", "EventListener", "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "StdTransport", "SystemClock", "HashMap", "BTreeMap", "Arc", "Mutex", "DecodeError", "DecodeFn", "FakeClock", "MockTransport", "OperationMock", "RecordedEvent", "Transport", "Next", "Middleware", "Context", "ToJson", "Mock", "Client", "Options", "RawClient", "Box", "Option", "Result", "Vec", "String", "Some", "None", "Ok", "Err", "Json", "Error", "Decimal", "Request", "Response", "Context", "Client", "Options", "RawClient", "Mock", "DecodeError", "BTreeMap", "Arc", "Mutex", "ToJson", "Transport", "Self"]);
+const TAKEN_TYPES = new Set(["Kind", "Runtime", "Args", "CallOptions", "Clock", "State", "EventListener", "MiddlewareEntry", "OperationSpec", "RawResult", "SdkInfo", "StdTransport", "SystemClock", "HashMap", "BTreeMap", "Arc", "Mutex", "DecodeError", "DecodeFn", "FakeClock", "MockTransport", "OperationMock", "RecordedEvent", "Transport", "Next", "Middleware", "Context", "ToJson", "Tracer", "Span", "SpanResult", "Mock", "Client", "Options", "RawClient", "Box", "Option", "Result", "Vec", "String", "Some", "None", "Ok", "Err", "Json", "Error", "Decimal", "Request", "Response", "Context", "Client", "Options", "RawClient", "Mock", "DecodeError", "BTreeMap", "Arc", "Mutex", "ToJson", "Transport", "Self"]);
 
 /** The Rust type name of a model or union: PascalCase, with "Model" appended when it would hide another type. */
 export function typeName(name: string): string {

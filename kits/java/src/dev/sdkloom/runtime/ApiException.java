@@ -2,7 +2,7 @@
 package dev.sdkloom.runtime;
 
 // @block       errors.api_error
-// @summary     The error for a non-2xx response; carries status, decoded body and request id, and marks 429 and 5xx as retryable.
+// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 429 and 5xx as retryable.
 // @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -11,6 +11,7 @@ package dev.sdkloom.runtime;
 // @retrieved   2026-12-05
 // @tests       tests/dev/sdkloom/runtime/ClientTest.java
 // @requirement SDKL-ERR-001
+// @requirement SDKL-ERR-002
 public class ApiException extends RuntimeException {
     private static final long serialVersionUID = 1L;
     private static final int TOO_MANY_REQUESTS = 429;
@@ -22,7 +23,7 @@ public class ApiException extends RuntimeException {
     private final transient HttpResponse response;
 
     public ApiException(int status, Object body, HttpResponse response, String name) {
-        super(name + ": HTTP " + status);
+        super(describe(name, status, response));
         this.name = name;
         this.status = status;
         this.body = body;
@@ -31,6 +32,12 @@ public class ApiException extends RuntimeException {
 
     public ApiException(int status, Object body, HttpResponse response) {
         this(status, body, response, "ApiError");
+    }
+
+    /** "NotFound: HTTP 404 (request id r1)"; without a request id "NotFound: HTTP 404". */
+    private static String describe(String name, int status, HttpResponse response) {
+        String requestId = Observe.requestIdOf(response);
+        return name + ": HTTP " + status + (requestId == null ? "" : " (request id " + requestId + ")");
     }
 
     /** The error name from the SDK definition, e.g. "PaymentNotFound"; "ApiError" for undeclared statuses. */
@@ -52,7 +59,7 @@ public class ApiException extends RuntimeException {
     }
 
     public String requestId() {
-        return response == null ? null : response.header("x-request-id");
+        return Observe.requestIdOf(response);
     }
 
     /** True for 429 and 5xx: sending the same request again may succeed. */

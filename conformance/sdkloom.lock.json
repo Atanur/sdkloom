@@ -4,17 +4,17 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "d5a55a84292175106aadc818eeb869a8dbe2d79e6c05e38616302346a00fd06c",
+          "sha256": "fa856e205b65820542fd90aeb55cbea1bf65e6696c80b5325044cf1a84201068",
           "versions": ">=3"
         },
         {
           "id": "context.create",
-          "sha256": "045ada9b5928ce83f0c6bf8244d2b5d8ee90f9651b7d637dd631c92cd745cbae",
+          "sha256": "eaa09967e8f9ca3781e0ab10184e03072b0a12d512f0052b29352abe576f8124",
           "versions": ">=3"
         },
         {
           "id": "errors.api_error",
-          "sha256": "f82cff82d03ae5c954dc513a5be48ab8fd8c4a7e80616cdac0b2a59c2f9f675a",
+          "sha256": "c4ff18de84f9910bd214696820b54484edbcf199cc88dca427b4c6eb120dc9c2",
           "versions": ">=3"
         },
         {
@@ -60,6 +60,11 @@
         {
           "id": "models.encode",
           "sha256": "9c03989ee7ada7a27f96e184acb6426cc9c3fd412b6e00d38bb2230db6226af3",
+          "versions": ">=3"
+        },
+        {
+          "id": "observe.lifecycle",
+          "sha256": "ac6d4cc506eacbbc683d7739bc78d9eebb51804e3db4a820b4d805e102ca844a",
           "versions": ">=3"
         },
         {
@@ -132,7 +137,7 @@
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "2c89d1c626c9260d5d5f642b31d73f373a4c4815e99d80fa34d7b78381366230"
+          "sha256": "9ad290e03c633689b54038d6bbc2858bd23b8f779e97c4bb248faa080e9be46a"
         },
         {
           "from": [
@@ -199,28 +204,28 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "b8243d27f617df83c545bd4b508fee43c75a32c2a8cecd0220008440abbea92f"
+          "sha256": "1020f0d2a5eeefe689ecf11b4bcf3c0d59c93b66bc18c46ed3801363a37e674a"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "Runtime/Client.cs",
-          "sha256": "133629689cfe766fd9df8bcc981774a3138cff244b53a29962e9029c9899ae67"
+          "sha256": "b58cb844d6db5117c5d46c69b0e2c0d9f15ae6db5001603a1993ba98746b17c9"
         },
         {
           "from": [
             "block:context.create"
           ],
           "path": "Runtime/Context.cs",
-          "sha256": "2ab9c0d6b0c1e1e23c49243d5265735959ee9357a66bf57cf56be61ae6e41b28"
+          "sha256": "9e77da59d6923ca82dbc67bf1385aa8706e01f62e13770f5b54be56fb3174d1b"
         },
         {
           "from": [
             "block:errors.api_error"
           ],
           "path": "Runtime/Errors.cs",
-          "sha256": "364d617ed61516a54fec99a8a1bdd24e33352f08ecb67e82980d80aa3ab90f01"
+          "sha256": "b168ce417b59cc84da40d7800dd33ff34d9db7ac081206ced28d4aee3757a176"
         },
         {
           "from": [
@@ -259,6 +264,13 @@
           ],
           "path": "Runtime/Multipart.cs",
           "sha256": "cc7396ccd17630e63248bf778de94db3aca8139e06fa17ad0cddfcdd795cbc4d"
+        },
+        {
+          "from": [
+            "block:observe.lifecycle"
+          ],
+          "path": "Runtime/Observe.cs",
+          "sha256": "4f4186af434b399eb9c7281dcbc187899ec0e5a3ae1d9582983d8cd2d8a42438"
         },
         {
           "from": [
@@ -355,7 +367,7 @@
             "ir:types.StoredFile"
           ],
           "path": "Testing.cs",
-          "sha256": "4b74b8636bc60859829218d0607e2aa809c6200a235da93a1ff9554d46c8ca02"
+          "sha256": "7ae7c1b8f862a4172fe1142f5bb0ea1235f390b7edc16bc85e68281e20d99ad9"
         }
       ],
       "ir": {
@@ -364,12 +376,12 @@
       "kits": [
         {
           "name": "csharp",
-          "sha256": "ccfbcb697577173a7efe36418e2294827b63530dcd00222c9b2d8ec2df69644b",
+          "sha256": "07efd98345030c59d5208aa64b65d65fe364fa11348bb0a86087038c6f176af9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "476aaae6f4644b659fb31f37a82e3c4b8d5893b0cf6f831392433a94c0accffe"
+        "sha256": "10fbab383e343d5605ae707092f8f70c34556d9765db12bf2c8a534799b659e0"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -378,7 +390,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "390cce9b6aea5b208da3b09910df70cb9b8c7358e5fe52b6333a44ebe67a5bb4",
+          "sha256": "69111831d057a42f3cf042eae312b310c6c64ea4babadb95039d3f443ea3d7a1",
           "versions": ">=1.18"
         },
         {
@@ -388,7 +400,7 @@
         },
         {
           "id": "errors.api_error",
-          "sha256": "30283354313bd09f733f00970a81ed6fb5bb1a9a7a13d91990cca1382a2bfad5",
+          "sha256": "e74f57a0ecaef78d11c7bfccc6a7acccb03b019aa0c4b40cc8fec842b004862e",
           "versions": ">=1.18"
         },
         {
@@ -442,6 +454,11 @@
           "versions": ">=1.18"
         },
         {
+          "id": "observe.lifecycle",
+          "sha256": "3ce5a858641537c34331fcb1d2c6323fb75fdd6dc3645ef776f29a4e3fa074a0",
+          "versions": ">=1.18"
+        },
+        {
           "id": "pagination.iterate",
           "sha256": "d0437fa96c4e9857d32fdb02720f777fb66c14bd94f6eab21218b9219ab9811f",
           "versions": ">=1.18"
@@ -489,7 +506,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "afdc54b9e0ebb0558345364767a29819cbfdf0f2bc3daa81517a802e447c89b6"
+          "sha256": "ddad82c9fbeca88aa468310db51f22f22bb4fc2ec87e568cc54f12f007abe709"
         },
         {
           "from": [
@@ -519,7 +536,7 @@
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "8609ab81b7a1fc5bd3fb2a2a3ad96c12939002fecde698ed8e5016f69e552dee"
+          "sha256": "0195d484b6275b6e2ef63ec68469fb3a0a065f95c21d1c9060990e19c0ab6f83"
         },
         {
           "from": [
@@ -607,7 +624,7 @@
             "block:client.call"
           ],
           "path": "internal/sdkruntime/client.go",
-          "sha256": "7ec0d75cd036e9dc8ec8d988dc1b208e9ec64d65afa5c4917c5331a02228cd48"
+          "sha256": "c81343c860b56b4adc33b1873bae201617e1c4296bf7d22c4e4a702e27319146"
         },
         {
           "from": [
@@ -622,7 +639,7 @@
             "block:errors.transport_error"
           ],
           "path": "internal/sdkruntime/errors.go",
-          "sha256": "9f312d67b4ad0ca1b48a2fb55730751745df6dbb6cc12fd67384f8748dd14d77"
+          "sha256": "a347f19e04027ef79d8b915a425bbba9e64f2979c8f1a63b31346e4456e242e1"
         },
         {
           "from": [
@@ -655,6 +672,13 @@
           ],
           "path": "internal/sdkruntime/multipart.go",
           "sha256": "3458823047ca09b9e79af4c50014d368ffb3315c1d17271dc690e41f205196bc"
+        },
+        {
+          "from": [
+            "block:observe.lifecycle"
+          ],
+          "path": "internal/sdkruntime/observe.go",
+          "sha256": "7bb3277715aab2c485191d048461e1ff7d65291af31cb9fdbe589b17e9f9e580"
         },
         {
           "from": [
@@ -736,7 +760,7 @@
             "config"
           ],
           "path": "runtime.go",
-          "sha256": "4683dd704021cb6ae1c7713b00ce3bee9576c65c363589bfe8698b966cb7a1c6"
+          "sha256": "13a163d0789905d5c42a21e8ecf86c689fafb9eaa7026b6267f9562972e63a92"
         }
       ],
       "ir": {
@@ -745,12 +769,12 @@
       "kits": [
         {
           "name": "go",
-          "sha256": "502b8787e31a6a8fa1ef08d97a663a4f31f985504ca2d31677e9a2cdcdcf9873",
+          "sha256": "52cf8c23ba014298a55548d2aff5a10191c77ede3032e2834baeb27977d25ed1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "d630c487d4abaab1f5cd9032afa53702a648844197547f53bbd06073976b51b7"
+        "sha256": "4d247c90a555e88192facf61bc276b913f7378ebd89a05e1bce8fc7fa6bcc8a4"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -759,7 +783,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "da2c2302374502e6af92ed5bf012211056ba8eeebaec462d52499dedf4b64549",
+          "sha256": "72005886c9c4a6d1cb433575e4bb073fc8097c8926f2683c95e8776946ce8a60",
           "versions": ">=8"
         },
         {
@@ -809,7 +833,7 @@
         },
         {
           "id": "errors.api_error",
-          "sha256": "42daf215b373f3c91b2f194876b4b7545a7025d255962c5d9f29a8a748be9212",
+          "sha256": "9d486bdd1c71cbd871562e1d81832e9bc69646a9a77b0353a2823a711b40adb3",
           "versions": ">=8"
         },
         {
@@ -885,6 +909,11 @@
         {
           "id": "lro.wait",
           "sha256": "c73368dbd129b4cdd26e8af664a57a5bb408c9aa7fd14dbb5da7c07f22e6ddae",
+          "versions": ">=8"
+        },
+        {
+          "id": "observe.lifecycle",
+          "sha256": "9ccdf2eed990ee80a8bdc72a63c4825806dda4863aa58279f516146d8cea91e6",
           "versions": ">=8"
         },
         {
@@ -1000,7 +1029,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "08ed370ef73c1735f47769d36ec31c547641a3283310dab64f7d1ce466bbd170"
+          "sha256": "55bcf6d73c5a16308221ac8f151fba1f3b5e09a09f12e04b48e5fa351ddfa5e7"
         },
         {
           "from": [
@@ -1082,7 +1111,7 @@
             "ir:servers"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ConformanceClient.java",
-          "sha256": "a8b26867e2d4bbb07e293942b10b1869983f2f5c4f8daacf667cf0eebc788b01"
+          "sha256": "924139984f8e80858ca7a2db34900207af5a49d5d4fff7bc6d99837f73691510"
         },
         {
           "from": [
@@ -1925,7 +1954,7 @@
             "block:errors.api_error"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/ApiException.java",
-          "sha256": "475f1825c37513a9ab7ac36685a2d936a62501a31b2a3c2c0fb164d56cf6eae2"
+          "sha256": "e9605b93eb695473e8276121653ac4851f9d67c24d4372fd6c48c09feb129956"
         },
         {
           "from": [
@@ -1946,7 +1975,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/ClientRuntime.java",
-          "sha256": "ff1223ca451184ff254287df2e525c7bf8bd84ba97b7aff2df5944cabca19755"
+          "sha256": "17cfdcfae115b753425aa6b8797544584b5de2922388c19d9ae04dbc80d5c5a2"
         },
         {
           "from": [
@@ -2129,6 +2158,13 @@
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/Nullable.java",
           "sha256": "7c9719885670cca973977e4f9d5737b497bf182533dc6b86ab86a071c680d26e"
+        },
+        {
+          "from": [
+            "block:observe.lifecycle"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/runtime/Observe.java",
+          "sha256": "d08fb294a681bc00ed3247922191d4a64118d92b602f684cc67f3e2daa64528b"
         },
         {
           "from": [
@@ -2328,12 +2364,12 @@
       "kits": [
         {
           "name": "java",
-          "sha256": "058f5e7cd6459ce079334b5cf8430e52b631cef7a768b8a363065be7062be439",
+          "sha256": "c85d0c8a07fb64177e61f0fb3136974a4032a4cfeb50de579a002539d4fa22e6",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "2e8e00a62f8f41ab00e548031c67e4b59b9779a87333d964fb70ed07a7adecb3"
+        "sha256": "2e3e976578569f67cfd6a55fc736eb54dd2cca3eb2e59d9c56f8565ed084b293"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2342,7 +2378,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "14f4d779b93a311ed29498ce65ca2c4228e5387cd1c091825d183d83ea6a8378",
+          "sha256": "a5397e6a117fccbc981ef4015829a9fd69c678b789de045e26e400772780687f",
           "versions": ">=2.7"
         },
         {
@@ -2357,7 +2393,7 @@
         },
         {
           "id": "errors.api_error",
-          "sha256": "c8f5cb01284b92584e5aeeba1af7c60f5e40b1f0a3be7448b415818b89d6d6f0",
+          "sha256": "8efea1daf2012dff7b36638f2e794bb8542ff8ebcbf08920e39edc83481b0445",
           "versions": ">=2.7"
         },
         {
@@ -2408,6 +2444,11 @@
         {
           "id": "models.encode",
           "sha256": "a47daf83d3fe0b53235b7a426d79e7ecd8dc324822d2efd57f78cec83c19e2d1",
+          "versions": ">=2.7"
+        },
+        {
+          "id": "observe.lifecycle",
+          "sha256": "13bb48149a69b457d85efb13f22a29ebfb36b63532ae77da076588467577c9ac",
           "versions": ">=2.7"
         },
         {
@@ -2463,14 +2504,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "31ef04babc02aafd6145b67999784694d4b566d77f8652b77bb541db0fc41ecb"
+          "sha256": "7641b83543374614ba2e13e6a6512a678144dbdd2e0bc191415924541ea684ce"
         },
         {
           "from": [
             "ir"
           ],
           "path": "conformance_api/__init__.py",
-          "sha256": "75aaea85955914aa1e9ff40fdb29ef5044de2457ac65dfc0f4c044d33b5a16d9"
+          "sha256": "c17bc591045b5e2c9ed1151b97cc22827bb0dbbe8d9582bed2b058a322045cfe"
         },
         {
           "from": [],
@@ -2482,7 +2523,7 @@
             "block:client.call"
           ],
           "path": "conformance_api/_runtime/client.py",
-          "sha256": "9012ebfad61b7a73b2732c67d9735cdf5a28f4aba20c40dcad56872442cfe572"
+          "sha256": "1bd1be75b3ed4e8ab49845c68d7b23bddffefec39d8483a97543bd09aab05dee"
         },
         {
           "from": [
@@ -2504,7 +2545,7 @@
             "block:errors.transport_error"
           ],
           "path": "conformance_api/_runtime/errors.py",
-          "sha256": "1b285128dd11749dc4ad8fa7bfc20883f223fb60b8ec28d983f4ed29ae4e9837"
+          "sha256": "14f8cbce33d9429694e6604a0420cd6f8fc5bf00e5c69efff27dbe0c22224038"
         },
         {
           "from": [
@@ -2537,6 +2578,13 @@
           ],
           "path": "conformance_api/_runtime/multipart.py",
           "sha256": "6c0560018b8fb114729645e0f93785d956a586d140fa62797f329eddb32d5170"
+        },
+        {
+          "from": [
+            "block:observe.lifecycle"
+          ],
+          "path": "conformance_api/_runtime/observe.py",
+          "sha256": "441427594b7936060e8f0e5a23440f9cce6f1fff43213bcb74386b420b37e78a"
         },
         {
           "from": [
@@ -2618,7 +2666,7 @@
             "ir:servers"
           ],
           "path": "conformance_api/client.py",
-          "sha256": "d0a4cf0319ddb2b8286d9c55e1d168f95a0d72c28839fab98316d7021d637e2d"
+          "sha256": "4ba1c44f494eea1beb6c43a382b32fbd1e80af1ebee6f5181976c9a33d3631a4"
         },
         {
           "from": [
@@ -2729,7 +2777,7 @@
             "ir:types.StoredFile"
           ],
           "path": "conformance_api/testing.py",
-          "sha256": "002c7d157a86770ca81462af0a4e880071d2eb9f774d672b7442af8a9f173e68"
+          "sha256": "9c06f3ff37134e6bbe5bcd417c9989283c1d5092691635ae1603ba68a6318462"
         },
         {
           "from": [
@@ -2745,12 +2793,12 @@
       "kits": [
         {
           "name": "python",
-          "sha256": "4c7d96438fcd9e3d6082ddeb66800fc44489682ddb7fc0aaacb59460fd97692a",
+          "sha256": "38a5f89af98e3a3854fde754fac05f0d46d9055e20a7c5469efe9f6246db5cae",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "8c56735bcd3ef5fb4a5a1a33d68e2c3025f64cd0d1d2af8c140719e1e667459a"
+        "sha256": "9359c781e42f0b772c9c89a659b89c31acbeb8e4863f668c85281b1557135a0f"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -2759,12 +2807,12 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "d798738a719f725f0da1afb1554f2b7e3bbbf82a83e424573ba0b3ea7f9a7098",
+          "sha256": "56b74246a04daa4e662bb765a0abaf6a2cce276f075425e2b6f390adb0d0faf7",
           "versions": ">=1.70"
         },
         {
           "id": "context.create",
-          "sha256": "3dc83765cff8b5cba4bc42b7e50a7f323bea89aabfc909f379a69e78f37df633",
+          "sha256": "1f0d2fbd13f5677a56b2b99751d44a5b2b4dd8c8fd60841d8a2bca5b4724097e",
           "versions": ">=1.70"
         },
         {
@@ -2779,7 +2827,7 @@
         },
         {
           "id": "errors.api_error",
-          "sha256": "a7420293c91ec9420ec9ef22922f5f379067dd879576c19f8806cbd5869acfef",
+          "sha256": "d8f6d2262f0106971bef682ea486dac84750d7b992f270f5dd2363d406700f0c",
           "versions": ">=1.70"
         },
         {
@@ -2819,7 +2867,7 @@
         },
         {
           "id": "middleware.helpers",
-          "sha256": "55315eb1e3be8ee635df07bb3848332b75843a59d7bec946f41ef272ac833b6f",
+          "sha256": "b81f3f46c62456fe76a57facb21748ddb6101a1f6ec974044e134d20af799b14",
           "versions": ">=1.70"
         },
         {
@@ -2830,6 +2878,11 @@
         {
           "id": "models.encode",
           "sha256": "26d01fe28e6fe1c520529b22f4630e54eb892f41a1e3c00e4de9ecbca6efffe6",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "observe.lifecycle",
+          "sha256": "a9950e90a807be42972723b43c93d92c7daba4f24f363bf418cacb1a8206d375",
           "versions": ">=1.70"
         },
         {
@@ -2887,7 +2940,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "6ce8686c8b30c68fd28e23e2081d5e041ddb0c9e531afa3914c253127119d617"
+          "sha256": "3b07934408c062d2bb069c6505e9cb1982ea63184893b1d8f794b8f03e45827d"
         },
         {
           "from": [
@@ -2917,14 +2970,14 @@
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "ba5fd729128a97b3fd158f8bbe56ff56ca22355b35e68e26510b0a94ff07abb5"
+          "sha256": "2b54428784cac5d0cf3481fc797f45cf33d0772cde550ddacdc1e6ee68d8b3a5"
         },
         {
           "from": [
             "ir"
           ],
           "path": "src/lib.rs",
-          "sha256": "cdd20c3db670ab037b6bace7b9c4c4f2b2af36fdb82fc86306720e9b64e5a53d"
+          "sha256": "66416addae3cb63cd2ccacb1961bc5416abcb7a6c1befef8226bef2bc06d8324"
         },
         {
           "from": [
@@ -3006,14 +3059,14 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.rs",
-          "sha256": "6954afb866b6991e4d08c7c565c9462748ec40e8a0ed248a40ebd9e9ccb7334a"
+          "sha256": "cf4014884436d9eabb998f9fd64c6f1039dbec8864cb2b523a98052f5a626721"
         },
         {
           "from": [
             "block:context.create"
           ],
           "path": "src/runtime/context.rs",
-          "sha256": "f90d7a743201d6a8e47014faf54cd667a145fe57b686518a8af86e57f7135a72"
+          "sha256": "2bc4d3f6bd510fb3965b418d859bb341cd89a1c6b7306aba75cf03b3cb93e985"
         },
         {
           "from": [
@@ -3028,7 +3081,7 @@
             "block:errors.api_error"
           ],
           "path": "src/runtime/errors.rs",
-          "sha256": "7f6bc210aaa3643dc0a2bd132a48d1f3cb752d715211ab4fb9033b4440725618"
+          "sha256": "45597573ad8dc2030640d616b45721d9fdb1bda2894ac5114b8307fa713279e7"
         },
         {
           "from": [
@@ -3052,12 +3105,12 @@
             "block:middleware.helpers"
           ],
           "path": "src/runtime/lang.rs",
-          "sha256": "82acf168488e8aef0e21cad254cc87a072d043f730cb6c443fcff4eace98fcef"
+          "sha256": "a17688d2b849268eae8101ae65344131c81b7e8524e0c805c6fb022ef6ecaf29"
         },
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "d6845f6a207da733d67b0497e465eceffccc26a1abd231694032f8cc1d0a711a"
+          "sha256": "f24fb00e5a519de14cad9ace63b0dd0a8bd8a7adb3249229c9bd08c242b13d95"
         },
         {
           "from": [
@@ -3073,6 +3126,13 @@
           ],
           "path": "src/runtime/multipart.rs",
           "sha256": "5ce42c2c496f68d30faf384e0c5b994eea0fd4597894d5131056af2727bc8b07"
+        },
+        {
+          "from": [
+            "block:observe.lifecycle"
+          ],
+          "path": "src/runtime/observe.rs",
+          "sha256": "1a238d486cc4f3b6f89e2938f6d7568c495100e29320309dc0fbd4b7c4926e08"
         },
         {
           "from": [
@@ -3126,12 +3186,12 @@
       "kits": [
         {
           "name": "rust",
-          "sha256": "6d178a52f410156ec35a57676396c6c0ad7040f905dc1660931a6e20b2b27b9b",
+          "sha256": "e2aed267b92fc968d0d3ec6c3c06cc5d2848e802e8b62afae2e2b84a3dfaeae9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "ca7eae1a32e2d4fc3689965b04d778519470ffc766fb329f48bd2e0e738f3f07"
+        "sha256": "b457f6e848a8b92c0f527e34d648805fe9eb7d031c57a72aa6ec12cf806fe220"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -3140,7 +3200,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "9998f36542252844f03481c20be6b633a2d14085c1a4779b0e7d7af7096d5e48",
+          "sha256": "52ab29c8bc816266df548402f1344c82273bd7aed310d052a67835f7cee7b341",
           "versions": ">=18"
         },
         {
@@ -3160,7 +3220,7 @@
         },
         {
           "id": "errors.api_error",
-          "sha256": "2d33ec5788e4e940fec08c69997327909eb18f02b29c713a7084ca98ef777fe2",
+          "sha256": "c60f99d726ff95f456cb67697582eff586d3c4879a9738d82ec179a3afc5243b",
           "versions": ">=18"
         },
         {
@@ -3206,6 +3266,11 @@
         {
           "id": "models.encode",
           "sha256": "9e29de068f0501a3433685d3b0b62368b1779df2c5270c58962f230e49a45ce2",
+          "versions": ">=18"
+        },
+        {
+          "id": "observe.lifecycle",
+          "sha256": "ddb65ae7c05a8fb457c8302a87b1ed52023b11e659c5b1015f4529421ba1844d",
           "versions": ">=18"
         },
         {
@@ -3266,7 +3331,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "2ac6335c8d55e89fda57a48634d017e2266997ee26b448d57871eef2bfe56d80"
+          "sha256": "9cd63e88058821f9e6e1201db1471a68aed01760a5aa7abfa333bc9780fd1af9"
         },
         {
           "from": [
@@ -3303,7 +3368,7 @@
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "bb996892a877a60339ca3414b65ee1dcfeca38e72765ddc6ec39a6b370dd49a9"
+          "sha256": "5d701e9a12a93f11a72006c9339cb280c1a18d36cd2a4bfaafa92eacbf33bd51"
         },
         {
           "from": [
@@ -3339,7 +3404,7 @@
             "ir"
           ],
           "path": "src/index.ts",
-          "sha256": "34a0bf492bf52b7f107c225812c58cef0db359b1e7ffdecc5ce4a8f4c80bdcbf"
+          "sha256": "845e90747b128b39949df794b0111ca8e84fb6fe4acb620da13480d3e66c6c1e"
         },
         {
           "from": [
@@ -3376,7 +3441,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "2577351419e621a014157e9004aa0e04da71cbe498da8d14db824e44eb15ac77"
+          "sha256": "904b72d67b83c1a93faec36b9292d93f0b5464243bcccb0ad37b37e20a95c882"
         },
         {
           "from": [
@@ -3391,7 +3456,7 @@
             "block:errors.transport_error"
           ],
           "path": "src/runtime/errors.ts",
-          "sha256": "c1732d13357da0529322d92700ad991a05587aa899433cd31211bdc8e629822e"
+          "sha256": "02d9eb07afb3b36392632ef3847fcd89242ac2bbbb887e5981f65c4c863d6b92"
         },
         {
           "from": [
@@ -3423,6 +3488,13 @@
           ],
           "path": "src/runtime/multipart.ts",
           "sha256": "da346217509058a1ded10b9b58104a9619476aaff704938ed2fb672e9550b986"
+        },
+        {
+          "from": [
+            "block:observe.lifecycle"
+          ],
+          "path": "src/runtime/observe.ts",
+          "sha256": "bd36dbc1c3972085011360be20e0f1bc95a25c6aeb3f6b1e4d6380bddc7c8e5a"
         },
         {
           "from": [
@@ -3522,7 +3594,7 @@
             "ir:types.StoredFile"
           ],
           "path": "src/testing.ts",
-          "sha256": "4e4d20a805cf7a2ff666d533080fee52d9af62d9ab91c61a2fb0f0d58af89f9a"
+          "sha256": "c3ef80aa6222cf42cb2b4a488516bb3d139b5037c3453bc08658328b5733e5de"
         }
       ],
       "ir": {
@@ -3531,12 +3603,12 @@
       "kits": [
         {
           "name": "typescript",
-          "sha256": "d9b311bab5f2be902e4c30a212edf6768bf73a1f6f4ec603faaf709693e0fa45",
+          "sha256": "cc1b0d451f0c2a86816bfb27573593892acff6d385ae17e22e92769dc7a0111e",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "eec30c9b519a95e210f0dec0159cdbe2a551152e727646757242e8867dd561c0"
+        "sha256": "5f8efecf9ba1f2d666681256b248cf07c31c72ba228b5f50e8577f269e24ceaa"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

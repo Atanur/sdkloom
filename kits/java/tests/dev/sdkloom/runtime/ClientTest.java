@@ -165,7 +165,7 @@ public class ClientTest {
 
         assertEquals("ok", result.data().get("name"));
         assertEquals(2, transport.calls().size());
-        assertEquals(listOf("retry"), events);
+        assertEquals(listOf("request.start", "retry", "request.retry", "request.end"), events);
     }
 
     @Test

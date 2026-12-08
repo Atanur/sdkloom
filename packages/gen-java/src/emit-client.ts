@@ -10,7 +10,7 @@ export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
 }
 
-const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "clock", "proxy", "sslContext", "allowPaginationOrigin", "build"];
+const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "onEvents", "tracer", "clock", "proxy", "sslContext", "allowPaginationOrigin", "build"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -305,7 +305,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     config.forEach((item) => body.line(`private ${configType(item)} ${camel(item.name)};`));
     body.line("private String server = DEFAULT_SERVER;");
     body.line("private String baseUrl;").line("private Transport transport;").line("private Long timeoutMs = DEFAULT_TIMEOUT_MS;");
-    body.line("private final List<MiddlewareEntry> middleware = new ArrayList<>();").line("private final List<EventListener> listeners = new ArrayList<>();");
+    body.line("private final List<MiddlewareEntry> middleware = new ArrayList<>();").line("private final List<EventListener> listeners = new ArrayList<>();").line("private Observe.Tracer tracer;");
     body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;").line("private final List<String> allowedPaginationOrigins = new ArrayList<>();");
     const versions = ir.apiVersions;
     if (versions !== undefined) {
@@ -337,7 +337,9 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     setter("transport", "Transport", "Sends the requests; defaults to java.net.http.", "this.transport = value;");
     setter("timeoutMs", "Long", "Timeout of each request in milliseconds; null for none. Defaults to 60000.", "this.timeoutMs = value;");
     setter("middleware", "MiddlewareEntry", "Adds your own middleware; it runs after the SDK's own middleware.", "this.middleware.add(value);");
-    setter("onEvent", "EventListener", "Adds a listener for events such as retries; a listener that throws never breaks a call.", "this.listeners.add(value);");
+    setter("onEvent", "EventListener", "Adds a listener for the request lifecycle events (request.start, request.retry, request.end, request.error) and events emitted by middleware; call it again for more listeners. A listener that throws never breaks a call.", "this.listeners.add(value);");
+    setter("onEvents", "List<EventListener>", "Adds several event listeners at once; they all receive every event, in order.", "this.listeners.addAll(value);");
+    setter("tracer", "Observe.Tracer", "Starts a span per call and sends its traceparent header, e.g. an adapter over OpenTelemetry. A tracer that throws never breaks a call.", "this.tracer = value;");
     setter("clock", "Clock", "The clock middleware uses to measure and wait; defaults to the system clock.", "this.clock = value;");
     setter("proxy", "ProxySelector", "Routes requests through a proxy (default transport only).", "this.proxy = value;");
     setter("sslContext", "SSLContext", "The TLS context, e.g. for a private CA (default transport only).", "this.sslContext = value;");
@@ -371,7 +373,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode", "Observe"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public class ${client} {`).indent((body) => {
@@ -392,7 +394,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
       const versions = ir.apiVersions;
       const version = versions === undefined ? ", null" : `, new ClientRuntime.ApiVersion(${str(versions.header)}, builder.apiVersion, Arrays.asList(${versions.values.map(str).join(", ")}))`;
-      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version}, builder.allowedPaginationOrigins);`);
+      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version}, builder.allowedPaginationOrigins, builder.tracer);`);
     });
     body.line("}");
     body.line();

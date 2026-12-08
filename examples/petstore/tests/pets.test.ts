@@ -29,6 +29,6 @@ test("getPet retries a 503 after backing off, and reports the call", async () =>
   assert.equal(pet.name, "Max");
   assert.equal(mock.getPet.calls.length, 2);
   assert.equal(mock.clock.now(), 100);
-  assert.deepEqual(mock.events.map((event) => event.name), ["retry", "http.request"]);
-  assert.deepEqual(mock.events.at(-1)?.fields, { operation: "getPet", method: "GET", status: 200, ms: 100 });
+  assert.deepEqual(mock.events.map((event) => event.name), ["request.start", "retry", "request.retry", "http.request", "request.end"]);
+  assert.deepEqual(mock.events.at(-1)?.fields, { operation: "getPet", method: "GET", path: "/pets/{id}", url: "http://mock.sdkloom.invalid/pets/p2", attempt: 2, status: 200, durationMs: 100 });
 });

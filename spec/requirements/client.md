@@ -24,11 +24,26 @@ An operation whose result is nullable (`returns: t.nullable(...)`) decodes a JSO
 ### SDKL-ERR-001 (MUST) — status: stable
 Every non-2xx response becomes an error that carries the status, the decoded body and the request id. Statuses the definition declares use their named error. 429 and 5xx responses are marked retryable.
 
+### SDKL-ERR-002 (MUST) — status: draft
+The request id of a response is the first non-empty value of `x-request-id`, `request-id` and `x-amzn-requestid`, found whatever the letter case of the header name. An error for an HTTP response carries it as `requestId` and names it in its message as `Name: HTTP 404 (request id r1)`; without one the message is `Name: HTTP 404`.
+
+### SDKL-ERR-003 (MUST) — status: draft
+A Rust `Error` is a `std::error::Error` that reports its cause through `source()`: the `ApiError`, `TransportError` or `DecodeError` it holds, each of which implements `Display` and `std::error::Error`. Errors without an inner error report none.
+
 ### SDKL-PIPE-001 (MUST) — status: stable
 Middleware runs in this order: SDK-wide `use`, operation `use`, the SDK user's own middleware, then the transport. A middleware may call `next` zero or more times.
 
 ### SDKL-PIPE-002 (MUST) — status: stable
 An event listener that throws never breaks the call. The failure is reported to the other listeners as `sdkloom.listener_error`.
+
+### SDKL-OBS-001 (MUST) — status: draft
+Every call reports its lifecycle to the client's event listeners (see spec/events.md): `request.start` before the first attempt; `request.retry` before every further attempt the middleware makes at the transport; then exactly one of `request.end` (a 2xx response) or `request.error` (any other response, or an error thrown on the way). Events carry `operation`, `method`, `path` (the template), `url` (without query string and fragment), `attempt`, and on the last two `durationMs` measured on the client's clock, `status` and `requestId` when there are any, and for `request.error` an `error` message. A call a middleware makes through `ctx.send` is not an attempt.
+
+### SDKL-OBS-002 (MUST) — status: draft
+A client can be given a tracer: an object that starts one span per call and ends it with the status, request id, attempts, duration and error of the call. When the span has a W3C `traceparent` (`00-<32 hex>-<16 hex>-<2 hex>`) it is sent as the `traceparent` header unless the request already has one. Every kit formats and parses `traceparent` the same way and refuses malformed values. A tracer that throws never breaks a call; the failure is reported as `sdkloom.listener_error`. No kit depends on an observability library.
+
+### SDKL-OBS-003 (MUST) — status: draft
+Every generated client accepts any number of event listeners: the single `onEvent` option stays, and a list of listeners is accepted next to it. All of them receive every event, in order.
 
 ### SDKL-MOCK-001 (MUST) — status: stable
 A mock transport fails a request that no route answers, naming the method and the path.

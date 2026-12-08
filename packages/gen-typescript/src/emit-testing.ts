@@ -111,11 +111,12 @@ export function emitTesting(ir: Ir, header: string): string {
         args.line("baseUrl: MOCK_BASE_URL,");
         args.line("transport: transport.send,");
         args.line("clock,");
-        args.line("onEvent: (name, fields) => {").indent((listener) => {
-          listener.line("events.push({ name, fields });");
-          listener.line("options.onEvent?.(name, fields);");
+        args.line("onEvent: [").indent((listeners) => {
+          listeners.line("(name, fields) => {").indent((listener) => listener.line("events.push({ name, fields });"));
+          listeners.line("},");
+          listeners.line("...([] as EventListener[]).concat(options.onEvent ?? []),");
         });
-        args.line("},");
+        args.line("],");
       });
       fn.line("});");
       fn.line(`const mock: ${ir.name}Mock = {`).indent((mock) => {
@@ -134,7 +135,7 @@ export function emitTesting(ir: Ir, header: string): string {
 
   const writer = createCodeWriter().line(header).line();
   writer.line('import { FakeClock, MockTransport, OperationMock } from "./runtime/testing.ts";');
-  writer.line('import type { EventFields } from "./runtime/context.ts";');
+  writer.line('import type { EventFields, EventListener } from "./runtime/context.ts";');
   importLine(writer, "./runtime/sse.ts", [], usedNames(text, ["ServerSentEvent"]));
   importLine(writer, "./runtime/models.ts", usedNames(text, MODEL_HELPERS), []);
   importLine(writer, "./client.ts", [client], [`${ir.name}Options`]);

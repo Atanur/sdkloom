@@ -64,16 +64,17 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, as
     writer.line(def(style, factory.name, [["**options", "Any"]], `Tuple[${factory.client}, ${ir.name}Mock]`)).indent((fn) => {
       docstring(fn, [factory.doc]);
       fn.line("transport = MockTransport()").line("clock = FakeClock()").line(assign(style, "events", "List[Tuple[str, Any]]", "[]"));
-      fn.line('user_listener = options.pop("on_event", None)').line();
+      fn.line('given = options.pop("on_event", None)');
+      fn.line("user_listeners = (given,) if callable(given) else tuple(given or ())").line();
       fn.line(def(style, "listener", [["name", "str"], ["fields", "Any"]], "None")).indent((inner) => {
         inner.line("events.append((name, fields))");
-        inner.line("if user_listener is not None:").indent((branch) => branch.line("user_listener(name, fields)"));
+        inner.line("for user in user_listeners:").indent((branch) => branch.line("user(name, fields)"));
       });
       fn.line();
       fn.line(assign(style, "settings", "Any", `{${configFields(ir).filter((item) => !item.optional).map((item) => `${str(snake(item.name))}: ${placeholder(item)}`).join(", ")}}`));
       fn.line("settings.update(options)");
       // Named arguments before **settings: Python 2.7 allows nothing after **.
-      fn.line(`client = ${factory.client}(base_url=_MOCK_BASE_URL, transport=transport.send, clock=clock, on_event=listener, **settings)`);
+      fn.line(`client = ${factory.client}(base_url=_MOCK_BASE_URL, transport=transport.send, clock=clock, on_event=(listener,), **settings)`);
       fn.line(`return client, ${ir.name}Mock(transport, clock, events)`);
     });
     writer.line().line();

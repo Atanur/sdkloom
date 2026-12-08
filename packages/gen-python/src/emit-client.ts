@@ -20,7 +20,7 @@ function asyncDef(style: PythonStyle, name: string, params: readonly Param[], re
   return `async ${def(style, name, params, returns)}`;
 }
 
-const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "clock", "proxy", "ssl_context"];
+const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "tracer", "clock", "proxy", "ssl_context"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -134,7 +134,8 @@ function clientSettings(ir: Ir): Param[] {
     ["timeout_ms", "int", "DEFAULT_TIMEOUT_MS"],
     ["allowed_pagination_origins", "Sequence[str]", "()"],
     ["middleware", "Sequence[MiddlewareEntry]", "()"],
-    ["on_event", "Optional[EventListener]", "None"],
+    ["on_event", "Union[EventListener, Sequence[EventListener], None]", "None"],
+    ["tracer", "Optional[Tracer]", "None"],
     ["clock", "Any", "None"],
     ["proxy", "Optional[str]", "None"],
     ["ssl_context", "Optional[_ssl.SSLContext]", "None"],
@@ -216,7 +217,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
         args.line(`middleware=(${ir.use.map((name) => `${configValue(ir, name)}, `).join("")}),`);
         args.line(`registry={${opLevel.map((name) => `${str(name)}: ${configValue(ir, name)}`).join(", ")}},`);
         args.line("user_middleware=tuple(middleware),");
-        args.line("listeners=(on_event,) if on_event else (),");
+        args.line("listeners=(on_event,) if callable(on_event) else tuple(on_event or ()),");
+        args.line("tracer=tracer,");
         args.line("timeout_ms=timeout_ms,");
         args.line("allowed_pagination_origins=tuple(allowed_pagination_origins),");
         args.line(`sdk=SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "python"),`);
@@ -355,6 +357,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from . import middleware as _middleware  # noqa: F401");
   writer.line("from ._runtime.client import ApiVersion, CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
+  writer.line("from ._runtime.observe import Tracer");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.compat import replace  # noqa: F401");
   writer.line("from ._runtime.pagination import next_link, paginate, resolve_page_url  # noqa: F401");

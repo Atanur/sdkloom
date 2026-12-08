@@ -186,7 +186,7 @@ class CallTests(unittest.TestCase):
         client = runtime(lambda request, options: answer(200, {"id": "1"}), middleware=(entry("e", emitter, {}),), listeners=(broken, lambda name, fields: events.append(name)))
         call_operation(client, GET_ORDER, {"id": "1"})
 
-        self.assertEqual(events, ["custom.event", "sdkloom.listener_error"])
+        self.assertEqual(events, ["request.start", "sdkloom.listener_error", "custom.event", "sdkloom.listener_error", "request.end", "sdkloom.listener_error"])
 
     def test_call_options_override_timeout_headers_and_base_url(self):
         seen = []
