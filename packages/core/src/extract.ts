@@ -8,15 +8,17 @@ import {
   type Ir,
   type Middleware,
   type NamedType,
+  type MultipartPart,
   type Operation,
   type Param,
+  type ResponseHeader,
   type ParamLocation,
   type TypeNode,
 } from "@sdkloom/ir";
 import type { MiddlewareDef } from "./middleware.ts";
 import type { ErrorSpec, OperationDef, OperationSpec } from "./operations.ts";
 import type { SdkDef } from "./sdk.ts";
-import { metaOf, type Def, type Fields, type Meta, type ModelDef, type OneOfDef, type UnionDef } from "./types.ts";
+import { metaOf, type Def, type Fields, type Meta, type ModelDef, type MultipartPartDef, type OneOfDef, type UnionDef } from "./types.ts";
 
 export class ExtractError extends Error {
   readonly issues: readonly string[];
@@ -182,13 +184,32 @@ export function extract(definition: SdkDef): Extraction {
       }),
     );
 
-  /** A result may be null (t.nullable) but is never optional or renamed. */
+  /** A result may be null (t.nullable) or absent (t.optional: a 204 No Content or an empty body), not both, and is never renamed. */
   const unwrapResult = (def: Def, path: string): Unwrapped => {
     const inner = unwrap(def);
-    if (inner.optional) fail(`${path}: a result cannot be optional; use t.nullable for a response that can be null`);
+    if (inner.optional && inner.nullable) fail(`${path}: a result is either optional (no content) or nullable (a null body), not both`);
     if (inner.wire !== undefined) fail(`${path}: a wire name is only allowed on model fields`);
     return inner;
   };
+
+  const toResponseHeaders = (operation: string, headers: Fields): ResponseHeader[] =>
+    Object.entries(headers).map(([name, type]): ResponseHeader => {
+      const path = `operations.${operation}.responseHeaders.${name}`;
+      const inner = unwrap(type.def);
+      if (inner.nullable) fail(`${path}: response headers cannot be nullable; use t.optional`);
+      const doc = fieldMeta(inner.def).doc;
+      const wire = inner.wire === undefined || inner.wire === name ? {} : { wire: inner.wire };
+      return { name, ...wire, type: toNode(inner.def, path), optional: inner.optional, ...(doc === undefined ? {} : { doc }) };
+    });
+
+  const toParts = (parts: Readonly<Record<string, MultipartPartDef>>): MultipartPart[] =>
+    Object.entries(parts).map(([name, part]): MultipartPart => ({
+      name,
+      file: part.kind === "file",
+      optional: part.optional === true,
+      ...(part.contentType === undefined ? {} : { contentType: part.contentType }),
+      ...(part.doc === undefined ? {} : { doc: part.doc }),
+    }));
 
   const toError = (status: string, error: string | ErrorSpec, path: string): ErrorResponse => {
     if (typeof error === "string") return { status: Number(status), name: error };
@@ -198,15 +219,23 @@ export function extract(definition: SdkDef): Extraction {
   const toOperation = ([name, operation]: readonly [string, OperationDef]): Operation => {
     const { spec } = operation;
     const base = `operations.${name}`;
+    if (spec.form !== undefined && spec.body !== undefined) fail(`${base}: an operation has either a body or a form, not both`);
+    const bodyDef = (spec.form ?? spec.body)?.def;
     const returned = spec.returns === undefined ? undefined : unwrapResult(spec.returns.def, `${base}.returns`);
     return {
       name,
       method: operation.method,
       path: operation.path,
       params: toParams(name, spec),
-      ...(spec.body === undefined ? {} : { body: toNode(spec.body.def, `${base}.body`) }),
+      ...(bodyDef === undefined ? {} : { body: toNode(bodyDef, `${base}.body`) }),
+      ...(spec.form === undefined ? {} : { form: true as const }),
+      ...(spec.contentType === undefined ? {} : { contentType: spec.contentType }),
+      ...(bodyDef?.kind === "primitive" && bodyDef.parts !== undefined ? { multipart: toParts(bodyDef.parts) } : {}),
       ...(returned === undefined ? {} : { returns: toNode(returned.def, `${base}.returns`) }),
       ...(returned?.nullable === true ? { returnsNullable: true } : {}),
+      ...(returned?.optional === true ? { returnsOptional: true } : {}),
+      ...(spec.accept === undefined ? {} : { accept: spec.accept }),
+      ...(spec.responseHeaders === undefined || Object.keys(spec.responseHeaders).length === 0 ? {} : { responseHeaders: toResponseHeaders(name, spec.responseHeaders) }),
       errors: Object.entries(spec.errors ?? {}).map(([status, error]) => toError(status, error, `${base}.errors.${status}`)),
       stability: spec.stability ?? "stable",
       use: useMiddleware(spec.use),

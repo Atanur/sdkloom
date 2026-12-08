@@ -1,0 +1,28 @@
+{
+  "id": "0065-head-sends-head-and-reads-no-body",
+  "name": "a HEAD operation sends HEAD and succeeds on the status alone",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-011"
+  ],
+  "config": {},
+  "call": {
+    "op": "itemExists",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequest": {
+    "method": "HEAD",
+    "path": "/items/i1"
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v1\""
+    }
+  },
+  "expect": {
+    "wire": null
+  }
+}

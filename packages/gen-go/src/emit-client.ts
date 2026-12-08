@@ -1,7 +1,7 @@
 // client.go: Options, NewClient, one method per operation, their raw variants and operation specs.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, textResult, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { emitRedactedString, errorType, formatArgument } from "./emit-models.ts";
 import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, resultDecoder, RUNTIME, runtimeImport, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
@@ -27,6 +27,12 @@ export function kindOf(node: TypeNode | undefined): Kind {
   return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
+/** What a successful response is read as: the kind of the returned type, or text for a result with a non-JSON media type. */
+export function resultKind(operation: Operation): "json" | "bytes" | "stream" | "text" | undefined {
+  if (operation.returns === undefined) return undefined;
+  return textResult(operation) ? "text" : (kindOf(operation.returns) as "json" | "bytes" | "stream");
+}
+
 /** An event stream whose data stays text: no decoder, the data is a string. */
 export function textEvents(node: TypeNode): boolean {
   return node.kind === "primitive" && node.name === "string";
@@ -35,11 +41,10 @@ export function textEvents(node: TypeNode): boolean {
 /** The Go type an operation returns: struct{} for nothing, []byte, io.Reader, or the decoded type. */
 export function resultType(operation: Operation, prefix = ""): string {
   if (operation.events !== undefined) return `*${RUNTIME}.EventStream[${goType(operation.events, prefix)}]`;
-  const kind = kindOf(operation.returns);
+  const kind = resultKind(operation);
   if (kind === undefined) return "struct{}";
-  if (kind === "bytes") return "[]byte";
-  if (kind === "stream") return "io.Reader";
-  return fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true }, prefix);
+  const type = kind === "bytes" ? "[]byte" : kind === "stream" ? "io.Reader" : kind === "text" ? "string" : fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true }, prefix);
+  return operation.returnsOptional === true ? `${RUNTIME}.Opt[${type}]` : type;
 }
 
 export function paramsType(operation: Operation): string {
@@ -85,13 +90,18 @@ function emitParams(writer: CodeWriter, operation: Operation): void {
 
 function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
   const body = kindOf(operation.body);
-  const result = operation.events === undefined ? kindOf(operation.returns) : "events";
+  const result = operation.events === undefined ? resultKind(operation) : "events";
   writer.line(`var ${specName(operation)} = ${RUNTIME}.OperationSpec{`).indent((spec) => {
     spec.line(`Name: ${str(operation.name)},`);
     spec.line(`Method: ${str(operation.method)},`);
     spec.line(`Path: ${str(operation.path)},`);
-    if (body !== undefined) spec.line(`Body: ${str(body)},`);
+    if (body !== undefined) spec.line(`Body: ${str(operation.form === true ? "form" : body)},`);
     if (result !== undefined) spec.line(`Result: ${str(result)},`);
+    if (operation.contentType !== undefined) spec.line(`ContentType: ${str(operation.contentType)},`);
+    if (operation.accept !== undefined) spec.line(`Accept: ${str(operation.accept)},`);
+    if (operation.multipart !== undefined) {
+      spec.line(`Parts: []${RUNTIME}.PartSpec{${operation.multipart.map((part) => `{Name: ${str(part.name)}${part.file ? ", File: true" : ""}${part.optional ? ", Optional: true" : ""}${part.contentType === undefined ? "" : `, ContentType: ${str(part.contentType)}`}}`).join(", ")}},`);
+    }
     spec.line(`Errors: map[int]${RUNTIME}.ErrorFactory{`).indent((errors) =>
       operation.errors.forEach((error) =>
         errors.line(`${error.status}: func(status int, body any, response ${RUNTIME}.Response) error { return &${errorType(error.name)}{${RUNTIME}.NewAPIError(${str(error.name)}, status, body, response)} },`),
@@ -143,20 +153,67 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     emitArgs(fn, ir, operation);
     fn.line(`response, err := ${RUNTIME}.Call(ctx, r.runtime, ${specName(operation)}, args, opts...)`);
     fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
-    const kind = kindOf(operation.returns);
+    const kind = resultKind(operation);
+    const optional = operation.returnsOptional === true;
+    const wrap = (value: string): string => (optional ? `${RUNTIME}.Some(${value})` : value);
     if (operation.events !== undefined) {
       const decode = textEvents(operation.events) ? "nil" : decoder(ir, operation.events, `operations.${operation.name}.events`);
       fn.line(`return ${result}{Data: ${RUNTIME}.NewEventStream[${goType(operation.events)}](response, ${decode}), Response: response}, nil`);
-    } else if (kind === undefined) fn.line(`return ${result}{Response: response}, nil`);
-    else if (kind === "bytes") fn.line(`return ${result}{Data: response.Body, Response: response}, nil`);
-    else if (kind === "stream") fn.line(`return ${result}{Data: bytes.NewReader(response.Body), Response: response}, nil`);
+      return;
+    }
+    if (kind === undefined) {
+      fn.line(`return ${result}{Response: response}, nil`);
+      return;
+    }
+    // A 204 or an empty body: no result when it is optional, the empty text for a text result, a decode error otherwise.
+    if (optional || kind === "text" || (kind === "json" && operation.returnsNullable !== true)) {
+      fn.line(`if ${RUNTIME}.NoContent(response) {`).indent((branch) => {
+        if (optional) branch.line(`return ${result}{Response: response}, nil`);
+        else if (kind === "text") branch.line(`return ${result}{Response: response}, nil`);
+        else branch.line(`return ${result}{Response: response}, ${RUNTIME}.NoBodyError(response)`);
+      });
+      fn.line("}");
+    }
+    if (kind === "bytes") fn.line(`return ${result}{Data: ${wrap("response.Body")}, Response: response}, nil`);
+    else if (kind === "stream") fn.line(`return ${result}{Data: ${wrap("bytes.NewReader(response.Body)")}, Response: response}, nil`);
+    else if (kind === "text") fn.line(`return ${result}{Data: ${wrap("response.Text()")}, Response: response}, nil`);
     else {
       fn.line("value, err := response.JSON()");
       fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
       fn.line(`data, err := ${resultDecoder(ir, operation, operation.returns as TypeNode)}(value, "$")`);
       fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
-      fn.line(`return ${result}{Data: data, Response: response}, nil`);
+      fn.line(`return ${result}{Data: ${wrap("data")}, Response: response}, nil`);
     }
+  });
+  writer.line("}").line();
+}
+
+const HEADER_PARSER: Readonly<Record<string, string>> = { int: "ParseInteger", int64: "ParseInteger", number: "ParseNumber", bool: "ParseBool", decimal: "ParseDecimal" };
+
+/** <Name>Headers and Read<Name>Headers: the response headers an operation declares, typed, read from any response of the operation. */
+function emitHeaders(writer: CodeWriter, operation: Operation): void {
+  const headers = operation.responseHeaders;
+  if (headers === undefined) return;
+  const name = `${exported(operation.name)}Headers`;
+  doc(writer, [`${name} are the response headers of ${exported(operation.name)}, converted to their types.`]);
+  writer.line(`type ${name} struct {`).indent((body) =>
+    headers.forEach((header) => {
+      doc(body, header.doc === undefined ? [] : [header.doc]);
+      body.line(`${exported(header.name)} ${fieldType({ type: header.type, optional: header.optional, nullable: false })}`);
+    }),
+  );
+  writer.line("}").line();
+  doc(writer, [`Read${name} reads them from a response of ${exported(operation.name)}, e.g. the Response of its raw result.`, "A required header the response lacks is a *DecodeError."]);
+  writer.line(`func Read${name}(response ${RUNTIME}.Response) (${name}, error) {`).indent((fn) => {
+    fn.line(`var headers ${name}`);
+    headers.forEach((header, index) => {
+      const parser = header.type.kind === "primitive" ? (HEADER_PARSER[header.type.name] ?? "ParseText") : "ParseText";
+      const variable = `value${index}`;
+      fn.line(`${variable}, err := ${RUNTIME}.ReadHeader(response, ${str(header.wire ?? header.name)}, ${header.optional}, ${RUNTIME}.${parser})`);
+      fn.line("if err != nil {").indent((branch) => branch.line("return headers, err")).line("}");
+      fn.line(`headers.${exported(header.name)} = ${variable}${header.optional ? "" : ".Value"}`);
+    });
+    fn.line("return headers, nil");
   });
   writer.line("}").line();
 }
@@ -174,7 +231,7 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
       });
       fn.line("})");
     });
-  } else if (kindOf(operation.returns) === undefined) {
+  } else if (resultKind(operation) === undefined) {
     writer.line(`func (c *Client) ${name}(${declaration}) error {`).indent((fn) => {
       fn.line(`_, err := c.Raw().${name}(${call})`);
       fn.line("return err");
@@ -431,6 +488,7 @@ export function emitClientFile(ir: Ir, header: string, pkg: string, module: stri
     if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
   });
   ir.operations.forEach((operation) => emitRaw(body, ir, operation));
+  ir.operations.forEach((operation) => emitHeaders(body, operation));
   const text = body.toString();
 
   const imports = ["context", "crypto/tls", "fmt", ...(/\bbytes\./.test(text) ? ["bytes"] : []), ...(/\bio\./.test(text) ? ["io"] : []), runtimeImport(module)].sort();

@@ -1,4 +1,7 @@
 // @requirement SDKL-VERSION-001
+// @requirement SDKL-HTTP-007
+// @requirement SDKL-HTTP-008
+// @requirement SDKL-HTTP-010
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -126,6 +129,45 @@ namespace Sdkloom.Runtime.Tests
             version.Check("getOrder", null);
             Check.Equal("refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20", Check.Throws<SdkArgumentException>(() => version.Check("refundOrder", "2025-01-01")).Message);
             Check.Throws<SdkArgumentException>(() => new ApiVersion("api-version", "1999", new[] { "2024-06-20" }).Check("getOrder", null));
+        }
+
+        private static async Task<HttpRequest> SendSpec(OperationSpec spec, byte[]? body)
+        {
+            var transport = new MockTransport();
+            transport.Route(spec.Method, spec.Path).Reply(204);
+            await Call.Send(Runtime(transport), spec, new CallArgs(None, None, None, body), null, CancellationToken.None);
+            return transport.Calls().Single();
+        }
+
+        private static OperationSpec Op(string method, BodyKind? body, BodyKind? result, string? contentType = null, string? accept = null) =>
+            new OperationSpec("op", method, "/op", body, result, new Dictionary<int, ErrorFactory>(), new string[0], null, contentType, accept);
+
+        public static async Task AFormBodyIsSentUrlencoded()
+        {
+            var sent = await SendSpec(Op("POST", BodyKind.Form, null), System.Text.Encoding.UTF8.GetBytes("grant_type=x+y"));
+
+            Check.Equal("application/x-www-form-urlencoded", sent.Header("content-type"));
+        }
+
+        public static async Task ContentTypeAndAcceptReplaceTheDefaults()
+        {
+            var json = await SendSpec(Op("POST", BodyKind.Json, BodyKind.Json, "application/merge-patch+json", "application/vnd.api+json"), new byte[] { 123, 125 });
+            var bytes = await SendSpec(Op("POST", BodyKind.Bytes, null, "image/png"), new byte[] { 1 });
+            var text = await SendSpec(Op("GET", null, BodyKind.Text, null, "text/csv"), null);
+
+            Check.Equal("application/merge-patch+json", json.Header("content-type"));
+            Check.Equal("application/vnd.api+json", json.Header("accept"));
+            Check.Equal("image/png", bytes.Header("content-type"));
+            Check.Equal("text/csv", text.Header("accept"));
+        }
+
+        public static void NoContentIsA204A205OrAnEmptyBody()
+        {
+            Check.True(Call.NoContent(new HttpResponse(204, null, new byte[] { 1 })), "204");
+            Check.True(Call.NoContent(new HttpResponse(205, null, new byte[] { 1 })), "205");
+            Check.True(Call.NoContent(new HttpResponse(200)), "empty");
+            Check.True(!Call.NoContent(new HttpResponse(200, null, new byte[] { 1 })), "a body");
+            Check.Equal("$: expected a JSON body, got none (status 204)", Call.NoBodyError(new HttpResponse(204)).Message);
         }
     }
 }

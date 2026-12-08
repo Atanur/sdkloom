@@ -70,6 +70,12 @@ public final class OperationMock {
         return this;
     }
 
+    /** Answers a text result (text/plain, text/csv, application/xml) with this text. */
+    public OperationMock returnsText(String text) {
+        route.replyText(200, text);
+        return this;
+    }
+
     /** Answers with an HTTP error status and no body. */
     public OperationMock fails(int status) {
         route.replyJson(status, null);

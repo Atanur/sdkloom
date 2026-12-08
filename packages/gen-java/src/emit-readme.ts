@@ -3,7 +3,7 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { clientName, configFields, paramsClass } from "./emit-client.ts";
+import { clientName, configFields, paramsClass, resultType } from "./emit-client.ts";
 import { exceptionName } from "./emit-models.ts";
 import type { JavaInput } from "./generate.ts";
 import { camel, java, javaType, str } from "./names.ts";
@@ -26,7 +26,7 @@ function callArgs(call: ExampleCall): string {
 }
 
 function resultTypeOf(operation: Operation): string | undefined {
-  return operation.returns === undefined ? undefined : javaType(operation.returns, `operations.${operation.name}.returns`);
+  return operation.returns === undefined ? undefined : resultType(operation);
 }
 
 /** The imports of an example: the SDK's package, java.util for the generics it names, and any extra classes. */

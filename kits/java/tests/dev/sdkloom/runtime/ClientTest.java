@@ -2,6 +2,11 @@
 // @requirement SDKL-VERSION-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
+// @requirement SDKL-HTTP-007
+// @requirement SDKL-HTTP-008
+// @requirement SDKL-HTTP-009
+// @requirement SDKL-HTTP-010
+// @requirement SDKL-HTTP-013
 package dev.sdkloom.runtime;
 
 import static dev.sdkloom.runtime.TestData.entry;
@@ -262,5 +267,65 @@ public class ClientTest {
         assertEquals("refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20",
             Assert.assertThrows(ArgumentException.class, () -> version.check("refundOrder", "2025-01-01")).getMessage());
         Assert.assertThrows(ArgumentException.class, () -> new ClientRuntime.ApiVersion("api-version", "1999", java.util.Arrays.asList("2024-06-20")).check("getOrder", null));
+    }
+
+    private HttpRequest send(OperationSpec spec, Map<String, Object> args) {
+        transport.route(spec.method, "/v1" + spec.path).replyJson(204, null);
+        runtime().call(spec, args);
+        return transport.calls().get(transport.calls().size() - 1);
+    }
+
+    @Test
+    public void aFormBodyIsSentUrlencodedWithTheWireNamesSorted() {
+        HttpRequest sent = send(OperationSpec.builder("op", "POST", "/op").body("form").build(), args("body", mapOf("scope", listOf("a", "b"), "grant_type", "x y")));
+
+        assertEquals("application/x-www-form-urlencoded", sent.header("content-type"));
+        assertEquals("grant_type=x+y&scope=a&scope=b", new String(sent.body(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void contentTypeAndAcceptReplaceTheDefaults() {
+        HttpRequest json = send(OperationSpec.builder("op", "POST", "/op").body("json").contentType("application/merge-patch+json").accept("application/vnd.api+json").build(), args("body", mapOf("a", 1)));
+        HttpRequest bytes = send(OperationSpec.builder("op2", "POST", "/op2").body("bytes").contentType("image/png").build(), args("body", new byte[] {1}));
+
+        assertEquals("application/merge-patch+json", json.header("content-type"));
+        assertEquals("application/vnd.api+json", json.header("accept"));
+        assertEquals("image/png", bytes.header("content-type"));
+    }
+
+    @Test
+    public void aTextResultAsksForItsMediaTypeAndIsTheBodyEvenWhenItLooksLikeJson() {
+        transport.route("GET", "/v1/export").replyText(200, "{\"a\": 1}");
+        OperationSpec spec = OperationSpec.builder("export", "GET", "/export").result("text").accept("text/csv").build();
+
+        assertEquals("{\"a\": 1}", runtime().<String>call(spec, args()).data());
+        assertEquals("text/csv", transport.calls().get(0).header("accept"));
+        transport.route("GET", "/v1/empty").replyText(200, "");
+        assertEquals("", runtime().<String>call(OperationSpec.builder("empty", "GET", "/empty").result("text").build(), args()).data());
+    }
+
+    @Test
+    public void a204OrAnEmptyBodyIsNoResultWhenOptionalAndADecodeExceptionForARequiredJsonResult() {
+        transport.route("GET", "/v1/none").replyJson(204, null);
+        transport.route("GET", "/v1/some").replyJson(200, mapOf("a", "b"));
+        OperationSpec optional = OperationSpec.builder("none", "GET", "/none").result("json").optional().build();
+        OperationSpec present = OperationSpec.builder("some", "GET", "/some").result("json").optional().build();
+        OperationSpec required = OperationSpec.builder("none", "GET", "/none").result("json").build();
+
+        assertEquals(java.util.Optional.empty(), runtime().call(optional, args()).data());
+        assertEquals(java.util.Optional.of(mapOf("a", "b")), runtime().call(present, args()).data());
+        assertEquals("$: expected a JSON body, got none (status 204)", assertThrows(DecodeException.class, () -> runtime().call(required, args())).getMessage());
+        assertNull(runtime().call(OperationSpec.builder("none", "GET", "/none").build(), args()).data());
+    }
+
+    @Test
+    public void aTypedMultipartBodyIsCheckedBeforeTheRequestIsSent() {
+        transport.route("POST", "/v1/up").replyJson(204, null);
+        OperationSpec spec = OperationSpec.builder("up", "POST", "/up").body("multipart").part("file", true, false, "text/csv").build();
+
+        assertThrows(ArgumentException.class, () -> runtime().call(spec, args("body", new MultipartForm())));
+        assertEquals(0, transport.calls().size());
+        runtime().call(spec, args("body", new MultipartForm().file("file", "a.csv", null, new byte[0])));
+        assertTrue(new String(transport.calls().get(0).body(), StandardCharsets.UTF_8).contains("Content-Type: text/csv"));
     }
 }

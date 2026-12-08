@@ -4,7 +4,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "fa856e205b65820542fd90aeb55cbea1bf65e6696c80b5325044cf1a84201068",
+          "sha256": "2066214fbba16e3e98277eaaaba84a1193eacdbcdf5c93fd71d2076c3f4e2072",
           "versions": ">=3"
         },
         {
@@ -18,8 +18,13 @@
           "versions": ">=3"
         },
         {
+          "id": "http.form",
+          "sha256": "4693fa3bb5ed5248150ff98cba4c98d007842ca8b646159e973560fd6c2d226f",
+          "versions": ">=3"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "53468e14b0abee48c168df0f51196204be520d2ab1dc2a78515d9c58012da83d",
+          "sha256": "7a0ca8f94df19f65d16028761269f5d951611bfe77d83e2a9dd2eb4dcbbba61b",
           "versions": ">=3"
         },
         {
@@ -30,6 +35,11 @@
         {
           "id": "http.response",
           "sha256": "e22e67fcf37fcc2177391b1960da95d4dc8cf762c2598d3546e5c4cab3945fba",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "bae01a641e69bc4d0294d4dc4d9b76e0500bf0986c840fda1fd2b6bfca03d961",
           "versions": ">=3"
         },
         {
@@ -94,7 +104,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "4a8dc039ef35e404b44b7a15675a27754c8b4c2f0610c1cca733abe612779a1c",
+          "sha256": "6ba20a675f2c94d5a7942c991c31e6517159e4912dbf30fcde18e7ea83d73afa",
           "versions": ">=3"
         },
         {
@@ -111,9 +121,11 @@
       "files": [
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -127,23 +139,31 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "9ad290e03c633689b54038d6bbc2858bd23b8f779e97c4bb248faa080e9be46a"
+          "sha256": "5048a2851d3f2be8b162d901533109f37ee1ef7c24187f9c05fe0ee52394e0d4"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -157,13 +177,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
-            "ir:operations.tagItem"
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment"
           ],
           "path": "Errors.cs",
           "sha256": "fa51aec204acfc06d8519ad7864ce3557eef59deb234cac6b4411a5e0e10fcda"
@@ -193,10 +219,12 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "Models.cs",
-          "sha256": "e7ddf4ab5a224d4f1bc548dd8a26b44ca00d3000b5cc53db0205bd43055fbf77"
+          "sha256": "27c249efe540c44cda027a892475b4e35ba693bd549771b6c02ff45592b9aa28"
         },
         {
           "from": [
@@ -204,14 +232,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "1020f0d2a5eeefe689ecf11b4bcf3c0d59c93b66bc18c46ed3801363a37e674a"
+          "sha256": "bd18ea3a6591147bcd2c04a8a3cc1c61c7a6ef4c140cd70219f8cf15391174e1"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "Runtime/Client.cs",
-          "sha256": "b58cb844d6db5117c5d46c69b0e2c0d9f15ae6db5001603a1993ba98746b17c9"
+          "sha256": "0667a03fbdefe08cc40f0f1c990cae2d97ad44cdef5132bb960c9a226ca0b51f"
         },
         {
           "from": [
@@ -226,6 +254,13 @@
           ],
           "path": "Runtime/Errors.cs",
           "sha256": "b168ce417b59cc84da40d7800dd33ff34d9db7ac081206ced28d4aee3757a176"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "Runtime/Form.cs",
+          "sha256": "b4de15d5350f0b9f204c76bbaff266e0d164d519f52addccc4e995bdb3f35dcf"
         },
         {
           "from": [
@@ -263,7 +298,7 @@
             "block:http.multipart"
           ],
           "path": "Runtime/Multipart.cs",
-          "sha256": "cc7396ccd17630e63248bf778de94db3aca8139e06fa17ad0cddfcdd795cbc4d"
+          "sha256": "96a55f3e31d545693784dfe2245ca3bfdd3ceee48b26285ea3814623a35d904d"
         },
         {
           "from": [
@@ -282,6 +317,13 @@
         },
         {
           "from": [
+            "block:http.response-headers"
+          ],
+          "path": "Runtime/ResponseHeaders.cs",
+          "sha256": "1495e0fcd6b45666e23042852f4e318af7b477385918c8740c9a57b41d364e0e"
+        },
+        {
+          "from": [
             "block:sse.parse"
           ],
           "path": "Runtime/Sse.cs",
@@ -294,7 +336,7 @@
             "block:testing.operation_mock"
           ],
           "path": "Runtime/Testing.cs",
-          "sha256": "de08421620ef9b660a6513708398ad79771a6a9ca1b8587a1010f044e7b19f8a"
+          "sha256": "ea4ea43ad89ad06856ecdba1645b71545c60f14beb7e5ec9751332fe2611d51a"
         },
         {
           "from": [
@@ -326,9 +368,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -342,13 +386,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -364,24 +414,26 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "Testing.cs",
-          "sha256": "7ae7c1b8f862a4172fe1142f5bb0ea1235f390b7edc16bc85e68281e20d99ad9"
+          "sha256": "05182b57240486a1c4bef8cb72f6d9e251ec56ccd6616f894a10055abe8e895d"
         }
       ],
       "ir": {
-        "sha256": "55abecb92c5fb6e810c130c05628084bd3e7d9f868eac473785a54280142e6e8"
+        "sha256": "cdccbcbb99ace48c6a4e756c475e9877f47868684d42f6c9d83aeebd40a058c7"
       },
       "kits": [
         {
           "name": "csharp",
-          "sha256": "07efd98345030c59d5208aa64b65d65fe364fa11348bb0a86087038c6f176af9",
+          "sha256": "88e6c2b057f8382375416c25372b9bd2407af1c8bab52153628eb102199abab1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "10fbab383e343d5605ae707092f8f70c34556d9765db12bf2c8a534799b659e0"
+        "sha256": "43b9d5749a5eeab4d4299e059264357504ad4084e205a94cf685fe322b1bc7e4"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -390,7 +442,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "69111831d057a42f3cf042eae312b310c6c64ea4babadb95039d3f443ea3d7a1",
+          "sha256": "451abe0c4edddfe518fa5e9f7312a4c9c5cc1ac241d6e5f57f6b098299779c33",
           "versions": ">=1.18"
         },
         {
@@ -409,8 +461,13 @@
           "versions": ">=1.18"
         },
         {
+          "id": "http.form",
+          "sha256": "0ef29bcc6fe3980136a3eb241548f39b6598faf038c2e3909836d995db34e4e7",
+          "versions": ">=1.18"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "e1d8a7bc352e668e4391bff53db88711404aa39f8247a43cf32963bea2d24952",
+          "sha256": "ac127dab0ef8336fcc24e117f383df90fbc980f3d74943264389d49afa78582e",
           "versions": ">=1.18"
         },
         {
@@ -421,6 +478,11 @@
         {
           "id": "http.response",
           "sha256": "6f8ed3d3eba67abcf173a6f75650e62a8f7fbcaffc15543c9aeb15fc03c7a90b",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "9b30e0c0828b8d02f4adb0480a042ea972fd77ef38754626ff2763bdb914e12d",
           "versions": ">=1.18"
         },
         {
@@ -485,7 +547,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "8a37d163c052f264c1434a56ccb1d9b278cff9cd6c788df602c56cec81151f21",
+          "sha256": "23cebd9e4207055fd8345deb1fbecb0ad324f7a728350f2584fa60c7474c6065",
           "versions": ">=1.18"
         },
         {
@@ -506,13 +568,15 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "ddad82c9fbeca88aa468310db51f22f22bb4fc2ec87e568cc54f12f007abe709"
+          "sha256": "853e971dabfc3fd4891725df7254fcf2784818c4210da7e6db72ce453afb0a40"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -526,23 +590,31 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "0195d484b6275b6e2ef63ec68469fb3a0a065f95c21d1c9060990e19c0ab6f83"
+          "sha256": "ec1935d9a672c187790b614e15ff471574ba84ef9acb95d74403e9fb62805151"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -556,13 +628,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -578,16 +656,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "conformancemock/mock.go",
-          "sha256": "96f506f3291e8862733537939a9a18a1418bee6b964c18375d379e9edaa594e2"
+          "sha256": "bb74f7653d5ae2edfc21241af69a7c5bef9a26b4657ab2780d8cb117d1cbcf09"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -601,13 +683,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
-            "ir:operations.tagItem"
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment"
           ],
           "path": "errors.go",
           "sha256": "0d31d65fe04639bfc9df1d60fb5b00ad14cf9fcf32f5388c95fe18b1313f7475"
@@ -624,7 +712,7 @@
             "block:client.call"
           ],
           "path": "internal/sdkruntime/client.go",
-          "sha256": "c81343c860b56b4adc33b1873bae201617e1c4296bf7d22c4e4a702e27319146"
+          "sha256": "24f17fcdc73e035e862ea814b54c8bab73eb5a7ebc39b06fec2c6b79ad33a220"
         },
         {
           "from": [
@@ -640,6 +728,20 @@
           ],
           "path": "internal/sdkruntime/errors.go",
           "sha256": "a347f19e04027ef79d8b915a425bbba9e64f2979c8f1a63b31346e4456e242e1"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "internal/sdkruntime/form.go",
+          "sha256": "583719f20a7598a8ddc24975faeab79175b661dc6d7df161276148ebe2d6c580"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "internal/sdkruntime/headers.go",
+          "sha256": "f77b02899a00ca604ff15007783ca97a0a07ac945fd51ae821800eb8e457064d"
         },
         {
           "from": [
@@ -671,7 +773,7 @@
             "block:http.multipart"
           ],
           "path": "internal/sdkruntime/multipart.go",
-          "sha256": "3458823047ca09b9e79af4c50014d368ffb3315c1d17271dc690e41f205196bc"
+          "sha256": "acd07869d949ae88b544d6559d88926be3db259f2ad3dc71389cac21cdbd99c1"
         },
         {
           "from": [
@@ -702,7 +804,7 @@
             "block:testing.operation_mock"
           ],
           "path": "internal/sdkruntime/testing.go",
-          "sha256": "5411beb6a3b4c2bf103f402988bc705495c2fda36b0ab8123359bf7b428692ca"
+          "sha256": "689c01710ec724feb72048cf1e673aba1d151704375443dd320ba2f93fcd1737"
         },
         {
           "from": [
@@ -750,10 +852,12 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "models.go",
-          "sha256": "617476f782cf0c10448c3eeb7071821ada871bb6b9936bb23f24d13f38eaa7d4"
+          "sha256": "656a4d4a7ab9c8009aa969742d4d510ab8bddf8f3c5ba6e2443de2dde9707cf3"
         },
         {
           "from": [
@@ -764,17 +868,17 @@
         }
       ],
       "ir": {
-        "sha256": "55abecb92c5fb6e810c130c05628084bd3e7d9f868eac473785a54280142e6e8"
+        "sha256": "cdccbcbb99ace48c6a4e756c475e9877f47868684d42f6c9d83aeebd40a058c7"
       },
       "kits": [
         {
           "name": "go",
-          "sha256": "52cf8c23ba014298a55548d2aff5a10191c77ede3032e2834baeb27977d25ed1",
+          "sha256": "b44b1a980e2a9cc164d37127e7d609d3c4839eb440a0effe5e9750fd019510c3",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "4d247c90a555e88192facf61bc276b913f7378ebd89a05e1bce8fc7fa6bcc8a4"
+        "sha256": "515f13f8d114ae1e73c44fdcd5b87ba659fe0f3124f9415f0bbcd038afcc2928"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -783,7 +887,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "72005886c9c4a6d1cb433575e4bb073fc8097c8926f2683c95e8776946ce8a60",
+          "sha256": "2d92ea4719b72f210f5168266e05119ec6b605a2fb026a4358c44dc013e24d27",
           "versions": ">=8"
         },
         {
@@ -793,7 +897,7 @@
         },
         {
           "id": "client.spec",
-          "sha256": "d5b1599ec6e0c5748d1146c5dd4cc71b19a5936614494f356b4b005be58beafd",
+          "sha256": "d64670685fbac19c8df1c5550c332ce9a7ada651eeb6f70aab780369cd2b02c1",
           "versions": ">=8"
         },
         {
@@ -852,13 +956,18 @@
           "versions": ">=8"
         },
         {
+          "id": "http.form",
+          "sha256": "3a9d4f639e01f57609ca27c77cca822a71820ac45f28c08d068c2d6494a31012",
+          "versions": ">=8"
+        },
+        {
           "id": "http.headers",
           "sha256": "2b6c55846bc828629beaa56780b778c49626737e4b4eb897560b9e6facdf3b76",
           "versions": ">=8"
         },
         {
           "id": "http.multipart",
-          "sha256": "c246831156c97c52f3788451eb23b5aaf9c5249a92d05a9d51476ac81972ef00",
+          "sha256": "d6fec70706dfb242c59373170094c84abc160b1be8a58a052057f8aa9ad45130",
           "versions": ">=8"
         },
         {
@@ -869,6 +978,11 @@
         {
           "id": "http.response",
           "sha256": "de0af299d43c2bf6f79c5fc05f143e2749aab2006cb790dcfe0d2cee460f4b0f",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "834f8cffde8b36e8ec4eba8032e09396412cb8c87bfa7725478a06a30a30a486",
           "versions": ">=8"
         },
         {
@@ -978,7 +1092,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "6712aeb253461160d534c15a0f3ba03dbe0df79fb477605324755c2d86580427",
+          "sha256": "92000fcdcd760667a27c77ff41654bfd02b7e03ba8baf5481f33791422313ce1",
           "versions": ">=8"
         },
         {
@@ -1029,7 +1143,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "55bcf6d73c5a16308221ac8f151fba1f3b5e09a09f12e04b48e5fa351ddfa5e7"
+          "sha256": "00e83fe1e8b88702cb4e35563b46c7b31b30f7493c8f59074b7588bf59fcaa33"
         },
         {
           "from": [
@@ -1040,9 +1154,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1056,13 +1172,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1078,16 +1200,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Address.java",
           "sha256": "08d282970d530ac7f4e07ff8ae4dc4b1901dc787ee4ddcf8097d5b0fbc5f600e"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1101,23 +1227,31 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:servers"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ConformanceClient.java",
-          "sha256": "924139984f8e80858ca7a2db34900207af5a49d5d4fff7bc6d99837f73691510"
+          "sha256": "c7e7a46ba62c8fe8f7c77f3057af4cf11e8c4650b1412aff8ca34c66da33194a"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1131,13 +1265,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1153,16 +1293,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Event.java",
           "sha256": "c050721b8fda671e62b8f0fbbdd05823fb5c20cb0fee55def7559b4fe523537e"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1176,13 +1320,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1198,7 +1348,9 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/EventPage.java",
           "sha256": "bb6650e1f54bd48bf2e63bfae86bd98e1182bf55bb0176837869ad4fafdc7390"
@@ -1226,9 +1378,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1242,13 +1396,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1264,16 +1424,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/InvalidItemException.java",
           "sha256": "d697ceca2c80deffee6dabc35149a1a2cb45964c009f5fa8f928261d6644b1ed"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1287,13 +1451,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1309,16 +1479,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Item.java",
           "sha256": "89e99c1fdf0626b5c3db5d70acf0a7f9b27d6624cf4ed5271520ba287873435b"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1332,13 +1506,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1354,16 +1534,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ItemNotFoundException.java",
           "sha256": "e264e3fb8993df03b810ca7aa08e93e74dd09ff3faea795fbad6bbcbbaa6b6f3"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1377,13 +1561,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1399,16 +1589,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/ItemPage.java",
           "sha256": "f782d375b1b6311ccfc48e246e177a073e8b8ecf445be908b8c007ae7b6b7c98"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1422,13 +1616,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1444,16 +1644,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Job.java",
           "sha256": "08e3d5592ee21d3fe88968440d123bb3d9bca946fa48cf2cc583e19114e98a5f"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1467,13 +1671,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1489,7 +1699,9 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Ledger.java",
           "sha256": "75340b75ee6f1dce0e04a3d7983cf5d6ca916a4d21690b2c90e83b9b4411fc8e"
@@ -1524,9 +1736,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1540,13 +1754,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1562,16 +1782,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Member.java",
           "sha256": "fd49df9ab3084a26167f9b24f5664a8ca80b830ea9a9b31f9a068c431d3cdc45"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1585,13 +1809,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1607,16 +1837,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/MemberPage.java",
           "sha256": "824a857a5ab3edf00068cc40eaaae7ce43f95430b833be619858e3bb0a8a18fe"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1630,13 +1864,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1652,16 +1892,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/NewItem.java",
           "sha256": "18d039bfb2f4495419c6de9eb07ff43f0797e0c34998c96fe7c994c0d3ec9f28"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1675,13 +1919,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1697,16 +1947,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/NewProfile.java",
           "sha256": "3be74236c59a58fced3c94c904a5516b9edc05ef196a46323234154366a91d34"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1720,13 +1974,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1742,16 +2002,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Problem.java",
           "sha256": "c41eed43acb22a20965f27b541ba90a1616b788efb7530afc4610b417194419c"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1765,13 +2029,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1787,7 +2057,9 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/Profile.java",
           "sha256": "1218472de20efd7c5dfe07b40cdc38feb220c0fa0ab0341ea3e761e499c6b038"
@@ -1801,9 +2073,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1817,13 +2091,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1839,16 +2119,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/SearchRequest.java",
           "sha256": "cc082ce6f29d3b62108b2c16b012a2048676c9650f2b09493e566556cef758b4"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1862,13 +2146,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1884,7 +2174,9 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/SearchVariables.java",
           "sha256": "72b38c757c70d5bae3553bf7950e0d6fc2805990d240edf22a951fdf2c795984"
@@ -1898,9 +2190,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -1914,13 +2208,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -1936,10 +2236,122 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/StoredFile.java",
           "sha256": "4c868dfe6c9b97a71c8778e7dedcbbf80a157f94df5e8be6387d11286a36754e"
+        },
+        {
+          "from": [
+            "ir:operations.clearItems",
+            "ir:operations.createItem",
+            "ir:operations.createLedger",
+            "ir:operations.createProfile",
+            "ir:operations.exportItems",
+            "ir:operations.findCount",
+            "ir:operations.findFlag",
+            "ir:operations.findItem",
+            "ir:operations.findItems",
+            "ir:operations.findLabel",
+            "ir:operations.findNames",
+            "ir:operations.findScores",
+            "ir:operations.findState",
+            "ir:operations.getFile",
+            "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.getLedger",
+            "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
+            "ir:operations.listEvents",
+            "ir:operations.listItems",
+            "ir:operations.listMembers",
+            "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
+            "ir:operations.searchItems",
+            "ir:operations.startJob",
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
+            "ir:types.Address",
+            "ir:types.Event",
+            "ir:types.EventPage",
+            "ir:types.Item",
+            "ir:types.ItemPage",
+            "ir:types.Job",
+            "ir:types.Ledger",
+            "ir:types.Member",
+            "ir:types.MemberPage",
+            "ir:types.NewItem",
+            "ir:types.NewProfile",
+            "ir:types.Problem",
+            "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/Token.java",
+          "sha256": "9edfbf04c9700ea404c10fb8b3b0e681da61ffbe2daaebc47a9ef090436322a4"
+        },
+        {
+          "from": [
+            "ir:operations.clearItems",
+            "ir:operations.createItem",
+            "ir:operations.createLedger",
+            "ir:operations.createProfile",
+            "ir:operations.exportItems",
+            "ir:operations.findCount",
+            "ir:operations.findFlag",
+            "ir:operations.findItem",
+            "ir:operations.findItems",
+            "ir:operations.findLabel",
+            "ir:operations.findNames",
+            "ir:operations.findScores",
+            "ir:operations.findState",
+            "ir:operations.getFile",
+            "ir:operations.getItem",
+            "ir:operations.getJob",
+            "ir:operations.getLedger",
+            "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
+            "ir:operations.listEvents",
+            "ir:operations.listItems",
+            "ir:operations.listMembers",
+            "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
+            "ir:operations.searchItems",
+            "ir:operations.startJob",
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
+            "ir:types.Address",
+            "ir:types.Event",
+            "ir:types.EventPage",
+            "ir:types.Item",
+            "ir:types.ItemPage",
+            "ir:types.Job",
+            "ir:types.Ledger",
+            "ir:types.Member",
+            "ir:types.MemberPage",
+            "ir:types.NewItem",
+            "ir:types.NewProfile",
+            "ir:types.Problem",
+            "ir:types.Profile",
+            "ir:types.SearchRequest",
+            "ir:types.SearchVariables",
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/TokenRequest.java",
+          "sha256": "a951837f0481c7a28f9085c62dc221601df05cada228c26cd3189e769ea67866"
         },
         {
           "from": [
@@ -1975,7 +2387,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/ClientRuntime.java",
-          "sha256": "17cfdcfae115b753425aa6b8797544584b5de2922388c19d9ae04dbc80d5c5a2"
+          "sha256": "4c2d0a7f6dde19f191407102dd2e85cc737f72b97dc8dfd2188a14ec406157d8"
         },
         {
           "from": [
@@ -2046,6 +2458,13 @@
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/FakeClock.java",
           "sha256": "2b6aeb9ca692b44513f47c0e99ce2f57a252c72ecff3e1a5dbc5d22ed6ac6fce"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/runtime/Form.java",
+          "sha256": "d3322859dc2471d19fde02286bd0392e9530c7e435432c876c8eeb4143cc5d7b"
         },
         {
           "from": [
@@ -2136,7 +2555,7 @@
             "block:http.multipart"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/MultipartForm.java",
-          "sha256": "064f8d59988708e6dc4d0b04250678eeb40a57380a6dbaee17b54969bb2c3cf5"
+          "sha256": "97f326a8d0df1d5981553a1040fc48935735a443536364c08b4eb4978ebb7fd9"
         },
         {
           "from": [
@@ -2178,14 +2597,14 @@
             "block:testing.operation_mock"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/OperationMock.java",
-          "sha256": "9430d0f4896172fb9ef56dd89581a156c2e104cdb95ecca2cae60845d87f8a68"
+          "sha256": "449902f04418d5a7f86dc1816b6ea1f5a654abf0380bffeb819e00f6739c1249"
         },
         {
           "from": [
             "block:client.spec"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/OperationSpec.java",
-          "sha256": "5f1bd130509265a2fa606484f3ee439f2163bcf6661e50876fa0ed341b5c5c9b"
+          "sha256": "2af906d07e26b0b43bc4bb5cf2ce07d93ec801b950444a96f787c57e8f45b6f1"
         },
         {
           "from": [
@@ -2214,6 +2633,13 @@
           ],
           "path": "src/main/java/dev/sdkloom/conformance/runtime/RecordedEvent.java",
           "sha256": "134158a9e0e3f05d6e639b5cca8efb9d798e28d4d6845036157596cbe59b76a3"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/main/java/dev/sdkloom/conformance/runtime/ResponseHeaders.java",
+          "sha256": "98bea8c79dd9ad9a92aa0e66dfaf523ffc9e2fb07fb8b8be4e61d572185fa324"
         },
         {
           "from": [
@@ -2316,16 +2742,20 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/testing/ConformanceExamples.java",
-          "sha256": "0a735c92eac7f30c3044c46000c9e545a21c0dfac2af706fa64f739364d7dd5a"
+          "sha256": "031bd6a3810ba5405a79d7f35669f157d2c90bca2828a02db1fc37116d9ce071"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -2339,16 +2769,22 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
-            "ir:operations.tagItem"
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment"
           ],
           "path": "src/main/java/dev/sdkloom/conformance/testing/ConformanceMock.java",
-          "sha256": "4d18ea08717fbb6a698585765066ba9f3766b3d577c825dcd926a0221c729aa1"
+          "sha256": "05bb6cce4c43490ba62d2834daf0f3c9dddf2a31512ec176372eb9f1e09a9b9e"
         },
         {
           "from": [
@@ -2359,17 +2795,17 @@
         }
       ],
       "ir": {
-        "sha256": "55abecb92c5fb6e810c130c05628084bd3e7d9f868eac473785a54280142e6e8"
+        "sha256": "cdccbcbb99ace48c6a4e756c475e9877f47868684d42f6c9d83aeebd40a058c7"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "c85d0c8a07fb64177e61f0fb3136974a4032a4cfeb50de579a002539d4fa22e6",
+          "sha256": "2613829b6c031b166889ed2a1502fb019cc94cf11c51096105c01a575bdb49b5",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "2e3e976578569f67cfd6a55fc736eb54dd2cca3eb2e59d9c56f8565ed084b293"
+        "sha256": "9152962d986c0e2b61e4d986114c15d8634c229e4c6297371a218eb44a49a8f7"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2378,7 +2814,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "a5397e6a117fccbc981ef4015829a9fd69c678b789de045e26e400772780687f",
+          "sha256": "e8c99840b4b3782c273b2472193797d1adcccfbe6bfffd8b8783fcf064e77d78",
           "versions": ">=2.7"
         },
         {
@@ -2402,8 +2838,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.form",
+          "sha256": "9491a44043a3f7261c676095ab2bc402e8238853b061e32a57088d143a2f57bd",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "cd4d8312c074b174480796906176fb5cfa4e3ce69c75bc41d305cd88218f4f6b",
+          "sha256": "552606e7ff098dc328600844e2f4ba32d3d2b841c261b73b50610867f2a37ffb",
           "versions": ">=2.7"
         },
         {
@@ -2417,8 +2858,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.response-headers",
+          "sha256": "d3a70a3a2661fc0996f1d6b47bd7b86ffc7d85352ee2428bd78c6c24daf8b02e",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.url",
-          "sha256": "19f121d2ed3c43a311432a3d3b7b2abfdc09fd1be1a84956f99cb52044fc0a5c",
+          "sha256": "38b5bf991ee6b9f0c0ae9a7d83313b0920e486fa9fb6468bceefa2812e62d474",
           "versions": ">=2.7"
         },
         {
@@ -2483,7 +2929,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "2b509aab8a472df0d29075216895eca84a61d5f41a2a366107df8a623b175983",
+          "sha256": "92f653c4d55b5a060b4326a51ca0744842863e13598286a183d25a885262add5",
           "versions": ">=2.7"
         },
         {
@@ -2504,14 +2950,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "7641b83543374614ba2e13e6a6512a678144dbdd2e0bc191415924541ea684ce"
+          "sha256": "489aa91ebb1892b07013a72a5d1a8f637602a89f8ecec693caed28c89d94a178"
         },
         {
           "from": [
             "ir"
           ],
           "path": "conformance_api/__init__.py",
-          "sha256": "c17bc591045b5e2c9ed1151b97cc22827bb0dbbe8d9582bed2b058a322045cfe"
+          "sha256": "ab9d7bb7a31abde52e5396f2b6b5c3bc05228c6f1651e3f01e4f55b4ad6f5884"
         },
         {
           "from": [],
@@ -2523,7 +2969,7 @@
             "block:client.call"
           ],
           "path": "conformance_api/_runtime/client.py",
-          "sha256": "1bd1be75b3ed4e8ab49845c68d7b23bddffefec39d8483a97543bd09aab05dee"
+          "sha256": "2c71fd7ccc888f0032bb3052a55b0b9b92cde8c273b788af93fcf589d3ba895c"
         },
         {
           "from": [
@@ -2549,12 +2995,26 @@
         },
         {
           "from": [
+            "block:http.form"
+          ],
+          "path": "conformance_api/_runtime/form.py",
+          "sha256": "d9b41b8278a0684a4f196cce5795e05f652bb06b8fcff69ccdd9ae96b13a6d21"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "conformance_api/_runtime/headers.py",
+          "sha256": "311c43416791682f657268ed107cbb94ac1fe61f3d672b577c356da21d4a2389"
+        },
+        {
+          "from": [
             "block:http.request",
             "block:http.response",
             "block:http.url"
           ],
           "path": "conformance_api/_runtime/http.py",
-          "sha256": "df90105fd0ad8c3e68d4bd37b24b4c6e204ad3ff5a297c209b46b173fcc59ab1"
+          "sha256": "9b5a1246ea767b3d494735947926515ecb785520e32e1ddd327ed0dd975490c7"
         },
         {
           "from": [
@@ -2577,7 +3037,7 @@
             "block:http.multipart"
           ],
           "path": "conformance_api/_runtime/multipart.py",
-          "sha256": "6c0560018b8fb114729645e0f93785d956a586d140fa62797f329eddb32d5170"
+          "sha256": "38551c2c66d197aaf69b986d18613b9d3a4b9678df0662a771b89b72a1db2ca9"
         },
         {
           "from": [
@@ -2615,7 +3075,7 @@
             "block:testing.operation_mock"
           ],
           "path": "conformance_api/_runtime/testing.py",
-          "sha256": "08b240386c0ae971f00a983b346a6416dd86a1e3a0ab540f9c80f18792264bf4"
+          "sha256": "c8957fabd0b065078afa81dea580533e9400ad3f289814378077b6a2870c8c67"
         },
         {
           "from": [
@@ -2640,9 +3100,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -2656,23 +3118,31 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:servers"
           ],
           "path": "conformance_api/client.py",
-          "sha256": "4ba1c44f494eea1beb6c43a382b32fbd1e80af1ebee6f5181976c9a33d3631a4"
+          "sha256": "826c1e673d4987aea9f14752b6eb441bc10bf7ad9a0388f30dc7378e5a513107"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -2686,13 +3156,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
-            "ir:operations.tagItem"
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment"
           ],
           "path": "conformance_api/errors.py",
           "sha256": "81bd4a1206e7f6ac037ed8a320eefb2c5cb1ddc941f7771990b6231dae601af9"
@@ -2722,10 +3198,12 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "conformance_api/models.py",
-          "sha256": "a14443bdb627b4b1a37d80feb1407770e16833c4b2012f4314bc55d1be8e6630"
+          "sha256": "af247a2548178003488b1c856857c9e02b400bfd0fb7342c5958eacea6688706"
         },
         {
           "from": [
@@ -2736,9 +3214,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -2752,13 +3232,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -2774,10 +3260,12 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "conformance_api/testing.py",
-          "sha256": "9c06f3ff37134e6bbe5bcd417c9989283c1d5092691635ae1603ba68a6318462"
+          "sha256": "32cf2c64de77716780022bef7a2c5789702738f8744aa226569942f46a9f2ba0"
         },
         {
           "from": [
@@ -2788,17 +3276,17 @@
         }
       ],
       "ir": {
-        "sha256": "55abecb92c5fb6e810c130c05628084bd3e7d9f868eac473785a54280142e6e8"
+        "sha256": "cdccbcbb99ace48c6a4e756c475e9877f47868684d42f6c9d83aeebd40a058c7"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "38a5f89af98e3a3854fde754fac05f0d46d9055e20a7c5469efe9f6246db5cae",
+          "sha256": "3f30359754aaf01312b9ddd2ded9bb7f65d37cc51b9aba2d6309c8b570016348",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "9359c781e42f0b772c9c89a659b89c31acbeb8e4863f668c85281b1557135a0f"
+        "sha256": "432ca775ce0911eeae477d35d581a4f7a42adf1db1d5fdaa14d1b176051b9be3"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -2807,7 +3295,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "56b74246a04daa4e662bb765a0abaf6a2cce276f075425e2b6f390adb0d0faf7",
+          "sha256": "575d10ea19d2fd089dc682a7a076535613bc6b181bc205df2c00660787ae1588",
           "versions": ">=1.70"
         },
         {
@@ -2831,8 +3319,13 @@
           "versions": ">=1.70"
         },
         {
+          "id": "http.form",
+          "sha256": "b1e2ea4bbecd1f43c71ca45183e10254887d8be8178fd133c513d2edac6a987d",
+          "versions": ">=1.70"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "f94216f71828f8b1f064a2720af0a1265b3bd17beb9f6c77d6e056d2ef6e442c",
+          "sha256": "1f3894ac46bfa48666a23fe943219cb1bb3a583436974f7032dd11f99bb45422",
           "versions": ">=1.70"
         },
         {
@@ -2843,6 +3336,11 @@
         {
           "id": "http.response",
           "sha256": "072f69c5d8891309e84def088991ae9bac54d90bdc8fb9c9c0f0933deedb6bd7",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "91341b6ea7a1fbf3f884663b017fa16fc780969bdf15ec0a1e8f3ca20d71741c",
           "versions": ">=1.70"
         },
         {
@@ -2912,7 +3410,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "e3f5de814a89b044f17bdb20016d1182b2dbd8aebd1e41855e5ab1e03309bd52",
+          "sha256": "6b74251c437ee9c1ecec40f5ba92bd0257f78700ded81ff003ddc735676f4906",
           "versions": ">=1.70"
         },
         {
@@ -2940,13 +3438,15 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "3b07934408c062d2bb069c6505e9cb1982ea63184893b1d8f794b8f03e45827d"
+          "sha256": "3a263a27260209d93b4ce89652b482eca6e398272c2056640614d91a705dd5f6"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -2960,17 +3460,23 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "2b54428784cac5d0cf3481fc797f45cf33d0772cde550ddacdc1e6ee68d8b3a5"
+          "sha256": "b5f199c4c1baf5ad3432d3debfc5740337328ff1b69d37247d49204bc3942ded"
         },
         {
           "from": [
@@ -2989,9 +3495,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -3005,13 +3513,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -3027,10 +3541,12 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/mock.rs",
-          "sha256": "a7eeaf5e033f24431a3155992e93bc5f43fac55e3b8defe3e699dbe59a510638"
+          "sha256": "90368e0581a5ce1d775ee78f49b5d066b0857728ecaf7cdbf184ad51da912a24"
         },
         {
           "from": [
@@ -3049,17 +3565,19 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/models.rs",
-          "sha256": "782c40fcaff8193c13997942a65ca62f59038b0fbe64cfccc081e9342ec92b0b"
+          "sha256": "19a10a423887085779ab12a70bfc1467c96988966e718106384fd41cee4e045c"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "src/runtime/client.rs",
-          "sha256": "cf4014884436d9eabb998f9fd64c6f1039dbec8864cb2b523a98052f5a626721"
+          "sha256": "95de94db7f239e6cc29c5081d802928be514d0bea3b32314a5a46c96600009ec"
         },
         {
           "from": [
@@ -3082,6 +3600,20 @@
           ],
           "path": "src/runtime/errors.rs",
           "sha256": "45597573ad8dc2030640d616b45721d9fdb1bda2894ac5114b8307fa713279e7"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/runtime/form.rs",
+          "sha256": "bc7395ff6f9ed0865607f9eb2740d6049f8420dd3f47053c4cd53e025839d175"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/runtime/headers.rs",
+          "sha256": "1002acdcd61409ee9a07dd1bb9c1aa4388b91838edafa8877506cee3637cefe0"
         },
         {
           "from": [
@@ -3110,7 +3642,7 @@
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "f24fb00e5a519de14cad9ace63b0dd0a8bd8a7adb3249229c9bd08c242b13d95"
+          "sha256": "f428a4661d22097a146c53c9aff00f9b582603a166e6549b6aec86669b145448"
         },
         {
           "from": [
@@ -3125,7 +3657,7 @@
             "block:http.multipart"
           ],
           "path": "src/runtime/multipart.rs",
-          "sha256": "5ce42c2c496f68d30faf384e0c5b994eea0fd4597894d5131056af2727bc8b07"
+          "sha256": "8763b53980516ac0a764a98136811b0fa8bb9d5509789c63fc920be1c384fecb"
         },
         {
           "from": [
@@ -3156,7 +3688,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.rs",
-          "sha256": "f69282c68e597e7eb2a04084afffd23ac978f35f14d6012181706face6bb3f9a"
+          "sha256": "475442fc9668f0fc5878cdba7571d921e8981398d0da4aedc7a6006a1af4f06a"
         },
         {
           "from": [
@@ -3181,17 +3713,17 @@
         }
       ],
       "ir": {
-        "sha256": "55abecb92c5fb6e810c130c05628084bd3e7d9f868eac473785a54280142e6e8"
+        "sha256": "cdccbcbb99ace48c6a4e756c475e9877f47868684d42f6c9d83aeebd40a058c7"
       },
       "kits": [
         {
           "name": "rust",
-          "sha256": "e2aed267b92fc968d0d3ec6c3c06cc5d2848e802e8b62afae2e2b84a3dfaeae9",
+          "sha256": "772cc17b289b21951cd16e50c253d453239c760f5ef026ebff7ca12db2f7bd3b",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "b457f6e848a8b92c0f527e34d648805fe9eb7d031c57a72aa6ec12cf806fe220"
+        "sha256": "86721f4acdfbab3ddee13c717900817fc153708799ab3bb10a20ee0efa9f1221"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -3200,7 +3732,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "52ab29c8bc816266df548402f1344c82273bd7aed310d052a67835f7cee7b341",
+          "sha256": "4996325ea61ae6ae1c9feaa912daca0ce6e02118f630fc88e68febe64a0c0ffe",
           "versions": ">=18"
         },
         {
@@ -3229,8 +3761,13 @@
           "versions": ">=18"
         },
         {
+          "id": "http.form",
+          "sha256": "3b8b0b989e339d7675d95bd44c579aa89daf7cfeb9025e2d5357c79a3351a3d4",
+          "versions": ">=18"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "d13b58f271417bbf084a4535baa52cb10f3b14436762fffdebfd8f274ca39c58",
+          "sha256": "e7db7282c9317f2654b5e9a36a23d38969082c6ce8df6bcd061b03aac5dc2f6d",
           "versions": ">=18"
         },
         {
@@ -3241,6 +3778,11 @@
         {
           "id": "http.response",
           "sha256": "e59c3f39566be7f211cf46b56502b1e965082c8403315685defa33341ae90632",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "a0110f49b76c84f483c8fbeb746a6532b1bc7f6c6ceed8a2711c77444474c979",
           "versions": ">=18"
         },
         {
@@ -3305,7 +3847,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "fbdb57a5e6f2b4172488cb896388ced8a2bc25ccc8683223d19c99429358c66e",
+          "sha256": "a2aa680c1f083dab486d31682fb104d53c0d6b174899db6e4cc733e96cffa0c5",
           "versions": ">=18"
         },
         {
@@ -3331,7 +3873,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "9cd63e88058821f9e6e1201db1471a68aed01760a5aa7abfa333bc9780fd1af9"
+          "sha256": "7a901fa2d8e0cee9fedb9aa824c1ff3caddd4d1e567adb041de81672922e6338"
         },
         {
           "from": [
@@ -3342,9 +3884,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -3358,23 +3902,31 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "5d701e9a12a93f11a72006c9339cb280c1a18d36cd2a4bfaafa92eacbf33bd51"
+          "sha256": "b24c35da06c98e254d0b83a5e09e0f64822bbe09a4d514263d640adcd22a9ade"
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -3388,13 +3940,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
-            "ir:operations.tagItem"
+            "ir:operations.tagItem",
+            "ir:operations.uploadAttachment"
           ],
           "path": "src/errors.ts",
           "sha256": "79ed36ef4f1ce3041bfb4b07a39a160c970752a782aad27942aa9e1cf9b6cbd2"
@@ -3431,17 +3989,19 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/models.ts",
-          "sha256": "3103530b7dcdca91033db58c0f6fd4b844c44913e34be41cc75e2a0ecc099fea"
+          "sha256": "aaee4e72725ce6f70ea8225bf2b8171d47b7bf368c20867db5c3ec28bd520578"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "904b72d67b83c1a93faec36b9292d93f0b5464243bcccb0ad37b37e20a95c882"
+          "sha256": "13deb00ca2db6a810d7a7d66f35ec7831e9a5a15cdd9404b462b944f6cf19bd5"
         },
         {
           "from": [
@@ -3457,6 +4017,20 @@
           ],
           "path": "src/runtime/errors.ts",
           "sha256": "02d9eb07afb3b36392632ef3847fcd89242ac2bbbb887e5981f65c4c863d6b92"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/runtime/form.ts",
+          "sha256": "1512ed3820a0846352946f5282215c89a0d49a1d5dbec9d280aaaba2d9661cbd"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/runtime/headers.ts",
+          "sha256": "847007f05d47129891291be0db09dd728f08f7d9014c26a6201faf7fa8a5c995"
         },
         {
           "from": [
@@ -3487,7 +4061,7 @@
             "block:http.multipart"
           ],
           "path": "src/runtime/multipart.ts",
-          "sha256": "da346217509058a1ded10b9b58104a9619476aaff704938ed2fb672e9550b986"
+          "sha256": "4d547bfdb74410057c12c3eedbb427bad84c1309daf2d7da246916e1c27263ea"
         },
         {
           "from": [
@@ -3525,7 +4099,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "3dd9aab7e72a6eda732912ee099ef7d301f77498980c774f49c1ec193d0b0f76"
+          "sha256": "2f2120606653b38ab44d81ccc2f03d148ad193bf4b5912313be88c0d151067a2"
         },
         {
           "from": [
@@ -3553,9 +4127,11 @@
         },
         {
           "from": [
+            "ir:operations.clearItems",
             "ir:operations.createItem",
             "ir:operations.createLedger",
             "ir:operations.createProfile",
+            "ir:operations.exportItems",
             "ir:operations.findCount",
             "ir:operations.findFlag",
             "ir:operations.findItem",
@@ -3569,13 +4145,19 @@
             "ir:operations.getJob",
             "ir:operations.getLedger",
             "ir:operations.graphqlSearch",
+            "ir:operations.itemExists",
+            "ir:operations.itemOptions",
+            "ir:operations.latestItem",
             "ir:operations.listEvents",
             "ir:operations.listItems",
             "ir:operations.listMembers",
             "ir:operations.listReports",
+            "ir:operations.patchItem",
+            "ir:operations.requestToken",
             "ir:operations.searchItems",
             "ir:operations.startJob",
             "ir:operations.tagItem",
+            "ir:operations.uploadAttachment",
             "ir:types.Address",
             "ir:types.Event",
             "ir:types.EventPage",
@@ -3591,24 +4173,26 @@
             "ir:types.Profile",
             "ir:types.SearchRequest",
             "ir:types.SearchVariables",
-            "ir:types.StoredFile"
+            "ir:types.StoredFile",
+            "ir:types.Token",
+            "ir:types.TokenRequest"
           ],
           "path": "src/testing.ts",
-          "sha256": "c3ef80aa6222cf42cb2b4a488516bb3d139b5037c3453bc08658328b5733e5de"
+          "sha256": "5c646a04dfd17b72a8be15dd8a3a65e4c693b50a3983b269e07c9b3d996ff173"
         }
       ],
       "ir": {
-        "sha256": "55abecb92c5fb6e810c130c05628084bd3e7d9f868eac473785a54280142e6e8"
+        "sha256": "cdccbcbb99ace48c6a4e756c475e9877f47868684d42f6c9d83aeebd40a058c7"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "cc1b0d451f0c2a86816bfb27573593892acff6d385ae17e22e92769dc7a0111e",
+          "sha256": "ec324f0bb4a42a9f74cf430dbe9dcfeecc8220ae6f1c317f1171c8834374c1d9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "5f8efecf9ba1f2d666681256b248cf07c31c72ba228b5f50e8577f269e24ceaa"
+        "sha256": "a5ce3e21594ee6eab65d3655c7f027a0484ea7d64ddda91f77e6e622d5159d66"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

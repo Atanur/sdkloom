@@ -26,7 +26,7 @@ test("each warning has a stable code, a location, a suggestion and whether it is
     assert.ok(diagnostic.location !== "" && diagnostic.suggestion !== "" && diagnostic.message !== "");
   }
   const head = diagnostics.find((diagnostic) => diagnostic.code === "method-unsupported");
-  assert.equal(head?.location, "HEAD /health");
+  assert.equal(head?.location, "TRACE /health");
   assert.equal(diagnostics.find((diagnostic) => diagnostic.code === "cookie-parameter")?.location, "listProducts");
 });
 
@@ -106,7 +106,7 @@ test("the review checklist lists open items first, with the fix and the source f
   const text = checklist("openapi.json", acknowledge(diagnostics, ["cookie-parameter"]));
 
   assert.match(text, /^# Review checklist: openapi\.json\n\n3 items to review/);
-  assert.match(text, /- \[ \] \*\*method-unsupported\*\* \(lossy\) `HEAD \/health`/);
+  assert.match(text, /- \[ \] \*\*method-unsupported\*\* \(lossy\) `TRACE \/health`/);
   assert.match(text, /- \[x\] \*\*cookie-parameter\*\* \(acknowledged\) `listProducts`/);
   assert.match(text, / {2}- Fix: send the cookie from a middleware/);
   assert.match(text, /```json\n {4}\{\n {6}"name": "session"/);
@@ -153,10 +153,11 @@ test("approximations beyond schemas are diagnosed too: several types, ignored re
 
   assert.deepEqual(
     diagnostics.map((diagnostic) => `${diagnostic.code} ${diagnostic.location}`).sort(),
-    ["callbacks-ignored a", "error-range-generic a", "multiple-types AResponseN", "response-ignored a", "schema-keyword-ignored AResponseK", "webhooks-ignored webhooks"].sort(),
+    ["callbacks-ignored a", "error-range-generic a", "multiple-types AResponseN", "schema-keyword-ignored AResponseK", "webhooks-ignored webhooks"].sort(),
   );
   assert.deepEqual(diagnostics.filter((diagnostic) => !diagnostic.lossy).map((diagnostic) => diagnostic.code), ["error-range-generic"]);
-  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "response-ignored")?.fragment, { "201": { description: "created" } });
+  // The 201 without content makes the result optional instead of being ignored.
+  assert.equal(diagnostics.some((diagnostic) => diagnostic.code === "response-ignored"), false);
   assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "error-range-generic")?.fragment, { default: { description: "error" } });
   assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "schema-keyword-ignored")?.fragment, { const: "fixed" });
   assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "multiple-types")?.fragment, { type: ["string", "integer"] });

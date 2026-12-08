@@ -37,6 +37,16 @@ function checkExpectedRequest(value: unknown, report: Report, at = "expectReques
   if (typeof path !== "string" || !path.startsWith("/")) report(`${at}.path`, "must start with /");
   checkStringMap(value, "query", at, report);
   checkStringMap(value, "headers", at, report);
+  if ("text" in value && typeof value["text"] !== "string") report(`${at}.text`, "must be the request body as a string");
+  if ("form" in value) {
+    const pairs = value["form"];
+    if (!Array.isArray(pairs)) report(`${at}.form`, "must list the form's fields, in order");
+    else {
+      pairs.forEach((pair: unknown, index) => {
+        if (!(isRecord(pair) && typeof pair["name"] === "string" && typeof pair["value"] === "string")) report(`${at}.form[${index}]`, "must have a string name and value");
+      });
+    }
+  }
   if ("multipart" in value) {
     const parts = value["multipart"];
     if (!Array.isArray(parts)) report(`${at}.multipart`, "must list the form's parts");

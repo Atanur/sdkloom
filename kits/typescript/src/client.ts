@@ -2,9 +2,11 @@
 
 import { createEmitter, type Clock, type Context, type ContextBase, type EventListener, type SdkInfo, type State } from "./context.ts";
 import { ApiError, type ErrorFactory } from "./errors.ts";
+import { encodeForm } from "./form.ts";
+import { readHeaders, type HeaderSpec } from "./headers.ts";
 import { ArgumentError, buildUrl, collectBytes, HttpRequest, INSPECT, REDACTED, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
-import { encodeJson, type Decoder } from "./models.ts";
-import { encodeMultipart, type MultipartForm } from "./multipart.ts";
+import { DecodeError, encodeJson, type Decoder } from "./models.ts";
+import { checkParts, encodeMultipart, type MultipartForm, type PartSpec } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
 import { observeCall, type Tracer } from "./observe.ts";
 import { decodeEvents, parseEvents } from "./sse.ts";
@@ -43,10 +45,10 @@ function hideConfig<C extends object>(config: C): C {
   return copy;
 }
 
-export type BodyKind = "json" | "bytes" | "stream" | "multipart";
+export type BodyKind = "json" | "form" | "bytes" | "stream" | "multipart";
 
-/** What a successful response holds: a body kind, or a stream of server-sent events. */
-export type ResultKind = BodyKind | "events";
+/** What a successful response holds: a body kind (a form is only a request body), text, or a stream of server-sent events. */
+export type ResultKind = Exclude<BodyKind, "form" | "multipart"> | "text" | "events";
 
 export interface ParamSpec {
   /** The name of the argument, in code. */
@@ -62,7 +64,17 @@ export interface OperationSpec<R> {
   readonly path: string;
   readonly params: readonly ParamSpec[];
   readonly body?: BodyKind;
+  /** The Content-Type of the body when it is not the default of its kind (application/merge-patch+json). */
+  readonly contentType?: string;
+  /** The parts of a typed multipart body; without them any parts are accepted. */
+  readonly parts?: readonly PartSpec[];
   readonly result?: ResultKind;
+  /** The Accept header, when it is not the default of the result kind. */
+  readonly accept?: string;
+  /** The result may be absent: a 204 No Content or an empty body gives undefined. */
+  readonly optional?: boolean;
+  /** The response headers handed over, typed, next to the result. */
+  readonly headers?: readonly HeaderSpec[];
   readonly decode?: Decoder<R>;
   /** Turns the body from the SDK's model into the JSON it is sent as (fields sent under other names); without it the body is sent as it is. */
   readonly encode?: (value: never) => unknown;
@@ -133,9 +145,11 @@ export function resolveUrl(base: string, url: string): string {
   return `${base.replace(/\/+$/, "")}/${url}`;
 }
 
-export interface RawResult<R> {
+export interface RawResult<R, H = Readonly<Record<string, never>>> {
   readonly data: R;
   readonly response: HttpResponse;
+  /** The response headers the operation declares, by name, converted to their types. */
+  readonly headers: H;
 }
 
 export type Args = Readonly<Record<string, unknown>>;
@@ -146,11 +160,19 @@ const BYTES_TYPE = "application/octet-stream";
 const FIRST_SUCCESS = 200;
 const LAST_SUCCESS = 299;
 
-async function encodeBody(kind: BodyKind | undefined, value: unknown, encode: OperationSpec<unknown>["encode"]): Promise<{ content: Uint8Array; type: string } | undefined> {
+async function encodeBody(spec: OperationSpec<unknown>, value: unknown): Promise<{ content: Uint8Array; type: string } | undefined> {
+  const { body: kind, encode } = spec;
   if (kind === undefined || value === undefined) return undefined;
-  if (kind === "json") return { content: encodeJson(encode === undefined ? value : encode(value as never)), type: JSON_TYPE };
-  if (kind === "multipart") return encodeMultipart(value as MultipartForm);
-  return { content: await collectBytes(value as RequestBody), type: BYTES_TYPE };
+  if (kind === "json") return { content: encodeJson(encode === undefined ? value : encode(value as never)), type: spec.contentType ?? JSON_TYPE };
+  if (kind === "form") return encodeForm(encode === undefined ? value : encode(value as never));
+  if (kind === "multipart") return encodeMultipart(spec.parts === undefined ? (value as MultipartForm) : checkParts(value as MultipartForm, spec.parts));
+  return { content: await collectBytes(value as RequestBody), type: spec.contentType ?? BYTES_TYPE };
+}
+
+function acceptFor(spec: OperationSpec<unknown>): string {
+  if (spec.accept !== undefined) return spec.accept;
+  if (spec.result === "events") return EVENTS_TYPE;
+  return spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE;
 }
 
 async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>, args: Args, options: CallOptions): Promise<HttpRequest> {
@@ -163,9 +185,9 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
     return value === undefined ? [] : [[param.wire ?? param.name, String(value)]];
   });
 
-  const body = await encodeBody(spec.body, args["body"], spec.encode);
+  const body = await encodeBody(spec, args["body"]);
   const headers: [string, string][] = [
-    ["accept", spec.result === "events" ? EVENTS_TYPE : spec.result === "bytes" || spec.result === "stream" ? "*/*" : JSON_TYPE],
+    ["accept", acceptFor(spec)],
     ...(body === undefined ? [] : [["content-type", body.type] as [string, string]]),
     ...(runtime.apiVersion === undefined ? [] : [[runtime.apiVersion.header, runtime.apiVersion.value] as [string, string]]),
     ...headerParams,
@@ -182,18 +204,38 @@ async function singleChunk(bytes: Uint8Array): Promise<AsyncIterable<Uint8Array>
   })();
 }
 
+/** No content follows a 204 or 205, and a HEAD answer has none. */
+const NO_CONTENT = new Set([204, 205]);
+
+/**
+ * A JSON result whose response has no body: a nullable result (its decoder accepts the missing value) reads as null,
+ * any other is a DecodeError that names the missing body.
+ */
+function readNoBody<R>(spec: OperationSpec<R>, response: HttpResponse): R {
+  try {
+    if (spec.decode !== undefined) return spec.decode(undefined, "$");
+  } catch (error) {
+    if (!(error instanceof DecodeError)) throw error;
+  }
+  throw new DecodeError("$", `expected a JSON body, got none (status ${response.status})`);
+}
+
 async function readResult<R>(spec: OperationSpec<R>, response: HttpResponse): Promise<R> {
+  if (spec.result === undefined || spec.result === "events") return spec.result === "events" ? (decodeEvents(parseEvents(response.chunks()), spec.decodeEvent) as R) : (undefined as R);
+  const empty = NO_CONTENT.has(response.status) || (await response.bytes()).length === 0;
+  if (empty && spec.optional === true) return undefined as R;
   switch (spec.result) {
     case "json": {
+      if (empty) return readNoBody(spec, response);
       const value = await response.json();
       return spec.decode === undefined ? (value as R) : spec.decode(value, "$");
     }
+    case "text":
+      return (empty ? "" : await response.text()) as R;
     case "bytes":
       return (await response.bytes()) as R;
     case "stream":
       return (await singleChunk(await response.bytes())) as R;
-    case "events":
-      return decodeEvents(parseEvents(response.chunks()), spec.decodeEvent) as R;
     default:
       return undefined as R;
   }
@@ -216,7 +258,7 @@ function lookup(registry: Readonly<Record<string, MiddlewareEntry>>, name: strin
   return found;
 }
 
-export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSpec<R>, args: Args, options: CallOptions = {}): Promise<RawResult<R>> {
+export async function callOperation<R, H = Readonly<Record<string, never>>>(runtime: ClientRuntime, spec: OperationSpec<R>, args: Args, options: CallOptions = {}): Promise<RawResult<R, H>> {
   checkApiVersion(runtime.apiVersion, spec.name, spec.since);
   const request = await buildRequest(runtime, spec as OperationSpec<unknown>, args, options);
   const timeoutMs = options.timeoutMs ?? runtime.timeoutMs;
@@ -253,6 +295,7 @@ export async function callOperation<R>(runtime: ClientRuntime, spec: OperationSp
     throw error;
   }
   observer.ok(response);
-  return { data: await readResult(spec, response), response };
+  const data = await readResult(spec, response);
+  return { data, response, headers: (spec.headers === undefined ? {} : readHeaders(response, spec.headers)) as H };
 }
 // @end

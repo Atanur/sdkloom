@@ -2,7 +2,7 @@
 // exercise one SDK behaviour (optional and nullable values, wire names, path and query encoding, the four ways of
 // paging, declared and undeclared error statuses, middleware) the same way in every language.
 
-import { get, middleware, model, page, poll, post, put, sdk, t } from "@sdkloom/core";
+import { get, head, middleware, model, options, page, part, patch, poll, post, put, sdk, t } from "@sdkloom/core";
 
 const Item = model("Item", {
   id: t.string(),
@@ -64,6 +64,17 @@ const SearchRequest = model("SearchRequest", { query: t.string(), variables: Sea
 // A job addressed by an int id under two path parameters, like a GitHub Actions workflow run.
 const Job = model("Job", { id: t.int(), status: t.enum(["queued", "in_progress", "completed"]) });
 
+// An OAuth2 token request: sent as application/x-www-form-urlencoded, fields sorted by their wire names.
+const TokenRequest = model("TokenRequest", {
+  grantType: t.string({ wire: "grant_type" }),
+  clientId: t.string({ wire: "client_id" }),
+  scope: t.optional(t.list(t.string())),
+  note: t.optional(t.string()),
+  expiresIn: t.optional(t.int({ wire: "expires_in" })),
+  offline: t.optional(t.bool()),
+});
+const Token = model("Token", { accessToken: t.string({ wire: "access_token" }), tokenType: t.string({ wire: "token_type" }) });
+
 const Problem = model("Problem", { code: t.string(), message: t.string() });
 
 // Runs first (SDK-wide), then any operation middleware. Leaves a trail in x-stamp and reads a setting.
@@ -114,6 +125,25 @@ export default sdk("Conformance", {
       doc: "Creates an item; fields that are not set are not sent.",
     }),
     tagItem: put("/items/{id}/tag", { path: id, use: [opStamp], returns: Item, doc: "Has operation middleware that runs after the SDK-wide one." }),
+    requestToken: post("/oauth/token", { form: TokenRequest, returns: Token, doc: "A form-urlencoded request body." }),
+    patchItem: patch("/items/{id}", {
+      path: id,
+      body: NewItem,
+      contentType: "application/merge-patch+json",
+      returns: Item,
+      doc: "A JSON body with its own media type.",
+    }),
+    exportItems: get("/items/export", { accept: "text/csv", returns: t.string(), doc: "A text result: Accept is text/csv and the body is never parsed as JSON." }),
+    latestItem: get("/items/latest", { returns: t.optional(Item), doc: "A 204 No Content or an empty body is no result." }),
+    clearItems: put("/items/clear", { doc: "No result at all: a 204 is fine." }),
+    itemExists: head("/items/{id}", { path: id, doc: "HEAD: only the status and the headers." }),
+    itemOptions: options("/items", { doc: "OPTIONS." }),
+    uploadAttachment: post("/items/{id}/attachments", {
+      path: id,
+      body: t.multipart({ caption: part.field({ optional: true }), file: part.file({ contentType: "text/csv" }) }),
+      returns: StoredFile,
+      doc: "A multipart body with typed parts: a required file and an optional caption.",
+    }),
     getFile: get("/files/{+key}", { path: { key: t.string({ doc: "Slashes stay slashes; each segment is encoded." }) }, returns: StoredFile, doc: "Reserved expansion in a path." }),
     getLedger: get("/ledgers/{id}", {
       path: { id: t.int64() },

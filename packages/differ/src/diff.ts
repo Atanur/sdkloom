@@ -382,6 +382,7 @@ class Differ {
     this.returns(path, before.returns, after.returns);
     this.nullableResult(path, before, after);
     this.events(path, before.events, after.events);
+    this.http(path, before, after);
     this.wait(path, before, after);
     if (before.since !== after.since) {
       const values = this.after.apiVersions?.values ?? [];
@@ -486,6 +487,59 @@ class Differ {
     else if (before !== undefined && after !== undefined) {
       this.typeChanged("BODY-CHANGED", `${path}.body`, before, after, true, false, (old, now) => `the body is now ${describe(now)} instead of ${describe(old)}`);
     }
+  }
+
+  /**
+   * How the operation talks HTTP besides its types: the encoding and media types of the body and result, whether the
+   * result may be absent, the typed response headers and the named multipart parts.
+   */
+  private http(path: string, before: Operation, after: Operation): void {
+    const name = before.name;
+    if ((before.form ?? false) !== (after.form ?? false)) this.add("BODY-ENCODING-CHANGED", `${path}.form`, `${name} now sends its body ${after.form === true ? "as a form (application/x-www-form-urlencoded)" : "as JSON"}`, all("major"));
+    if (before.contentType !== after.contentType) this.add("CONTENT-TYPE-CHANGED", `${path}.contentType`, `${name} now sends its body as ${after.contentType ?? "the default media type"} instead of ${before.contentType ?? "the default"}`, all("major"));
+    if (before.accept !== after.accept) this.add("ACCEPT-CHANGED", `${path}.accept`, `${name} now asks for ${after.accept ?? "the default media type"} instead of ${before.accept ?? "the default"}`, all("major"));
+    // A result that may now be absent breaks callers that read it; one that is now always there does not.
+    if ((before.returnsOptional ?? false) !== (after.returnsOptional ?? false)) {
+      this.add("RETURNS-OPTIONAL-CHANGED", `${path}.returnsOptional`, `the result of ${name} ${after.returnsOptional === true ? "may now be absent (204 No Content or an empty body)" : "is now always present"}`, all(after.returnsOptional === true ? "major" : "minor"));
+    }
+    this.responseHeaders(path, before, after);
+    this.multipartParts(path, before, after);
+  }
+
+  private responseHeaders(path: string, before: Operation, after: Operation): void {
+    const old = byName(before.responseHeaders ?? []);
+    const now = byName(after.responseHeaders ?? []);
+    old.forEach((header, headerName) => {
+      const next = now.get(headerName);
+      const at = `${path}.responseHeaders.${headerName}`;
+      if (next === undefined) this.add("RESPONSE-HEADER-REMOVED", at, `response header ${headerName} is no longer handed over`, all("major"));
+      else if (!same(header, next)) this.add("RESPONSE-HEADER-CHANGED", at, `response header ${headerName} changed (${describe(header.type)}${header.optional ? ", optional" : ""} → ${describe(next.type)}${next.optional ? ", optional" : ""})`, all("major"));
+    });
+    now.forEach((_, headerName) => {
+      if (!old.has(headerName)) this.add("RESPONSE-HEADER-ADDED", `${path}.responseHeaders.${headerName}`, `response header ${headerName} is now handed over`, all("minor"));
+    });
+  }
+
+  private multipartParts(path: string, before: Operation, after: Operation): void {
+    if (before.multipart === undefined && after.multipart === undefined) return;
+    if (before.multipart === undefined || after.multipart === undefined) {
+      // Naming the parts starts refusing forms that do not match; dropping the names accepts more.
+      this.add("MULTIPART-PARTS-CHANGED", `${path}.multipart`, after.multipart === undefined ? `${before.name} no longer checks the parts of its form` : `${before.name} now only accepts the parts ${after.multipart.map((part) => part.name).join(", ")}`, all(after.multipart === undefined ? "minor" : "major"));
+      return;
+    }
+    const old = byName(before.multipart);
+    const now = byName(after.multipart);
+    old.forEach((part, partName) => {
+      const next = now.get(partName);
+      const at = `${path}.multipart.${partName}`;
+      if (next === undefined) this.add("MULTIPART-PART-REMOVED", at, `part ${partName} is no longer accepted`, all("major"));
+      else if (part.file !== next.file) this.add("MULTIPART-PART-CHANGED", at, `part ${partName} is now ${next.file ? "a file" : "a text field"}`, all("major"));
+      else if (part.optional && !next.optional) this.add("MULTIPART-PART-REQUIRED", at, `part ${partName} is now required`, all("major"));
+      else if (!part.optional && next.optional) this.add("MULTIPART-PART-OPTIONAL", at, `part ${partName} is now optional`, all("minor"));
+    });
+    now.forEach((part, partName) => {
+      if (!old.has(partName)) this.add("MULTIPART-PART-ADDED", `${path}.multipart.${partName}`, `part ${partName} was added${part.optional ? " (optional)" : ""}`, all(part.optional ? "minor" : "major"));
+    });
   }
 
   /** <name>AndWait comes and goes with wait; another poll operation, field or timing changes only how it waits. */

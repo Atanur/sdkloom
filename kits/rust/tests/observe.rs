@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 const TRACE_ID: &str = "0af7651916cd43dd8448eb211c80319c";
 const SPAN_ID: &str = "b7ad6b7169203331";
 
-static GET_ORDER: OperationSpec = OperationSpec { name: "getOrder", method: "GET", path: "/orders/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &[], since: None };
+static GET_ORDER: OperationSpec = OperationSpec { name: "getOrder", method: "GET", path: "/orders/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &[], since: None, content_type: None, accept: None };
 
 type Seen = Arc<Mutex<Vec<(String, Json)>>>;
 

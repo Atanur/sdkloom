@@ -3,11 +3,16 @@
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
 // @requirement SDKL-JSON-002
+// @requirement SDKL-HTTP-007
+// @requirement SDKL-HTTP-008
+// @requirement SDKL-HTTP-010
+// @requirement SDKL-HTTP-013
 package sdkruntime
 
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -181,5 +186,73 @@ func TestAPIVersionRefusesNewerOperationsAndUnknownVersions(t *testing.T) {
 	}
 	if err := (&APIVersion{Header: "api-version", Value: "1999", Values: version.Values}).Check("getOrder", ""); err == nil {
 		t.Fatal("accepted an unknown version")
+	}
+}
+
+func sendSpec(t *testing.T, spec OperationSpec, args Args) Request {
+	t.Helper()
+	transport := NewMockTransport()
+	transport.Route(spec.Method, spec.Path, nil).Reply(204, nil)
+	if _, err := Call(context.Background(), runtimeWith(transport), spec, args); err != nil {
+		t.Fatal(err)
+	}
+	return transport.Calls()[0]
+}
+
+func TestAFormBodyIsSentUrlencodedWithTheWireNamesSorted(t *testing.T) {
+	sent := sendSpec(t, OperationSpec{Name: "op", Method: "POST", Path: "/op", Body: KindForm}, Args{Body: map[string]any{"scope": []any{"a", "b"}, "grant_type": "x y"}})
+
+	if got := sent.Header("content-type"); got == nil || *got != "application/x-www-form-urlencoded" || string(sent.Body) != "grant_type=x+y&scope=a&scope=b" {
+		t.Fatalf("%v %q", got, sent.Body)
+	}
+}
+
+func TestContentTypeAndAcceptReplaceTheDefaults(t *testing.T) {
+	json := sendSpec(t, OperationSpec{Name: "op", Method: "POST", Path: "/op", Body: KindJSON, ContentType: "application/merge-patch+json", Accept: "application/vnd.api+json", Result: KindJSON}, Args{Body: map[string]any{"a": int64(1)}})
+	bytes := sendSpec(t, OperationSpec{Name: "op", Method: "POST", Path: "/op", Body: KindBytes, ContentType: "image/png"}, Args{Body: []byte("1")})
+	text := sendSpec(t, OperationSpec{Name: "op", Method: "GET", Path: "/op", Result: KindText, Accept: "text/csv"}, Args{})
+
+	for _, check := range []struct {
+		request    Request
+		name, want string
+	}{
+		{json, "content-type", "application/merge-patch+json"}, {json, "accept", "application/vnd.api+json"}, {bytes, "content-type", "image/png"}, {text, "accept", "text/csv"},
+	} {
+		if got := check.request.Header(check.name); got == nil || *got != check.want {
+			t.Errorf("%s: %v", check.name, got)
+		}
+	}
+}
+
+func TestNoContentIsA204A205OrAnEmptyBody(t *testing.T) {
+	for response, want := range map[int]bool{204: true, 205: true, 200: false} {
+		if got := NoContent(Response{Status: response, Body: []byte("x")}); got != (want && response != 200) {
+			t.Errorf("%d: %v", response, got)
+		}
+	}
+	if !NoContent(Response{Status: 200}) || NoContent(Response{Status: 200, Body: []byte("x")}) {
+		t.Error("an empty body is no content, a body is not")
+	}
+	var decode *DecodeError
+	if err := NoBodyError(Response{Status: 204}); !errors.As(err, &decode) || decode.Message != "expected a JSON body, got none (status 204)" {
+		t.Fatal(err)
+	}
+}
+
+func TestATypedMultipartBodyIsCheckedBeforeTheRequestIsSent(t *testing.T) {
+	transport := NewMockTransport()
+	transport.Route("POST", "/op", nil).Reply(204, nil)
+	spec := OperationSpec{Name: "op", Method: "POST", Path: "/op", Body: KindMultipart, Parts: []PartSpec{{Name: "file", File: true, ContentType: "text/csv"}}}
+
+	_, err := Call(context.Background(), runtimeWith(transport), spec, Args{Body: MultipartForm{}})
+	var argument *ArgumentError
+	if !errors.As(err, &argument) || len(transport.Calls()) != 0 {
+		t.Fatal(err, transport.Calls())
+	}
+	if _, err := Call(context.Background(), runtimeWith(transport), spec, Args{Body: MultipartForm{Parts: []MultipartPart{{Name: "file", Filename: "a.csv"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(transport.Calls()[0].Body), "Content-Type: text/csv") {
+		t.Fatalf("%s", transport.Calls()[0].Body)
 	}
 }

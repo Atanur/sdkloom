@@ -18,11 +18,12 @@ export {
 } from "./middleware.ts";
 export { logic, type LogicDef, type LogicInfo, type LogicOptions } from "./logic.ts";
 export { hmacSha256Base64, hmacSha256Hex, randomUUID } from "./helpers.ts";
-export { del, get, page, patch, poll, post, put, type ErrorSpec, type OperationDef, type OperationSpec } from "./operations.ts";
+export { del, get, head, options, page, patch, poll, post, put, type ErrorSpec, type OperationDef, type OperationSpec } from "./operations.ts";
 export { sdk, type SdkDef, type SdkOptions } from "./sdk.ts";
 export { hmacSignature, webhook, type WebhookDef } from "./webhooks.ts";
 export {
   model,
+  part,
   t,
   union,
   type ByteStream,
@@ -34,6 +35,9 @@ export {
   type Meta,
   type OneOfOptions,
   type ModelType,
+  type MultipartPartDef,
+  type FilePartOptions,
+  type PartOptions,
   type Type,
 } from "./types.ts";
 export { testMiddleware, type Answer, type MiddlewareRun, type RecordedEvent, type TestMiddlewareOptions } from "./testing.ts";

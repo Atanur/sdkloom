@@ -126,5 +126,19 @@ class FakeClockTests(unittest.TestCase):
         self.assertEqual(clock.now(), 150)
 
 
+class TextMockTests(unittest.TestCase):
+    def test_a_text_mock_answers_the_text_as_text_plain_and_none_as_no_content(self):
+        transport = MockTransport()
+        OperationMock("export", transport.route("GET", "/export"), text=True).returns("id,name\r\n")
+        OperationMock("latest", transport.route("GET", "/latest"), decode_order).returns(None)
+        text = transport.send(get("/export"), SendOptions())
+        none = transport.send(get("/latest"), SendOptions())
+
+        self.assertEqual(text.text(), "id,name\r\n")
+        self.assertEqual(text.header("content-type"), "text/plain; charset=utf-8")
+        self.assertEqual(none.body, b"")
+        self.assertTrue(OperationMock("export", transport.route("GET", "/export"), text=True).when(lambda request: True)._text)
+
+
 if __name__ == "__main__":
     unittest.main()

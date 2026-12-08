@@ -3,7 +3,7 @@
 // named like a model never hides it.
 
 import { variantLabel, type Ir, type ObjectType, type TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
+import { configFields, mockResultType, resultKind, textEvents } from "./emit-client.ts";
 import { propertyName } from "./emit-models.ts";
 import { csharp, csType, decoder, doc, encoder, example, nullableDecoder, nullableEncoder, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
@@ -42,8 +42,8 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
             fn.line(`${pascal(operation.name)} = new OperationMock<${data}>(${str(operation.name)}, transport.Route(${str(operation.method)}, ${str(operation.path)}), ${decode}, ${encode});`);
             return;
           }
-          const type = q(resultType(ir, operation) ?? "object?");
-          const json = kindOf(operation.returns) === "json";
+          const type = q(mockResultType(ir, operation) ?? "object?");
+          const json = resultKind(operation) === "json";
           const nullable = operation.returnsNullable === true;
           const decode = json ? q((nullable ? nullableDecoder : decoder)(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)) : "null";
           const encode = json ? `value => ${q((nullable ? nullableEncoder : encoder)(ir, operation.returns as TypeNode, "value"))}` : "null";
@@ -53,7 +53,7 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
       body.line("}").line();
       body.line("public MockTransport Transport { get; }").line().line("public FakeClock Clock { get; }").line();
       ir.operations.forEach((operation) => {
-        const type = operation.events === undefined ? resultType(ir, operation) ?? "object?" : csType(ir, operation.events);
+        const type = operation.events === undefined ? mockResultType(ir, operation) ?? "object?" : csType(ir, operation.events);
         body.line(`public OperationMock<${q(type)}> ${pascal(operation.name)} { get; }`).line();
       });
       doc(body, ["The events middleware emitted, in order."]);

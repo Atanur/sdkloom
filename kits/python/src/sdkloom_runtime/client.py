@@ -6,9 +6,11 @@ import re
 from .compat import TYPE_CHECKING, Record, factory
 from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, create_emitter
 from .errors import ApiError
+from .form import encode_form
+from .headers import read_headers
 from .http import ArgumentError, HttpRequest, build_url, scalar
-from .models import UNSET, encode_json
-from .multipart import encode_multipart
+from .models import UNSET, DecodeError, encode_json
+from .multipart import check_parts, encode_multipart
 from .observe import observe_call
 from .pipeline import run_pipeline
 from .sse import decode_events, parse_events
@@ -48,6 +50,7 @@ else:
 _JSON = "application/json"
 _BYTES = "application/octet-stream"
 _EVENTS = "text/event-stream"
+_NO_CONTENT = (204, 205)
 
 
 class MiddlewareEntry(Record):
@@ -67,10 +70,28 @@ class ParamSpec(Record):
 
 
 class OperationSpec(Record):
-    """What generated code knows about one operation: name, method, path, params, body and result kinds ("events" for an event stream, with decode_event for its data), decoder, error factories and middleware."""
+    """What generated code knows about one operation: name, method, path, params, body kind ("json", "form", "bytes", "stream", "multipart") and result kind ("text" and "events" too, the latter with decode_event for its data), decoder, error factories and middleware.
 
-    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event", "since")
-    _defaults = {"params": (), "body": None, "result": None, "decode": None, "errors": factory(dict), "use": (), "decode_event": None, "since": None}
+    content_type and accept replace the default Content-Type and Accept; optional lets a 204 or an empty body give None; parts
+    are the PartSpecs of a typed multipart body; headers the HeaderSpecs of the response headers handed over with the result.
+    """
+
+    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event", "since", "content_type", "accept", "optional", "parts", "headers")
+    _defaults = {
+        "params": (),
+        "body": None,
+        "result": None,
+        "decode": None,
+        "errors": factory(dict),
+        "use": (),
+        "decode_event": None,
+        "since": None,
+        "content_type": None,
+        "accept": None,
+        "optional": False,
+        "parts": None,
+        "headers": None,
+    }
 
 
 class ClientRuntime(Record):
@@ -131,9 +152,11 @@ def resolve_url(base, url):
 
 
 class RawResult(Record):
-    """data and the HttpResponse it came from."""
+    """data, the HttpResponse it came from and headers, the response headers the operation declares (a dict by name in code)."""
 
-    _fields = ("data", "response")
+    _fields = ("data", "response", "headers")
+    _defaults = {"headers": factory(dict)}
+    _hidden = ("headers",)
 
 
 def _present(value):
@@ -141,17 +164,29 @@ def _present(value):
     return value is not None and value is not UNSET
 
 
-def _encode_body(kind, value):
-    # type: (Optional[str], Any) -> Optional[Tuple[bytes, str]]
+def _encode_body(spec, value):
+    # type: (OperationSpec, Any) -> Optional[Tuple[bytes, str]]
+    kind = spec.body
     if kind is None or not _present(value):
         return None
     if kind == "json":
-        return encode_json(value), _JSON
+        return encode_json(value), spec.content_type or _JSON
+    if kind == "form":
+        return encode_form(value)
     if kind == "multipart":
-        return encode_multipart(value)
+        return encode_multipart(value if spec.parts is None else check_parts(value, spec.parts))
     if isinstance(value, (bytes, bytearray)):
-        return bytes(value), _BYTES
-    return b"".join(bytes(chunk) for chunk in value), _BYTES
+        return bytes(value), spec.content_type or _BYTES
+    return b"".join(bytes(chunk) for chunk in value), spec.content_type or _BYTES
+
+
+def _accept(spec):
+    # type: (OperationSpec) -> str
+    if spec.accept is not None:
+        return spec.accept
+    if spec.result == "events":
+        return _EVENTS
+    return "*/*" if spec.result in ("bytes", "stream") else _JSON
 
 
 def _build_request(runtime, spec, args, options):
@@ -163,8 +198,8 @@ def _build_request(runtime, spec, args, options):
     path_params = {param.name: args[param.name] for param in params("path") if param.name in args}
     query = [(param.name, args.get(param.name) if _present(args.get(param.name)) else None) for param in params("query")]
     header_params = [(param.name, scalar(args[param.name])) for param in params("header") if _present(args.get(param.name))]
-    body = _encode_body(spec.body, args.get("body"))
-    accept = _EVENTS if spec.result == "events" else "*/*" if spec.result in ("bytes", "stream") else _JSON
+    body = _encode_body(spec, args.get("body"))
+    accept = _accept(spec)
     version = [(runtime.api_version.header, runtime.api_version.value)] if runtime.api_version is not None else []
     headers = [("accept", accept)] + ([("content-type", body[1])] if body else []) + version + header_params + list((options.headers or {}).items())
 
@@ -176,17 +211,38 @@ def _build_request(runtime, spec, args, options):
     return request
 
 
+def _read_no_body(spec, response):
+    # type: (OperationSpec, HttpResponse) -> Any
+    """A JSON result whose response has no body: a nullable result (its decoder accepts None) reads as None, any other is a DecodeError that names the missing body."""
+    if spec.decode is not None:
+        try:
+            return spec.decode(None, "$")
+        except DecodeError:
+            pass
+    raise DecodeError("$", "expected a JSON body, got none (status " + str(response.status) + ")")
+
+
 def _read_result(spec, response):
     # type: (OperationSpec, HttpResponse) -> Any
+    if spec.result is None:
+        return None
+    if spec.result == "events":
+        return decode_events(parse_events(response.chunks()), spec.decode_event)
+    # No content follows a 204 or 205, and a HEAD answer has none: nothing reaches a JSON parser.
+    empty = response.status in _NO_CONTENT or len(response.body) == 0
+    if empty and spec.optional:
+        return None
     if spec.result == "json":
+        if empty:
+            return _read_no_body(spec, response)
         value = response.json()
         return value if spec.decode is None else spec.decode(value, "$")
+    if spec.result == "text":
+        return "" if empty else response.text()
     if spec.result == "bytes":
         return response.body
     if spec.result == "stream":
         return iter([response.body])
-    if spec.result == "events":
-        return decode_events(parse_events(response.chunks()), spec.decode_event)
     return None
 
 
@@ -242,7 +298,7 @@ def call_operation(runtime, spec, args, options=None):
         observer.fail(failure)
         raise failure
     observer.ok(response)
-    return RawResult(_read_result(spec, response), response)
+    return RawResult(_read_result(spec, response), response, read_headers(response, spec.headers) if spec.headers else {})
 
 
 def _bind(item, base):

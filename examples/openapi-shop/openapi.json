@@ -101,6 +101,6 @@
         "responses": { "200": { "description": "events", "content": { "text/event-stream": { "itemSchema": { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/OrderEvent" } } } } } } }
       }
     },
-    "/health": { "head": { "operationId": "health", "responses": { "200": { "description": "up" } } } }
+    "/health": { "trace": { "operationId": "health", "responses": { "200": { "description": "up" } } } }
   }
 }

@@ -1,7 +1,7 @@
 // <module>/client.py: the client class, its raw variant and one OperationSpec per operation.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, textResult, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
 import { decoder, docstring, encoder, pyType, resultDecoder, snake, str } from "./names.ts";
@@ -46,6 +46,12 @@ export function resultType(node: TypeNode | undefined, nullable = false): string
   return nullable ? `Optional[${pyType(node as TypeNode)}]` : pyType(node as TypeNode);
 }
 
+/** The type a call returns: Optional[T] when a 204 or an empty body may give no result; str for a text result. */
+export function returnsType(operation: Operation): string {
+  const type = textResult(operation) ? "str" : resultType(operation.returns, operation.returnsNullable === true);
+  return operation.returnsOptional === true && type !== "None" ? `Optional[${type}]` : type;
+}
+
 function bodyType(node: TypeNode): string {
   return kind(node) === "stream" ? "Union[bytes, Iterable[bytes]]" : pyType(node);
 }
@@ -80,15 +86,30 @@ export function textEvents(node: TypeNode): boolean {
   return node.kind === "primitive" && node.name === "string";
 }
 
+function resultKind(operation: Operation): string | undefined {
+  if (operation.events !== undefined) return "events";
+  return textResult(operation) ? "text" : kind(operation.returns);
+}
+
 function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
-  const result = operation.events === undefined ? kind(operation.returns) : "events";
+  const result = resultKind(operation);
   writer.line(`${specName(operation)} = OperationSpec(`).indent((body) => {
     body.line(`name=${str(operation.name)},`);
     body.line(`method=${str(operation.method)},`);
     body.line(`path=${str(operation.path)},`);
     body.line(`params=(${operation.params.map((param) => `ParamSpec(${str(paramWireName(param))}, ${str(param.in)}), `).join("")}),`);
-    if (operation.body !== undefined) body.line(`body=${str(kind(operation.body) ?? "json")},`);
+    if (operation.body !== undefined) body.line(`body=${str(operation.form === true ? "form" : (kind(operation.body) ?? "json"))},`);
+    if (operation.contentType !== undefined) body.line(`content_type=${str(operation.contentType)},`);
+    if (operation.multipart !== undefined) {
+      body.line(`parts=(${operation.multipart.map((part) => `PartSpec(${str(part.name)}, ${part.file ? "True" : "False"}${part.optional ? ", True" : ", False"}${part.contentType === undefined ? "" : `, ${str(part.contentType)}`}), `).join("")}),`);
+    }
     if (result !== undefined) body.line(`result=${str(result)},`);
+    if (operation.accept !== undefined) body.line(`accept=${str(operation.accept)},`);
+    if (operation.returnsOptional === true) body.line("optional=True,");
+    if (operation.responseHeaders !== undefined) {
+      const kindOf = (header: { readonly type: TypeNode }): string => (header.type.kind === "enum" ? "enum" : header.type.kind === "primitive" && header.type.name !== "secret" ? header.type.name : "string");
+      body.line(`headers=(${operation.responseHeaders.map((header) => `HeaderSpec(${str(snake(header.name))}, ${str(header.wire ?? header.name)}, ${str(kindOf(header))}, ${header.optional ? "True" : "False"}${header.type.kind === "enum" ? `, (${header.type.values.map((value) => `${str(value)}, `).join("")})` : ""}), `).join("")}),`);
+    }
     if (result === "json" && operation.returns !== undefined) body.line(`decode=${resultDecoder(ir, operation, operation.returns)},`);
     if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decode_event=${decoder(ir, operation.events, `operations.${operation.name}.events`)},`);
     body.line("errors={").indent((errors) =>
@@ -173,7 +194,7 @@ function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const name = snake(operation.name);
-      const returns = operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : "AsyncIterator[ServerSentEvent]";
+      const returns = operation.events === undefined ? returnsType(operation) : "AsyncIterator[ServerSentEvent]";
       body.line().line(asyncDef(style, name, params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${name} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
@@ -231,7 +252,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
     });
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
-      const returns = operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : "Iterator[ServerSentEvent]";
+      const returns = operation.events === undefined ? returnsType(operation) : "Iterator[ServerSentEvent]";
       body.line().line(def(style, snake(operation.name), params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${snake(operation.name)} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
@@ -263,7 +284,7 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, 
   const pollNamed = poll.params.filter((param) => param.in !== "path" && retained.includes(param)).map((param) => `${snake(param.name)}=${snake(param.name)}`);
   const pollCall = [...pollPath, ...pollNamed, "options=options"].join(", ");
   const [define, wait_, await_] = asynchronous ? [asyncDef, "wait_until_async", "await "] : [def, "wait_until", ""];
-  writer.line().line(define(style, `${name}_and_wait`, params, resultType(operation.returns, operation.returnsNullable === true))).indent((fn) => {
+  writer.line().line(define(style, `${name}_and_wait`, params, returnsType(operation))).indent((fn) => {
     docstring(fn, [
       `${name}, then ${snake(wait.poll)} every ${wait.intervalMs} ms until ${snake(wait.field)} is ${wait.done.join(" or ")}; the finished result.`,
       "",
@@ -364,7 +385,8 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");
   writer.line("from ._runtime.wait import WaitTimeoutError, wait_until  # noqa: F401");
   if (asynchronous) writer.line("from ._runtime.aio import call_async, iterate_blocking, paginate_async, wait_until_async  # noqa: F401");
-  writer.line("from ._runtime.multipart import MultipartForm  # noqa: F401");
+  writer.line("from ._runtime.headers import HeaderSpec  # noqa: F401");
+  writer.line("from ._runtime.multipart import MultipartForm, PartSpec  # noqa: F401");
   writer.line("from ._runtime.transport import Transport, UrllibTransport");
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
   writer.line("from .models import *  # noqa: F401,F403").line().line();

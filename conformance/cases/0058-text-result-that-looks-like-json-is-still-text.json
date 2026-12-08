@@ -1,0 +1,27 @@
+{
+  "id": "0058-text-result-that-looks-like-json-is-still-text",
+  "name": "a text result is never parsed: a body that is valid JSON stays the same characters",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-009"
+  ],
+  "config": {},
+  "call": {
+    "op": "exportItems",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/export"
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain"
+    },
+    "text": "{\"a\": 1}"
+  },
+  "expect": {
+    "wire": "{\"a\": 1}"
+  }
+}

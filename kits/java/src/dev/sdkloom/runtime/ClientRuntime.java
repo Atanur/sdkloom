@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 // @block       client.call
 // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
@@ -150,14 +151,18 @@ public final class ClientRuntime {
         if (spec.body != null && present(bodyValue)) {
             if ("multipart".equals(spec.body)) {
                 String boundary = MultipartForm.boundary();
-                body = ((MultipartForm) bodyValue).encode(boundary);
+                MultipartForm form = (MultipartForm) bodyValue;
+                body = (spec.parts == null ? form : form.check(spec.parts)).encode(boundary);
                 contentType = "multipart/form-data; boundary=" + boundary;
+            } else if ("form".equals(spec.body)) {
+                body = Form.encode(bodyValue);
+                contentType = Form.TYPE;
             } else {
                 body = "json".equals(spec.body) ? Json.encode(bodyValue) : readAll(bodyValue);
-                contentType = "json".equals(spec.body) ? JSON : BYTES;
+                contentType = spec.contentType != null ? spec.contentType : "json".equals(spec.body) ? JSON : BYTES;
             }
         }
-        String accept = "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
+        String accept = spec.accept != null ? spec.accept : "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
         String target = url == null ? Urls.build(baseUrl, spec.path, pathParams, query) : Links.resolve(baseUrl, url);
         HttpRequest request = new HttpRequest(spec.method, target, Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
         if (apiVersion != null) {
@@ -173,18 +178,49 @@ public final class ClientRuntime {
     }
 
     private static Object readResult(OperationSpec spec, HttpResponse response) {
+        if (spec.result == null) {
+            return null;
+        }
+        if ("events".equals(spec.result)) {
+            return new EventStream<>(response.bodyStream(), spec.decode);
+        }
+        // No content follows a 204 or 205, and a HEAD answer has none: nothing reaches a JSON parser.
+        boolean empty = response.status() == 204 || response.status() == 205 || response.body().length == 0;
+        if (empty && spec.optional) {
+            return Optional.empty();
+        }
+        Object result = readBody(spec, response, empty);
+        return spec.optional ? Optional.ofNullable(result) : result;
+    }
+
+    /** A JSON result whose response has no body: a nullable result (its decoder accepts null) reads as null, any other is a DecodeException that names the missing body. */
+    private static Object readNoBody(OperationSpec spec, HttpResponse response) {
+        if (spec.decode != null) {
+            try {
+                return spec.decode.decode(null, "$");
+            } catch (DecodeException ignored) {
+                // Falls through to the error that names the missing body.
+            }
+        }
+        throw new DecodeException("$", "expected a JSON body, got none (status " + response.status() + ")");
+    }
+
+    private static Object readBody(OperationSpec spec, HttpResponse response, boolean empty) {
         if ("json".equals(spec.result)) {
+            if (empty) {
+                return readNoBody(spec, response);
+            }
             Object value = response.json();
             return spec.decode == null ? value : spec.decode.decode(value, "$");
+        }
+        if ("text".equals(spec.result)) {
+            return empty ? "" : response.text();
         }
         if ("bytes".equals(spec.result)) {
             return response.body();
         }
         if ("stream".equals(spec.result)) {
             return new ByteArrayInputStream(response.body());
-        }
-        if ("events".equals(spec.result)) {
-            return new EventStream<>(response.bodyStream(), spec.decode);
         }
         return null;
     }

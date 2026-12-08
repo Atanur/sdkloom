@@ -4,7 +4,7 @@
 
 import type { CodeWriter } from "@sdkloom/codegen";
 import type { Ir, Operation, TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, paramsType } from "./emit-client.ts";
+import { configFields, kindOf, paramsType, resultKind } from "./emit-client.ts";
 import { decoder, fieldDecoder, pathParamName, rust, snake, str, typeName } from "./names.ts";
 import { webhookFunction } from "./emit-webhooks.ts";
 
@@ -72,7 +72,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string,
       body.line("if wait {").indent((branch) => branch.line(`return Ok(${run(`client.${name}_and_wait(${args})`)}?.to_json());`));
       body.line("}");
     }
-    const result = kindOf(operation.returns);
+    const result = resultKind(operation);
     const entry = 'Json::object(vec![("event", Json::String(event.event)), ("id", Json::String(event.id)), ("data", event.data.to_json())])';
     if (operation.events !== undefined && asynchronous) {
       // Server-sent events: every event the stream delivers, with its data as JSON.
@@ -85,6 +85,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string,
       body.line(`let events: Result<Vec<Json>, Error> = ${invoke}.map(|event| event.map(|event| ${entry})).collect();`);
       body.line("Ok(Json::Array(events?))");
     } else if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
+    else if (result === "text") body.line(`Ok(${invoke}.to_json())`);
     else if (result !== "json") body.line(`Ok(Json::String(String::from_utf8_lossy(&${invoke}).into_owned()))`);
     else body.line(`Ok(${invoke}.to_json())`);
   });

@@ -1,0 +1,27 @@
+{
+  "id": "0035-no-receipt-yet",
+  "name": "findReceipt is absent for a 204 No Content",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-010"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "findReceipt",
+    "args": {
+      "id": "pay_1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/payments/pay_1/receipt.json"
+  },
+  "respond": {
+    "status": 204
+  },
+  "expect": {
+    "wire": null
+  }
+}

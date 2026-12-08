@@ -22,6 +22,10 @@ export interface ExpectedRequest {
   readonly query?: Readonly<Record<string, string>>;
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
+  /** The request body as it was sent, character for character. */
+  readonly text?: string;
+  /** The fields of an application/x-www-form-urlencoded body, decoded, in the order sent. */
+  readonly form?: readonly { readonly name: string; readonly value: string }[];
   /** The parts of a multipart/form-data body, in order (the boundary is random, so the parts are compared). */
   readonly multipart?: readonly FormPart[];
 }
@@ -185,6 +189,11 @@ function queryProblems(expected: Readonly<Record<string, string>>, received: str
   return sameJson(actual, expected) ? [] : [`expected query ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`];
 }
 
+/** The fields of an application/x-www-form-urlencoded body, decoded, in the order sent. */
+export function formOf(body: string): { name: string; value: string }[] {
+  return [...new URLSearchParams(body)].map(([name, value]) => ({ name, value }));
+}
+
 function requestProblems(expected: ExpectedRequest | undefined, received: Received | undefined, label = ""): string[] {
   if (expected === undefined) return [];
   if (received === undefined) return [`${label}no request reached the server`];
@@ -205,6 +214,8 @@ function requestProblems(expected: ExpectedRequest | undefined, received: Receiv
       .filter(([name, value]) => received.headers[name.toLowerCase()] !== value)
       .map(([name, value]) => `expected header ${name}: ${value}, got ${String(received.headers[name.toLowerCase()])}`),
     ...(expected.json === undefined || sameJson(body(), expected.json) ? [] : [`expected request body ${stringifyLossless(expected.json)}, got ${received.body}`]),
+    ...(expected.text === undefined || received.body === expected.text ? [] : [`expected request body ${JSON.stringify(expected.text)}, got ${JSON.stringify(received.body)}`]),
+    ...(expected.form === undefined || sameJson(formOf(received.body), expected.form) ? [] : [`expected form fields ${stringifyLossless(expected.form)}, got ${stringifyLossless(formOf(received.body))}`]),
     ...(expected.multipart === undefined || sameJson(form ?? null, expected.multipart) ? [] : [`expected form parts ${stringifyLossless(expected.multipart)}, got ${stringifyLossless(form ?? received.body)}`]),
   ].map((problem) => `${label}${problem}`);
 }

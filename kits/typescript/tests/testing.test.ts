@@ -123,3 +123,16 @@ test("a mock answers with a bigint written as a JSON number and checks it agains
   assert.equal(await response.text(), '{"id":9223372036854775807}');
   assert.deepEqual(decodeLedger(await response.json(), "$"), { id: 9223372036854775807n });
 });
+
+test("a text mock answers the text as text/plain, and an absent value as 204 No Content", async () => {
+  const transport = new MockTransport();
+  new OperationMock<string>("export", transport.route("GET", "/export"), undefined, "text").returns("id,name\r\n");
+  new OperationMock<string | undefined>("latest", transport.route("GET", "/latest")).returns(undefined);
+  const text = await transport.send(get("/export"), {});
+  const none = await transport.send(get("/latest"), {});
+
+  assert.equal(await text.text(), "id,name\r\n");
+  assert.equal(text.header("content-type"), "text/plain; charset=utf-8");
+  assert.equal(none.status, 204);
+  assert.equal(new OperationMock<string>("export", transport.route("GET", "/export")).when(() => true).name, "export");
+});

@@ -3,6 +3,12 @@
 # @requirement SDKL-PIPE-001
 # @requirement SDKL-PIPE-002
 # @requirement SDKL-JSON-002
+# @requirement SDKL-HTTP-007
+# @requirement SDKL-HTTP-008
+# @requirement SDKL-HTTP-009
+# @requirement SDKL-HTTP-010
+# @requirement SDKL-HTTP-012
+# @requirement SDKL-HTTP-013
 from __future__ import absolute_import, division, unicode_literals
 
 import json
@@ -15,7 +21,9 @@ from sdkloom_runtime.compat import replace  # noqa: E402
 from sdkloom_runtime.client import CallOptions, ClientRuntime, OperationSpec, ParamSpec, call_operation, entry  # noqa: E402
 from sdkloom_runtime.context import SdkInfo, SystemClock, State  # noqa: E402
 from sdkloom_runtime.errors import ApiError  # noqa: E402
-from sdkloom_runtime.http import HttpResponse  # noqa: E402
+from sdkloom_runtime.headers import HeaderSpec  # noqa: E402
+from sdkloom_runtime.http import ArgumentError, HttpResponse  # noqa: E402
+from sdkloom_runtime.multipart import MultipartForm, MultipartPart, PartSpec  # noqa: E402
 from sdkloom_runtime.models import DecodeError, as_object, as_string  # noqa: E402
 
 
@@ -269,6 +277,73 @@ class ApiVersionTest(unittest.TestCase):
         self.assertEqual(str(raised.exception), "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20")
         with self.assertRaises(ArgumentError):
             check_api_version(ApiVersion("api-version", "1999", version.values), "getOrder", None)
+
+
+def text_answer(status, text=""):
+    return HttpResponse(status, (), text.encode("utf-8"))
+
+
+class MediaTypeTests(unittest.TestCase):
+    def setUp(self):
+        self.seen = []
+
+    def transport(self, response):
+        def send(request, options):
+            self.seen.append(request)
+            return response
+
+        return send
+
+    def call(self, spec, args=None, response=None):
+        return call_operation(runtime(self.transport(response or answer(204))), spec, args or {})
+
+    def test_sends_a_form_body_urlencoded_with_the_wire_names_sorted(self):
+        spec = OperationSpec(name="op", method="POST", path="/op", body="form")
+        self.call(spec, {"body": {"scope": ["a", "b"], "grant_type": "x y"}})
+
+        self.assertEqual(self.seen[0].header("content-type"), "application/x-www-form-urlencoded")
+        self.assertEqual(self.seen[0].body, b"grant_type=x+y&scope=a&scope=b")
+
+    def test_content_type_replaces_the_default_of_a_json_body_and_of_bytes_and_accept_replaces_the_default_accept(self):
+        self.call(OperationSpec(name="op", method="POST", path="/op", body="json", content_type="application/merge-patch+json", accept="application/vnd.api+json"), {"body": {"a": 1}})
+        self.call(OperationSpec(name="op", method="POST", path="/op", body="bytes", content_type="image/png"), {"body": b"1"})
+
+        self.assertEqual([self.seen[0].header("content-type"), self.seen[0].header("accept"), self.seen[1].header("content-type")], ["application/merge-patch+json", "application/vnd.api+json", "image/png"])
+
+    def test_a_text_result_asks_for_its_media_type_and_is_the_body_even_when_it_looks_like_json(self):
+        spec = OperationSpec(name="op", method="GET", path="/op", result="text", accept="text/csv")
+        result = self.call(spec, response=text_answer(200, '{"a": 1}'))
+
+        self.assertEqual(result.data, '{"a": 1}')
+        self.assertEqual(self.seen[0].header("accept"), "text/csv")
+        self.assertEqual(self.call(OperationSpec(name="op", method="GET", path="/op", result="text"), response=text_answer(200)).data, "")
+
+    def test_a_204_or_an_empty_body_is_no_result_when_optional_and_a_decode_error_for_a_required_json_result(self):
+        optional = OperationSpec(name="op", method="GET", path="/op", result="json", optional=True)
+        required = OperationSpec(name="op", method="GET", path="/op", result="json")
+
+        self.assertIsNone(self.call(optional, response=answer(204)).data)
+        self.assertIsNone(self.call(optional, response=text_answer(200)).data)
+        self.assertIsNone(self.call(optional, response=text_answer(205, "ignored")).data)
+        self.assertEqual(self.call(optional, response=answer(200, {"a": 1})).data, {"a": 1})
+        self.assertRaisesRegex(DecodeError, r"got none \(status 204\)", self.call, required, None, answer(204))
+        self.assertIsNone(self.call(OperationSpec(name="op", method="GET", path="/op"), response=answer(204)).data)
+
+    def test_typed_response_headers_come_with_the_raw_result(self):
+        spec = OperationSpec(name="op", method="HEAD", path="/op", headers=(HeaderSpec("etag", "ETag", "string"), HeaderSpec("left", "X-Left", "int", True)))
+        result = self.call(spec, response=HttpResponse(200, (("etag", '"v2"'), ("x-left", "7")), b""))
+
+        self.assertEqual(dict(result.headers), {"etag": '"v2"', "left": 7})
+        self.assertEqual(dict(self.call(OperationSpec(name="op", method="GET", path="/op")).headers), {})
+        self.assertRaises(DecodeError, self.call, spec)
+
+    def test_a_typed_multipart_body_is_checked_before_the_request_is_sent(self):
+        spec = OperationSpec(name="op", method="POST", path="/op", body="multipart", parts=(PartSpec("file", True, False, "text/csv"),))
+
+        self.assertRaises(ArgumentError, self.call, spec, {"body": MultipartForm()})
+        self.assertEqual(self.seen, [])
+        self.call(spec, {"body": MultipartForm((MultipartPart("file", b"", "a.csv"),))})
+        self.assertIn(b"Content-Type: text/csv", self.seen[0].body)
 
 
 if __name__ == "__main__":

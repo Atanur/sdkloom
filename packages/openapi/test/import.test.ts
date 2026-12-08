@@ -44,13 +44,13 @@ test("the shop document imports to a definition that sdkloom accepts", async () 
   assert.match(source, /errors: \{ 422: \{ name: "UnprocessableEntity", type: Problem \} \}/);
   assert.match(source, /deprecated: "Deprecated in the OpenAPI document\."/);
   assert.match(source, /returns: t\.bytes\(\)/);
-  assert.match(source, /body: t\.multipart\(\)/);
+  assert.match(source, /body: t\.multipart\(\{ file: part\.file\(\{ optional: true \}\) \}\)/);
   assert.match(source, /events: OrderEvent/);
-  assert.match(source, /^import \{ del, get, model, post, sdk, t, union \} from "@sdkloom\/core";$/m);
+  assert.match(source, /^import \{ del, get, model, part, post, sdk, t, union \} from "@sdkloom\/core";$/m);
   assert.equal(warnings.length, 3);
   assert.ok(warnings.some((warning) => /Category refers back to itself/.test(warning)));
   assert.ok(warnings.some((warning) => /cookie parameter session/.test(warning)));
-  assert.ok(warnings.some((warning) => /HEAD \/health/.test(warning)));
+  assert.ok(warnings.some((warning) => /TRACE \/health/.test(warning)));
 });
 
 test("only OpenAPI 3.0 and 3.1 JSON objects are accepted", () => {
@@ -158,8 +158,8 @@ test("bodies, responses, errors, parameters and security schemes", async () => {
 
   assert.equal(ir.doc, "Files API.");
   assert.match(source, /servers: \{ mainAPI: "https:\/\/one\.test", server2: "https:\/\/two\.test", mainAPI2: "https:\/\/\{v\}\.test" \}/);
-  assert.match(source, /path: \{ name: t\.string\(\{ doc: "File name\." \}\) \}, headers: \{ xTrace: t\.wire\("x-trace", t\.string\(\)\) \}, body: t\.bytes\(\), returns: t\.bytes\(\), errors: \{ 409: "Conflict", 418: \{ name: "Http418", type: PutFilesByNameError418 \} \}/);
-  assert.match(source, /body: PostFilesByNameRequest, events: t\.string\(\)/);
+  assert.match(source, /path: \{ name: t\.string\(\{ doc: "File name\." \}\) \}, headers: \{ xTrace: t\.wire\("x-trace", t\.string\(\)\) \}, body: t\.bytes\(\), returns: t\.string\(\), accept: "text\/plain", errors: \{ 409: "Conflict", 418: \{ name: "Http418", type: PutFilesByNameError418 \} \}/);
+  assert.match(source, /body: PostFilesByNameRequest, contentType: "application\/merge-patch\+json", events: t\.string\(\)/);
   assert.match(source, /deleteFilesByName: del\("\/files\/\{name\}", \{ path: \{ name: t\.string\(\{ doc: "File name\." \}\) \} \}\)/);
   assert.match(source, /recipe add apiKeyHeader` and add it to `use` with apiKeyHeader: "x-api-key"\./);
   assert.match(source, /recipe add basic`/);
@@ -340,4 +340,75 @@ test("a document without int64 gets no int64 warning", () => {
   const { warnings } = importOpenApi(document({ "/n": { get: { operationId: "getN", responses: ok({ type: "integer" }) } } }));
 
   assert.deepEqual(warnings.filter((warning) => /int64/.test(warning)), []);
+});
+
+test("HEAD and OPTIONS are operations, with the typed headers of their response", async () => {
+  const { source, diagnostics } = importOpenApi(
+    document({
+      "/files/{id}": {
+        head: {
+          operationId: "fileExists",
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "there", headers: { ETag: { schema: { type: "string" }, required: true }, "X-RateLimit-Remaining": { schema: { type: "integer" } }, "Content-Length": { schema: { type: "integer" } }, Link: { schema: { type: "string" } }, "X-Tags": { schema: { type: "array", items: { type: "string" } } } } } },
+        },
+      },
+      "/ping": { head: { operationId: "ping", responses: { "200": { description: "up", content: { "application/json": { schema: { type: "string" } } } } } } },
+      "/files": { options: { operationId: "filesOptions", responses: { "204": { description: "allowed" } } } },
+    }),
+  );
+  const ir = await load(source);
+
+  assert.deepEqual(ir.operations.map((operation) => [operation.name, operation.method]), [["fileExists", "HEAD"], ["ping", "HEAD"], ["filesOptions", "OPTIONS"]]);
+  assert.deepEqual(ir.operations[0]?.responseHeaders?.map((header) => [header.name, header.wire, header.optional]), [["etag", "ETag", false], ["xRatelimitRemaining", "X-RateLimit-Remaining", true]]);
+  assert.deepEqual(diagnostics, []);
+});
+
+test("form bodies, custom media types, text responses and a 204 beside a JSON response", async () => {
+  const schema = { type: "object", properties: { grant_type: { type: "string" } }, required: ["grant_type"] };
+  const { source } = importOpenApi(
+    document({
+      "/token": {
+        post: {
+          operationId: "token",
+          requestBody: { content: { "application/x-www-form-urlencoded": { schema } } },
+          responses: { "200": { description: "ok", content: { "application/vnd.api+json": { schema: { type: "object", properties: { access_token: { type: "string" } } } } } }, "204": { description: "nothing" } },
+        },
+      },
+      "/report": { get: { operationId: "report", responses: { "200": { description: "csv", content: { "text/csv": { schema: { type: "string" } } } } } } },
+      "/upload": {
+        post: {
+          operationId: "upload",
+          requestBody: { content: { "multipart/form-data": { schema: { type: "object", required: ["file"], properties: { file: { type: "string", format: "binary" }, note: { type: "string" } } }, encoding: { file: { contentType: "text/csv" } } } } },
+          responses: { "204": { description: "stored" } },
+        },
+      },
+    }),
+  );
+  const ir = await load(source);
+  const [token, report, upload] = ir.operations;
+
+  assert.equal(token?.form, true);
+  assert.equal(token?.returnsOptional, true);
+  assert.equal(token?.accept, "application/vnd.api+json");
+  assert.deepEqual([report?.returns, report?.accept], [{ kind: "primitive", name: "string" }, "text/csv"]);
+  assert.deepEqual(upload?.multipart, [{ name: "file", file: true, optional: false, contentType: "text/csv" }, { name: "note", file: false, optional: true }]);
+});
+
+test("a form body with nested fields cannot be form-encoded: it stays raw bytes and says so", async () => {
+  const { source, diagnostics } = importOpenApi(
+    document({
+      "/customers": {
+        post: {
+          operationId: "createCustomer",
+          requestBody: { content: { "application/x-www-form-urlencoded": { schema: { type: "object", properties: { name: { type: "string" }, metadata: { type: "object", additionalProperties: { type: "string" } } } } } } },
+          responses: { "204": { description: "ok" } },
+        },
+      },
+    }),
+  );
+  const ir = await load(source);
+
+  assert.equal(ir.operations[0]?.form, undefined);
+  assert.deepEqual(ir.operations[0]?.body, { kind: "primitive", name: "bytes" });
+  assert.deepEqual(diagnostics.map((diagnostic) => diagnostic.code), ["body-raw-bytes"]);
 });

@@ -33,10 +33,18 @@ public final class OperationSpec {
     final String method;
     final String path;
     final List<Param> params;
-    /** "json", "bytes", "stream", "multipart" or null. */
+    /** "json", "form", "bytes", "stream", "multipart" or null. */
     final String body;
-    /** "json", "bytes", "stream", "events" (server-sent events; decode reads each event's data, null keeps text) or null. */
+    /** "json", "text", "bytes", "stream", "events" (server-sent events; decode reads each event's data, null keeps text) or null. */
     final String result;
+    /** The Content-Type of a json, bytes or stream body when it is not the default, or null. */
+    final String contentType;
+    /** The Accept header when it is not the default of the result kind, or null. */
+    final String accept;
+    /** A 204 or an empty body gives Optional.empty() instead of an error. */
+    final boolean optional;
+    /** The named parts of a typed multipart body, or null. */
+    final List<MultipartForm.PartSpec> parts;
     final Decoder<?> decode;
     final Map<Integer, ErrorFactory> errors;
     final List<String> use;
@@ -51,6 +59,10 @@ public final class OperationSpec {
         this.params = Collections.unmodifiableList(new ArrayList<>(builder.params));
         this.body = builder.body;
         this.result = builder.result;
+        this.contentType = builder.contentType;
+        this.accept = builder.accept;
+        this.optional = builder.optional;
+        this.parts = builder.parts == null ? null : Collections.unmodifiableList(new ArrayList<>(builder.parts));
         this.decode = builder.decode;
         this.errors = Collections.unmodifiableMap(new LinkedHashMap<>(builder.errors));
         this.use = Collections.unmodifiableList(new ArrayList<>(builder.use));
@@ -71,6 +83,10 @@ public final class OperationSpec {
         private final List<Param> params = new ArrayList<>();
         private String body;
         private String result;
+        private String contentType;
+        private String accept;
+        private boolean optional;
+        private List<MultipartForm.PartSpec> parts;
         private Decoder<?> decode;
         private final Map<Integer, ErrorFactory> errors = new LinkedHashMap<>();
         private final List<String> use = new ArrayList<>();
@@ -94,6 +110,31 @@ public final class OperationSpec {
 
         public Builder result(String kind) {
             this.result = kind;
+            return this;
+        }
+
+        public Builder contentType(String mediaType) {
+            this.contentType = mediaType;
+            return this;
+        }
+
+        public Builder accept(String mediaType) {
+            this.accept = mediaType;
+            return this;
+        }
+
+        /** The result may be absent: a 204 or an empty body gives Optional.empty(). */
+        public Builder optional() {
+            this.optional = true;
+            return this;
+        }
+
+        /** Names a part of a typed multipart body. */
+        public Builder part(String partName, boolean file, boolean optionalPart, String partContentType) {
+            if (parts == null) {
+                parts = new ArrayList<>();
+            }
+            parts.add(new MultipartForm.PartSpec(partName, file, optionalPart, partContentType));
             return this;
         }
 

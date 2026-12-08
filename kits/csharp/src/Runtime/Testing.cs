@@ -243,6 +243,13 @@ namespace Sdkloom.Runtime
             return this;
         }
 
+        /// <summary>Answers a text result (text/plain, text/csv, application/xml) with this text.</summary>
+        public OperationMock<T> ReturnsText(string text)
+        {
+            _route.Reply(200, Encoding.UTF8.GetBytes(text), new[] { new KeyValuePair<string, string>("content-type", "text/plain; charset=utf-8") });
+            return this;
+        }
+
         /// <summary>
         /// Answers an event stream with these events. Each data is checked and written as JSON; a stream without a decoder
         /// (string data) writes the text as it is.

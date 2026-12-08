@@ -18,6 +18,7 @@ namespace Sdkloom.Runtime
     // @retrieved   2026-12-06
     // @tests       tests/MultipartTests.cs
     // @requirement SDKL-HTTP-005
+    // @requirement SDKL-HTTP-013
 
     /// <summary>A text field, or a file when Filename is set.</summary>
     public sealed class MultipartPart
@@ -35,6 +36,26 @@ namespace Sdkloom.Runtime
         public byte[] Value { get; }
 
         public string? Filename { get; }
+
+        public string? ContentType { get; }
+    }
+
+    /// <summary>One named part of a typed multipart body: a text field or a file, required unless Optional; ContentType is what a file takes when the form gives none.</summary>
+    public sealed class PartSpec
+    {
+        public PartSpec(string name, bool file, bool optional, string? contentType = null)
+        {
+            Name = name;
+            File = file;
+            Optional = optional;
+            ContentType = contentType;
+        }
+
+        public string Name { get; }
+
+        public bool File { get; }
+
+        public bool Optional { get; }
 
         public string? ContentType { get; }
     }
@@ -58,7 +79,41 @@ namespace Sdkloom.Runtime
         public MultipartForm Field(string name, string value) => With(new MultipartPart(name, Encoding.UTF8.GetBytes(value)));
 
         /// <summary>A copy with a file added.</summary>
-        public MultipartForm File(string name, string filename, string contentType, byte[] data) => With(new MultipartPart(name, (byte[])data.Clone(), filename, contentType));
+        public MultipartForm File(string name, string filename, string? contentType, byte[] data) => With(new MultipartPart(name, (byte[])data.Clone(), filename, contentType));
+
+        /// <summary>
+        /// Checks the form against the parts its operation names: every part must be named, a required one present, a text
+        /// field without a file name and a file with one; each problem is an SdkArgumentException. Returns the form with the
+        /// declared content type on files that have none.
+        /// </summary>
+        public MultipartForm Check(IReadOnlyList<PartSpec> specs)
+        {
+            var checkedParts = new List<MultipartPart>();
+            foreach (var part in Parts)
+            {
+                var spec = specs.FirstOrDefault(entry => entry.Name == part.Name)
+                    ?? throw new SdkArgumentException("multipart part " + part.Name + " is not one of " + string.Join(", ", specs.Select(entry => entry.Name)));
+                if (spec.File && part.Filename == null)
+                {
+                    throw new SdkArgumentException("multipart part " + part.Name + " must be a file");
+                }
+
+                if (!spec.File && part.Filename != null)
+                {
+                    throw new SdkArgumentException("multipart part " + part.Name + " is a text field, not a file");
+                }
+
+                checkedParts.Add(part.Filename != null && part.ContentType == null ? new MultipartPart(part.Name, part.Value, part.Filename, spec.ContentType) : part);
+            }
+
+            var missing = specs.FirstOrDefault(spec => !spec.Optional && !Parts.Any(part => part.Name == spec.Name));
+            if (missing != null)
+            {
+                throw new SdkArgumentException("multipart part " + missing.Name + " is required");
+            }
+
+            return new MultipartForm(checkedParts);
+        }
 
         private MultipartForm With(MultipartPart part) => new MultipartForm(Parts.Concat(new[] { part }).ToArray());
 

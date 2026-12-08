@@ -53,6 +53,24 @@
     "0050-nullable-int-result-null-body-is-null",
     "0051-nullable-int-result-body-is-decoded",
     "0052-nullable-list-result-null-body-is-null",
-    "0053-nullable-list-result-body-is-decoded"
+    "0053-nullable-list-result-body-is-decoded",
+    "0054-form-body-is-urlencoded-with-sorted-wire-names",
+    "0055-form-body-percent-encodes-values-like-a-query",
+    "0056-custom-content-type-replaces-the-default",
+    "0057-text-result-is-requested-and-read-as-text",
+    "0058-text-result-that-looks-like-json-is-still-text",
+    "0059-text-result-with-no-body-is-the-empty-string",
+    "0060-optional-result-is-absent-on-204-no-content",
+    "0061-optional-result-is-absent-on-an-empty-body",
+    "0062-optional-result-is-decoded-when-present",
+    "0063-required-result-with-no-body-is-a-decode-error",
+    "0064-operation-without-result-accepts-no-content",
+    "0065-head-sends-head-and-reads-no-body",
+    "0066-head-error-status-is-an-api-error",
+    "0067-options-sends-options",
+    "0068-typed-multipart-sends-parts-with-the-declared-file-type",
+    "0069-typed-multipart-missing-required-part-is-an-argument-error",
+    "0070-typed-multipart-unknown-part-is-an-argument-error",
+    "0071-typed-multipart-text-field-sent-as-a-file-is-an-argument-error"
   ]
 }

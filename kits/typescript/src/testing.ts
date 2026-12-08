@@ -128,17 +128,19 @@ export class OperationMock<R> {
   readonly #route: MockRoute;
   readonly #decode: Decoder<unknown> | undefined;
   readonly #events: boolean;
+  readonly #text: boolean;
   readonly #encode: ((value: never) => unknown) | undefined;
 
   /**
    * For an event stream, R is the list of events to send and decode checks each event's data. `encode` turns the
    * value (or each event's data) into the JSON the server sends, when fields are sent under other names.
    */
-  constructor(name: string, route: MockRoute, decode?: Decoder<unknown>, kind?: "events", encode?: (value: never) => unknown) {
+  constructor(name: string, route: MockRoute, decode?: Decoder<unknown>, kind?: "events" | "text", encode?: (value: never) => unknown) {
     this.#name = name;
     this.#route = route;
     this.#decode = decode;
     this.#events = kind === "events";
+    this.#text = kind === "text";
     this.#encode = encode;
   }
 
@@ -153,6 +155,15 @@ export class OperationMock<R> {
       const decode = this.#decode;
       if (decode !== undefined) events.forEach((event) => decode(parseJson(new TextDecoder().decode(encodeJson(event.data)) || "null"), "$"));
       this.#route.reply({ status: 200, body: new TextEncoder().encode(encodeEvents(events)), headers: [["content-type", "text/event-stream"]] });
+      return this;
+    }
+    if (value === undefined) {
+      // An optional result that is absent: 204 No Content.
+      this.#route.reply({ status: 204 });
+      return this;
+    }
+    if (this.#text) {
+      this.#route.reply({ status: 200, body: new TextEncoder().encode(value as string), headers: [["content-type", "text/plain; charset=utf-8"]] });
       return this;
     }
     if (value instanceof Uint8Array) {
@@ -184,7 +195,7 @@ export class OperationMock<R> {
 
   /** A mock for the same operation that only answers requests matching `predicate`. */
   when(predicate: RequestPredicate): OperationMock<R> {
-    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode, this.#events ? "events" : undefined, this.#encode);
+    return new OperationMock(this.#name, this.#route.narrow(predicate), this.#decode, this.#events ? "events" : this.#text ? "text" : undefined, this.#encode);
   }
 
   get calls(): readonly HttpRequest[] {

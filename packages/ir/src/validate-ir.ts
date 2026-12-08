@@ -13,6 +13,7 @@ import {
   type Report,
 } from "./checks.ts";
 import type { HttpMethod, ParamLocation, Stability } from "./ir.ts";
+import { checkOperationHttp } from "./validate-http.ts";
 import { checkFields, checkTypeNode, type TypeContext } from "./validate-types.ts";
 
 interface OperationContext extends TypeContext {
@@ -20,7 +21,7 @@ interface OperationContext extends TypeContext {
   readonly middlewares: ReadonlySet<string>;
 }
 
-const METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const LOCATIONS: readonly ParamLocation[] = ["path", "query", "header"];
 const STABILITIES: readonly Stability[] = ["stable", "beta", "experimental"];
 const PLACEHOLDER = /\{([^{}]+)\}/g;
@@ -430,6 +431,7 @@ function checkOperations(value: unknown, context: OperationContext, types: unkno
     if (typeof name === "string" && IDENTIFIER.test(name)) track(name, `${path}.name`);
     else context.report(`${path}.name`, "must be an identifier");
     checkOperation(operation, path, context);
+    checkOperationHttp(operation, path, types, context);
     if ("wait" in operation) {
       checkWait(operation, path, Array.isArray(value) ? value : [], types, context.report);
       // SDKs add <name>AndWait.

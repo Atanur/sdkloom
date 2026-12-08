@@ -145,7 +145,7 @@ def scalar(value):
     return text_type(to_text(value))
 
 
-def _form(text):
+def form_text(text):
     # type: (str) -> str
     # application/x-www-form-urlencoded as browsers write it: "~" is encoded, "*" is not.
     return quote_plus(text, safe="*").replace("~", "%7E")
@@ -188,7 +188,7 @@ def build_url(base, template, path_params, query):
         if value is None:
             continue
         items = value if isinstance(value, (list, tuple)) else [value]
-        pairs.extend(_form(name) + "=" + _form(scalar(item)) for item in items)
+        pairs.extend(form_text(name) + "=" + form_text(scalar(item)) for item in items)
     query_string = "&".join(pairs)
     return base.rstrip("/") + path + ("?" + query_string if query_string else "")
 # @end

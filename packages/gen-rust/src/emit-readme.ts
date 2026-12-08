@@ -3,7 +3,7 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { configFields, kindOf, paramsType, resultType, signature } from "./emit-client.ts";
+import { configFields, paramsType, resultKind, resultType, signature } from "./emit-client.ts";
 import { libraryName, type RustInput } from "./generate.ts";
 import { constant, fieldType, rust, rustType, snake, str } from "./names.ts";
 
@@ -30,7 +30,7 @@ function callArgs(call: ExampleCall): string {
 }
 
 function hasResult(operation: Operation): boolean {
-  return kindOf(operation.returns) !== undefined;
+  return resultKind(operation) !== undefined;
 }
 
 function paramsNames(operation: Operation): string[] {

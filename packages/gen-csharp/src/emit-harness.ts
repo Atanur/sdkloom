@@ -4,10 +4,10 @@
 
 import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
+import { configFields, kindOf, methodName, paramsType, resultKind } from "./emit-client.ts";
 import { webhookMethod, webhooksClass } from "./emit-webhooks.ts";
 import { logicClass } from "./generate.ts";
-import { csharp, decoder, encoder, nullableEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
+import { csharp, decoder, encoder, isValueType, nullableEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** The item type of a paginated operation, or undefined. */
 function itemsType(ir: Ir, operation: Operation): TypeNode | undefined {
@@ -34,7 +34,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
         loop.line('var name = part.Get("name")?.AsString() ?? "";');
         loop.line('var value = part.Get("value")?.AsString() ?? "";');
         loop.line('var filename = part.Get("filename")?.AsString();');
-        loop.line('body = filename == null ? body.Field(name, value) : body.File(name, filename, part.Get("contentType")?.AsString() ?? "application/octet-stream", System.Text.Encoding.UTF8.GetBytes(value));');
+        loop.line('body = filename == null ? body.Field(name, value) : body.File(name, filename, part.Get("contentType")?.AsString(), System.Text.Encoding.UTF8.GetBytes(value));');
       });
       body.line("}");
       call.push("body");
@@ -69,7 +69,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       });
       body.line("}");
     }
-    const result = kindOf(operation.returns);
+    const result = resultKind(operation);
     if (operation.events !== undefined) {
       // Server-sent events: every event the stream delivers, with its data as JSON.
       body.line("var events = new List<Json>();");
@@ -79,8 +79,13 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       body.line("}");
       body.line("return Json.Array(events);");
     } else if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
+    else if (result === "text") body.line(`var text = ${invoke};`).line("return text == null ? Json.Null : Json.Str(text);");
     else if (result !== "json") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(${invoke}));`);
-    else body.line(`var result = ${invoke};`).line(`return ${(operation.returnsNullable === true ? nullableEncoder : encoder)(ir, operation.returns as TypeNode, "result")};`);
+    else if (operation.returnsOptional === true) {
+      // An optional result is null (or a nullable value) when the response had no content.
+      const value = isValueType(operation.returns as TypeNode) ? "result.Value" : "result";
+      body.line(`var result = ${invoke};`).line(`return result == null ? Json.Null : ${encoder(ir, operation.returns as TypeNode, value)};`);
+    } else body.line(`var result = ${invoke};`).line(`return ${(operation.returnsNullable === true ? nullableEncoder : encoder)(ir, operation.returns as TypeNode, "result")};`);
   });
   writer.line("}");
 }

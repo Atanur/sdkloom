@@ -1,0 +1,59 @@
+{
+  "id": "0033-merge-patch-a-payment",
+  "name": "updatePayment sends JSON with the merge-patch media type",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-008"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "updatePayment",
+    "args": {
+      "id": "pay_1",
+      "body": {
+        "description": null
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "PATCH",
+    "path": "/payments/pay_1",
+    "headers": {
+      "content-type": "application/merge-patch+json"
+    },
+    "json": {
+      "description": null
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "pay_1",
+      "amount": "10.00",
+      "currency": "TRY",
+      "status": "succeeded",
+      "method": {
+        "type": "card",
+        "brand": "visa",
+        "last4": "4242"
+      },
+      "createdAt": "2026-12-05T10:00:00Z"
+    }
+  },
+  "expect": {
+    "wire": {
+      "id": "pay_1",
+      "amount": "10.00",
+      "currency": "TRY",
+      "status": "succeeded",
+      "method": {
+        "type": "card",
+        "brand": "visa",
+        "last4": "4242"
+      },
+      "createdAt": "2026-12-05T10:00:00Z"
+    }
+  }
+}

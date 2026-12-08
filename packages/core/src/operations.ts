@@ -1,4 +1,4 @@
-// HTTP operations: get(), post(), put(), patch(), del().
+// HTTP operations: get(), post(), put(), patch(), del(), head(), options().
 
 import type { HttpMethod, Pagination, Stability, Wait } from "@sdkloom/ir";
 import type { MiddlewareDef } from "./middleware.ts";
@@ -15,7 +15,26 @@ export interface OperationSpec {
   readonly query?: Fields;
   readonly headers?: Fields;
   readonly body?: Type<unknown>;
+  /**
+   * A model of flat fields (scalars, enums and lists of them) sent as application/x-www-form-urlencoded, in place of
+   * `body`: an OAuth2 token request, say. SDKs take it as the `body` argument.
+   */
+  readonly form?: Type<unknown>;
+  /** The Content-Type `body` is sent with instead of its default: "application/merge-patch+json", "application/vnd.api+json", "image/png" for bytes. */
+  readonly contentType?: string;
+  /**
+   * What the operation returns. `t.optional(...)` makes the result optional: a 204 No Content or an empty body gives
+   * no result (undefined, None, null, nil, Option::None, an empty Optional) instead of an error.
+   */
   readonly returns?: Type<unknown>;
+  /**
+   * The media type sent in Accept and expected back. A JSON one ("application/vnd.api+json") only changes the header; any other one
+   * ("text/csv", "text/plain", "application/xml") makes the response text, so `returns` is `t.string()`; for
+   * `t.bytes()` and `t.stream()` it replaces the any-type Accept they send by default.
+   */
+  readonly accept?: string;
+  /** Response headers SDKs hand over, typed, with the result (`etag`, `rateLimitRemaining`); wire names as in the other parameters. */
+  readonly responseHeaders?: Fields;
   /** HTTP status → error name, or name and body type. */
   readonly errors?: Readonly<Record<number, string | ErrorSpec>>;
   /** Middleware for this operation only, applied after the SDK-wide `use`. */
@@ -76,3 +95,5 @@ export const post = operation("POST");
 export const put = operation("PUT");
 export const patch = operation("PATCH");
 export const del = operation("DELETE");
+export const head = operation("HEAD");
+export const options = operation("OPTIONS");

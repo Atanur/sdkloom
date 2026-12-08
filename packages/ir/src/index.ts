@@ -9,6 +9,7 @@ export type {
   LogicFunction,
   MapType,
   Middleware,
+  MultipartPart,
   NamedType,
   ObjectType,
   OneOfType,
@@ -19,6 +20,7 @@ export type {
   PrimitiveName,
   PrimitiveType,
   RefType,
+  ResponseHeader,
   Server,
   Wait,
   Stability,
@@ -32,6 +34,7 @@ export type {
 } from "./ir.ts";
 export { apiSurface } from "./api-surface.ts";
 export { JSON_KINDS, kindOfVariant, oneOfName, variantKind, variantLabel, type JsonKind } from "./one-of.ts";
+export { isJsonMediaType, isMediaType, textResult } from "./media.ts";
 export { validateIr } from "./validate-ir.ts";
 export { bodyCursorModels, bodyCursorPath, needsWire, pagedItems, paramWireName, retainedPollParams, wireName, wireTypes } from "./pages.ts";
 export { holdsSecret } from "./secrets.ts";

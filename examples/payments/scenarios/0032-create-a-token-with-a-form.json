@@ -1,0 +1,45 @@
+{
+  "id": "0032-create-a-token-with-a-form",
+  "name": "createToken sends application/x-www-form-urlencoded and reads the token",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-007"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "createToken",
+    "args": {
+      "body": {
+        "grant_type": "client_credentials",
+        "client_id": "app 1",
+        "scope": [
+          "read",
+          "write"
+        ]
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/oauth/token",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded"
+    },
+    "text": "client_id=app+1&grant_type=client_credentials&scope=read&scope=write"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "access_token": "at_1",
+      "expires_in": 3600
+    }
+  },
+  "expect": {
+    "wire": {
+      "access_token": "at_1",
+      "expires_in": 3600
+    }
+  }
+}

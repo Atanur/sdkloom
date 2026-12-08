@@ -3,7 +3,7 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { configFields, kindOf, paramsType, resultType, signature } from "./emit-client.ts";
+import { configFields, paramsType, resultKind, resultType, signature } from "./emit-client.ts";
 import { errorType } from "./emit-models.ts";
 import type { GoInput } from "./generate.ts";
 import { exported, fieldType, go, goType, RUNTIME, str } from "./names.ts";
@@ -26,7 +26,7 @@ function callArgs(pkg: string, call: ExampleCall): string {
 }
 
 function hasResult(operation: Operation): boolean {
-  return kindOf(operation.returns) !== undefined;
+  return resultKind(operation) !== undefined;
 }
 
 function newClient(pkg: string, plan: ReadmePlan): string[] {

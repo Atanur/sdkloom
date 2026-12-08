@@ -3,7 +3,7 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { asyncClientName, clientName, configFields, parameters, resultType } from "./emit-client.ts";
+import { asyncClientName, clientName, configFields, parameters, returnsType } from "./emit-client.ts";
 import { errorClass, python } from "./emit-models.ts";
 import type { PythonInput } from "./generate.ts";
 import { pyType, snake, str } from "./names.ts";
@@ -46,7 +46,7 @@ function renderParams(params: readonly Param[]): string {
 }
 
 function operationRow(ir: Ir, operation: Operation): string[] {
-  const returns = operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : "Iterator[ServerSentEvent]";
+  const returns = operation.events === undefined ? returnsType(operation) : "Iterator[ServerSentEvent]";
   return [
     `\`client.${snake(operation.name)}(${renderParams(parameters(ir, operation).params)}) -> ${returns}\``,
     `\`${operation.method} ${operation.path}\``,

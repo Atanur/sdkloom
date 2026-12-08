@@ -1,6 +1,6 @@
 // Maps IR types to TypeScript types, decoders and example values.
 
-import { needsWire, type Operation, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
+import { needsWire, textResult, type Operation, type PrimitiveName, type ResponseHeader, type TypeNode } from "@sdkloom/ir";
 import { quote } from "./naming.ts";
 
 /** Discriminator value used for union variants the SDK does not know yet. */
@@ -131,9 +131,10 @@ export function exampleExpr(node: TypeNode, path: string): string {
   }
 }
 
-export type BodyKind = "json" | "bytes" | "stream" | "multipart";
+export type BodyKind = "json" | "form" | "bytes" | "stream" | "multipart";
+export type ResultKind = "json" | "text" | "bytes" | "stream" | "events";
 
-export function bodyKind(node: TypeNode | undefined): BodyKind | undefined {
+export function bodyKind(node: TypeNode | undefined): Exclude<BodyKind, "form"> | undefined {
   if (node === undefined) return undefined;
   if (node.kind === "primitive" && (node.name === "stream" || node.name === "bytes" || node.name === "multipart")) return node.name;
   return "json";
@@ -144,9 +145,39 @@ export function textEvents(node: TypeNode): boolean {
   return node.kind === "primitive" && node.name === "string";
 }
 
-/** What an operation's raw call resolves to: its result, or the stream of its events. */
+/** What an operation's raw call resolves to: its result (undefined when it may be absent), or the stream of its events. */
 export function operationResultType(operation: Operation): string {
-  return operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : `AsyncIterable<ServerSentEvent<${tsType(operation.events)}>>`;
+  if (operation.events !== undefined) return `AsyncIterable<ServerSentEvent<${tsType(operation.events)}>>`;
+  const type = resultType(operation.returns, operation.returnsNullable === true);
+  return operation.returnsOptional === true ? `${type} | undefined` : type;
+}
+
+/** The name of the interface that holds an operation's typed response headers. */
+export function headersName(operation: Operation): string {
+  return `${operation.name.charAt(0).toUpperCase()}${operation.name.slice(1)}Headers`;
+}
+
+export function headerType(header: ResponseHeader): string {
+  return tsType(header.type);
+}
+
+/** The kind of an operation's request body: a form is a model sent urlencoded. */
+export function requestKind(operation: Operation): BodyKind | undefined {
+  return operation.form === true ? "form" : bodyKind(operation.body);
+}
+
+/** What the kit reads a successful response as: events, text, or the kind of the returned type. */
+export function resultKind(operation: Operation): ResultKind | undefined {
+  if (operation.events !== undefined) return "events";
+  if (textResult(operation)) return "text";
+  return bodyKind(operation.returns) as ResultKind | undefined;
+}
+
+/** The header spec the kit reads a response header with. */
+export function headerSpec(header: ResponseHeader): string {
+  const type = header.type;
+  const kind = type.kind === "enum" ? "enum" : type.kind === "primitive" && type.name === "secret" ? "string" : type.kind === "primitive" ? type.name : "string";
+  return `{ name: ${quote(header.name)}, wire: ${quote(header.wire ?? header.name)}, type: ${quote(kind)}${header.optional ? ", optional: true" : ""}${type.kind === "enum" ? `, values: [${type.values.map(quote).join(", ")}]` : ""} }`;
 }
 
 /** TypeScript type of an operation result. */

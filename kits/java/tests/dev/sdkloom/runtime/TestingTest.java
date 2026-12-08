@@ -153,4 +153,13 @@ public class TestingTest {
         assertEquals("https://a.test/files/docs/a%20b/%C3%A7.txt", Urls.build("https://a.test", "/files/{+path}", mapOf("path", "docs/a b/\u00e7.txt"), TestData.<java.util.Map.Entry<String, ?>>listOf()));
         assertThrows(ArgumentException.class, () -> Urls.build("https://a.test", "/files/{+path}", mapOf("path", "docs/../secret"), TestData.<java.util.Map.Entry<String, ?>>listOf()));
     }
+
+    @Test
+    public void aTextMockAnswersTheTextAsTextAndNullAsAnEmptySuccess() {
+        new OperationMock("export", transport.route("GET", "/export"), null).returnsText("id,name\r\n");
+        new OperationMock("latest", transport.route("GET", "/latest"), null).returns(null);
+
+        assertEquals("id,name\r\n", send("GET", "https://a.test/export").text());
+        assertEquals(0, send("GET", "https://a.test/latest").body().length);
+    }
 }

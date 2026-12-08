@@ -115,3 +115,17 @@ test("a request body is read with every digit before it is compared", () => {
   assert.deepEqual(judge(expected, sent('{"id":9007199254740993}')), []);
   assert.equal(judge(expected, sent('{"id":9007199254740992}')).length, 1);
 });
+
+test("a form request is compared as decoded fields in order, and its raw text character for character", () => {
+  const form = scenario(
+    { wire: null },
+    { expectRequest: { method: "POST", path: "/oauth/token", text: "a=1+2&b=%C3%BC&b=x", form: [{ name: "a", value: "1 2" }, { name: "b", value: "ü" }, { name: "b", value: "x" }] } },
+  );
+  const received = (body: string): Observation => observed({ received: { method: "POST", url: "/oauth/token", headers: {}, body }, outcome: { ok: true, value: null } });
+
+  assert.deepEqual(judge(form, received("a=1+2&b=%C3%BC&b=x")), []);
+  const problems = judge(form, received("b=x&a=1+2"));
+  assert.equal(problems.length, 2);
+  assert.match(problems[0] ?? "", /expected request body "a=1\+2&b=%C3%BC&b=x", got "b=x&a=1\+2"/);
+  assert.match(problems[1] ?? "", /expected form fields/);
+});

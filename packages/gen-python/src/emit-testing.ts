@@ -1,6 +1,6 @@
 // <module>/testing.py: mock_client() and deterministic examples.
 
-import type { Field, Ir } from "@sdkloom/ir";
+import { textResult, type Field, type Ir } from "@sdkloom/ir";
 import { asyncClientName, clientName, configFields, textEvents } from "./emit-client.ts";
 import { python } from "./emit-models.ts";
 import { decoder, docstring, encoder, example, resultDecoder, resultEncoder, snake, str } from "./names.ts";
@@ -41,6 +41,10 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, as
           const encoded = typed ? encoder(ir, operation.events, "value") : "value";
           const encodeEvent = encoded === "value" ? "None" : `lambda value: ${encoded}`;
           fn.line(`self.${snake(operation.name)} = OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)}), ${check}, ${encodeEvent}, events=True)`);
+          return;
+        }
+        if (textResult(operation)) {
+          fn.line(`self.${snake(operation.name)} = OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)}), text=True)`);
           return;
         }
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))

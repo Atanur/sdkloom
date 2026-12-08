@@ -18,7 +18,34 @@ export interface FieldMeta extends Meta {
 export interface PrimitiveDef extends FieldMeta {
   readonly kind: "primitive";
   readonly name: PrimitiveName;
+  /** The typed parts of a `multipart` body (see t.multipart and part). */
+  readonly parts?: Readonly<Record<string, MultipartPartDef>>;
 }
+
+/** One part of a typed multipart body, made with part.field() or part.file(). */
+export interface MultipartPartDef extends Meta {
+  readonly kind: "field" | "file";
+  readonly optional?: boolean;
+  /** The media type a file is sent with when the caller gives none. */
+  readonly contentType?: string;
+}
+
+export interface PartOptions extends Meta {
+  /** The part may be left out of the form. */
+  readonly optional?: boolean;
+}
+
+export interface FilePartOptions extends PartOptions {
+  readonly contentType?: string;
+}
+
+/** The parts of a typed multipart body, for `t.multipart({ note: part.field(), upload: part.file({ contentType: "text/csv" }) })`. */
+export const part = {
+  /** A text field. */
+  field: (options: PartOptions = {}): MultipartPartDef => ({ kind: "field", ...options }),
+  /** A file: it has a file name and a content type. */
+  file: (options: FilePartOptions = {}): MultipartPartDef => ({ kind: "file", ...options }),
+};
 export interface EnumDef extends FieldMeta {
   readonly kind: "enum";
   readonly values: readonly string[];
@@ -133,8 +160,13 @@ export const t = {
   datetime: primitive<string>("datetime"),
   bytes: primitive<Uint8Array>("bytes"),
   stream: primitive<ByteStream>("stream"),
-  /** A multipart/form-data body of text fields and files (RFC 7578); only an operation body. */
-  multipart: primitive<MultipartForm>("multipart"),
+  /**
+   * A multipart/form-data body of text fields and files (RFC 7578); only an operation body. Without arguments any
+   * fields and files are accepted; name the parts (see `part`) and SDKs check a form against them before sending it.
+   */
+  multipart: (parts?: Readonly<Record<string, MultipartPartDef>>): Type<MultipartForm> => ({
+    def: { kind: "primitive", name: "multipart", ...(parts === undefined ? {} : { parts }) },
+  }),
   /** A string that is never logged or emitted in plain text. */
   secret: primitive<string>("secret"),
   enum<const V extends readonly string[]>(values: V, options?: FieldMeta): Type<V[number]> {

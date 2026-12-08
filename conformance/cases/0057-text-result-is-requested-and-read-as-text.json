@@ -1,0 +1,31 @@
+{
+  "id": "0057-text-result-is-requested-and-read-as-text",
+  "name": "a text result sends its media type in Accept and is the response body, not parsed as JSON",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-008",
+    "SDKL-HTTP-009"
+  ],
+  "config": {},
+  "call": {
+    "op": "exportItems",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/export",
+    "headers": {
+      "accept": "text/csv"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/csv; charset=utf-8"
+    },
+    "text": "id,name\r\ni1,Über \"x\"\r\n"
+  },
+  "expect": {
+    "wire": "id,name\r\ni1,Über \"x\"\r\n"
+  }
+}

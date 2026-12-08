@@ -194,6 +194,12 @@ impl<T> OperationMock<T> {
         self
     }
 
+    /// Answers a text result (text/plain, text/csv, application/xml) with this text.
+    pub fn returns_text(&self, text: &str) -> &Self {
+        self.route.reply(200, text.as_bytes().to_vec(), vec![("content-type".to_string(), "text/plain; charset=utf-8".to_string())]);
+        self
+    }
+
     /// Answers with raw bytes, for operations that return bytes.
     pub fn returns_bytes(&self, body: Vec<u8>) -> &Self {
         self.route.reply(200, body, Vec::new());
@@ -224,7 +230,7 @@ impl<T> OperationMock<T> {
         self
     }
 
-    /// Answers with an empty success, for operations without a result.
+    /// Answers with an empty success, for operations without a result (and for an optional one that has none: no content).
     pub fn returns_nothing(&self) -> &Self {
         self.route.reply(200, Vec::new(), Vec::new());
         self

@@ -4,7 +4,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "fa856e205b65820542fd90aeb55cbea1bf65e6696c80b5325044cf1a84201068",
+          "sha256": "2066214fbba16e3e98277eaaaba84a1193eacdbcdf5c93fd71d2076c3f4e2072",
           "versions": ">=3"
         },
         {
@@ -18,8 +18,13 @@
           "versions": ">=3"
         },
         {
+          "id": "http.form",
+          "sha256": "4693fa3bb5ed5248150ff98cba4c98d007842ca8b646159e973560fd6c2d226f",
+          "versions": ">=3"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "53468e14b0abee48c168df0f51196204be520d2ab1dc2a78515d9c58012da83d",
+          "sha256": "7a0ca8f94df19f65d16028761269f5d951611bfe77d83e2a9dd2eb4dcbbba61b",
           "versions": ">=3"
         },
         {
@@ -30,6 +35,11 @@
         {
           "id": "http.response",
           "sha256": "e22e67fcf37fcc2177391b1960da95d4dc8cf762c2598d3546e5c4cab3945fba",
+          "versions": ">=3"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "bae01a641e69bc4d0294d4dc4d9b76e0500bf0986c840fda1fd2b6bfca03d961",
           "versions": ">=3"
         },
         {
@@ -94,7 +104,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "4a8dc039ef35e404b44b7a15675a27754c8b4c2f0610c1cca733abe612779a1c",
+          "sha256": "6ba20a675f2c94d5a7942c991c31e6517159e4912dbf30fcde18e7ea83d73afa",
           "versions": ">=3"
         },
         {
@@ -114,41 +124,51 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "Client.cs",
-          "sha256": "5810d73a64ffd1191a5b507748a5d4547cad19eaf01dc6d9db196b0767ac2fc0"
+          "sha256": "2ededd2e99a665c99680a3d144dc51e04ee7f146d9349a933e02a23733be4b9b"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
@@ -174,6 +194,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -188,13 +209,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "Models.cs",
-          "sha256": "255aab8d01930e83994df056dc189c81121337819bd8e838a54f853774f635af"
+          "sha256": "2a773c7755fb0640edc372f2202f9ac3188b3177bd1ee37d5cc9bccc26490fa1"
         },
         {
           "from": [
@@ -219,14 +243,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "1b8cd34d524ce8ec7a3013fccc38aa5eb5667f00f74fefc6a2789f9af674106b"
+          "sha256": "fdfdedcb248cf017e601c12fdc747446c6264b6d48026c747f1ff6cc69dc41d7"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "Runtime/Client.cs",
-          "sha256": "8445f11d40289b99a265d68fa0ebf1be12d350966edbc754c1b750b1fd1bde69"
+          "sha256": "33a550b6d0e5b0820d7229083cc132ece888bd2784fa71c3b9d791c8418be819"
         },
         {
           "from": [
@@ -241,6 +265,13 @@
           ],
           "path": "Runtime/Errors.cs",
           "sha256": "eecb41276ef8d698477a22171b809580a2a75de7fd963fcba6235f009250e9d2"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "Runtime/Form.cs",
+          "sha256": "1f23f1090a8f3cdaf4cb45dba5f2f815d759b8d5018cb74412eb62f36ab9a63e"
         },
         {
           "from": [
@@ -278,7 +309,7 @@
             "block:http.multipart"
           ],
           "path": "Runtime/Multipart.cs",
-          "sha256": "b3a6ee9915cd716ed6dcde23487a6d9b652d61155458a22b4b92738819ce8a94"
+          "sha256": "d3e26ebbb30180753cadf39c683d08f53f01ca58517eb4cfc1ef11b2eadb8a51"
         },
         {
           "from": [
@@ -297,6 +328,13 @@
         },
         {
           "from": [
+            "block:http.response-headers"
+          ],
+          "path": "Runtime/ResponseHeaders.cs",
+          "sha256": "79ed281d1dce450fbe7c95a3ac714a96fdd4f74f55ff982d865e4faff520f975"
+        },
+        {
+          "from": [
             "block:sse.parse"
           ],
           "path": "Runtime/Sse.cs",
@@ -309,7 +347,7 @@
             "block:testing.operation_mock"
           ],
           "path": "Runtime/Testing.cs",
-          "sha256": "576a9beb1fd392c4cedb44a19abec7304c0321f4e78fb1de446d6692bfad268b"
+          "sha256": "30272d638f738b01ac8ae15a39a362004a7fd4c8798f005cc0f50174c870f9ba"
         },
         {
           "from": [
@@ -337,20 +375,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -365,27 +409,30 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "Testing.cs",
-          "sha256": "159d39c1a1ac31fe1a7c3999e1bf28230cff8e33a680e602bf24f2ac78cda5dc"
+          "sha256": "a31d42e02fd779006cd2621da3f1f5a01e877b4b127b74fbaf0fc421fe3ba957"
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "csharp",
-          "sha256": "07efd98345030c59d5208aa64b65d65fe364fa11348bb0a86087038c6f176af9",
+          "sha256": "88e6c2b057f8382375416c25372b9bd2407af1c8bab52153628eb102199abab1",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "a527be62a69067d4d168c05e4f35eab60f3186a2e132dd4d53379ddaa45353b3"
+        "sha256": "665b2bb2ae96258aef68825924fc64a2dcdca359007e8ddccb939b0ae1758bfc"
       },
       "profile": "csharp@>=8",
       "sdkloom": "0.2.0"
@@ -394,7 +441,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "69111831d057a42f3cf042eae312b310c6c64ea4babadb95039d3f443ea3d7a1",
+          "sha256": "451abe0c4edddfe518fa5e9f7312a4c9c5cc1ac241d6e5f57f6b098299779c33",
           "versions": ">=1.18"
         },
         {
@@ -413,8 +460,13 @@
           "versions": ">=1.18"
         },
         {
+          "id": "http.form",
+          "sha256": "0ef29bcc6fe3980136a3eb241548f39b6598faf038c2e3909836d995db34e4e7",
+          "versions": ">=1.18"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "e1d8a7bc352e668e4391bff53db88711404aa39f8247a43cf32963bea2d24952",
+          "sha256": "ac127dab0ef8336fcc24e117f383df90fbc980f3d74943264389d49afa78582e",
           "versions": ">=1.18"
         },
         {
@@ -425,6 +477,11 @@
         {
           "id": "http.response",
           "sha256": "6f8ed3d3eba67abcf173a6f75650e62a8f7fbcaffc15543c9aeb15fc03c7a90b",
+          "versions": ">=1.18"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "9b30e0c0828b8d02f4adb0480a042ea972fd77ef38754626ff2763bdb914e12d",
           "versions": ">=1.18"
         },
         {
@@ -489,7 +546,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "8a37d163c052f264c1434a56ccb1d9b278cff9cd6c788df602c56cec81151f21",
+          "sha256": "23cebd9e4207055fd8345deb1fbecb0ad324f7a728350f2584fa60c7474c6065",
           "versions": ">=1.18"
         },
         {
@@ -510,48 +567,58 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "771bba3f10ca0ec21fb9b6fd38493081e23e861b6aceca70bbb614d3285a7987"
+          "sha256": "26311fb34fb46a736100ba6326b7bf6d59e6ca4f9db0757b2f80ccd851e2cf27"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "client.go",
-          "sha256": "ca1a7674c09940c3cafaf1e0ee0febf6b20d97ef27a3d292161ba2e1e57ac4a7"
+          "sha256": "03f74651adad45b8d194e72999c21500988b329a46f1adbbb161166531dfc968"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
@@ -571,7 +638,7 @@
             "block:client.call"
           ],
           "path": "internal/sdkruntime/client.go",
-          "sha256": "c81343c860b56b4adc33b1873bae201617e1c4296bf7d22c4e4a702e27319146"
+          "sha256": "24f17fcdc73e035e862ea814b54c8bab73eb5a7ebc39b06fec2c6b79ad33a220"
         },
         {
           "from": [
@@ -587,6 +654,20 @@
           ],
           "path": "internal/sdkruntime/errors.go",
           "sha256": "a347f19e04027ef79d8b915a425bbba9e64f2979c8f1a63b31346e4456e242e1"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "internal/sdkruntime/form.go",
+          "sha256": "583719f20a7598a8ddc24975faeab79175b661dc6d7df161276148ebe2d6c580"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "internal/sdkruntime/headers.go",
+          "sha256": "f77b02899a00ca604ff15007783ca97a0a07ac945fd51ae821800eb8e457064d"
         },
         {
           "from": [
@@ -618,7 +699,7 @@
             "block:http.multipart"
           ],
           "path": "internal/sdkruntime/multipart.go",
-          "sha256": "3458823047ca09b9e79af4c50014d368ffb3315c1d17271dc690e41f205196bc"
+          "sha256": "acd07869d949ae88b544d6559d88926be3db259f2ad3dc71389cac21cdbd99c1"
         },
         {
           "from": [
@@ -649,7 +730,7 @@
             "block:testing.operation_mock"
           ],
           "path": "internal/sdkruntime/testing.go",
-          "sha256": "5411beb6a3b4c2bf103f402988bc705495c2fda36b0ab8123359bf7b428692ca"
+          "sha256": "689c01710ec724feb72048cf1e673aba1d151704375443dd320ba2f93fcd1737"
         },
         {
           "from": [
@@ -693,6 +774,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -707,33 +789,42 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "models.go",
-          "sha256": "d761a1d8c1cbca41ef349d1dae99a805e7296fec42c9545470986698ebec5972"
+          "sha256": "1a0b2ae2789c8957889adc20e742831d6dfcf15a68246dc7155bbbfadd0583cd"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -748,13 +839,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "paymentsmock/mock.go",
-          "sha256": "4f09b6711c75f3de80bfa49f1d5442cec6a2a0dc3510ef7bf465229117e55f5a"
+          "sha256": "44aea449af1c43e1639f0f415923219696e3a1919c424f1f7c13107e27f87b46"
         },
         {
           "from": [
@@ -772,17 +866,17 @@
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "go",
-          "sha256": "52cf8c23ba014298a55548d2aff5a10191c77ede3032e2834baeb27977d25ed1",
+          "sha256": "b44b1a980e2a9cc164d37127e7d609d3c4839eb440a0effe5e9750fd019510c3",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "f98d9cb798fcb5a2f312352ae100f2ccd6274e58d72ef18c6c1f9e57b3cc6a24"
+        "sha256": "01677aa9e562e9ee14fc990c11d282eae2433f2224321057509a5431cca22871"
       },
       "profile": "go@>=1.18",
       "sdkloom": "0.2.0"
@@ -791,7 +885,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "72005886c9c4a6d1cb433575e4bb073fc8097c8926f2683c95e8776946ce8a60",
+          "sha256": "2d92ea4719b72f210f5168266e05119ec6b605a2fb026a4358c44dc013e24d27",
           "versions": ">=8"
         },
         {
@@ -801,7 +895,7 @@
         },
         {
           "id": "client.spec",
-          "sha256": "d5b1599ec6e0c5748d1146c5dd4cc71b19a5936614494f356b4b005be58beafd",
+          "sha256": "d64670685fbac19c8df1c5550c332ce9a7ada651eeb6f70aab780369cd2b02c1",
           "versions": ">=8"
         },
         {
@@ -860,13 +954,18 @@
           "versions": ">=8"
         },
         {
+          "id": "http.form",
+          "sha256": "3a9d4f639e01f57609ca27c77cca822a71820ac45f28c08d068c2d6494a31012",
+          "versions": ">=8"
+        },
+        {
           "id": "http.headers",
           "sha256": "2b6c55846bc828629beaa56780b778c49626737e4b4eb897560b9e6facdf3b76",
           "versions": ">=8"
         },
         {
           "id": "http.multipart",
-          "sha256": "c246831156c97c52f3788451eb23b5aaf9c5249a92d05a9d51476ac81972ef00",
+          "sha256": "d6fec70706dfb242c59373170094c84abc160b1be8a58a052057f8aa9ad45130",
           "versions": ">=8"
         },
         {
@@ -877,6 +976,11 @@
         {
           "id": "http.response",
           "sha256": "de0af299d43c2bf6f79c5fc05f143e2749aab2006cb790dcfe0d2cee460f4b0f",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "834f8cffde8b36e8ec4eba8032e09396412cb8c87bfa7725478a06a30a30a486",
           "versions": ">=8"
         },
         {
@@ -986,7 +1090,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "6712aeb253461160d534c15a0f3ba03dbe0df79fb477605324755c2d86580427",
+          "sha256": "92000fcdcd760667a27c77ff41654bfd02b7e03ba8baf5481f33791422313ce1",
           "versions": ">=8"
         },
         {
@@ -1037,7 +1141,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "84a0199177e810e7d8e03ce42937d6ebdf03316682814a1f5d6b8372d58b79e5"
+          "sha256": "905236c65ad1d806efe2a3ce26f057587fb0a8df3be609c47f1a67961891db0c"
         },
         {
           "from": [
@@ -1051,20 +1155,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1079,10 +1189,63 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/AccessToken.java",
+          "sha256": "42c995d498e7da2212c9c2cf3d7940170e5b3ce108f46c1bc5281f3ca7b01d16"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/AccountEvent.java",
           "sha256": "7c15056ea292e87242cdf532339a0779f955e45577e5680e844f176e054e465c"
@@ -1092,20 +1255,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1120,10 +1289,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/AlreadyRefundedException.java",
           "sha256": "8d726bd06449857c7af473a3ff86babc51841d1fea2f5b60a2e4a72a2e2ece14"
@@ -1133,20 +1305,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1161,10 +1339,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/BankTransfer.java",
           "sha256": "049b5b4c26353bdd3f0f176ed9d514766f533c87a020f687c2013bc6d619d446"
@@ -1174,20 +1355,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1202,10 +1389,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Card.java",
           "sha256": "d4ba73f098a3591969adc90f3ddaf915147651d1da85df0103b518455989cc8d"
@@ -1222,20 +1412,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1250,10 +1446,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
           "sha256": "72cf35ba4ce22accc779ea3f4385e758658d1a435aaa48116bcc9f6864de9094"
@@ -1263,20 +1462,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1291,10 +1496,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
           "sha256": "48c8728dca1c4a99052a5e22fee24b80e25b980ad7ea0202b6df938274612506"
@@ -1304,20 +1512,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1332,10 +1546,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/EventPage.java",
           "sha256": "c2db91c3efa6fcdbfd6b34cdaf19810e9cc6b06cae1574cb16b548d067737dcb"
@@ -1345,20 +1562,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1373,10 +1596,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Export.java",
           "sha256": "c71ef305dcd3b440ace9d06fea1f4c7dd76be4b5abc8cfd909eca36a3e0af924"
@@ -1386,20 +1612,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1414,10 +1646,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/ExportRequest.java",
           "sha256": "44319c91d592ee3eda03f2ad42577638d2968880e41e9451fb835f3f32d65b3f"
@@ -1427,20 +1662,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1455,10 +1696,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/InvalidPaymentException.java",
           "sha256": "26f87d93bf908a1c539ba8eb2ab3891536038b58939a9c5a0aabcec4fa45d002"
@@ -1496,20 +1740,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1524,10 +1774,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/NewCustomer.java",
           "sha256": "b68acd51184eb1a693a4aca2e4cb4fedac10da00f1680609f601b4723ce6243d"
@@ -1537,20 +1790,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1565,10 +1824,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/NewPayment.java",
           "sha256": "9c149bb3f0fa7a00bfc12f39a601ea63bc40453646a2e6d38c06e9ae5807b82a"
@@ -1578,20 +1840,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1606,10 +1874,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Payment.java",
           "sha256": "d12e7e6d9effb3f3d42f73b87d1bf3fae33f7b275378113e4b54fd94474465bc"
@@ -1619,20 +1890,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1647,10 +1924,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentDeclinedException.java",
           "sha256": "6b74b531e7350b52acd5d3e98c9fcd87425c107e6ecac716162329f8729eb745"
@@ -1660,20 +1940,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1688,33 +1974,49 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentEvent.java",
           "sha256": "fb8d839b97fc7c7b2e0a7f20bed7b26a19f3e6bd848ff46c10611e181edcc7bd"
         },
         {
           "from": [
+            "ir:operations.paymentExists"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentExistsHeaders.java",
+          "sha256": "11d2c6c3caf94ffd7296218e789aa544a3ecf93326fa5b69f8eb4a74c4a6b9d3"
+        },
+        {
+          "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1729,10 +2031,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentMethod.java",
           "sha256": "df5e5dc6206418f4dd1def192e76dde171101045bfd102b1108e7ab7094ce07b"
@@ -1742,20 +2047,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1770,10 +2081,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentNotFoundException.java",
           "sha256": "bb9f4382e1e11f9c91b2ec9367fd3655e2dbef83a09682ad54b27621e3baeb3d"
@@ -1783,20 +2097,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1811,10 +2131,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentPage.java",
           "sha256": "f198cded398ff6e386864128ea2dfb8a9396749391a32f9ad3b4ca26ce92fd10"
@@ -1824,24 +2147,79 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentPatch.java",
+          "sha256": "2e58c4ba00b7f46dd805a31bf4eb313c6374ea0bce6d8346ccdf6eea915ca83e"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "ed6af74b725a306c3d43b71ec421977f900900957f60d6db5302f471b558c90c"
+          "sha256": "c3e9798e4237d356993a54be33bfda280739a0b8be965fa16472098d65a7e28c"
         },
         {
           "from": [
@@ -1865,20 +2243,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1893,13 +2277,66 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
           "sha256": "9fc8fbef7433cf52b409e6587a06fe3c999f9d313d9634ae6385403fa9134351"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/Receipt.java",
+          "sha256": "e2d8223889707f997b658f794f788bb13d1127d0aa64e075689d78b35699ad44"
         },
         {
           "from": [
@@ -1913,20 +2350,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1941,10 +2384,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/StatementList.java",
           "sha256": "038eb1dbacc49c4397645f0109d5738bc0fccc1e947d28a7d8ba4e3e01018cbf"
@@ -1954,20 +2400,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -1982,10 +2434,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/StoredDocument.java",
           "sha256": "c0c7c1839b738a8952659dbf509b474f446b31fe93c99fa74827c1f4d7635af9"
@@ -1995,20 +2450,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2023,13 +2484,66 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/StringOrStringList.java",
           "sha256": "9fe78c4eaba7753db718a2274f8835c23cbd1039c4422f8fff6a3f4026aeee05"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/TokenRequest.java",
+          "sha256": "b9b7fc1ad93283569a7faa353b8500dc7abb440ad16ea700ae47e2e4c2651975"
         },
         {
           "from": [
@@ -2045,20 +2559,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2073,10 +2593,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/UnknownPaymentMethod.java",
           "sha256": "394ef6a64354eac5f8ba282e7b9c546cf8a29c2e11c5acaf683566b2ab56a547"
@@ -2114,7 +2637,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/payments/runtime/ClientRuntime.java",
-          "sha256": "56bef7296a2fc27b5564e079153958840e4985e174d4306e29ddab5ebca8b531"
+          "sha256": "94f1bd41ca9c67db1a673a5615ecc45f54e4bf95f21bf555df41d68eea80c2c0"
         },
         {
           "from": [
@@ -2185,6 +2708,13 @@
           ],
           "path": "src/main/java/com/example/payments/runtime/FakeClock.java",
           "sha256": "dc53a8df13a4575d18ede053e4e399f18383d052c07164bd822f2034376e003c"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Form.java",
+          "sha256": "c85f746d8403bfb74659447081e72e1317cc82e029a6f9a3df21391b3c9b7c2d"
         },
         {
           "from": [
@@ -2275,7 +2805,7 @@
             "block:http.multipart"
           ],
           "path": "src/main/java/com/example/payments/runtime/MultipartForm.java",
-          "sha256": "7307faa9c9dde79e3d47a2799e3b0e491568a3d358908f9b313d3920713302ec"
+          "sha256": "ac32fda2fd91cbe31fba52fcdbeb5e2fc2d53eb49c55ff2232018b6c68cf8597"
         },
         {
           "from": [
@@ -2317,14 +2847,14 @@
             "block:testing.operation_mock"
           ],
           "path": "src/main/java/com/example/payments/runtime/OperationMock.java",
-          "sha256": "026985290e9cfe6e47661a91ecabf6f8b6e3f089f0f9417bedd668f6c15aec0d"
+          "sha256": "4ec51ef3630ff45e21d6111267afb80bc91e7347663bc9a17009859b9f95005d"
         },
         {
           "from": [
             "block:client.spec"
           ],
           "path": "src/main/java/com/example/payments/runtime/OperationSpec.java",
-          "sha256": "b2a508938e226de31ae3f7e39e592e55d69eb93a15a35b2c2c88f2dfc7073ace"
+          "sha256": "fa946ef509fce64e1e3b0543d041dcc260c7fdb3fecf9b587c68de505358b89d"
         },
         {
           "from": [
@@ -2353,6 +2883,13 @@
           ],
           "path": "src/main/java/com/example/payments/runtime/RecordedEvent.java",
           "sha256": "3309a79f79b26e1bb456e549a958af12404688c9433b992c37b5e88e692be30c"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/ResponseHeaders.java",
+          "sha256": "43848f957090513b5ab53d4e1af3fb01e056b34b116c37e02c30bad5fe97bb3e"
         },
         {
           "from": [
@@ -2440,6 +2977,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2454,36 +2992,44 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "bae54a831ec9e9b53201a5a859fc9a29ccd4001c829db8ca0d0d223f0437a6b5"
+          "sha256": "fed2a19104619839b64c917edbbed26735c2f37e44ed71ee8eabbc7c071f374f"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "b2e1b401b6a7aaf39ccddcf6385665f873143ca49607cbac6eb5fe0accf80447"
+          "sha256": "28bee90ef7d6a482cc4bb1e8708e1070f5ceeb50d2d192bf893b25d62d407ba8"
         },
         {
           "from": [
@@ -2494,17 +3040,17 @@
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "c85d0c8a07fb64177e61f0fb3136974a4032a4cfeb50de579a002539d4fa22e6",
+          "sha256": "2613829b6c031b166889ed2a1502fb019cc94cf11c51096105c01a575bdb49b5",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "860107a809754447d6866ca7a11dbe163de1a1f3ae3f1964dd15ae023bb86819"
+        "sha256": "2fb920dc92f037e8e92b55a1c1fa85231e661d1c0d1643a21d98afeb43df911b"
       },
       "profile": "java@>=11",
       "sdkloom": "0.2.0"
@@ -2513,7 +3059,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "72005886c9c4a6d1cb433575e4bb073fc8097c8926f2683c95e8776946ce8a60",
+          "sha256": "2d92ea4719b72f210f5168266e05119ec6b605a2fb026a4358c44dc013e24d27",
           "versions": ">=8"
         },
         {
@@ -2523,7 +3069,7 @@
         },
         {
           "id": "client.spec",
-          "sha256": "d5b1599ec6e0c5748d1146c5dd4cc71b19a5936614494f356b4b005be58beafd",
+          "sha256": "d64670685fbac19c8df1c5550c332ce9a7ada651eeb6f70aab780369cd2b02c1",
           "versions": ">=8"
         },
         {
@@ -2582,13 +3128,18 @@
           "versions": ">=8"
         },
         {
+          "id": "http.form",
+          "sha256": "3a9d4f639e01f57609ca27c77cca822a71820ac45f28c08d068c2d6494a31012",
+          "versions": ">=8"
+        },
+        {
           "id": "http.headers",
           "sha256": "2b6c55846bc828629beaa56780b778c49626737e4b4eb897560b9e6facdf3b76",
           "versions": ">=8"
         },
         {
           "id": "http.multipart",
-          "sha256": "c246831156c97c52f3788451eb23b5aaf9c5249a92d05a9d51476ac81972ef00",
+          "sha256": "d6fec70706dfb242c59373170094c84abc160b1be8a58a052057f8aa9ad45130",
           "versions": ">=8"
         },
         {
@@ -2599,6 +3150,11 @@
         {
           "id": "http.response",
           "sha256": "de0af299d43c2bf6f79c5fc05f143e2749aab2006cb790dcfe0d2cee460f4b0f",
+          "versions": ">=8"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "834f8cffde8b36e8ec4eba8032e09396412cb8c87bfa7725478a06a30a30a486",
           "versions": ">=8"
         },
         {
@@ -2708,7 +3264,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "6712aeb253461160d534c15a0f3ba03dbe0df79fb477605324755c2d86580427",
+          "sha256": "92000fcdcd760667a27c77ff41654bfd02b7e03ba8baf5481f33791422313ce1",
           "versions": ">=8"
         },
         {
@@ -2759,7 +3315,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "3bc75ef00e1e9afae0fd12690d5bcd97047e9e878e11d0836e8cb1eb6bbe8a1a"
+          "sha256": "65b8f4d1da750ccd25839a9f6db90ccc4e886b32596c03d5ae0eb50ab8db9b95"
         },
         {
           "from": [
@@ -2773,20 +3329,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2801,10 +3363,63 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/AccessToken.java",
+          "sha256": "42c995d498e7da2212c9c2cf3d7940170e5b3ce108f46c1bc5281f3ca7b01d16"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/AccountEvent.java",
           "sha256": "7c15056ea292e87242cdf532339a0779f955e45577e5680e844f176e054e465c"
@@ -2814,20 +3429,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2842,10 +3463,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/AlreadyRefundedException.java",
           "sha256": "8d726bd06449857c7af473a3ff86babc51841d1fea2f5b60a2e4a72a2e2ece14"
@@ -2855,20 +3479,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2883,10 +3513,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/BankTransfer.java",
           "sha256": "049b5b4c26353bdd3f0f176ed9d514766f533c87a020f687c2013bc6d619d446"
@@ -2896,20 +3529,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2924,10 +3563,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Card.java",
           "sha256": "d4ba73f098a3591969adc90f3ddaf915147651d1da85df0103b518455989cc8d"
@@ -2944,20 +3586,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -2972,10 +3620,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Customer.java",
           "sha256": "72cf35ba4ce22accc779ea3f4385e758658d1a435aaa48116bcc9f6864de9094"
@@ -2985,20 +3636,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3013,10 +3670,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/CustomerPage.java",
           "sha256": "48c8728dca1c4a99052a5e22fee24b80e25b980ad7ea0202b6df938274612506"
@@ -3026,20 +3686,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3054,10 +3720,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/EventPage.java",
           "sha256": "c2db91c3efa6fcdbfd6b34cdaf19810e9cc6b06cae1574cb16b548d067737dcb"
@@ -3067,20 +3736,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3095,10 +3770,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Export.java",
           "sha256": "c71ef305dcd3b440ace9d06fea1f4c7dd76be4b5abc8cfd909eca36a3e0af924"
@@ -3108,20 +3786,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3136,10 +3820,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/ExportRequest.java",
           "sha256": "44319c91d592ee3eda03f2ad42577638d2968880e41e9451fb835f3f32d65b3f"
@@ -3149,20 +3836,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3177,10 +3870,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/InvalidPaymentException.java",
           "sha256": "26f87d93bf908a1c539ba8eb2ab3891536038b58939a9c5a0aabcec4fa45d002"
@@ -3218,20 +3914,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3246,10 +3948,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/NewCustomer.java",
           "sha256": "b68acd51184eb1a693a4aca2e4cb4fedac10da00f1680609f601b4723ce6243d"
@@ -3259,20 +3964,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3287,10 +3998,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/NewPayment.java",
           "sha256": "9c149bb3f0fa7a00bfc12f39a601ea63bc40453646a2e6d38c06e9ae5807b82a"
@@ -3300,20 +4014,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3328,10 +4048,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Payment.java",
           "sha256": "d12e7e6d9effb3f3d42f73b87d1bf3fae33f7b275378113e4b54fd94474465bc"
@@ -3341,20 +4064,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3369,10 +4098,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentDeclinedException.java",
           "sha256": "6b74b531e7350b52acd5d3e98c9fcd87425c107e6ecac716162329f8729eb745"
@@ -3382,20 +4114,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3410,33 +4148,49 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentEvent.java",
           "sha256": "fb8d839b97fc7c7b2e0a7f20bed7b26a19f3e6bd848ff46c10611e181edcc7bd"
         },
         {
           "from": [
+            "ir:operations.paymentExists"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentExistsHeaders.java",
+          "sha256": "11d2c6c3caf94ffd7296218e789aa544a3ecf93326fa5b69f8eb4a74c4a6b9d3"
+        },
+        {
+          "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3451,10 +4205,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentMethod.java",
           "sha256": "df5e5dc6206418f4dd1def192e76dde171101045bfd102b1108e7ab7094ce07b"
@@ -3464,20 +4221,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3492,10 +4255,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentNotFoundException.java",
           "sha256": "bb9f4382e1e11f9c91b2ec9367fd3655e2dbef83a09682ad54b27621e3baeb3d"
@@ -3505,20 +4271,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3533,10 +4305,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/PaymentPage.java",
           "sha256": "f198cded398ff6e386864128ea2dfb8a9396749391a32f9ad3b4ca26ce92fd10"
@@ -3546,24 +4321,79 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/PaymentPatch.java",
+          "sha256": "2e58c4ba00b7f46dd805a31bf4eb313c6374ea0bce6d8346ccdf6eea915ca83e"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/main/java/com/example/payments/PaymentsClient.java",
-          "sha256": "5f792df133837995b19d13228b582949ccd8292571d551629d8360685ecd6707"
+          "sha256": "cb3e98552228436b96dec550994a43f8384e2ecec389ad25099a786f7697c986"
         },
         {
           "from": [
@@ -3587,20 +4417,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3615,13 +4451,66 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/Problem.java",
           "sha256": "9fc8fbef7433cf52b409e6587a06fe3c999f9d313d9634ae6385403fa9134351"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/Receipt.java",
+          "sha256": "e2d8223889707f997b658f794f788bb13d1127d0aa64e075689d78b35699ad44"
         },
         {
           "from": [
@@ -3635,20 +4524,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3663,10 +4558,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/StatementList.java",
           "sha256": "038eb1dbacc49c4397645f0109d5738bc0fccc1e947d28a7d8ba4e3e01018cbf"
@@ -3676,20 +4574,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3704,10 +4608,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/StoredDocument.java",
           "sha256": "c0c7c1839b738a8952659dbf509b474f446b31fe93c99fa74827c1f4d7635af9"
@@ -3717,20 +4624,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3745,13 +4658,66 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/StringOrStringList.java",
           "sha256": "9fe78c4eaba7753db718a2274f8835c23cbd1039c4422f8fff6a3f4026aeee05"
+        },
+        {
+          "from": [
+            "ir:operations.cancelPayment",
+            "ir:operations.createCustomer",
+            "ir:operations.createPayment",
+            "ir:operations.createToken",
+            "ir:operations.downloadDocument",
+            "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
+            "ir:operations.getExport",
+            "ir:operations.getPayment",
+            "ir:operations.listCustomers",
+            "ir:operations.listEvents",
+            "ir:operations.listPayments",
+            "ir:operations.listStatements",
+            "ir:operations.paymentExists",
+            "ir:operations.refundPayment",
+            "ir:operations.searchPayments",
+            "ir:operations.startExport",
+            "ir:operations.updatePayment",
+            "ir:operations.uploadDocument",
+            "ir:operations.uploadEvidence",
+            "ir:operations.watchEvents",
+            "ir:types.AccessToken",
+            "ir:types.AccountEvent",
+            "ir:types.BankTransfer",
+            "ir:types.Card",
+            "ir:types.Customer",
+            "ir:types.CustomerPage",
+            "ir:types.EventPage",
+            "ir:types.Export",
+            "ir:types.ExportRequest",
+            "ir:types.NewCustomer",
+            "ir:types.NewPayment",
+            "ir:types.Payment",
+            "ir:types.PaymentEvent",
+            "ir:types.PaymentMethod",
+            "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
+            "ir:types.Problem",
+            "ir:types.Receipt",
+            "ir:types.StatementList",
+            "ir:types.StoredDocument",
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
+          ],
+          "path": "src/main/java/com/example/payments/TokenRequest.java",
+          "sha256": "b9b7fc1ad93283569a7faa353b8500dc7abb440ad16ea700ae47e2e4c2651975"
         },
         {
           "from": [
@@ -3767,20 +4733,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -3795,10 +4767,13 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/UnknownPaymentMethod.java",
           "sha256": "394ef6a64354eac5f8ba282e7b9c546cf8a29c2e11c5acaf683566b2ab56a547"
@@ -3836,7 +4811,7 @@
             "block:client.call"
           ],
           "path": "src/main/java/com/example/payments/runtime/ClientRuntime.java",
-          "sha256": "56bef7296a2fc27b5564e079153958840e4985e174d4306e29ddab5ebca8b531"
+          "sha256": "94f1bd41ca9c67db1a673a5615ecc45f54e4bf95f21bf555df41d68eea80c2c0"
         },
         {
           "from": [
@@ -3907,6 +4882,13 @@
           ],
           "path": "src/main/java/com/example/payments/runtime/FakeClock.java",
           "sha256": "dc53a8df13a4575d18ede053e4e399f18383d052c07164bd822f2034376e003c"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/Form.java",
+          "sha256": "c85f746d8403bfb74659447081e72e1317cc82e029a6f9a3df21391b3c9b7c2d"
         },
         {
           "from": [
@@ -3990,7 +4972,7 @@
             "block:http.multipart"
           ],
           "path": "src/main/java/com/example/payments/runtime/MultipartForm.java",
-          "sha256": "7307faa9c9dde79e3d47a2799e3b0e491568a3d358908f9b313d3920713302ec"
+          "sha256": "ac32fda2fd91cbe31fba52fcdbeb5e2fc2d53eb49c55ff2232018b6c68cf8597"
         },
         {
           "from": [
@@ -4032,14 +5014,14 @@
             "block:testing.operation_mock"
           ],
           "path": "src/main/java/com/example/payments/runtime/OperationMock.java",
-          "sha256": "026985290e9cfe6e47661a91ecabf6f8b6e3f089f0f9417bedd668f6c15aec0d"
+          "sha256": "4ec51ef3630ff45e21d6111267afb80bc91e7347663bc9a17009859b9f95005d"
         },
         {
           "from": [
             "block:client.spec"
           ],
           "path": "src/main/java/com/example/payments/runtime/OperationSpec.java",
-          "sha256": "b2a508938e226de31ae3f7e39e592e55d69eb93a15a35b2c2c88f2dfc7073ace"
+          "sha256": "fa946ef509fce64e1e3b0543d041dcc260c7fdb3fecf9b587c68de505358b89d"
         },
         {
           "from": [
@@ -4068,6 +5050,13 @@
           ],
           "path": "src/main/java/com/example/payments/runtime/RecordedEvent.java",
           "sha256": "3309a79f79b26e1bb456e549a958af12404688c9433b992c37b5e88e692be30c"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/main/java/com/example/payments/runtime/ResponseHeaders.java",
+          "sha256": "43848f957090513b5ab53d4e1af3fb01e056b34b116c37e02c30bad5fe97bb3e"
         },
         {
           "from": [
@@ -4162,6 +5151,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -4176,50 +5166,58 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsExamples.java",
-          "sha256": "bae54a831ec9e9b53201a5a859fc9a29ccd4001c829db8ca0d0d223f0437a6b5"
+          "sha256": "fed2a19104619839b64c917edbbed26735c2f37e44ed71ee8eabbc7c071f374f"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
           "path": "src/main/java/com/example/payments/testing/PaymentsMock.java",
-          "sha256": "b2e1b401b6a7aaf39ccddcf6385665f873143ca49607cbac6eb5fe0accf80447"
+          "sha256": "28bee90ef7d6a482cc4bb1e8708e1070f5ceeb50d2d192bf893b25d62d407ba8"
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "java",
-          "sha256": "2dc7781c3d51c051e5b3ce2409135f45daa67a3225ee1a954c7d277a2b9691ca",
+          "sha256": "e72737a16d844f9721a9033e62df57fa3b90cc13398a5b86d79bb306a0a7eb73",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "98b7fbf20e1e12e8b0c4176b0c8b1325cdbba5beeddf23f5d6ed3ac159704f37"
+        "sha256": "1f5df783dd417e592ab31a4ce9a9f9db38321d977fae5d9c8cff407c2c752af8"
       },
       "profile": "java@>=8 <11",
       "sdkloom": "0.2.0"
@@ -4243,7 +5241,7 @@
         },
         {
           "id": "client.call",
-          "sha256": "a5397e6a117fccbc981ef4015829a9fd69c678b789de045e26e400772780687f",
+          "sha256": "e8c99840b4b3782c273b2472193797d1adcccfbe6bfffd8b8783fcf064e77d78",
           "versions": ">=2.7"
         },
         {
@@ -4267,8 +5265,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.form",
+          "sha256": "9491a44043a3f7261c676095ab2bc402e8238853b061e32a57088d143a2f57bd",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "cd4d8312c074b174480796906176fb5cfa4e3ce69c75bc41d305cd88218f4f6b",
+          "sha256": "552606e7ff098dc328600844e2f4ba32d3d2b841c261b73b50610867f2a37ffb",
           "versions": ">=2.7"
         },
         {
@@ -4282,8 +5285,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.response-headers",
+          "sha256": "d3a70a3a2661fc0996f1d6b47bd7b86ffc7d85352ee2428bd78c6c24daf8b02e",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.url",
-          "sha256": "19f121d2ed3c43a311432a3d3b7b2abfdc09fd1be1a84956f99cb52044fc0a5c",
+          "sha256": "38b5bf991ee6b9f0c0ae9a7d83313b0920e486fa9fb6468bceefa2812e62d474",
           "versions": ">=2.7"
         },
         {
@@ -4348,7 +5356,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "2b509aab8a472df0d29075216895eca84a61d5f41a2a366107df8a623b175983",
+          "sha256": "92f653c4d55b5a060b4326a51ca0744842863e13598286a183d25a885262add5",
           "versions": ">=2.7"
         },
         {
@@ -4369,14 +5377,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "4800e43cc6209ac630862ee7df431e73ded8874249a0012c1e3b5afb89d954e1"
+          "sha256": "d2eaf6678465ca7dbddeb308864946c2d4bac727b384baa2512fe25fb32135f6"
         },
         {
           "from": [
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "5622b98cc77f662928a316964757ea00f7826266336783214771920c12d5de62"
+          "sha256": "a2d8238909948367df6655816463488bfd46a0d40994d7eab6dfa8e88ac2f24a"
         },
         {
           "from": [],
@@ -4397,7 +5405,7 @@
             "block:client.call"
           ],
           "path": "payments/_runtime/client.py",
-          "sha256": "1bd1be75b3ed4e8ab49845c68d7b23bddffefec39d8483a97543bd09aab05dee"
+          "sha256": "2c71fd7ccc888f0032bb3052a55b0b9b92cde8c273b788af93fcf589d3ba895c"
         },
         {
           "from": [
@@ -4423,12 +5431,26 @@
         },
         {
           "from": [
+            "block:http.form"
+          ],
+          "path": "payments/_runtime/form.py",
+          "sha256": "d9b41b8278a0684a4f196cce5795e05f652bb06b8fcff69ccdd9ae96b13a6d21"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "payments/_runtime/headers.py",
+          "sha256": "311c43416791682f657268ed107cbb94ac1fe61f3d672b577c356da21d4a2389"
+        },
+        {
+          "from": [
             "block:http.request",
             "block:http.response",
             "block:http.url"
           ],
           "path": "payments/_runtime/http.py",
-          "sha256": "df90105fd0ad8c3e68d4bd37b24b4c6e204ad3ff5a297c209b46b173fcc59ab1"
+          "sha256": "9b5a1246ea767b3d494735947926515ecb785520e32e1ddd327ed0dd975490c7"
         },
         {
           "from": [
@@ -4451,7 +5473,7 @@
             "block:http.multipart"
           ],
           "path": "payments/_runtime/multipart.py",
-          "sha256": "6c0560018b8fb114729645e0f93785d956a586d140fa62797f329eddb32d5170"
+          "sha256": "38551c2c66d197aaf69b986d18613b9d3a4b9678df0662a771b89b72a1db2ca9"
         },
         {
           "from": [
@@ -4489,7 +5511,7 @@
             "block:testing.operation_mock"
           ],
           "path": "payments/_runtime/testing.py",
-          "sha256": "08b240386c0ae971f00a983b346a6416dd86a1e3a0ab540f9c80f18792264bf4"
+          "sha256": "c8957fabd0b065078afa81dea580533e9400ad3f289814378077b6a2870c8c67"
         },
         {
           "from": [
@@ -4517,41 +5539,51 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "af2b15b47e194cf95183404bb8fc734b6714457482340839054a23db002bea67"
+          "sha256": "a5b235141c65fc99bf9cd0dc6ae3afdf7f0808e95a24a137dceab89c2eac082b"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
@@ -4580,6 +5612,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -4594,13 +5627,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "payments/models.py",
-          "sha256": "a08c07ef3e2c6fb72b8499f931b09a1bc6ae8525f2696b3c631bc6426bb71dde"
+          "sha256": "e73d9362604b9e05da40df0bf20aa2643072f17f021edb756b42b375bf6f275d"
         },
         {
           "from": [
@@ -4614,20 +5650,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -4642,13 +5684,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "payments/testing.py",
-          "sha256": "65ca69184ac3e9cebe8502f898b4c5a77f9c51c386065863e5464e0434f0e6b1"
+          "sha256": "91bffa1008113d6fbe6fa3ccaaf3f2919af907aec71b94cb649cc8cea16c9e93"
         },
         {
           "from": [
@@ -4666,17 +5711,17 @@
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "1a532bbc1e2d9022abfc92d2a9f10270faeaadb2c609dd4786d3abbc1fe5812d",
+          "sha256": "08cca3d861fc52eedd00ec43d83add6a4f66864473a38290a510bb2b896e6c83",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "6691347dfe6264e53d808adc1f7b2256626bc525da1fe0a697e30d1e655037af"
+        "sha256": "f8370e459e150eccb43928e53041d7dbb33e6b221c1a343cb480e7c7e074ebf3"
       },
       "profile": "python@>=3.8",
       "sdkloom": "0.2.0"
@@ -4685,7 +5730,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "a5397e6a117fccbc981ef4015829a9fd69c678b789de045e26e400772780687f",
+          "sha256": "e8c99840b4b3782c273b2472193797d1adcccfbe6bfffd8b8783fcf064e77d78",
           "versions": ">=2.7"
         },
         {
@@ -4709,8 +5754,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.form",
+          "sha256": "9491a44043a3f7261c676095ab2bc402e8238853b061e32a57088d143a2f57bd",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "cd4d8312c074b174480796906176fb5cfa4e3ce69c75bc41d305cd88218f4f6b",
+          "sha256": "552606e7ff098dc328600844e2f4ba32d3d2b841c261b73b50610867f2a37ffb",
           "versions": ">=2.7"
         },
         {
@@ -4724,8 +5774,13 @@
           "versions": ">=2.7"
         },
         {
+          "id": "http.response-headers",
+          "sha256": "d3a70a3a2661fc0996f1d6b47bd7b86ffc7d85352ee2428bd78c6c24daf8b02e",
+          "versions": ">=2.7"
+        },
+        {
           "id": "http.url",
-          "sha256": "19f121d2ed3c43a311432a3d3b7b2abfdc09fd1be1a84956f99cb52044fc0a5c",
+          "sha256": "38b5bf991ee6b9f0c0ae9a7d83313b0920e486fa9fb6468bceefa2812e62d474",
           "versions": ">=2.7"
         },
         {
@@ -4790,7 +5845,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "2b509aab8a472df0d29075216895eca84a61d5f41a2a366107df8a623b175983",
+          "sha256": "92f653c4d55b5a060b4326a51ca0744842863e13598286a183d25a885262add5",
           "versions": ">=2.7"
         },
         {
@@ -4811,14 +5866,14 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "4a4f869917a57693b6ced66ca6b9fe498047d6ff02f1704eebb64da90319c8e7"
+          "sha256": "dd484e2bb1d861ef526f1197e5483132f981d4c3b5174307ab3dffc86fe2fd4d"
         },
         {
           "from": [
             "ir"
           ],
           "path": "payments/__init__.py",
-          "sha256": "f9e6608b7cd47f05e965c2ced7e3eaa09eb2a840ec2331da3f61756fae5ad60f"
+          "sha256": "8bb749501e269ad11df62cdbcda712871b61d2a8ba3244b488c83df0a559e227"
         },
         {
           "from": [],
@@ -4830,7 +5885,7 @@
             "block:client.call"
           ],
           "path": "payments/_runtime/client.py",
-          "sha256": "7753ad6f35f2968ddbb58a737e7da45f1a6e35ccedc96cbaa42e98e1e7d34f92"
+          "sha256": "aacf7484d4e270498b4965f814332fa0ea54d90d77b0d6ceebee2768c96175e8"
         },
         {
           "from": [
@@ -4856,12 +5911,26 @@
         },
         {
           "from": [
+            "block:http.form"
+          ],
+          "path": "payments/_runtime/form.py",
+          "sha256": "831f91c2a14db023feb21f55aae4148bde08d9f6c30b2983d3a6398391daa908"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "payments/_runtime/headers.py",
+          "sha256": "024b6b7eda848f576ff48877d04d941cf92ee6d01879a8d42ca39712ab9ce076"
+        },
+        {
+          "from": [
             "block:http.request",
             "block:http.response",
             "block:http.url"
           ],
           "path": "payments/_runtime/http.py",
-          "sha256": "e2a493174d73c86f076d7bf35ea5a4c1f817811186f61f33f1d6770c5d9b044a"
+          "sha256": "57d562dbbef3bf951eed67a2dcdec1d7df5402d3819b3f5c30670987f7bfaddd"
         },
         {
           "from": [
@@ -4884,7 +5953,7 @@
             "block:http.multipart"
           ],
           "path": "payments/_runtime/multipart.py",
-          "sha256": "5e8af3add36f85a3e707db9de88ce8ccd64405b6042fc9749d0a5567cfd63b6f"
+          "sha256": "b2ad2dc55b4754ead2cc90018e52100c5dad248ef4a94acdb438d228f0c9adf0"
         },
         {
           "from": [
@@ -4922,7 +5991,7 @@
             "block:testing.operation_mock"
           ],
           "path": "payments/_runtime/testing.py",
-          "sha256": "e81bbad907ae6f3addf170bea0bfb0c0b1605c12f9253688d5e3d6debd7c03dc"
+          "sha256": "1dc3f116ade329bf338aa947096dd702e9ee03a9a25560d2ee5a40a57a60a8f8"
         },
         {
           "from": [
@@ -4950,41 +6019,51 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "payments/client.py",
-          "sha256": "808adfcc7af24ce25d2df2d040481561264cf741f4437a660c3bae5e29061b0f"
+          "sha256": "06728d78a2e84f4271f15e07f4269e5169a04ea09f32eb482e6796747b190144"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
@@ -5013,6 +6092,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -5027,13 +6107,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "payments/models.py",
-          "sha256": "9e64fadb1ab562e9372e75f27ba273cb9e7dd3d274517280a3a601cb9b35713a"
+          "sha256": "1ce761d5ffa3f7e378b96bc0b99125e81ea6348dbbdb9496e4679bdc51fa9f6c"
         },
         {
           "from": [
@@ -5047,20 +6130,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -5075,13 +6164,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "payments/testing.py",
-          "sha256": "43d5082abbc823bdcf72d7de82ea22f522f43a774dcb564ee56c940b4ae14708"
+          "sha256": "3e18cb8043e1e64247f8c132a39dfb766a071218daf4591c392e3467aa8adb1e"
         },
         {
           "from": [
@@ -5099,17 +6191,17 @@
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "python",
-          "sha256": "38a5f89af98e3a3854fde754fac05f0d46d9055e20a7c5469efe9f6246db5cae",
+          "sha256": "3f30359754aaf01312b9ddd2ded9bb7f65d37cc51b9aba2d6309c8b570016348",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "f9ec95669d236f30b3b9ffea00205440dd900ae45048302b4cac782217266213"
+        "sha256": "4044c82a4a5b6af02ed2cc54be23abb2e1f9a07f897ca850d5ea5991d8931e64"
       },
       "profile": "python@>=2.7 <3",
       "sdkloom": "0.2.0"
@@ -5128,7 +6220,7 @@
         },
         {
           "id": "client.call",
-          "sha256": "56b74246a04daa4e662bb765a0abaf6a2cce276f075425e2b6f390adb0d0faf7",
+          "sha256": "575d10ea19d2fd089dc682a7a076535613bc6b181bc205df2c00660787ae1588",
           "versions": ">=1.70"
         },
         {
@@ -5152,8 +6244,13 @@
           "versions": ">=1.70"
         },
         {
+          "id": "http.form",
+          "sha256": "b1e2ea4bbecd1f43c71ca45183e10254887d8be8178fd133c513d2edac6a987d",
+          "versions": ">=1.70"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "f94216f71828f8b1f064a2720af0a1265b3bd17beb9f6c77d6e056d2ef6e442c",
+          "sha256": "1f3894ac46bfa48666a23fe943219cb1bb3a583436974f7032dd11f99bb45422",
           "versions": ">=1.70"
         },
         {
@@ -5164,6 +6261,11 @@
         {
           "id": "http.response",
           "sha256": "072f69c5d8891309e84def088991ae9bac54d90bdc8fb9c9c0f0933deedb6bd7",
+          "versions": ">=1.70"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "91341b6ea7a1fbf3f884663b017fa16fc780969bdf15ec0a1e8f3ca20d71741c",
           "versions": ">=1.70"
         },
         {
@@ -5233,7 +6335,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "e3f5de814a89b044f17bdb20016d1182b2dbd8aebd1e41855e5ab1e03309bd52",
+          "sha256": "6b74251c437ee9c1ecec40f5ba92bd0257f78700ded81ff003ddc735676f4906",
           "versions": ">=1.70"
         },
         {
@@ -5261,54 +6363,64 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "77a9fb6b50c77cb3447e940f5d6824e457347dfc5908d675b31b57a8d500c76b"
+          "sha256": "ecf25845756ec04a7eb71ac36e99b36aa42e206bd4b91cfd3defd30f7c733d91"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
           ],
           "path": "src/async_client.rs",
-          "sha256": "78aeb041c04ae2300e15dcedb9679dec76d36d3daf09fc18d80e30fd74815280"
+          "sha256": "23151337093bb5accf4db38abf1289bbe3bbff17a43bd80694ab1f3092c02c52"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/client.rs",
-          "sha256": "59021f3bcb23bc515b411ddf067990e37f26e52c2e7c28548c892b6d11a02c72"
+          "sha256": "da44924961f6042c93952ff88a371aae77c71fcd20b8696cf2784d746a5ad7a9"
         },
         {
           "from": [
@@ -5341,20 +6453,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -5369,16 +6487,20 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/mock.rs",
-          "sha256": "d894f6299566e1a8e23696704c031233000e432af79483e5a1a5805e9aa7ef36"
+          "sha256": "75783fbfb73911f79a9e87dca2aecdc1987fa41b53b83b34ff59a1d610537533"
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -5393,13 +6515,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/models.rs",
-          "sha256": "6771e59dca03807bb954329dd097c89bfd322fdf8d357a659afe477a6d737952"
+          "sha256": "861df3b132b51ca9173312de1281568a6a253c120a4109848aebc3fb9fa9ac01"
         },
         {
           "from": [
@@ -5414,7 +6539,7 @@
             "block:client.call"
           ],
           "path": "src/runtime/client.rs",
-          "sha256": "cf4014884436d9eabb998f9fd64c6f1039dbec8864cb2b523a98052f5a626721"
+          "sha256": "95de94db7f239e6cc29c5081d802928be514d0bea3b32314a5a46c96600009ec"
         },
         {
           "from": [
@@ -5437,6 +6562,20 @@
           ],
           "path": "src/runtime/errors.rs",
           "sha256": "45597573ad8dc2030640d616b45721d9fdb1bda2894ac5114b8307fa713279e7"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/runtime/form.rs",
+          "sha256": "bc7395ff6f9ed0865607f9eb2740d6049f8420dd3f47053c4cd53e025839d175"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/runtime/headers.rs",
+          "sha256": "1002acdcd61409ee9a07dd1bb9c1aa4388b91838edafa8877506cee3637cefe0"
         },
         {
           "from": [
@@ -5465,7 +6604,7 @@
         {
           "from": [],
           "path": "src/runtime/mod.rs",
-          "sha256": "ea0032881cf1c676f9a58d50f51dd9ffa21ad20ed31ca00729e633065d1c4ebc"
+          "sha256": "952ff4040fdc6a23a8558c2bb38bc43076a7bf857dd98f2260a4ac7505870aec"
         },
         {
           "from": [
@@ -5480,7 +6619,7 @@
             "block:http.multipart"
           ],
           "path": "src/runtime/multipart.rs",
-          "sha256": "5ce42c2c496f68d30faf384e0c5b994eea0fd4597894d5131056af2727bc8b07"
+          "sha256": "8763b53980516ac0a764a98136811b0fa8bb9d5509789c63fc920be1c384fecb"
         },
         {
           "from": [
@@ -5511,7 +6650,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.rs",
-          "sha256": "f69282c68e597e7eb2a04084afffd23ac978f35f14d6012181706face6bb3f9a"
+          "sha256": "475442fc9668f0fc5878cdba7571d921e8981398d0da4aedc7a6006a1af4f06a"
         },
         {
           "from": [
@@ -5543,17 +6682,17 @@
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "rust",
-          "sha256": "44838e30b732cbbf7651e75082c8508b54fc3da626fdc035cee4869d7f01bfd5",
+          "sha256": "345cc2264803a2cdb188393dfcdf7794d44e20104dbc53773bb86a4022c7d655",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "8b2b78982aa5de44ae29208def79aa5f87071674d44e8fa58012f9e3ffbf19cc"
+        "sha256": "449e1e465fcfa5af46e8ab285d549e6c6fdd3186496e673470d7cb8521b8a4c3"
       },
       "profile": "rust@>=1.70",
       "sdkloom": "0.2.0"
@@ -5562,7 +6701,7 @@
       "blocks": [
         {
           "id": "client.call",
-          "sha256": "52ab29c8bc816266df548402f1344c82273bd7aed310d052a67835f7cee7b341",
+          "sha256": "4996325ea61ae6ae1c9feaa912daca0ce6e02118f630fc88e68febe64a0c0ffe",
           "versions": ">=18"
         },
         {
@@ -5591,8 +6730,13 @@
           "versions": ">=18"
         },
         {
+          "id": "http.form",
+          "sha256": "3b8b0b989e339d7675d95bd44c579aa89daf7cfeb9025e2d5357c79a3351a3d4",
+          "versions": ">=18"
+        },
+        {
           "id": "http.multipart",
-          "sha256": "d13b58f271417bbf084a4535baa52cb10f3b14436762fffdebfd8f274ca39c58",
+          "sha256": "e7db7282c9317f2654b5e9a36a23d38969082c6ce8df6bcd061b03aac5dc2f6d",
           "versions": ">=18"
         },
         {
@@ -5603,6 +6747,11 @@
         {
           "id": "http.response",
           "sha256": "e59c3f39566be7f211cf46b56502b1e965082c8403315685defa33341ae90632",
+          "versions": ">=18"
+        },
+        {
+          "id": "http.response-headers",
+          "sha256": "a0110f49b76c84f483c8fbeb746a6532b1bc7f6c6ceed8a2711c77444474c979",
           "versions": ">=18"
         },
         {
@@ -5667,7 +6816,7 @@
         },
         {
           "id": "testing.operation_mock",
-          "sha256": "fbdb57a5e6f2b4172488cb896388ced8a2bc25ccc8683223d19c99429358c66e",
+          "sha256": "a2aa680c1f083dab486d31682fb104d53c0d6b174899db6e4cc733e96cffa0c5",
           "versions": ">=18"
         },
         {
@@ -5693,7 +6842,7 @@
             "ir"
           ],
           "path": "README.md",
-          "sha256": "1a1921b1467d006c558cb4c86040f7cb4429c006f67747d64a17f5e5568d7f82"
+          "sha256": "bff6986901f4c2a6e1ef2f22a39f07578dd1d15e702e6d60e57715940bf759b2"
         },
         {
           "from": [
@@ -5707,41 +6856,51 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
             "ir:servers"
           ],
           "path": "src/client.ts",
-          "sha256": "51a7707fcd7532fead169279dc8e6c6837a90bac3641218299475939e67ff2b2"
+          "sha256": "bbddb5c09be8d19fe22408a0bd78a7cde660118bafc9a11deb3fcb3a58ed4dd3"
         },
         {
           "from": [
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents"
@@ -5777,6 +6936,7 @@
         },
         {
           "from": [
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -5791,20 +6951,23 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/models.ts",
-          "sha256": "e155394b8d6402ceebb3057c9a4d2d43bd3668d10f89f2a5ba7ca91554516d36"
+          "sha256": "34634ee27ea61770acf5cc69427be3f1a767b7f2a8b48f16484cec1de44f3653"
         },
         {
           "from": [
             "block:client.call"
           ],
           "path": "src/runtime/client.ts",
-          "sha256": "904b72d67b83c1a93faec36b9292d93f0b5464243bcccb0ad37b37e20a95c882"
+          "sha256": "13deb00ca2db6a810d7a7d66f35ec7831e9a5a15cdd9404b462b944f6cf19bd5"
         },
         {
           "from": [
@@ -5820,6 +6983,20 @@
           ],
           "path": "src/runtime/errors.ts",
           "sha256": "02d9eb07afb3b36392632ef3847fcd89242ac2bbbb887e5981f65c4c863d6b92"
+        },
+        {
+          "from": [
+            "block:http.form"
+          ],
+          "path": "src/runtime/form.ts",
+          "sha256": "1512ed3820a0846352946f5282215c89a0d49a1d5dbec9d280aaaba2d9661cbd"
+        },
+        {
+          "from": [
+            "block:http.response-headers"
+          ],
+          "path": "src/runtime/headers.ts",
+          "sha256": "847007f05d47129891291be0db09dd728f08f7d9014c26a6201faf7fa8a5c995"
         },
         {
           "from": [
@@ -5850,7 +7027,7 @@
             "block:http.multipart"
           ],
           "path": "src/runtime/multipart.ts",
-          "sha256": "da346217509058a1ded10b9b58104a9619476aaff704938ed2fb672e9550b986"
+          "sha256": "4d547bfdb74410057c12c3eedbb427bad84c1309daf2d7da246916e1c27263ea"
         },
         {
           "from": [
@@ -5888,7 +7065,7 @@
             "block:testing.operation_mock"
           ],
           "path": "src/runtime/testing.ts",
-          "sha256": "3dd9aab7e72a6eda732912ee099ef7d301f77498980c774f49c1ec193d0b0f76"
+          "sha256": "2f2120606653b38ab44d81ccc2f03d148ad193bf4b5912313be88c0d151067a2"
         },
         {
           "from": [
@@ -5919,20 +7096,26 @@
             "ir:operations.cancelPayment",
             "ir:operations.createCustomer",
             "ir:operations.createPayment",
+            "ir:operations.createToken",
             "ir:operations.downloadDocument",
             "ir:operations.downloadReceipt",
+            "ir:operations.exportPaymentsCsv",
+            "ir:operations.findReceipt",
             "ir:operations.getExport",
             "ir:operations.getPayment",
             "ir:operations.listCustomers",
             "ir:operations.listEvents",
             "ir:operations.listPayments",
             "ir:operations.listStatements",
+            "ir:operations.paymentExists",
             "ir:operations.refundPayment",
             "ir:operations.searchPayments",
             "ir:operations.startExport",
+            "ir:operations.updatePayment",
             "ir:operations.uploadDocument",
             "ir:operations.uploadEvidence",
             "ir:operations.watchEvents",
+            "ir:types.AccessToken",
             "ir:types.AccountEvent",
             "ir:types.BankTransfer",
             "ir:types.Card",
@@ -5947,13 +7130,16 @@
             "ir:types.PaymentEvent",
             "ir:types.PaymentMethod",
             "ir:types.PaymentPage",
+            "ir:types.PaymentPatch",
             "ir:types.Problem",
+            "ir:types.Receipt",
             "ir:types.StatementList",
             "ir:types.StoredDocument",
-            "ir:types.StringOrStringList"
+            "ir:types.StringOrStringList",
+            "ir:types.TokenRequest"
           ],
           "path": "src/testing.ts",
-          "sha256": "1ab3821ebdb1689b80ddabfe38751842a1232677db7bdb169446e68b8057a82b"
+          "sha256": "acac228cdb610dd2d785f5497a69aa9c399c7a40bf99e69dd980fc037c8768de"
         },
         {
           "from": [
@@ -5964,17 +7150,17 @@
         }
       ],
       "ir": {
-        "sha256": "c96230536dda37e818bb98476a2043d90bbf28a45f2ffe4f697d2d7440d9dc37"
+        "sha256": "9ad860dc9a76f7f6f295b3f3e4282d66b0f170d7aa669b66a3f61fec9759786a"
       },
       "kits": [
         {
           "name": "typescript",
-          "sha256": "cc1b0d451f0c2a86816bfb27573593892acff6d385ae17e22e92769dc7a0111e",
+          "sha256": "ec324f0bb4a42a9f74cf430dbe9dcfeecc8220ae6f1c317f1171c8834374c1d9",
           "version": "0.1.0"
         }
       ],
       "output": {
-        "sha256": "8dcca2a5c8da05f5ff2fbb64f147bab3eb8e11b6e4bdf40cd3df8c5aeb02d5ef"
+        "sha256": "6d390395a5f314b743b1274c3093478f159cdd42df85aee23c7126e0cb89bfcd"
       },
       "profile": "typescript@>=18",
       "sdkloom": "0.2.0"

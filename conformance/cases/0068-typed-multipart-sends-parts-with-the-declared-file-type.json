@@ -1,0 +1,58 @@
+{
+  "id": "0068-typed-multipart-sends-parts-with-the-declared-file-type",
+  "name": "a typed multipart body is sent as given, and a file without a content type takes the part's declared one",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-013",
+    "SDKL-HTTP-005"
+  ],
+  "config": {},
+  "call": {
+    "op": "uploadAttachment",
+    "args": {
+      "id": "i1",
+      "body": {
+        "parts": [
+          {
+            "name": "caption",
+            "value": "Q4"
+          },
+          {
+            "name": "file",
+            "value": "a,b\n1,2\n",
+            "filename": "q4.csv"
+          }
+        ]
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/items/i1/attachments",
+    "multipart": [
+      {
+        "name": "caption",
+        "value": "Q4"
+      },
+      {
+        "name": "file",
+        "value": "a,b\n1,2\n",
+        "filename": "q4.csv",
+        "contentType": "text/csv"
+      }
+    ]
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "key": "k",
+      "size": 8
+    }
+  },
+  "expect": {
+    "wire": {
+      "key": "k",
+      "size": 8
+    }
+  }
+}
