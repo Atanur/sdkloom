@@ -57,7 +57,7 @@ def _serve(answers):
             self.end_headers()
             self.wfile.write(payload)
 
-        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = _handle
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _handle
 
         def log_message(self, *args):
             pass
@@ -116,7 +116,7 @@ def _observe(sdk, models, plain, case):
                         if part.get("filename") is None:
                             form = form.field(part["name"], part["value"])
                         else:
-                            form = form.file(part["name"], part["filename"], part.get("contentType") or "application/octet-stream", part["value"].encode("utf-8"))
+                            form = form.file(part["name"], part["filename"], part.get("contentType"), part["value"].encode("utf-8"))
                     positional.append(form)
                 else:
                     positional.append(_resolve(models, body["decode"])(body["value"]) if body["decode"] else body["value"])

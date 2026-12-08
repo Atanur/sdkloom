@@ -57,6 +57,12 @@ namespace Sdkloom.Runtime
 
         /// <summary>A multipart/form-data body (MultipartForm.ToBody).</summary>
         Multipart,
+
+        /// <summary>An application/x-www-form-urlencoded body (FormBody.Encode); only a request body.</summary>
+        Form,
+
+        /// <summary>A result read as text (text/plain, text/csv, application/xml); only a result.</summary>
+        Text,
     }
 
     /// <summary>Builds the declared error for a status.</summary>
@@ -65,9 +71,11 @@ namespace Sdkloom.Runtime
     /// <summary>What generated code knows about one operation.</summary>
     public sealed class OperationSpec
     {
-        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null)
+        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null, string? contentType = null, string? accept = null)
         {
             Since = since;
+            ContentType = contentType;
+            Accept = accept;
             Name = name;
             Method = method;
             Path = path;
@@ -93,6 +101,12 @@ namespace Sdkloom.Runtime
 
         /// <summary>The first API version that has the operation; null for every version.</summary>
         public string? Since { get; }
+
+        /// <summary>Replaces the default Content-Type of a JSON, bytes or stream body (application/merge-patch+json).</summary>
+        public string? ContentType { get; }
+
+        /// <summary>Replaces the default Accept header of the result kind.</summary>
+        public string? Accept { get; }
     }
 
     /// <summary>One call's parameters; null query and header values are left out.</summary>
@@ -231,7 +245,7 @@ namespace Sdkloom.Runtime
         {
             var baseUrl = options.BaseUrl ?? runtime.BaseUrl;
             var url = options.Url == null ? Url.Build(baseUrl, spec.Path, args.Path, args.Query) : Links.Resolve(baseUrl, options.Url);
-            var accept = spec.Result == BodyKind.Events ? "text/event-stream" : spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json";
+            var accept = spec.Accept ?? (spec.Result == BodyKind.Events ? "text/event-stream" : spec.Result == BodyKind.Bytes || spec.Result == BodyKind.Stream ? "*/*" : "application/json");
             var request = new HttpRequest(spec.Method, url).WithHeader("accept", accept);
             if (runtime.ApiVersion != null)
             {
@@ -239,7 +253,11 @@ namespace Sdkloom.Runtime
             }
             if (spec.Body.HasValue && args.Body != null)
             {
-                var contentType = spec.Body == BodyKind.Json ? "application/json" : spec.Body == BodyKind.Multipart ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body) : "application/octet-stream";
+                var contentType = spec.Body == BodyKind.Form
+                    ? FormBody.Type
+                    : spec.Body == BodyKind.Multipart
+                        ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body)
+                        : spec.ContentType ?? (spec.Body == BodyKind.Json ? "application/json" : "application/octet-stream");
                 request = request.WithHeader("content-type", contentType);
             }
 
@@ -255,6 +273,15 @@ namespace Sdkloom.Runtime
 
             return request.WithBody(args.Body);
         }
+
+        /// <summary>
+        /// A response with nothing to read: a 204 or 205, or an empty body. A result that is optional is absent then; a
+        /// required one is a decode error (see NoBodyError) and a text result is the empty string.
+        /// </summary>
+        public static bool NoContent(HttpResponse response) => response.Status == 204 || response.Status == 205 || response.Body.Length == 0;
+
+        /// <summary>The DecodeException of a required JSON result whose response has no body.</summary>
+        public static DecodeException NoBodyError(HttpResponse response) => new DecodeException("$", "expected a JSON body, got none (status " + response.Status + ")");
 
         private static ApiException ErrorFor(OperationSpec spec, HttpResponse response)
         {

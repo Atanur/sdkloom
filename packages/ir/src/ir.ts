@@ -83,7 +83,7 @@ export interface NamedType {
   readonly deprecated?: string;
 }
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 export type ParamLocation = "path" | "query" | "header";
 export type Stability = "stable" | "beta" | "experimental";
 
@@ -95,6 +95,34 @@ export interface Param {
   readonly in: ParamLocation;
   readonly type: TypeNode;
   readonly optional: boolean;
+  readonly doc?: string;
+}
+
+/**
+ * A response header an operation promises: generated SDKs read it from the response and hand it over, typed, next to the
+ * result (`ETag`, `X-RateLimit-Remaining`, `Location`). `type` is a string, int, int64, number, bool, decimal or datetime
+ * primitive, or an enum; an optional header may be absent.
+ */
+export interface ResponseHeader {
+  /** The name in code, in every language's own casing (`rateLimitRemaining`). */
+  readonly name: string;
+  /** The header name when it differs from `name` (`X-RateLimit-Remaining`); matched case-insensitively. */
+  readonly wire?: string;
+  readonly type: TypeNode;
+  readonly optional: boolean;
+  readonly doc?: string;
+}
+
+/**
+ * One part of a typed multipart/form-data body: a text field or a file. SDKs check a form against these before sending
+ * it: a required part must be there, a text field must not be a file and a file must have one. `contentType` is the
+ * media type a file part is sent with when the caller gives none.
+ */
+export interface MultipartPart {
+  readonly name: string;
+  readonly file: boolean;
+  readonly optional: boolean;
+  readonly contentType?: string;
   readonly doc?: string;
 }
 
@@ -126,12 +154,31 @@ export interface Operation {
   readonly path: string;
   readonly params: readonly Param[];
   readonly body?: TypeNode;
+  /**
+   * The body (a model of flat fields: scalars, enums and lists of them) is sent as application/x-www-form-urlencoded: a
+   * list repeats its name, an absent or null field is left out.
+   */
+  readonly form?: true;
+  /** The Content-Type the body is sent with instead of the default of its kind (application/merge-patch+json, image/png); not for form or multipart bodies. */
+  readonly contentType?: string;
+  /** The typed parts of a multipart body; without it any text fields and files are accepted. */
+  readonly multipart?: readonly MultipartPart[];
   readonly returns?: TypeNode;
   /**
    * The response body may be JSON `null` (t.nullable on `returns`): `returns` is the base type and the result is that type
    * or null. Not allowed with events, pagination, wait, or a stream, bytes or multipart result.
    */
   readonly returnsNullable?: boolean;
+  /** The result may be absent: a 204 No Content or an empty body gives no result instead of an error. */
+  readonly returnsOptional?: boolean;
+  /**
+   * The media type sent in Accept and expected back (text/csv, application/xml, application/vnd.api+json). Unless it
+   * is a JSON type (see isJsonMediaType) the response is read as text and `returns` is a string (see textResult), or
+   * as bytes or a stream.
+   */
+  readonly accept?: string;
+  /** Response headers handed over, typed, with the result. */
+  readonly responseHeaders?: readonly ResponseHeader[];
   readonly errors: readonly ErrorResponse[];
   readonly stability: Stability;
   /** Middleware names applied to this operation, in order. */

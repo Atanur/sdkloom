@@ -95,7 +95,7 @@ test("validates the expected request", () => {
     }),
     [
       "expectRequest.headers.a: must be a string",
-      "expectRequest.method: must be one of GET, POST, PUT, PATCH, DELETE",
+      "expectRequest.method: must be one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
       "expectRequest.path: must start with /",
     ],
   );

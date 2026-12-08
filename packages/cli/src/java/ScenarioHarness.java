@@ -185,6 +185,10 @@ public final class ScenarioHarness {
                 }
                 value = items;
             }
+            if (value instanceof java.util.Optional) {
+                // An optional result: empty means the response had no content.
+                value = ((java.util.Optional<?>) value).orElse(null);
+            }
             outcome.put("ok", true);
             outcome.put("value", value instanceof byte[] ? new String((byte[]) value, StandardCharsets.UTF_8) : value);
         } catch (Exception error) {
@@ -293,7 +297,7 @@ public final class ScenarioHarness {
                     form = type.getMethod("field", String.class, String.class).invoke(form, name, text);
                 } else {
                     Object contentType = part.get("contentType");
-                    form = type.getMethod("file", String.class, String.class, String.class, byte[].class).invoke(form, name, String.valueOf(part.get("filename")), contentType == null ? "application/octet-stream" : String.valueOf(contentType), text.getBytes(StandardCharsets.UTF_8));
+                    form = type.getMethod("file", String.class, String.class, String.class, byte[].class).invoke(form, name, String.valueOf(part.get("filename")), contentType == null ? null : String.valueOf(contentType), text.getBytes(StandardCharsets.UTF_8));
                 }
             }
             return form;

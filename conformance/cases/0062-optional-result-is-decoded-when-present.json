@@ -1,0 +1,34 @@
+{
+  "id": "0062-optional-result-is-decoded-when-present",
+  "name": "an optional result is decoded when the response has a body",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-010"
+  ],
+  "config": {},
+  "call": {
+    "op": "latestItem",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/latest"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i9",
+      "name": "Latest",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "wire": {
+      "id": "i9",
+      "name": "Latest",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

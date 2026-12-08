@@ -1,0 +1,23 @@
+{
+  "id": "0060-optional-result-is-absent-on-204-no-content",
+  "name": "an optional result is absent for a 204 No Content",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-010"
+  ],
+  "config": {},
+  "call": {
+    "op": "latestItem",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/latest"
+  },
+  "respond": {
+    "status": 204
+  },
+  "expect": {
+    "wire": null
+  }
+}

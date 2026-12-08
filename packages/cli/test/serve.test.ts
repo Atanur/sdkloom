@@ -89,3 +89,29 @@ test("recursive models get finite examples and the most specific path wins", asy
   };
   assert.deepEqual(exampleValue(ir, { kind: "ref", name: "Node" }), { id: "string", children: [], parent: null });
 });
+
+test("the fake server answers a text result in its media type and a HEAD request without a body", async () => {
+  const dir = mkdtempSync(join(root, "text-"));
+  writeFileSync(
+    join(dir, "sdkloom.config.ts"),
+    'import { defineConfig } from "@sdkloom/core";\nexport default defineConfig({ name: "report", version: "0.1.0", source: "sdk/index.ts", targets: { typescript: { package: "report-sdk" } } });\n',
+  );
+  mkdirSync(join(dir, "sdk"), { recursive: true });
+  writeFileSync(
+    join(dir, "sdk", "index.ts"),
+    'import { get, head, sdk, t } from "@sdkloom/core";\nexport default sdk("Report", { servers: { production: "https://api.example.com" }, operations: { report: get("/report", { accept: "text/csv", returns: t.string() }), exists: head("/report") } });\n',
+  );
+  const server = await startServer(await loadProject(dir), 0);
+  try {
+    const csv = await fetch(`${server.url}/report`);
+    const exists = await fetch(`${server.url}/report`, { method: "HEAD" });
+
+    const text = async (response: { arrayBuffer(): Promise<ArrayBuffer> }): Promise<string> => new TextDecoder().decode(new Uint8Array(await response.arrayBuffer()));
+    assert.deepEqual(Object.fromEntries([...csv.headers])["content-type"], "text/csv");
+    assert.equal(await text(csv), "example");
+    assert.equal(exists.status, 204);
+    assert.equal(await text(exists), "");
+  } finally {
+    await server.close();
+  }
+});

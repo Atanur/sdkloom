@@ -3,6 +3,9 @@
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-PIPE-002
 // @requirement SDKL-JSON-002
+// @requirement SDKL-HTTP-007
+// @requirement SDKL-HTTP-008
+// @requirement SDKL-HTTP-010
 use sdkruntime::runtime::context::{emit, LISTENER_ERROR};
 use sdkruntime::runtime::*;
 use std::collections::HashMap;
@@ -12,7 +15,7 @@ fn not_found(status: u16, body: Json, response: Response) -> Error {
     Error::api_error("NotFound", status, body, response)
 }
 
-static GET_ITEM: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[(404, not_found)], uses: &[], since: None };
+static GET_ITEM: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[(404, not_found)], uses: &[], since: None, content_type: None, accept: None };
 
 fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> Runtime {
     let clock: Arc<dyn Clock> = FakeClock::new(0);
@@ -37,7 +40,7 @@ fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> R
 fn a_call_sends_url_headers_and_body() {
     let transport = MockTransport::new();
     transport.route("POST", "/v1/items/{id}", None).reply_json(201, &Json::object(vec![("ok", Json::Bool(true))]));
-    let spec = OperationSpec { name: "putItem", method: "POST", path: "/v1/items/{id}", body: Some(Kind::Json), result: Some(Kind::Json), errors: &[], uses: &[], since: None };
+    let spec = OperationSpec { name: "putItem", method: "POST", path: "/v1/items/{id}", body: Some(Kind::Json), result: Some(Kind::Json), errors: &[], uses: &[], since: None, content_type: None, accept: None };
     let args = Args { path: vec![("id", Json::str("a 1"))], query: vec![("expand", Json::Array(vec![Json::str("x"), Json::str("y")]))], headers: vec![("x-trace", Json::str("t1")), ("x-none", Json::Null)], body: Some(r#"{"name":"ş"}"#.as_bytes().to_vec()) };
     let options = CallOptions { headers: vec![("x-extra".into(), "e".into())], ..CallOptions::default() };
 
@@ -95,7 +98,7 @@ fn middleware_runs_in_order_with_config_and_context() {
     rt.registry.insert("op".into(), entry("op", tag, config("op")));
     rt.user_middleware = vec![entry("user", tag, config("user"))];
     rt.listeners = vec![Arc::new(move |name: &str, _: &Json| seen.lock().unwrap().push(name.to_string()))];
-    static WITH_OP: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &["op"], since: None };
+    static WITH_OP: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &["op"], since: None, content_type: None, accept: None };
 
     let response = call(&rt, &WITH_OP, Args { path: vec![("id", Json::str("1"))], ..Args::default() }, &CallOptions::default()).unwrap();
 
@@ -151,4 +154,46 @@ fn an_operation_newer_than_the_pinned_api_version_is_refused_and_unknown_version
     assert!(version.check("getOrder", None).is_ok());
     assert_eq!(version.check("refundOrder", Some("2025-01-01")).unwrap_err().to_string(), "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20");
     assert_eq!(ApiVersion { value: "1999".into(), ..version }.check("getOrder", None).unwrap_err().name(), "ArgumentError");
+}
+
+fn send(spec: &OperationSpec, args: Args) -> Request {
+    let transport = MockTransport::new();
+    transport.route(spec.method, spec.path, None).reply(204, Vec::new(), Vec::new());
+    call(&runtime(transport.clone(), vec![]), spec, args, &CallOptions::default()).unwrap();
+    transport.calls().remove(0)
+}
+
+fn spec(method: &'static str, body: Option<Kind>, result: Option<Kind>, content_type: Option<&'static str>, accept: Option<&'static str>) -> OperationSpec {
+    OperationSpec { name: "op", method, path: "/op", body, result, errors: &[], uses: &[], since: None, content_type, accept }
+}
+
+#[test]
+fn a_form_body_is_sent_urlencoded() {
+    let sent = send(&spec("POST", Some(Kind::Form), None, None, None), Args { body: Some(b"grant_type=x+y".to_vec()), ..Args::default() });
+
+    assert_eq!(sent.header("content-type").as_deref(), Some("application/x-www-form-urlencoded"));
+}
+
+#[test]
+fn content_type_and_accept_replace_the_defaults() {
+    let json = send(&spec("POST", Some(Kind::Json), Some(Kind::Json), Some("application/merge-patch+json"), Some("application/vnd.api+json")), Args { body: Some(b"{}".to_vec()), ..Args::default() });
+    let bytes = send(&spec("POST", Some(Kind::Bytes), None, Some("image/png"), None), Args { body: Some(b"1".to_vec()), ..Args::default() });
+    let text = send(&spec("GET", None, Some(Kind::Text), None, Some("text/csv")), Args::default());
+
+    assert_eq!(json.header("content-type").as_deref(), Some("application/merge-patch+json"));
+    assert_eq!(json.header("accept").as_deref(), Some("application/vnd.api+json"));
+    assert_eq!(bytes.header("content-type").as_deref(), Some("image/png"));
+    assert_eq!(text.header("accept").as_deref(), Some("text/csv"));
+}
+
+#[test]
+fn no_content_is_a_204_a_205_or_an_empty_body() {
+    assert!(client::no_content(&Response::new(204, vec![], b"x".to_vec())));
+    assert!(client::no_content(&Response::new(205, vec![], b"x".to_vec())));
+    assert!(client::no_content(&Response::new(200, vec![], vec![])));
+    assert!(!client::no_content(&Response::new(200, vec![], b"x".to_vec())));
+    match client::no_body_error(&Response::new(204, vec![], vec![])) {
+        Error::Decode(error) => assert_eq!(error.message, "expected a JSON body, got none (status 204)"),
+        other => panic!("{:?}", other),
+    }
 }

@@ -34,9 +34,9 @@ export interface ImportResult {
 }
 
 /** What a definition may use from @sdkloom/core; only the used ones are imported. */
-const CORE_NAMES = ["del", "get", "model", "patch", "post", "put", "sdk", "t", "union"] as const;
+const CORE_NAMES = ["del", "get", "head", "model", "options", "part", "patch", "post", "put", "sdk", "t", "union"] as const;
 
-const METHODS: Readonly<Record<string, string>> = { get: "get", post: "post", put: "put", patch: "patch", delete: "del" };
+const METHODS: Readonly<Record<string, string>> = { get: "get", post: "post", put: "put", patch: "patch", delete: "del", head: "head", options: "options" };
 
 /** One parameter as the definition has it: where it goes, the name it is sent under, its type as code. */
 interface ParameterEntry {
@@ -271,18 +271,83 @@ class Importer {
     return entries;
   }
 
-  #body(operation: Schema, name: string): string | undefined {
+  /** Parts of a typed multipart body: a `format: binary` string is a file, anything else a text field; a property that is not required is optional. */
+  #multipart(content: Schema): string {
+    const media = content["multipart/form-data"] ?? Object.entries(content).find(([type]) => type.toLowerCase() === "multipart/form-data")?.[1];
+    const schema = isRecord(media) ? resolve(this.#document, media["schema"]) : undefined;
+    const properties = schema !== undefined && isRecord(schema["properties"]) ? schema["properties"] : undefined;
+    if (properties === undefined || Object.keys(properties).length === 0) return "body: t.multipart()";
+    const required = Array.isArray(schema?.["required"]) ? schema["required"] : [];
+    const encoding = isRecord(media) && isRecord(media["encoding"]) ? media["encoding"] : {};
+    const parts = Object.entries(properties).map(([property, value]) => {
+      const resolved = resolve(this.#document, value) ?? (isRecord(value) ? value : {});
+      const file = resolved["format"] === "binary" || (resolved["type"] === "array" && isRecord(resolved["items"]) && resolved["items"]["format"] === "binary");
+      const entry = encoding[property];
+      const given = isRecord(entry) ? text(entry["contentType"]) : undefined;
+      // A content type that names one concrete media type (not a list or a wildcard) is the file's default.
+      const contentType = file && given !== undefined && /^[\w.+-]+\/[\w.+-]+$/.test(given) ? given : undefined;
+      const options = [...(required.includes(property) ? [] : ["optional: true"]), ...(contentType === undefined ? [] : [`contentType: ${str(contentType)}`])];
+      return `${key(property)}: part.${file ? "file" : "field"}(${options.length === 0 ? "" : `{ ${options.join(", ")} }`})`;
+    });
+    return `body: t.multipart({ ${parts.join(", ")} })`;
+  }
+
+  /** A form body sdkloom can send: an object whose properties are scalars, enums or arrays of them (nothing nested). */
+  #flatForm(schema: unknown): boolean {
+    const object = isRecord(schema) ? (resolve(this.#document, schema) ?? schema) : undefined;
+    const properties = object !== undefined && isRecord(object["properties"]) ? object["properties"] : undefined;
+    if (properties === undefined || Object.keys(object?.["allOf"] ?? {}).length > 0) return false;
+    const scalar = (value: unknown): boolean => {
+      const node = isRecord(value) ? (resolve(this.#document, value) ?? value) : undefined;
+      const kinds = node === undefined ? [] : (Array.isArray(node["type"]) ? node["type"] : [node["type"]]).filter((kind) => kind !== "null");
+      return kinds.length === 1 && ["string", "integer", "number", "boolean"].includes(String(kinds[0]));
+    };
+    return Object.values(properties).every((value) => {
+      const node = isRecord(value) ? (resolve(this.#document, value) ?? value) : undefined;
+      return node !== undefined && node["type"] === "array" ? scalar(node["items"]) : scalar(node);
+    });
+  }
+
+  #body(operation: Schema, name: string): string[] {
     const body = resolve(this.#document, operation["requestBody"]);
-    if (body === undefined) return undefined;
+    if (body === undefined) return [];
     const content = isRecord(body["content"]) ? body["content"] : {};
     const types = Object.keys(content);
     const json = types.find((type) => /^application\/([a-z.+-]*\+)?json/i.test(type));
-    if (json !== undefined) return `body: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, { place: "body", nulls: "drop", direction: "request" })}`;
-    if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return "body: t.multipart()";
+    const request = { place: "body", nulls: "drop", direction: "request" } as const;
+    if (json !== undefined) {
+      const type = this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, request);
+      // A custom JSON media type (merge-patch, JSON:API) is sent as the document names it.
+      const essence = (json.split(";")[0] ?? json).trim().toLowerCase();
+      return [`body: ${type}`, ...(essence === "application/json" ? [] : [`contentType: ${str(essence)}`])];
+    }
+    const form = types.find((type) => type.toLowerCase() === "application/x-www-form-urlencoded");
+    if (form !== undefined && this.#flatForm((content[form] as Schema)["schema"])) {
+      return [`form: ${this.#schemas.type((content[form] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, request)}`];
+    }
+    if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return [this.#multipart(content)];
     if (types.length > 0 && !types.some((type) => /octet-stream|^image\/|^audio\/|^video\/|^application\/pdf/i.test(type))) {
       this.#warn("body-raw-bytes", name, `${name}: a ${types.join(", ")} body is sent as raw bytes (t.bytes()); encode it yourself or use a middleware`, body);
     }
-    return types.length > 0 ? "body: t.bytes()" : undefined;
+    return types.length > 0 ? ["body: t.bytes()"] : [];
+  }
+
+  /** `responseHeaders: {…}` from the success response's headers that are plain scalars; the rest are not typed. */
+  #responseHeaders(response: Schema | undefined): string[] {
+    const headers = response !== undefined && isRecord(response["headers"]) ? response["headers"] : {};
+    const entries: string[] = [];
+    for (const [wireName, value] of Object.entries(headers)) {
+      const header = resolve(this.#document, value);
+      const schema = header !== undefined && isRecord(header["schema"]) ? header["schema"] : undefined;
+      const kind = schema === undefined ? undefined : text(schema["type"]);
+      // Content-Type and Content-Length describe the body the SDK already reads; Link is read by pagination.
+      if (kind === undefined || !["string", "integer", "number", "boolean"].includes(kind) || /^(content-type|content-length|link)$/i.test(wireName)) continue;
+      const type = kind === "string" && schema?.["format"] === "date-time" ? "t.datetime()" : kind === "string" ? "t.string()" : kind === "integer" ? "t.int()" : kind === "number" ? "t.number()" : "t.bool()";
+      const publicName = parameterName(wireName.toLowerCase());
+      const sent = publicName === wireName ? type : `t.wire(${str(wireName)}, ${type})`;
+      entries.push(`${key(publicName)}: ${header?.["required"] === true ? sent : `t.optional(${sent})`}`);
+    }
+    return entries.length === 0 ? [] : [`responseHeaders: { ${entries.join(", ")} }`];
   }
 
   /** returns or events from the first 2xx response, and errors from the 4xx and 5xx ones. */
@@ -299,6 +364,7 @@ class Importer {
     const types = Object.keys(content);
     const json = types.find((type) => /^application\/([a-z.+-]*\+)?json/i.test(type));
     const forResponse = { place: "body", direction: "response" } as const;
+    let optionalResult = false;
     if (types.some((type) => type.toLowerCase() === "text/event-stream")) {
       const stream = content["text/event-stream"];
       const itemSchema = isRecord(stream) ? stream["itemSchema"] : undefined;
@@ -306,10 +372,20 @@ class Importer {
       const data = isRecord(properties) ? properties["data"] : undefined;
       parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`, { ...forResponse, place: "list-body", nulls: "drop" })}`);
     } else if (json !== undefined) {
-      parts.push(`returns: ${this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Response`, { ...forResponse, nulls: "keep" })}`);
+      const type = this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Response`, { ...forResponse, nulls: "keep" });
+      // Another 2xx with no content (204, or a 200 without a body) makes the result optional; a nullable result already reads an empty body as null.
+      optionalResult = !type.startsWith("t.nullable(") && Object.entries(responses).some(([status, value]) => status !== success && /^2\d\d$/.test(status) && !hasContent(resolve(this.#document, value)));
+      const essence = (json.split(";")[0] ?? json).trim().toLowerCase();
+      parts.push(`returns: ${optionalResult ? `t.optional(${type})` : type}`);
+      if (essence !== "application/json") parts.push(`accept: ${str(essence)}`);
+    } else if (types.length > 0 && types.every((type) => /^text\/|[/+]xml\b/i.test(type))) {
+      // A text response is read as text, with the media type the document names in Accept.
+      const first = (types[0] ?? "text/plain").split(";")[0]?.trim().toLowerCase() ?? "text/plain";
+      parts.push("returns: t.string()", `accept: ${str(first)}`);
     } else if (types.length > 0) {
       parts.push("returns: t.bytes()");
     }
+    parts.push(...this.#responseHeaders(response));
     // default and 4XX/5XX have no status to name an error after; they reach the caller as the generic ApiError.
     const ranges = Object.keys(responses).filter((status) => status !== success && (status === "default" || /^[45]XX$/i.test(status)));
     const hasBody = (status: string): boolean => hasJsonBody(this.#document, responses[status]);
@@ -318,7 +394,8 @@ class Importer {
       const verb = code === "error-range-generic" ? "cover statuses no error is named after; they are the generic ApiError" : "describe a JSON body that has no named error to type it; the caller gets the generic ApiError with the body untyped";
       this.#warn(code, name, `${name}: the ${group.join(", ")} response${group.length === 1 ? "" : "s"} ${group.length === 1 ? verb.replace(/^cover /, "covers ").replace(/^describe /, "describes ") : verb}`, Object.fromEntries(group.map((status) => [status, responses[status] ?? null])));
     }
-    const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status) && !ranges.includes(status));
+    const absent = (status: string): boolean => /^2\d\d$/.test(status) && !hasContent(resolve(this.#document, responses[status]));
+    const ignored = Object.entries(responses).filter(([status]) => status !== success && !/^[45]\d\d$/.test(status) && !ranges.includes(status) && !(optionalResult && absent(status)));
     if (ignored.length > 0) {
       this.#warn("response-ignored", name, `${name}: the ${ignored.map(([status]) => status).join(", ")} response${ignored.length === 1 ? " is" : "s are"} not used`, Object.fromEntries(ignored));
     }
@@ -357,8 +434,9 @@ class Importer {
         const doc = text(entry["summary"]) ?? text(entry["description"]);
         const spec = [
           ...this.#parameters(path, pathItem, entry, name),
-          ...[this.#body(entry, name)].filter((part): part is string => part !== undefined),
-          ...this.#responses(entry, name),
+          // A HEAD request has no body and its response has none: only its headers count.
+          ...(call === "head" ? [] : this.#body(entry, name)),
+          ...this.#responses(entry, name).filter((part) => call !== "head" || !/^(returns|events|accept):/.test(part)),
           ...(entry["deprecated"] === true ? [`deprecated: ${str("Deprecated in the OpenAPI document.")}`] : []),
           ...(doc === undefined ? [] : [`doc: ${str(doc)}`]),
         ];
@@ -423,6 +501,11 @@ class Importer {
     this.#schemas.summary.forEach((message) => this.#diagnostics.add("int64-as-int", "document", message));
     return source;
   }
+}
+
+/** True when a response has a body: it names at least one media type. */
+function hasContent(response: Schema | undefined): boolean {
+  return response !== undefined && isRecord(response["content"]) && Object.keys(response["content"]).length > 0;
 }
 
 /** Reads an OpenAPI 3.0 or 3.1 document (already parsed from JSON) into an sdkloom definition. */

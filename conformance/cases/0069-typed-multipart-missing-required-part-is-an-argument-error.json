@@ -1,0 +1,33 @@
+{
+  "id": "0069-typed-multipart-missing-required-part-is-an-argument-error",
+  "name": "a typed multipart body without its required file is an ArgumentError before any request",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-013"
+  ],
+  "config": {},
+  "call": {
+    "op": "uploadAttachment",
+    "args": {
+      "id": "i1",
+      "body": {
+        "parts": [
+          {
+            "name": "caption",
+            "value": "Q4"
+          }
+        ]
+      }
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "key": "k",
+      "size": 8
+    }
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

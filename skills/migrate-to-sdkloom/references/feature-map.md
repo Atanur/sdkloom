@@ -27,7 +27,12 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Per-operation middleware | `use: [myMiddleware]` on the operation |
 | Download returning bytes | `returns: t.bytes()` |
 | Streaming upload | `body: t.stream()` |
-| Multipart upload | `body: t.multipart()`; callers build a `MultipartForm` |
+| Multipart upload | `body: t.multipart()`, or `t.multipart({ file: part.file(), note: part.field({ optional: true }) })` to have the SDK check the parts; callers build a `MultipartForm` |
+| Form-urlencoded body (OAuth2 token endpoints) | `form: TokenRequest` |
+| Custom request or response media type | `contentType: "application/merge-patch+json"`, `accept: "text/csv"` (a non-JSON `accept` with `returns: t.string()` reads text) |
+| 204 No Content, empty bodies | `returns: t.optional(Model)`; an operation without `returns` already accepts them |
+| HEAD, OPTIONS | `head(path, spec)`, `options(path, spec)` |
+| Response headers (`ETag`, `X-RateLimit-*`, `Location`) | `responseHeaders: { etag: t.string() }` |
 | Server-sent events | `events: EventModel` (or `t.string()` to keep raw text) |
 | Cursor pagination | `paginate: page.cursor({ items: "items", next: "nextCursor", param: "cursor" })` |
 | Cursor in a JSON body (GraphQL `variables.after`) | `paginate: page.cursor({ items: "items", next: "nextCursor", body: "variables.after" })` |
@@ -77,11 +82,11 @@ Each row: what you find in the existing SDK, and what to write in the definition
 
 ## Not available yet (log these, then see gaps.md)
 
-- HEAD and OPTIONS operations, cookie parameters.
+- Cookie parameters.
 - Recursive models (a model containing itself).
 - Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields):
   `t.oneOf` only tells string, number, bool, list and object apart.
-- Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).
+- XML request bodies (they go through `t.bytes()` with a `contentType`).
 - Extra methods on generated models.
 - Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).
 - WebSockets.

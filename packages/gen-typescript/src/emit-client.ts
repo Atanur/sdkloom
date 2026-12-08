@@ -4,7 +4,7 @@ import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, pagedItems, retainedPollParams, wireTypes, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultDecoder, resultType, textEvents, tsType } from "./types.ts";
+import { bodyType, decoderExpr, encoderFn, headersName, headerSpec, headerType, operationResultType, requestKind, resultDecoder, resultKind, textEvents, tsType } from "./types.ts";
 
 const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "tracer", "clock"];
 
@@ -44,8 +44,28 @@ export function configFields(ir: Ir): Field[] {
 
 /** The result type a caller sees: void for operations without a result. */
 export function returnType(operation: Operation): string {
-  const type = resultType(operation.returns, operation.returnsNullable === true);
+  const type = operationResultType(operation);
   return type === "undefined" ? "void" : type;
+}
+
+/** What a raw call resolves to: the result and the response, with typed headers when the operation declares any. */
+function rawType(operation: Operation): string {
+  return `RawResult<${operationResultType(operation)}${operation.responseHeaders === undefined ? "" : `, ${headersName(operation)}`}>`;
+}
+
+function emitHeaders(writer: CodeWriter, operation: Operation): void {
+  if (operation.responseHeaders === undefined) return;
+  docComment(writer, [`The response headers of ${operation.name}, converted to their types.`]);
+  writer
+    .line(`export interface ${headersName(operation)} {`)
+    .indent((body) =>
+      (operation.responseHeaders ?? []).forEach((header) => {
+        docComment(body, memberDoc(header.doc, undefined));
+        body.line(`readonly ${propertyKey(header.name)}${header.optional ? "?" : ""}: ${headerType(header)};`);
+      }),
+    )
+    .line("}")
+    .line();
 }
 
 export function emitErrors(ir: Ir, header: string): string {
@@ -194,8 +214,13 @@ function emitArgs(writer: CodeWriter, operation: Operation): void {
     .line();
 }
 
+/** callOperation's type arguments when the operation has typed response headers (its result type is inferred from the spec otherwise). */
+function rawGenerics(operation: Operation): string {
+  return operation.responseHeaders === undefined ? "" : `<${operationResultType(operation)}, ${headersName(operation)}>`;
+}
+
 function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<string>): void {
-  const result = operation.events === undefined ? bodyKind(operation.returns) : "events";
+  const result = resultKind(operation);
   writer
     .line(`const ${specName(operation)}: OperationSpec<${operationResultType(operation)}> = {`)
     .indent((body) => {
@@ -203,11 +228,18 @@ function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<s
       body.line(`method: ${quote(operation.method)},`);
       body.line(`path: ${quote(operation.path)},`);
       body.line(`params: [${operation.params.map((param) => `{ name: ${quote(param.name)}, ${param.wire === undefined ? "" : `wire: ${quote(param.wire)}, `}in: ${quote(param.in)} }`).join(", ")}],`);
-      const kind = bodyKind(operation.body);
+      const kind = requestKind(operation);
       if (kind !== undefined) body.line(`body: ${quote(kind)},`);
-      const encode = kind === "json" && operation.body !== undefined ? encoderFn(operation.body, wired) : undefined;
+      if (operation.contentType !== undefined) body.line(`contentType: ${quote(operation.contentType)},`);
+      if (operation.multipart !== undefined) {
+        body.line(`parts: [${operation.multipart.map((part) => `{ name: ${quote(part.name)}, file: ${part.file}${part.optional ? ", optional: true" : ""}${part.contentType === undefined ? "" : `, contentType: ${quote(part.contentType)}`} }`).join(", ")}],`);
+      }
+      const encode = (kind === "json" || kind === "form") && operation.body !== undefined ? encoderFn(operation.body, wired) : undefined;
       if (encode !== undefined) body.line(`encode: ${encode},`);
       if (result !== undefined) body.line(`result: ${quote(result)},`);
+      if (operation.accept !== undefined) body.line(`accept: ${quote(operation.accept)},`);
+      if (operation.returnsOptional === true) body.line("optional: true,");
+      if (operation.responseHeaders !== undefined) body.line(`headers: [${operation.responseHeaders.map(headerSpec).join(", ")}],`);
       if (result === "json" && operation.returns !== undefined) body.line(`decode: ${resultDecoder(operation, operation.returns)},`);
       if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decodeEvent: ${decoderExpr(operation.events, `operations.${operation.name}.events`)},`);
       body.line("errors: {").indent((errors) =>
@@ -256,7 +288,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
   if (ir.operations.some((operation) => operation.deprecated !== undefined)) emitDeprecationHelper(writer);
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   writer.line(`export interface ${ir.name}Raw {`).indent((body) =>
-    ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<RawResult<${operationResultType(operation)}>>;`)),
+    ir.operations.forEach((operation) => body.line(`${operation.name}(${signature(operation)}): Promise<${rawType(operation)}>;`)),
   );
   writer.line("}").line();
 
@@ -299,8 +331,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         ir.operations.forEach((operation) =>
           raw.line(
             hasArgs(operation)
-              ? `${operation.name}: (args, callOptions) => callOperation(runtime, ${specName(operation)}, args, callOptions),`
-              : `${operation.name}: (callOptions) => callOperation(runtime, ${specName(operation)}, {}, callOptions),`,
+              ? `${operation.name}: (args, callOptions) => callOperation${rawGenerics(operation)}(runtime, ${specName(operation)}, args, callOptions),`
+              : `${operation.name}: (callOptions) => callOperation${rawGenerics(operation)}(runtime, ${specName(operation)}, {}, callOptions),`,
           ),
         ),
       );
@@ -459,6 +491,7 @@ export function emitClient(ir: Ir, header: string, sdk: SdkIdentity): string {
   body.line("const DEFAULT_TIMEOUT_MS = 60_000;").line();
   emitOptions(body, ir);
   ir.operations.forEach((operation) => emitArgs(body, operation));
+  ir.operations.forEach((operation) => emitHeaders(body, operation));
   const wired = wireTypes(ir);
   ir.operations.forEach((operation) => emitSpec(body, operation, wired));
   emitClass(body, ir, sdk);

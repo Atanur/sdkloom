@@ -448,6 +448,18 @@
       },
       "errors": [],
       "method": "POST",
+      "multipart": [
+        {
+          "file": false,
+          "name": "note",
+          "optional": true
+        },
+        {
+          "file": true,
+          "name": "file",
+          "optional": false
+        }
+      ],
       "name": "uploadDocument",
       "params": [],
       "path": "/documents",
@@ -455,6 +467,128 @@
         "kind": "ref",
         "name": "StoredDocument"
       },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "TokenRequest"
+      },
+      "errors": [],
+      "form": true,
+      "method": "POST",
+      "name": "createToken",
+      "params": [],
+      "path": "/oauth/token",
+      "returns": {
+        "kind": "ref",
+        "name": "AccessToken"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "PaymentPatch"
+      },
+      "contentType": "application/merge-patch+json",
+      "errors": [],
+      "method": "PATCH",
+      "name": "updatePayment",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Payment"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "accept": "text/csv",
+      "errors": [],
+      "method": "GET",
+      "name": "exportPaymentsCsv",
+      "params": [],
+      "path": "/payments/export",
+      "returns": {
+        "kind": "primitive",
+        "name": "string"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "findReceipt",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}/receipt.json",
+      "returns": {
+        "kind": "ref",
+        "name": "Receipt"
+      },
+      "returnsOptional": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "HEAD",
+      "name": "paymentExists",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/payments/{id}",
+      "responseHeaders": [
+        {
+          "name": "etag",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        },
+        {
+          "name": "remaining",
+          "optional": true,
+          "type": {
+            "kind": "primitive",
+            "name": "int"
+          },
+          "wire": "X-RateLimit-Remaining"
+        }
+      ],
       "stability": "stable",
       "use": []
     },
@@ -671,6 +805,34 @@
     }
   ],
   "types": [
+    {
+      "name": "AccessToken",
+      "type": {
+        "fields": [
+          {
+            "name": "accessToken",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "access_token"
+          },
+          {
+            "name": "expiresIn",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "int"
+            },
+            "wire": "expires_in"
+          }
+        ],
+        "kind": "object"
+      }
+    },
     {
       "name": "AccountEvent",
       "type": {
@@ -1205,6 +1367,23 @@
       }
     },
     {
+      "name": "PaymentPatch",
+      "type": {
+        "fields": [
+          {
+            "name": "description",
+            "nullable": true,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
       "name": "Problem",
       "type": {
         "fields": [
@@ -1224,6 +1403,32 @@
             "type": {
               "kind": "primitive",
               "name": "string"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Receipt",
+      "type": {
+        "fields": [
+          {
+            "name": "number",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "total",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "decimal"
             }
           }
         ],
@@ -1293,6 +1498,46 @@
             "kind": "list"
           }
         ]
+      }
+    },
+    {
+      "name": "TokenRequest",
+      "type": {
+        "fields": [
+          {
+            "name": "grantType",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "grant_type"
+          },
+          {
+            "name": "clientId",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "client_id"
+          },
+          {
+            "name": "scope",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            }
+          }
+        ],
+        "kind": "object"
       }
     }
   ],

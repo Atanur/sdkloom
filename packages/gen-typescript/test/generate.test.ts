@@ -26,6 +26,8 @@ test("generates the expected files", () => {
       "src/runtime/client.ts",
       "src/runtime/context.ts",
       "src/runtime/errors.ts",
+      "src/runtime/form.ts",
+      "src/runtime/headers.ts",
       "src/runtime/helpers.ts",
       "src/runtime/http.ts",
       "src/runtime/models.ts",
@@ -117,7 +119,7 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 25);
+  assert.equal(first.blocks.length, 27);
 });
 
 test("rejects bytes inside JSON models", () => {

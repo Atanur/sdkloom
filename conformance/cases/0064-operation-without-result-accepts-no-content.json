@@ -1,0 +1,23 @@
+{
+  "id": "0064-operation-without-result-accepts-no-content",
+  "name": "an operation with no result succeeds on a 204 No Content",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-010"
+  ],
+  "config": {},
+  "call": {
+    "op": "clearItems",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "PUT",
+    "path": "/items/clear"
+  },
+  "respond": {
+    "status": 204
+  },
+  "expect": {
+    "wire": null
+  }
+}

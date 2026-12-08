@@ -144,9 +144,12 @@ function walk(ir: Ir, type: TypeNode, value: unknown, path: string, unknown: Set
   }
 }
 
-/** Operations that only read: GET and not streamed. */
+/** The methods that only read (RFC 9110, 9.2.1: safe methods). */
+const SAFE_METHODS: readonly string[] = ["GET", "HEAD", "OPTIONS"];
+
+/** Operations that only read: GET, HEAD and OPTIONS, not streamed. */
 function readOperations(ir: Ir): readonly Operation[] {
-  return ir.operations.filter((operation) => operation.method === "GET" && operation.events === undefined);
+  return ir.operations.filter((operation) => SAFE_METHODS.includes(operation.method) && operation.events === undefined);
 }
 
 /** Arguments an operation cannot be called without: its required parameters and its body. */
@@ -168,7 +171,7 @@ function writeOperations(ir: Ir, text: string | undefined, allArgs: Readonly<Rec
   for (const name of names) {
     const operation = ir.operations.find((candidate) => candidate.name === name);
     if (operation === undefined) problems.push(`--allow-write ${name}: no such operation`);
-    else if (operation.method === "GET") problems.push(`--allow-write ${name}: GET operations only read and are always checked`);
+    else if (SAFE_METHODS.includes(operation.method)) problems.push(`--allow-write ${name}: ${operation.method} operations only read and are always checked`);
     else if (operation.events !== undefined) problems.push(`--allow-write ${name}: streamed operations cannot be checked`);
     else if (operations.includes(operation)) problems.push(`--allow-write ${name}: named twice`);
     else {

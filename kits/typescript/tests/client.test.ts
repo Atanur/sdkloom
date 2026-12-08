@@ -1,6 +1,12 @@
 // @requirement SDKL-ERR-001
 // @requirement SDKL-VERSION-001
 // @requirement SDKL-PIPE-001
+// @requirement SDKL-HTTP-007
+// @requirement SDKL-HTTP-008
+// @requirement SDKL-HTTP-009
+// @requirement SDKL-HTTP-010
+// @requirement SDKL-HTTP-012
+// @requirement SDKL-HTTP-013
 // @requirement SDKL-PIPE-002
 // @requirement SDKL-JSON-002
 import { test } from "node:test";
@@ -8,7 +14,8 @@ import assert from "node:assert/strict";
 import { callOperation, entry, type ClientRuntime, type OperationSpec } from "../src/client.ts";
 import { createState, systemClock, type Clock } from "../src/context.ts";
 import { ApiError } from "../src/errors.ts";
-import { HttpRequest, HttpResponse } from "../src/http.ts";
+import { ArgumentError, HttpRequest, HttpResponse } from "../src/http.ts";
+import { MultipartForm } from "../src/multipart.ts";
 import { asObject, asString, DecodeError } from "../src/models.ts";
 import type { SendOptions, Transport } from "../src/transport.ts";
 
@@ -297,4 +304,81 @@ test("an API version is sent on every request, and an operation newer than the p
   assert.throws(() => checkApiVersion(version, "refundOrder", "2025-01-01"), (error: unknown) => error instanceof Error && error.name === "ArgumentError" && error.message === "refundOrder needs API version 2025-01-01 or later; this client uses 2024-06-20");
   assert.throws(() => checkApiVersion({ ...version, value: "1999" }, "getOrder", undefined), /unknown API version 1999; this SDK knows 2024-06-20, 2025-01-01/);
   assert.doesNotThrow(() => checkApiVersion(undefined, "getOrder", "anything"));
+});
+
+function reply(status: number, body = "", headers: readonly (readonly [string, string])[] = []): Transport {
+  return async () => new HttpResponse(status, headers, new TextEncoder().encode(body));
+}
+
+const SPEC: OperationSpec<unknown> = { name: "op", method: "POST", path: "/op", params: [], errors: {}, use: [] };
+
+test("sends a form body urlencoded, with the model's wire names sorted", async () => {
+  const seen: HttpRequest[] = [];
+  const transport: Transport = async (request) => {
+    seen.push(request);
+    return new HttpResponse(204, [], new Uint8Array());
+  };
+  await callOperation(runtime(transport), { ...SPEC, body: "form", encode: ((value: { grantType: string; scope: string[] }) => ({ grant_type: value.grantType, scope: value.scope })) as (value: never) => unknown }, { body: { grantType: "x y", scope: ["a", "b"] } });
+
+  assert.equal(seen[0]?.header("content-type"), "application/x-www-form-urlencoded");
+  assert.equal(new TextDecoder().decode(seen[0]?.body as Uint8Array), "grant_type=x+y&scope=a&scope=b");
+});
+
+test("contentType replaces the default of a JSON body and of bytes; accept replaces the default Accept", async () => {
+  const seen: HttpRequest[] = [];
+  const transport: Transport = async (request) => {
+    seen.push(request);
+    return new HttpResponse(204, [], new Uint8Array());
+  };
+  await callOperation(runtime(transport), { ...SPEC, body: "json", contentType: "application/merge-patch+json", accept: "application/vnd.api+json", result: "json", optional: true }, { body: { a: 1 } });
+  await callOperation(runtime(transport), { ...SPEC, body: "bytes", contentType: "image/png" }, { body: new Uint8Array([1]) });
+
+  assert.deepEqual([seen[0]?.header("content-type"), seen[0]?.header("accept"), seen[1]?.header("content-type")], ["application/merge-patch+json", "application/vnd.api+json", "image/png"]);
+});
+
+test("a text result asks for its media type and is the body, even when the body looks like JSON", async () => {
+  const seen: HttpRequest[] = [];
+  const transport: Transport = async (request) => {
+    seen.push(request);
+    return new HttpResponse(200, [], new TextEncoder().encode('{"a": 1}'));
+  };
+  const result = await callOperation(runtime(transport), { ...SPEC, method: "GET", result: "text", accept: "text/csv" }, {});
+
+  assert.equal(result.data, '{"a": 1}');
+  assert.equal(seen[0]?.header("accept"), "text/csv");
+  assert.equal((await callOperation(runtime(reply(200)), { ...SPEC, result: "text" }, {})).data, "");
+});
+
+test("a 204 or an empty body is no result when optional, an empty text, and a DecodeError for a required JSON result", async () => {
+  const json: OperationSpec<unknown> = { ...SPEC, result: "json" };
+
+  assert.equal((await callOperation(runtime(reply(204)), { ...json, optional: true }, {})).data, undefined);
+  assert.equal((await callOperation(runtime(reply(200)), { ...json, optional: true }, {})).data, undefined);
+  assert.equal((await callOperation(runtime(reply(205, "ignored")), { ...json, optional: true }, {})).data, undefined);
+  assert.deepEqual((await callOperation(runtime(reply(200, '{"a":1}')), { ...json, optional: true }, {})).data, { a: 1 });
+  await assert.rejects(callOperation(runtime(reply(204)), json, {}), (error: unknown) => error instanceof DecodeError && /got none \(status 204\)/.test(error.message));
+  assert.equal((await callOperation(runtime(reply(204)), SPEC, {})).data, undefined);
+});
+
+test("typed response headers come with the raw result", async () => {
+  const spec: OperationSpec<unknown> = { ...SPEC, method: "HEAD", headers: [{ name: "etag", wire: "ETag", type: "string" }, { name: "left", wire: "X-Left", type: "int", optional: true }] };
+  const result = await callOperation<unknown, { etag: string; left?: number }>(runtime(reply(200, "", [["etag", '"v2"'], ["x-left", "7"]])), spec, {});
+
+  assert.deepEqual(result.headers, { etag: '"v2"', left: 7 });
+  assert.deepEqual((await callOperation(runtime(reply(200)), SPEC, {})).headers, {});
+  await assert.rejects(callOperation(runtime(reply(200)), spec, {}), (error: unknown) => error instanceof DecodeError);
+});
+
+test("a typed multipart body is checked before the request is sent", async () => {
+  let sent = 0;
+  const transport: Transport = async () => {
+    sent += 1;
+    return new HttpResponse(204, [], new Uint8Array());
+  };
+  const spec: OperationSpec<unknown> = { ...SPEC, body: "multipart", parts: [{ name: "file", file: true, contentType: "text/csv" }] };
+
+  await assert.rejects(callOperation(runtime(transport), spec, { body: new MultipartForm() }), (error: unknown) => error instanceof ArgumentError);
+  assert.equal(sent, 0);
+  await callOperation(runtime(transport), spec, { body: new MultipartForm([{ name: "file", value: new Uint8Array(), filename: "a.csv" }]) });
+  assert.equal(sent, 1);
 });

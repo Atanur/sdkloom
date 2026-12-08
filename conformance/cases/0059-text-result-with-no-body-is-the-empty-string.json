@@ -1,0 +1,24 @@
+{
+  "id": "0059-text-result-with-no-body-is-the-empty-string",
+  "name": "a text result with an empty body is the empty string",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-009",
+    "SDKL-HTTP-010"
+  ],
+  "config": {},
+  "call": {
+    "op": "exportItems",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/export"
+  },
+  "respond": {
+    "status": 200
+  },
+  "expect": {
+    "wire": ""
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "0066-head-error-status-is-an-api-error",
+  "name": "a HEAD operation that gets a 404 fails like any other operation",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-011",
+    "SDKL-ERR-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "itemExists",
+    "args": {
+      "id": "gone"
+    }
+  },
+  "expectRequest": {
+    "method": "HEAD",
+    "path": "/items/gone"
+  },
+  "respond": {
+    "status": 404
+  },
+  "expect": {
+    "error": "ApiError"
+  }
+}

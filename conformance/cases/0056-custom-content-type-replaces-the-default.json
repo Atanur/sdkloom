@@ -1,0 +1,46 @@
+{
+  "id": "0056-custom-content-type-replaces-the-default",
+  "name": "a contentType on the operation is the request's Content-Type, and the JSON body is encoded as usual",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-008"
+  ],
+  "config": {},
+  "call": {
+    "op": "patchItem",
+    "args": {
+      "id": "i1",
+      "body": {
+        "name": "Renamed"
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "PATCH",
+    "path": "/items/i1",
+    "headers": {
+      "content-type": "application/merge-patch+json",
+      "accept": "application/json"
+    },
+    "json": {
+      "name": "Renamed"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Renamed",
+      "status": "open",
+      "deletedAt": null
+    }
+  },
+  "expect": {
+    "wire": {
+      "id": "i1",
+      "name": "Renamed",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

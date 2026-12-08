@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, get, logic, middleware, model, page, poll, post, sdk, t, union } from "../src/index.ts";
+import { extract, get, head, logic, middleware, model, options, page, part, patch, poll, post, sdk, t, union } from "../src/index.ts";
 
 const Card = model("Card", { last4: t.string() });
 const Bank = model("Bank", { iban: t.string() }, { deprecated: "Use Card." });
@@ -180,12 +180,12 @@ test("rejects two different middleware with the same name", () => {
   assert.throws(() => extract(def), /two different middleware are named auth/);
 });
 
-test("rejects an optional result and optional or nullable inside one", () => {
-  const optional = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.optional(t.string()) }) } });
+test("rejects a result that is both optional and nullable, and optional or nullable inside one", () => {
+  const optional = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.optional(t.nullable(t.string())) }) } });
   const inside = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.list(t.nullable(t.string())) }) } });
   const wired = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.wire("x", t.string()) }) } });
 
-  assert.throws(() => extract(optional), /operations\.ping\.returns: a result cannot be optional/);
+  assert.throws(() => extract(optional), /operations\.ping\.returns: a result is either optional \(no content\) or nullable/);
   assert.throws(() => extract(inside), /operations\.ping\.returns\[\]: optional and nullable are only allowed on fields and parameters/);
   assert.throws(() => extract(wired), /operations\.ping\.returns: a wire name is only allowed on model fields/);
 });
@@ -391,4 +391,59 @@ test("a body cursor and a poll over several path parameters and an int id reach 
 
   assert.deepEqual(ir.operations.find((operation) => operation.name === "search")?.paginate, { kind: "cursor", items: "items", next: "next", param: "variables.after", in: "body" });
   assert.equal(ir.operations.find((operation) => operation.name === "startRun")?.wait?.param, "runId");
+});
+
+const Token = model("TokenRequest", { grantType: t.wire("grant_type", t.string()), scope: t.optional(t.list(t.string())) });
+
+function operationsOf(operations: Parameters<typeof sdk>[1]["operations"]) {
+  return extract(sdk("Http", { servers: { production: "https://api.example.com" }, operations })).ir.operations;
+}
+
+test("HEAD and OPTIONS helpers, typed response headers and an optional result", () => {
+  const [exists, allowed, list] = operationsOf({
+    exists: head("/files/{id}", { path: { id: t.string() }, responseHeaders: { etag: t.string(), remaining: t.optional(t.int({ wire: "X-RateLimit-Remaining" })) } }),
+    allowed: options("/files"),
+    list: get("/files/latest", { returns: t.optional(Order) }),
+  });
+  assert.equal(exists?.method, "HEAD");
+  assert.deepEqual(exists?.responseHeaders, [
+    { name: "etag", type: { kind: "primitive", name: "string" }, optional: false },
+    { name: "remaining", wire: "X-RateLimit-Remaining", type: { kind: "primitive", name: "int" }, optional: true },
+  ]);
+  assert.equal(allowed?.method, "OPTIONS");
+  assert.equal(list?.returnsOptional, true);
+  assert.deepEqual(list?.returns, { kind: "ref", name: "Order" });
+  assert.equal("returnsOptional" in (exists ?? {}), false);
+});
+
+test("form bodies, a custom content type and a text result", () => {
+  const [token, patchOrder, report] = operationsOf({
+    token: post("/oauth/token", { form: Token, returns: Order }),
+    patchOrder: patch("/orders/{id}", { path: { id: t.string() }, body: Order, contentType: "application/merge-patch+json", returns: Order }),
+    report: get("/report", { accept: "text/csv", returns: t.string() }),
+  });
+  assert.equal(token?.form, true);
+  assert.deepEqual(token?.body, { kind: "ref", name: "TokenRequest" });
+  assert.equal(patchOrder?.contentType, "application/merge-patch+json");
+  assert.equal(report?.accept, "text/csv");
+  assert.equal("form" in (patchOrder ?? {}), false);
+});
+
+test("a body and a form together, a result that is optional and nullable, or a nullable header, are refused", () => {
+  assert.throws(() => operationsOf({ both: post("/x", { body: Order, form: Token }) }), /either a body or a form/);
+  assert.throws(() => operationsOf({ both: get("/x", { returns: t.optional(t.nullable(t.string())) }) }), /either optional \(no content\) or nullable/);
+  assert.throws(() => operationsOf({ nullable: get("/x", { responseHeaders: { etag: t.nullable(t.string()) } }) }), /cannot be nullable/);
+});
+
+test("t.multipart() is untyped, t.multipart({...}) lists its parts in order", () => {
+  const [plain, typed] = operationsOf({
+    plain: post("/a", { body: t.multipart() }),
+    typed: post("/b", { body: t.multipart({ note: part.field({ optional: true, doc: "A note." }), upload: part.file({ contentType: "text/csv" }) }) }),
+  });
+  assert.deepEqual(plain?.body, { kind: "primitive", name: "multipart" });
+  assert.equal("multipart" in (plain ?? {}), false);
+  assert.deepEqual(typed?.multipart, [
+    { name: "note", file: false, optional: true, doc: "A note." },
+    { name: "upload", file: true, optional: false, contentType: "text/csv" },
+  ]);
 });

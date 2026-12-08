@@ -351,7 +351,33 @@ on from the arguments of the first call, so `poll({ poll: "getWorkflowRun", para
 `GET /repos/{owner}/{repo}/actions/runs/{runId}`.
 
 File uploads use `body: t.multipart()`: callers build the form with the SDK's `MultipartForm` (`.field(name,
-value)`, `.file(name, filename, contentType, bytes)`), sent as multipart/form-data.
+value)`, `.file(name, filename, contentType, bytes)`), sent as multipart/form-data. Name the parts to have the SDK check
+the form before it sends anything: `t.multipart({ note: part.field({ optional: true }), file: part.file({ contentType:
+"text/csv" }) })` refuses a missing required part, a part nobody declared and a text field sent as a file with an
+`ArgumentError`, and gives a file without a content type the one its part declares. `t.multipart()` without arguments
+accepts any parts, as before.
+
+Other ways of talking HTTP are operation options, the same in all six SDKs:
+
+- `form: Model` sends the model (flat fields: scalars, enums and lists of them) as `application/x-www-form-urlencoded`
+  (OAuth2 token endpoints, Stripe, Twilio): fields sorted by wire name, a list repeats its name, absent and null fields
+  are left out, text is percent-encoded like a query string (a space is `+`). The caller passes the model as `body`.
+- `contentType: "application/merge-patch+json"` (or `application/vnd.api+json`, `image/png` for `t.bytes()`) replaces the
+  default Content-Type of a JSON, bytes or stream body.
+- `accept: "text/csv"` is the media type sent in `Accept` and expected back. A JSON one (`application/vnd.api+json`) only
+  changes the header; any other one (`text/plain`, `text/csv`, `application/xml`) makes the response text, so
+  `returns: t.string()` is the body as it is and never goes through a JSON parser. `t.bytes()` and `t.stream()` take it
+  as their `Accept` too.
+- `returns: t.optional(Model)` makes the result optional: a `204 No Content`, a `205` or an empty body gives no result
+  (`undefined`, `None`, `Optional.empty()`, `Opt` unset, `None`, `null`) instead of an error. A required JSON result with
+  no body is a `DecodeError` that names the missing body; a text result is `""`; an operation without `returns` never
+  reads the body. A body that can be JSON `null` is `t.nullable(Model)` instead; a result is not both.
+- `head()` and `options()` declare HEAD and OPTIONS operations (a HEAD operation has no body and no result).
+- `responseHeaders: { etag: t.string(), remaining: t.optional(t.int({ wire: "X-RateLimit-Remaining" })) }` hands the
+  headers over, converted to their types (string, int, int64, number, bool, decimal, datetime or an enum; matched
+  case-insensitively; a required one the response lacks is a `DecodeError`): `raw.<op>(...).headers` in TypeScript and
+  Python, a generated `<Op>Headers` (`Read<Op>Headers(response)` in Go, `read_<op>_headers(&response)` in Rust,
+  `<Op>Headers.from(response)` in Java, `<Op>Headers.From(response)` in C#) read from the response of any raw result.
 
 An API with dated versions declares `apiVersions: { header, values }` (oldest first); clients pin one with the
 `apiVersion` option (the newest by default), it is sent on every request, and an operation marked `since: "<version>"`
@@ -429,14 +455,17 @@ their non-empty, distinct string members. `readOnly` properties are left out of 
 of response models: a model that has either (directly or through the models it uses) is declared once per direction,
 `Pet` for responses and `PetInput` for requests. A query parameter that is a list is sent as repeated parameters
 (`style: form`, `explode: true`), and a flat object in `form`/`deepObject` style becomes one parameter per property
-(`filter[kind]`). Multipart bodies become `t.multipart()`, `text/event-stream` responses become `events`, 4xx/5xx
+(`filter[kind]`). Multipart bodies become `t.multipart()` (with their parts when the schema lists properties), form-urlencoded
+bodies become `form:`, custom JSON media types `contentType` and `accept`, text responses `returns: t.string()` with `accept`, a
+204 next to a JSON response an optional result, success headers `responseHeaders`, HEAD and OPTIONS operations `head()` and
+`options()`, `text/event-stream` responses become `events`, 4xx/5xx
 responses become named errors (the first 2xx, or a `2XX` range, is the result), and `integer` becomes `t.int()` (an
 `int64` format is counted in a warning: change the ids that can exceed 2^53 to `t.int64()`). Security schemes are
 listed with the recipe to add. In 3.1, top-level `webhooks` have their payload types imported as models and each one
 listed in a comment.
 
 **Lossy** (a warning that `--strict` fails on): recursive schemas (the reference becomes a map of strings), cookie
-parameters, HEAD operations, a `oneOf` without a discriminator whose options share a JSON kind, non-string enum
+parameters, TRACE operations, a `oneOf` without a discriminator whose options share a JSON kind, non-string enum
 members, a schema of several types, `null` where sdkloom allows none (list items, map values, request bodies,
 events, error bodies and parameters are read as non-null), parameters sdkloom cannot send as one value or a repeated
 list (a `oneOf`, a nested list or a free-form object, or an array in the `form` style without `explode`, or in the

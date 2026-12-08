@@ -16,6 +16,7 @@ import (
 // @retrieved   2026-12-06
 // @tests       tests/multipart_test.go
 // @requirement SDKL-HTTP-005
+// @requirement SDKL-HTTP-013
 
 // MultipartPart is a text field, or a file when Filename is set.
 type MultipartPart struct {
@@ -43,6 +44,51 @@ func (f MultipartForm) File(name, filename, contentType string, data []byte) Mul
 func (f MultipartForm) with(part MultipartPart) MultipartForm {
 	parts := append(append([]MultipartPart(nil), f.Parts...), part)
 	return MultipartForm{Parts: parts}
+}
+
+// PartSpec is one named part of a typed multipart body: a text field or a file, required unless Optional.
+// ContentType is what a file is sent with when the form gives none.
+type PartSpec struct {
+	Name        string
+	File        bool
+	Optional    bool
+	ContentType string
+}
+
+// CheckParts checks a form against the parts its operation names: every part must be named, a required one present,
+// a text field without a file name and a file with one; each problem is an ArgumentError. It returns the form with the
+// declared content type on files that have none.
+func CheckParts(form MultipartForm, specs []PartSpec) (MultipartForm, error) {
+	known := map[string]PartSpec{}
+	names := make([]string, len(specs))
+	for i, spec := range specs {
+		known[spec.Name] = spec
+		names[i] = spec.Name
+	}
+	present := map[string]bool{}
+	checked := make([]MultipartPart, len(form.Parts))
+	for i, part := range form.Parts {
+		spec, ok := known[part.Name]
+		switch {
+		case !ok:
+			return form, &ArgumentError{Message: "multipart part " + part.Name + " is not one of " + strings.Join(names, ", ")}
+		case spec.File && part.Filename == "":
+			return form, &ArgumentError{Message: "multipart part " + part.Name + " must be a file"}
+		case !spec.File && part.Filename != "":
+			return form, &ArgumentError{Message: "multipart part " + part.Name + " is a text field, not a file"}
+		}
+		present[part.Name] = true
+		if part.Filename != "" && part.ContentType == "" {
+			part.ContentType = spec.ContentType
+		}
+		checked[i] = part
+	}
+	for _, spec := range specs {
+		if !spec.Optional && !present[spec.Name] {
+			return form, &ArgumentError{Message: "multipart part " + spec.Name + " is required"}
+		}
+	}
+	return MultipartForm{Parts: checked}, nil
 }
 
 var formQuoting = strings.NewReplacer(`"`, "%22", "\r", "%0D", "\n", "%0A")

@@ -12,7 +12,7 @@ API generically (rename operations and fields, remove hosts, never paste credent
 | Two languages give different results for the same scenario | **bug** (conformance) | kit, transpiler (`packages/transpile`) |
 | A middleware is rejected with `SL-T…`/`SL-L…` but the behaviour is reasonable | **subset limit** | `spec/subset.md`, `packages/transpile` |
 | `import openapi` warns or drops something the document says clearly | **importer gap** | `packages/openapi` |
-| The API has a feature the definition cannot describe (HEAD, cookies, recursive models…) | **missing feature** | `packages/core`, `packages/ir`, every generator |
+| The API has a feature the definition cannot describe (cookies, recursive models…) | **missing feature** | `packages/core`, `packages/ir`, every generator |
 | A runtime version your users need is not covered | **platform gap** | `kits/<language>`, `docs` on versions |
 | Release, versioning or packaging does not fit your process | **tooling gap** | `packages/cli`, `packages/packager`, `packages/differ` |
 

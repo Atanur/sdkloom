@@ -1,0 +1,36 @@
+{
+  "id": "0055-form-body-percent-encodes-values-like-a-query",
+  "name": "a form body percent-encodes reserved characters and non-ASCII text as UTF-8, and leaves optional fields that are not set out",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "requestToken",
+    "args": {
+      "body": {
+        "grant_type": "a&b=c~d ü",
+        "client_id": "x"
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/oauth/token",
+    "text": "client_id=x&grant_type=a%26b%3Dc%7Ed+%C3%BC"
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "access_token": "at_1",
+      "token_type": "bearer"
+    }
+  },
+  "expect": {
+    "wire": {
+      "access_token": "at_1",
+      "token_type": "bearer"
+    }
+  }
+}

@@ -51,6 +51,10 @@ pub enum Kind {
     Events,
     /// A multipart/form-data body (MultipartForm::to_body).
     Multipart,
+    /// An application/x-www-form-urlencoded body (encode_form); only a request body.
+    Form,
+    /// A result read as text (text/plain, text/csv, application/xml); only a result.
+    Text,
 }
 
 /// What generated code knows about one operation.
@@ -64,6 +68,10 @@ pub struct OperationSpec {
     pub uses: &'static [&'static str],
     /// The first API version that has the operation; None for every version.
     pub since: Option<&'static str>,
+    /// Replaces the default Content-Type of a JSON, bytes or stream body (application/merge-patch+json).
+    pub content_type: Option<&'static str>,
+    /// Replaces the default Accept header of the result kind.
+    pub accept: Option<&'static str>,
 }
 
 /// One call's parameters; Null query and header values are left out.
@@ -145,17 +153,28 @@ pub struct RawResult<T> {
     pub response: Response,
 }
 
+/// A response with nothing to read: a 204 or 205, or an empty body. A result that is optional is absent then; a
+/// required one is a decode error (see no_body_error) and a text result is the empty string.
+pub fn no_content(response: &Response) -> bool {
+    response.status == 204 || response.status == 205 || response.body.is_empty()
+}
+
+/// The DecodeError of a required JSON result whose response has no body.
+pub fn no_body_error(response: &Response) -> Error {
+    Error::Decode(super::errors::DecodeError::new("$", &format!("expected a JSON body, got none (status {})", response.status)))
+}
+
 fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Request, Error> {
     let base = options.base_url.as_deref().unwrap_or(&runtime.base_url);
     let url = match &options.url {
         Some(url) => super::pagination::resolve_url(base, url),
         None => build_url(base, spec.path, &args.path, &args.query)?,
     };
-    let accept = match spec.result {
+    let accept = spec.accept.unwrap_or(match spec.result {
         Some(Kind::Events) => "text/event-stream",
         Some(Kind::Bytes) | Some(Kind::Stream) => "*/*",
         _ => "application/json",
-    };
+    });
     let mut request = Request::new(spec.method, &url).with_header("accept", accept);
     if let Some(version) = &runtime.api_version {
         request = request.with_header(&version.header, &version.value);
@@ -163,9 +182,10 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
     if let Some(kind) = spec.body {
         if args.body.is_some() {
             let content_type = match kind {
-                Kind::Json => "application/json".to_string(),
+                Kind::Json => spec.content_type.unwrap_or("application/json").to_string(),
+                Kind::Form => super::form::FORM_TYPE.to_string(),
                 Kind::Multipart => format!("multipart/form-data; boundary={}", super::multipart::boundary_of(args.body.as_deref().unwrap_or(&[]))),
-                _ => "application/octet-stream".to_string(),
+                _ => spec.content_type.unwrap_or("application/octet-stream").to_string(),
             };
             request = request.with_header("content-type", &content_type);
         }

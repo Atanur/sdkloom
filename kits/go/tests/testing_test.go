@@ -119,3 +119,26 @@ func TestReservedPlaceholderSpansSegmentsInURLsAndRoutes(t *testing.T) {
 		t.Fatal("dot segment accepted")
 	}
 }
+
+func TestTextAndOptionalMocksAnswerTextAndNoContent(t *testing.T) {
+	transport := NewMockTransport()
+	NewTextMock("export", transport.Route("GET", "/export", nil)).Returns("id,name\r\n")
+	latest := NewOptionalMock[string]("latest", transport.Route("GET", "/latest", nil), nil, nil, false)
+	latest.Returns(Opt[string]{})
+	typed := NewOptionalMock[string]("typed", transport.Route("GET", "/typed", nil), nil, nil, true)
+	typed.Returns(Some("hello"))
+	jsonMock := NewOptionalMock[string]("json", transport.Route("GET", "/json", nil), nil, nil, false)
+	jsonMock.Returns(Some("quoted"))
+
+	text, _ := send(transport, "GET", "https://a.test/export")
+	none, _ := send(transport, "GET", "https://a.test/latest")
+	hello, _ := send(transport, "GET", "https://a.test/typed")
+	quoted, _ := send(transport, "GET", "https://a.test/json")
+
+	if text.Text() != "id,name\r\n" || none.Status != 204 || hello.Text() != "hello" || quoted.Text() != `"quoted"` {
+		t.Fatal(text, none, hello, quoted)
+	}
+	if got := text.Header("content-type"); got == nil || *got != "text/plain; charset=utf-8" {
+		t.Fatal(got)
+	}
+}

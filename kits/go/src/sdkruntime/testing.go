@@ -202,25 +202,56 @@ func (m *OperationMock[T]) Returns(value T) *OperationMock[T] {
 		m.route.Reply(200, raw)
 		return m
 	}
+	replyJSON(m.Name, m.route, m.decode, m.encode, value)
+	return m
+}
+
+// replyJSON answers with value as JSON, after checking it against decode.
+func replyJSON[T any](name string, route *MockRoute, decode Decoder[T], encode func(T) any, value T) {
 	var wire any = value
-	if m.encode != nil {
-		wire = m.encode(value)
+	if encode != nil {
+		wire = encode(value)
 	}
 	encoded, err := EncodeJSON(wire)
 	if err != nil {
 		panic(err)
 	}
-	if m.decode != nil {
+	if decode != nil {
 		parsed, err := ParseJSON(encoded)
 		if err == nil {
-			_, err = m.decode(parsed, "$")
+			_, err = decode(parsed, "$")
 		}
 		if err != nil {
-			panic(fmt.Sprintf("%s mock: %v", m.Name, err))
+			panic(fmt.Sprintf("%s mock: %v", name, err))
 		}
 	}
-	m.route.Reply(200, encoded, Header{Name: "content-type", Value: "application/json"})
-	return m
+	route.Reply(200, encoded, Header{Name: "content-type", Value: "application/json"})
+}
+
+// NewTextMock is used by generated mocks of a text result: Returns takes the text, answered as text/plain.
+func NewTextMock(name string, route *MockRoute) *OperationMock[string] {
+	mock := &OperationMock[string]{Name: name, route: route}
+	mock.reply = func(target *MockRoute, text string) {
+		target.Reply(200, []byte(text), Header{Name: "content-type", Value: "text/plain; charset=utf-8"})
+	}
+	return mock
+}
+
+// NewOptionalMock is used by generated mocks of an optional result: Returns takes an Opt; an unset one answers 204 No
+// Content. text answers a set one as text/plain instead of JSON (decode and encode are then nil).
+func NewOptionalMock[T any](name string, route *MockRoute, decode Decoder[T], encode func(T) any, text bool) *OperationMock[Opt[T]] {
+	mock := &OperationMock[Opt[T]]{Name: name, route: route}
+	mock.reply = func(target *MockRoute, value Opt[T]) {
+		switch {
+		case !value.Set:
+			target.Reply(204, nil)
+		case text:
+			target.Reply(200, []byte(fmt.Sprint(value.Value)), Header{Name: "content-type", Value: "text/plain; charset=utf-8"})
+		default:
+			replyJSON(name, target, decode, encode, value.Value)
+		}
+	}
+	return mock
 }
 
 // NewEventsMock is used by generated mocks of an event stream: Returns takes the events to send; decode checks each

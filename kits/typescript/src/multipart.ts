@@ -1,6 +1,7 @@
 // sdkloom TypeScript kit: multipart/form-data request bodies.
 
 import { randomUUID } from "./helpers.ts";
+import { ArgumentError } from "./http.ts";
 
 // @block       http.multipart
 // @summary     A multipart/form-data body (RFC 7578) built from text fields and files, immutable; encoded with a random boundary, one part per field with a Content-Disposition naming it (and the file name for files), quotes and line breaks in names percent-encoded.
@@ -12,6 +13,7 @@ import { randomUUID } from "./helpers.ts";
 // @retrieved   2026-12-06
 // @tests       tests/multipart.test.ts
 // @requirement SDKL-HTTP-005
+// @requirement SDKL-HTTP-013
 
 export interface MultipartPart {
   readonly name: string;
@@ -37,6 +39,35 @@ export class MultipartForm {
   file(name: string, filename: string, contentType: string, data: Uint8Array): MultipartForm {
     return new MultipartForm([...this.parts, { name, value: data, filename, contentType }]);
   }
+}
+
+/** One named part of a typed multipart body: a text field or a file, required unless optional. */
+export interface PartSpec {
+  readonly name: string;
+  readonly file: boolean;
+  readonly optional?: boolean;
+  /** The media type a file is sent with when the form gives none. */
+  readonly contentType?: string;
+}
+
+/**
+ * Checks a form against the parts its operation names: every part must be named, a required one present, a text field
+ * without a file name and a file with one. Returns the form with the declared content type on files that have none.
+ */
+export function checkParts(form: MultipartForm, specs: readonly PartSpec[]): MultipartForm {
+  const known = new Map(specs.map((spec) => [spec.name, spec]));
+  form.parts.forEach((part) => {
+    const spec = known.get(part.name);
+    if (spec === undefined) throw new ArgumentError(`multipart part ${part.name} is not one of ${specs.map((entry) => entry.name).join(", ")}`);
+    if (spec.file && part.filename === undefined) throw new ArgumentError(`multipart part ${part.name} must be a file`);
+    if (!spec.file && part.filename !== undefined) throw new ArgumentError(`multipart part ${part.name} is a text field, not a file`);
+  });
+  specs
+    .filter((spec) => spec.optional !== true && !form.parts.some((part) => part.name === spec.name))
+    .forEach((spec) => {
+      throw new ArgumentError(`multipart part ${spec.name} is required`);
+    });
+  return new MultipartForm(form.parts.map((part) => (part.filename !== undefined && part.contentType === undefined && known.get(part.name)?.contentType !== undefined ? { ...part, contentType: known.get(part.name)?.contentType as string } : part)));
 }
 
 /** A name or file name inside quotes: " CR and LF percent-encoded, as browsers send them. */

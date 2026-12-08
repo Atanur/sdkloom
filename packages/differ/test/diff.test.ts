@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { del, extract, get, hmacSignature, middleware, model, post, sdk, t, union, webhook, type MiddlewareDef, type SdkOptions } from "@sdkloom/core";
+import { del, extract, get, head, hmacSignature, middleware, model, options as optionsOp, part, post, sdk, t, union, webhook, type MiddlewareDef, type SdkOptions } from "@sdkloom/core";
 import type { Ir } from "@sdkloom/ir";
 import { bumpOf, diffApi, nextVersion, type Change } from "../src/index.ts";
 
@@ -415,4 +415,44 @@ test("a result that may now be null is major everywhere; one that no longer can 
   assert.equal(nowNull[0]?.bump.typescript, "major");
   assert.deepEqual(notNull.map((change) => change.rule), ["RETURNS-NOT-NULLABLE"]);
   assert.deepEqual([notNull[0]?.bump.typescript, notNull[0]?.bump.go, notNull[0]?.bump.rust, notNull[0]?.bump.csharp], ["minor", "major", "major", "major"]);
+});
+
+test("how an operation talks HTTP: encoding, media types, optional results, response headers and multipart parts", () => {
+  const with_ = (operation: ReturnType<typeof post>, extra: Record<string, ReturnType<typeof post>> = {}): Ir => ir({ ...BASE, operations: { ...operations, probe: operation, ...extra } });
+  const rules = (before: Ir, after: Ir, _unused = ""): [string, string][] =>
+    diffApi(before, after)
+      .filter((change) => change.path.startsWith("operations.probe"))
+      .map((change): [string, string] => [change.rule, change.bump.typescript]);
+  const json = with_(post("/probe", { body: NewPet, returns: Pet }));
+
+  assert.deepEqual(rules(json, with_(post("/probe", { form: NewPet, returns: Pet })), ""), [["BODY-ENCODING-CHANGED", "major"]]);
+  assert.deepEqual(rules(json, with_(post("/probe", { body: NewPet, contentType: "application/merge-patch+json", returns: Pet })), ""), [["CONTENT-TYPE-CHANGED", "major"]]);
+  assert.deepEqual(rules(json, with_(post("/probe", { body: NewPet, returns: Pet, accept: "application/vnd.api+json" })), ""), [["ACCEPT-CHANGED", "major"]]);
+  assert.deepEqual(rules(json, with_(post("/probe", { body: NewPet, returns: t.optional(Pet) })), ""), [["RETURNS-OPTIONAL-CHANGED", "major"]]);
+  assert.deepEqual(rules(with_(post("/probe", { body: NewPet, returns: t.optional(Pet) })), json, ""), [["RETURNS-OPTIONAL-CHANGED", "minor"]]);
+
+  const plain = with_(head("/probe", {}));
+  const headers = (declared: Record<string, ReturnType<typeof t.string>>): Ir => with_(head("/probe", { responseHeaders: declared }));
+  assert.deepEqual(rules(plain, headers({ etag: t.string() }), ""), [["RESPONSE-HEADER-ADDED", "minor"]]);
+  assert.deepEqual(rules(headers({ etag: t.string() }), plain, ""), [["RESPONSE-HEADER-REMOVED", "major"]]);
+  assert.deepEqual(rules(headers({ etag: t.string() }), headers({ etag: t.string({ wire: "ETag" }) }), ""), [["RESPONSE-HEADER-CHANGED", "major"]]);
+  assert.deepEqual(rules(plain, with_(optionsOp("/probe", {})), ""), [["ENDPOINT-CHANGED", "minor"]]);
+});
+
+test("multipart parts: naming, requiring and removing them", () => {
+  const form = (parts?: Parameters<typeof t.multipart>[0]): Ir => ir({ ...BASE, operations: { ...operations, probe: post("/probe", { body: t.multipart(parts) }) } });
+  const rules = (before: Ir, after: Ir): [string, string][] =>
+    diffApi(before, after)
+      .filter((change) => change.path.startsWith("operations.probe"))
+      .map((change): [string, string] => [change.rule, change.bump.go]);
+  const typed = form({ caption: part.field({ optional: true }), file: part.file() });
+
+  assert.deepEqual(rules(form(), typed), [["MULTIPART-PARTS-CHANGED", "major"]]);
+  assert.deepEqual(rules(typed, form()), [["MULTIPART-PARTS-CHANGED", "minor"]]);
+  assert.deepEqual(rules(typed, form({ file: part.file() })), [["MULTIPART-PART-REMOVED", "major"]]);
+  assert.deepEqual(rules(typed, form({ caption: part.field(), file: part.file() })), [["MULTIPART-PART-REQUIRED", "major"]]);
+  assert.deepEqual(rules(typed, form({ caption: part.field({ optional: true }), file: part.file({ optional: true }) })), [["MULTIPART-PART-OPTIONAL", "minor"]]);
+  assert.deepEqual(rules(typed, form({ caption: part.file(), file: part.file() })), [["MULTIPART-PART-CHANGED", "major"]]);
+  assert.deepEqual(rules(typed, form({ caption: part.field({ optional: true }), file: part.file(), extra: part.field() })), [["MULTIPART-PART-ADDED", "major"]]);
+  assert.deepEqual(rules(typed, form({ caption: part.field({ optional: true }), file: part.file(), extra: part.field({ optional: true }) })), [["MULTIPART-PART-ADDED", "minor"]]);
 });

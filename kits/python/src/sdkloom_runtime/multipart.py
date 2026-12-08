@@ -5,9 +5,10 @@ from __future__ import absolute_import, division, unicode_literals
 import uuid
 
 from .compat import Record, to_text
+from .http import ArgumentError
 
 try:  # type names for annotations; Python 2.7 has no typing module
-    from typing import Optional, Tuple, Union  # noqa: F401
+    from typing import Optional, Sequence, Tuple, Union  # noqa: F401
 except ImportError:  # pragma: no cover - Python 2.7
     pass
 
@@ -21,6 +22,7 @@ except ImportError:  # pragma: no cover - Python 2.7
 # @retrieved   2026-12-06
 # @tests       tests/test_multipart.py
 # @requirement SDKL-HTTP-005
+# @requirement SDKL-HTTP-013
 
 
 class MultipartPart(Record):
@@ -45,6 +47,43 @@ class MultipartForm(Record):
         # type: (str, str, str, bytes) -> MultipartForm
         """A copy with a file added."""
         return MultipartForm(tuple(self.parts) + (MultipartPart(name, bytes(data), filename, content_type),))
+
+
+class PartSpec(Record):
+    """One named part of a typed multipart body: name, file (a file rather than a text field), optional and the content_type a file takes when the form gives none."""
+
+    _fields = ("name", "file", "optional", "content_type")
+    _defaults = {"optional": False, "content_type": None}
+
+
+def check_parts(form, specs):
+    # type: (MultipartForm, Sequence[PartSpec]) -> MultipartForm
+    """Checks a form against the parts its operation names; returns it with the declared content type on files that have none.
+
+    Every part must be named, a required one present, a text field without a file name and a file with one; each problem
+    is an ArgumentError.
+    """
+    known = dict((spec.name, spec) for spec in specs)
+    for part in form.parts:
+        spec = known.get(part.name)
+        if spec is None:
+            raise ArgumentError("multipart part " + part.name + " is not one of " + ", ".join(entry.name for entry in specs))
+        if spec.file and part.filename is None:
+            raise ArgumentError("multipart part " + part.name + " must be a file")
+        if not spec.file and part.filename is not None:
+            raise ArgumentError("multipart part " + part.name + " is a text field, not a file")
+    present = set(part.name for part in form.parts)
+    for spec in specs:
+        if not spec.optional and spec.name not in present:
+            raise ArgumentError("multipart part " + spec.name + " is required")
+    return MultipartForm(
+        tuple(
+            MultipartPart(part.name, part.value, part.filename, known[part.name].content_type)
+            if part.filename is not None and part.content_type is None and known[part.name].content_type is not None
+            else part
+            for part in form.parts
+        )
+    )
 
 
 def _quoted(text):

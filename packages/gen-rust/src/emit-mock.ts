@@ -2,7 +2,7 @@
 // small valid values.
 
 import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
+import { configFields, mockResultType, resultKind, textEvents } from "./emit-client.ts";
 import { boxed, decoder, doc, example, fieldDecoder, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
@@ -18,7 +18,7 @@ const MOCK_FIELDS = ["transport", "clock", "events"];
 
 /** The mock's value type: the result, or for an event stream each event's data (see OperationMock::emits). */
 function mockType(operation: Operation): string {
-  return operation.events === undefined ? resultType(operation) : rustType(operation.events);
+  return operation.events === undefined ? mockResultType(operation) : rustType(operation.events);
 }
 
 export function emitMock(ir: Ir, header: string, asynchronous = false): string {
@@ -76,7 +76,7 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
           fields.line(`${snake(operation.name)}: OperationMock::new(${str(operation.name)}, ${route}, ${decode}, Some((|value: &${type}| value.to_json()) as fn(&${type}) -> Json)),`);
           return;
         }
-        const json = kindOf(operation.returns) === "json";
+        const json = resultKind(operation) === "json";
         // Casts: Some(closure) is not an Option of a function pointer until told so.
         const decode = json ? `Some((|v: &Json, p: &str| (${fieldDecoder(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, `operations.${operation.name}.returns`)})(v, p)) as DecodeFn<${type}>)` : "None";
         const encode = json ? `Some((|value: &${type}| value.to_json()) as fn(&${type}) -> Json)` : "None";

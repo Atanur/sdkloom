@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, unicode_literals
 
 import re
 
-from .compat import PY2, TYPE_CHECKING, json_loads, urlsplit
+from .compat import PY2, TYPE_CHECKING, json_loads, to_text, urlsplit
 from .http import HttpResponse
 from .models import encode_json
 from .sse import encode_events
@@ -130,17 +130,19 @@ class MockTransport(object):
 # @tests       tests/test_testing.py
 # @requirement SDKL-MOCK-002
 class OperationMock(object):
-    def __init__(self, name, route, decode=None, encode=None, events=False):
-        # type: (str, MockRoute, Optional[Decoder[Any]], Optional[Callable[[Any], Any]], bool) -> None
+    def __init__(self, name, route, decode=None, encode=None, events=False, text=False):
+        # type: (str, MockRoute, Optional[Decoder[Any]], Optional[Callable[[Any], Any]], bool, bool) -> None
         """encode turns a value given to returns() into its JSON form, e.g. adding a union tag; None when no help is needed.
 
         For an event stream (events=True) returns() takes a list of ServerSentEvent; decode and encode apply to each data.
+        For a text result (text=True) returns() takes the text, answered as text/plain; None answers with no content.
         """
         self.name = name
         self._route = route
         self._decode = decode
         self._encode = encode
         self._events = events
+        self._text = text
 
     def returns(self, value):
         # type: (Any) -> OperationMock
@@ -150,14 +152,21 @@ class OperationMock(object):
         """
         if self._events:
             return self._emit(value)
+        if value is None:
+            # No result (an operation without one, or an optional one that is absent): 204 No Content.
+            self._route.reply(204)
+            return self
+        if self._text:
+            self._route.reply(200, body=to_text(value).encode("utf-8"), headers=(("content-type", "text/plain; charset=utf-8"),))
+            return self
         if isinstance(value, bytearray) or (isinstance(value, bytes) and not PY2):
             self._route.reply(200, body=bytes(value))
             return self
-        if value is not None and self._encode is not None:
+        if self._encode is not None:
             value = self._encode(value)
         if self._decode is not None:
             self._decode(json_loads(encode_json(value).decode("utf-8")), "$")
-        self._route.reply(200, json=value) if value is not None else self._route.reply(200)
+        self._route.reply(200, json=value)
         return self
 
     def _emit(self, events):
@@ -192,7 +201,7 @@ class OperationMock(object):
     def when(self, predicate):
         # type: (RequestPredicate) -> OperationMock
         """A mock for the same operation that only answers requests matching predicate."""
-        return OperationMock(self.name, self._route.narrow(predicate), self._decode, self._encode, self._events)
+        return OperationMock(self.name, self._route.narrow(predicate), self._decode, self._encode, self._events, self._text)
 
     @property
     def calls(self):

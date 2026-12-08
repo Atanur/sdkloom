@@ -1,0 +1,26 @@
+{
+  "id": "0067-options-sends-options",
+  "name": "an OPTIONS operation sends OPTIONS and succeeds on a 204 with an Allow header",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-011"
+  ],
+  "config": {},
+  "call": {
+    "op": "itemOptions",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "OPTIONS",
+    "path": "/items"
+  },
+  "respond": {
+    "status": 204,
+    "headers": {
+      "allow": "GET, POST, OPTIONS"
+    }
+  },
+  "expect": {
+    "wire": null
+  }
+}

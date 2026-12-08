@@ -237,6 +237,157 @@
       ]
     },
     {
+      "body": {
+        "kind": "ref",
+        "name": "TokenRequest"
+      },
+      "errors": [],
+      "form": true,
+      "method": "POST",
+      "name": "requestToken",
+      "params": [],
+      "path": "/oauth/token",
+      "returns": {
+        "kind": "ref",
+        "name": "Token"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "ref",
+        "name": "NewItem"
+      },
+      "contentType": "application/merge-patch+json",
+      "errors": [],
+      "method": "PATCH",
+      "name": "patchItem",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items/{id}",
+      "returns": {
+        "kind": "ref",
+        "name": "Item"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "accept": "text/csv",
+      "errors": [],
+      "method": "GET",
+      "name": "exportItems",
+      "params": [],
+      "path": "/items/export",
+      "returns": {
+        "kind": "primitive",
+        "name": "string"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "GET",
+      "name": "latestItem",
+      "params": [],
+      "path": "/items/latest",
+      "returns": {
+        "kind": "ref",
+        "name": "Item"
+      },
+      "returnsOptional": true,
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "PUT",
+      "name": "clearItems",
+      "params": [],
+      "path": "/items/clear",
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "HEAD",
+      "name": "itemExists",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items/{id}",
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "errors": [],
+      "method": "OPTIONS",
+      "name": "itemOptions",
+      "params": [],
+      "path": "/items",
+      "stability": "stable",
+      "use": []
+    },
+    {
+      "body": {
+        "kind": "primitive",
+        "name": "multipart"
+      },
+      "errors": [],
+      "method": "POST",
+      "multipart": [
+        {
+          "file": false,
+          "name": "caption",
+          "optional": true
+        },
+        {
+          "contentType": "text/csv",
+          "file": true,
+          "name": "file",
+          "optional": false
+        }
+      ],
+      "name": "uploadAttachment",
+      "params": [
+        {
+          "in": "path",
+          "name": "id",
+          "optional": false,
+          "type": {
+            "kind": "primitive",
+            "name": "string"
+          }
+        }
+      ],
+      "path": "/items/{id}/attachments",
+      "returns": {
+        "kind": "ref",
+        "name": "StoredFile"
+      },
+      "stability": "stable",
+      "use": []
+    },
+    {
       "errors": [],
       "method": "GET",
       "name": "getFile",
@@ -1258,6 +1409,102 @@
             "type": {
               "kind": "primitive",
               "name": "int"
+            }
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "Token",
+      "type": {
+        "fields": [
+          {
+            "name": "accessToken",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "access_token"
+          },
+          {
+            "name": "tokenType",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "token_type"
+          }
+        ],
+        "kind": "object"
+      }
+    },
+    {
+      "name": "TokenRequest",
+      "type": {
+        "fields": [
+          {
+            "name": "grantType",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "grant_type"
+          },
+          {
+            "name": "clientId",
+            "nullable": false,
+            "optional": false,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            },
+            "wire": "client_id"
+          },
+          {
+            "name": "scope",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "item": {
+                "kind": "primitive",
+                "name": "string"
+              },
+              "kind": "list"
+            }
+          },
+          {
+            "name": "note",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "string"
+            }
+          },
+          {
+            "name": "expiresIn",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "int"
+            },
+            "wire": "expires_in"
+          },
+          {
+            "name": "offline",
+            "nullable": false,
+            "optional": true,
+            "type": {
+              "kind": "primitive",
+              "name": "bool"
             }
           }
         ],

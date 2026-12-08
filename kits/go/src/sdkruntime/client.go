@@ -4,6 +4,7 @@ package sdkruntime
 import (
 	"context"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -48,6 +49,10 @@ const (
 	KindEvents = "events"
 	// KindMultipart is a multipart/form-data body (a MultipartForm).
 	KindMultipart = "multipart"
+	// KindForm is an application/x-www-form-urlencoded body (a model, see EncodeForm); only a request body.
+	KindForm = "form"
+	// KindText is a result read as text (text/plain, text/csv, application/xml); only a result.
+	KindText = "text"
 )
 
 // OperationSpec is what generated code knows about one operation.
@@ -55,13 +60,19 @@ type OperationSpec struct {
 	Name   string
 	Method string
 	Path   string
-	// Body is "", KindJSON, KindBytes or KindStream; Result may also be KindEvents.
+	// Body is "", KindJSON, KindForm, KindBytes, KindStream or KindMultipart; Result may also be KindText or KindEvents.
 	Body   string
 	Result string
 	Errors map[int]ErrorFactory
 	Use    []string
 	// Since is the first API version that has the operation; "" for every version.
 	Since string
+	// ContentType replaces the default Content-Type of a JSON, bytes or stream body (application/merge-patch+json).
+	ContentType string
+	// Accept replaces the default Accept header of the result kind.
+	Accept string
+	// Parts are the named parts of a typed multipart body; without them any parts are accepted.
+	Parts []PartSpec
 }
 
 // Args are one call's parameters; a nil query or header value is left out.
@@ -156,29 +167,56 @@ func (v *APIVersion) Check(operation, since string) error {
 	return nil
 }
 
-func encodeBody(kind string, value any) ([]byte, string, error) {
-	if kind == "" || value == nil {
+func orDefault(value, fallback string) string {
+	if value != "" {
+		return value
+	}
+	return fallback
+}
+
+func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
+	if spec.Body == "" || value == nil {
 		return nil, "", nil
 	}
-	switch kind {
+	switch spec.Body {
 	case KindJSON:
 		encoded, err := EncodeJSON(value)
-		return encoded, "application/json", err
+		return encoded, orDefault(spec.ContentType, "application/json"), err
+	case KindForm:
+		return EncodeForm(value)
 	case KindBytes:
 		data, _ := value.([]byte)
-		return data, "application/octet-stream", nil
+		return data, orDefault(spec.ContentType, "application/octet-stream"), nil
 	case KindMultipart:
 		form, _ := value.(MultipartForm)
+		if spec.Parts != nil {
+			checked, err := CheckParts(form, spec.Parts)
+			if err != nil {
+				return nil, "", err
+			}
+			form = checked
+		}
 		boundary := MultipartBoundary()
 		return form.Encode(boundary), "multipart/form-data; boundary=" + boundary, nil
 	default:
 		if reader, ok := value.(io.Reader); ok {
 			data, err := io.ReadAll(reader)
-			return data, "application/octet-stream", err
+			return data, orDefault(spec.ContentType, "application/octet-stream"), err
 		}
 		data, _ := value.([]byte)
-		return data, "application/octet-stream", nil
+		return data, orDefault(spec.ContentType, "application/octet-stream"), nil
 	}
+}
+
+// NoContent reports a response with nothing to read: a 204 or 205, or an empty body. A result that is optional is
+// absent then; a required one is a decode error and a text result is the empty string.
+func NoContent(response Response) bool {
+	return response.Status == 204 || response.Status == 205 || len(response.Body) == 0
+}
+
+// NoBodyError is the DecodeError of a required JSON result whose response has no body.
+func NoBodyError(response Response) error {
+	return &DecodeError{Path: "$", Message: "expected a JSON body, got none (status " + strconv.Itoa(response.Status) + ")"}
 }
 
 func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallOptions) (Request, error) {
@@ -194,7 +232,7 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 		}
 		url = built
 	}
-	body, contentType, err := encodeBody(spec.Body, args.Body)
+	body, contentType, err := encodeBody(spec, args.Body)
 	if err != nil {
 		return Request{}, err
 	}
@@ -204,6 +242,7 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 	} else if spec.Result == KindBytes || spec.Result == KindStream {
 		accept = "*/*"
 	}
+	accept = orDefault(spec.Accept, accept)
 	request := NewRequest(spec.Method, url).WithHeader("accept", accept)
 	if runtime.APIVersion != nil {
 		request = request.WithHeader(runtime.APIVersion.Header, runtime.APIVersion.Value)

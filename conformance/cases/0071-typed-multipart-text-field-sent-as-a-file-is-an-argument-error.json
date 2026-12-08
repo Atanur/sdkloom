@@ -1,0 +1,39 @@
+{
+  "id": "0071-typed-multipart-text-field-sent-as-a-file-is-an-argument-error",
+  "name": "a typed multipart text field given as a file is an ArgumentError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-013"
+  ],
+  "config": {},
+  "call": {
+    "op": "uploadAttachment",
+    "args": {
+      "id": "i1",
+      "body": {
+        "parts": [
+          {
+            "name": "caption",
+            "value": "x",
+            "filename": "c.txt"
+          },
+          {
+            "name": "file",
+            "value": "x",
+            "filename": "x.csv"
+          }
+        ]
+      }
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "key": "k",
+      "size": 8
+    }
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

@@ -88,3 +88,19 @@ fn a_reserved_placeholder_spans_segments_in_urls_and_routes() {
     assert_eq!(url, "https://a.test/files/docs/a%20b/%C3%A7.txt");
     assert!(sdkruntime::runtime::http::build_url("https://a.test", "/files/{+path}", &[("path", sdkruntime::runtime::Json::str("docs/../secret"))], &[]).is_err());
 }
+
+#[test]
+fn a_text_mock_answers_the_text_as_text_plain_and_returns_nothing_as_an_empty_success() {
+    let transport = MockTransport::new();
+    let export: OperationMock<String> = OperationMock::new("export", transport.route("GET", "/export", None), None, None);
+    export.returns_text("id,name\r\n");
+    let latest: OperationMock<String> = OperationMock::new("latest", transport.route("GET", "/latest", None), None, None);
+    latest.returns_nothing();
+
+    let text = get(&transport, "https://a.test/export").unwrap();
+    let none = get(&transport, "https://a.test/latest").unwrap();
+
+    assert_eq!(text.text(), "id,name\r\n");
+    assert_eq!(text.header("content-type").as_deref(), Some("text/plain; charset=utf-8"));
+    assert!(none.body.is_empty());
+}

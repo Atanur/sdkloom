@@ -1,6 +1,6 @@
 // A realistic payments SDK, written by us to check that sdkloom works the way an SDK author needs.
 
-import { del, get, hmacSignature, middleware, model, page, poll, post, sdk, t, union, webhook } from "@sdkloom/core";
+import { del, get, head, hmacSignature, middleware, model, page, part, patch, poll, post, sdk, t, union, webhook } from "@sdkloom/core";
 import { backoffMs, feeCents, feeLabel, formatAmount } from "./logic.ts";
 
 const CURRENCIES = ["TRY", "USD", "EUR"] as const;
@@ -23,6 +23,19 @@ const Payment = model(
   },
   { doc: "A payment." },
 );
+
+// An OAuth2 token request: sent as application/x-www-form-urlencoded.
+const TokenRequest = model("TokenRequest", {
+  grantType: t.string({ wire: "grant_type" }),
+  clientId: t.string({ wire: "client_id" }),
+  scope: t.optional(t.list(t.string())),
+});
+
+const AccessToken = model("AccessToken", { accessToken: t.string({ wire: "access_token" }), expiresIn: t.int({ wire: "expires_in" }) });
+
+const PaymentPatch = model("PaymentPatch", { description: t.optional(t.nullable(t.string())) });
+
+const Receipt = model("Receipt", { number: t.string(), total: t.decimal() });
 
 const AccountEvent = model("AccountEvent", {
   id: t.string(),
@@ -175,9 +188,27 @@ export default sdk("Payments", {
       doc: "Payments matching the words; the Link header names the next page.",
     }),
     uploadDocument: post("/documents", {
-      body: t.multipart({ doc: "The file as part \"file\", and optional text fields such as \"note\"." }),
+      body: t.multipart({ note: part.field({ optional: true, doc: "Shown next to the document." }), file: part.file({ doc: "The document itself." }) }),
       returns: model("StoredDocument", { key: t.string(), size: t.int() }),
-      doc: "Uploads a document as multipart/form-data.",
+      doc: "Uploads a document as multipart/form-data: the file as part \"file\" and an optional text field \"note\".",
+    }),
+    createToken: post("/oauth/token", { form: TokenRequest, returns: AccessToken, doc: "Gets an access token; the request is sent as application/x-www-form-urlencoded." }),
+    updatePayment: patch("/payments/{id}", {
+      path: id,
+      body: PaymentPatch,
+      contentType: "application/merge-patch+json",
+      returns: Payment,
+      doc: "Changes a payment with a JSON merge patch (RFC 7396).",
+    }),
+    exportPaymentsCsv: get("/payments/export", { accept: "text/csv", returns: t.string(), doc: "Every payment as CSV text." }),
+    findReceipt: get("/payments/{id}/receipt.json", { path: id, returns: t.optional(Receipt), doc: "The receipt, or no result (204 No Content) while it is not issued yet." }),
+    paymentExists: head("/payments/{id}", {
+      path: id,
+      responseHeaders: {
+        etag: t.string({ doc: "Changes whenever the payment changes." }),
+        remaining: t.optional(t.int({ wire: "X-RateLimit-Remaining", doc: "Requests left in the current window." })),
+      },
+      doc: "Checks that a payment exists without fetching it.",
     }),
     downloadDocument: get("/documents/{+key}", {
       path: { key: t.string({ doc: 'Where the document is stored, e.g. "2026/12/receipt.pdf"; slashes stay slashes.' }) },

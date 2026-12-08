@@ -1,0 +1,32 @@
+{
+  "id": "0036-payment-exists-head",
+  "name": "paymentExists sends HEAD and succeeds on the status",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-011",
+    "SDKL-HTTP-012"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "paymentExists",
+    "args": {
+      "id": "pay_1"
+    }
+  },
+  "expectRequest": {
+    "method": "HEAD",
+    "path": "/payments/pay_1"
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "etag": "\"v7\"",
+      "x-ratelimit-remaining": "41"
+    }
+  },
+  "expect": {
+    "wire": null
+  }
+}

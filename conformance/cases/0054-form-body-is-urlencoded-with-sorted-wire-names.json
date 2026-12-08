@@ -1,0 +1,72 @@
+{
+  "id": "0054-form-body-is-urlencoded-with-sorted-wire-names",
+  "name": "a form body is sent as application/x-www-form-urlencoded: wire names sorted, a list repeats its name, absent fields left out",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "requestToken",
+    "args": {
+      "body": {
+        "grant_type": "client_credentials",
+        "client_id": "app 1",
+        "scope": [
+          "read",
+          "write"
+        ],
+        "expires_in": 3600,
+        "offline": true
+      }
+    }
+  },
+  "expectRequest": {
+    "method": "POST",
+    "path": "/oauth/token",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded",
+      "accept": "application/json"
+    },
+    "text": "client_id=app+1&expires_in=3600&grant_type=client_credentials&offline=true&scope=read&scope=write",
+    "form": [
+      {
+        "name": "client_id",
+        "value": "app 1"
+      },
+      {
+        "name": "expires_in",
+        "value": "3600"
+      },
+      {
+        "name": "grant_type",
+        "value": "client_credentials"
+      },
+      {
+        "name": "offline",
+        "value": "true"
+      },
+      {
+        "name": "scope",
+        "value": "read"
+      },
+      {
+        "name": "scope",
+        "value": "write"
+      }
+    ]
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "access_token": "at_1",
+      "token_type": "bearer"
+    }
+  },
+  "expect": {
+    "wire": {
+      "access_token": "at_1",
+      "token_type": "bearer"
+    }
+  }
+}

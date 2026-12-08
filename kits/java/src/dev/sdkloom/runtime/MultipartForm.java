@@ -18,6 +18,7 @@ import java.util.UUID;
 // @retrieved   2026-12-06
 // @tests       tests/dev/sdkloom/runtime/MultipartFormTest.java
 // @requirement SDKL-HTTP-005
+// @requirement SDKL-HTTP-013
 public final class MultipartForm {
     /** One part: a text field, or a file when filename is set. */
     public static final class Part {
@@ -50,6 +51,21 @@ public final class MultipartForm {
         }
     }
 
+    /** One named part of a typed multipart body: a text field or a file, required unless optional; contentType is what a file takes when the form gives none. */
+    public static final class PartSpec {
+        private final String name;
+        private final boolean file;
+        private final boolean optional;
+        private final String contentType;
+
+        public PartSpec(String name, boolean file, boolean optional, String contentType) {
+            this.name = name;
+            this.file = file;
+            this.optional = optional;
+            this.contentType = contentType;
+        }
+    }
+
     private final List<Part> parts;
 
     public MultipartForm() {
@@ -72,6 +88,47 @@ public final class MultipartForm {
     /** A copy with a file added. */
     public MultipartForm file(String name, String filename, String contentType, byte[] data) {
         return with(new Part(name, data, filename, contentType));
+    }
+
+    /**
+     * Checks the form against the parts its operation names: every part must be named, a required one present, a text
+     * field without a file name and a file with one; each problem is an ArgumentException. Returns the form with the
+     * declared content type on files that have none.
+     */
+    public MultipartForm check(List<PartSpec> specs) {
+        List<String> names = new ArrayList<>();
+        for (PartSpec spec : specs) {
+            names.add(spec.name);
+        }
+        List<Part> checked = new ArrayList<>();
+        for (Part part : parts) {
+            PartSpec found = null;
+            for (PartSpec spec : specs) {
+                if (spec.name.equals(part.name)) {
+                    found = spec;
+                }
+            }
+            if (found == null) {
+                throw new ArgumentException("multipart part " + part.name + " is not one of " + String.join(", ", names));
+            }
+            if (found.file && part.filename == null) {
+                throw new ArgumentException("multipart part " + part.name + " must be a file");
+            }
+            if (!found.file && part.filename != null) {
+                throw new ArgumentException("multipart part " + part.name + " is a text field, not a file");
+            }
+            checked.add(part.filename != null && part.contentType == null ? new Part(part.name, part.value, part.filename, found.contentType) : part);
+        }
+        for (PartSpec spec : specs) {
+            boolean present = false;
+            for (Part part : parts) {
+                present = present || part.name.equals(spec.name);
+            }
+            if (!spec.optional && !present) {
+                throw new ArgumentException("multipart part " + spec.name + " is required");
+            }
+        }
+        return new MultipartForm(checked);
     }
 
     private MultipartForm with(Part part) {

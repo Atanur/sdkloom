@@ -3,7 +3,7 @@
 export type Report = (path: string, message: string) => void;
 
 export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+export const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 export const LEVELS = ["MUST", "SHOULD", "MAY"] as const;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

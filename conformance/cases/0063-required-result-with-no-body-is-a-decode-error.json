@@ -1,0 +1,25 @@
+{
+  "id": "0063-required-result-with-no-body-is-a-decode-error",
+  "name": "a required result with a 204 No Content is a DecodeError, not a crash in the JSON parser",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-010"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/i1"
+  },
+  "respond": {
+    "status": 204
+  },
+  "expect": {
+    "error": "DecodeError"
+  }
+}

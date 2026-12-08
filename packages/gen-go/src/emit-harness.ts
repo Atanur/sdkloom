@@ -5,7 +5,7 @@
 
 import type { CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
-import { configFields, kindOf, paramsType, signature } from "./emit-client.ts";
+import { configFields, kindOf, paramsType, resultKind, signature } from "./emit-client.ts";
 import { decoder, encode, encodeField, exported, go, local, RUNTIME, runtimeImport, str } from "./names.ts";
 import { webhookFunction } from "./emit-webhooks.ts";
 
@@ -60,7 +60,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string)
       });
       body.line("}");
     }
-    const result = kindOf(operation.returns);
+    const result = resultKind(operation);
     if (operation.wait !== undefined) {
       // wait: <Name>AndWait polls until the work is done.
       body.line("if wait {").indent((branch) => {
@@ -86,9 +86,14 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, pkg: string)
     } else {
       body.line(`result, err := ${call}`);
       body.line("if err != nil {").indent((branch) => branch.line("return nil, err")).line("}");
-      if (result === "bytes") body.line("return string(result), nil");
-      else if (result === "stream") body.line("data, err := io.ReadAll(result)").line("return string(data), err");
-      else body.line(`return ${encodeField(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, "result", prefix)}, nil`);
+      // An optional result is an Opt: unset means no result.
+      const optional = operation.returnsOptional === true;
+      if (optional) body.line("if !result.Set {").indent((branch) => branch.line("return nil, nil")).line("}");
+      const value = optional ? "result.Value" : "result";
+      if (result === "bytes") body.line(`return string(${value}), nil`);
+      else if (result === "stream") body.line(`data, err := io.ReadAll(${value})`).line("return string(data), err");
+      else if (result === "text") body.line(`return ${value}, nil`);
+      else body.line(`return ${optional ? encode(ir, operation.returns as TypeNode, value, prefix) : encodeField(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, value, prefix)}, nil`);
     }
   });
 }

@@ -164,7 +164,7 @@ test("reports duplicate operations, bad methods and bad stability", () => {
       ir.operations[1].stability = "alpha";
     }),
     [
-      "operations[1].method: must be one of GET, POST, PUT, PATCH, DELETE",
+      "operations[1].method: must be one of GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS",
       "operations[1].name: duplicate operation getOrder",
       "operations[1].stability: must be one of stable, beta, experimental",
     ],

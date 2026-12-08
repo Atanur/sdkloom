@@ -4,12 +4,12 @@ import { createFileTree, sha256, splitLines, type FileTree, type LockBlockInput 
 import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
 import { javaName, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
-import { clientName, emitClient, emitParams, paramsClass } from "./emit-client.ts";
+import { clientName, emitClient, emitHeaders, emitParams, paramsClass } from "./emit-client.ts";
 import { emitModels } from "./emit-models.ts";
 import { emitReadme } from "./emit-readme.ts";
 import { emitExamples, emitMock } from "./emit-testing.ts";
 import { emitWebhooks, webhooksClass } from "./emit-webhooks.ts";
-import { java, javadoc } from "./names.ts";
+import { java, javadoc, pascal } from "./names.ts";
 
 export interface JavaKit {
   readonly name: string;
@@ -243,6 +243,9 @@ export function generateJava(input: JavaInput): JavaOutput {
   ir.operations
     .filter((operation) => operation.params.some((param) => param.in !== "path"))
     .forEach((operation) => add(`${src}/${paramsClass(operation)}.java`, emitParams(operation, header, pkg), [`ir:operations.${operation.name}`]));
+  ir.operations
+    .filter((operation) => operation.responseHeaders !== undefined)
+    .forEach((operation) => add(`${src}/${pascal(operation.name)}Headers.java`, emitHeaders(operation, header, pkg), [`ir:operations.${operation.name}`]));
   const native = nativeMiddleware(ir, input.middleware);
   const transpiled = emitTranspiled(ir, input.middlewareSources, native, header, pkg);
   if (transpiled !== undefined) add(`${src}/TranspiledMiddlewares.java`, transpiled, ir.middlewares.filter((entry) => !native.has(entry.name)).map((entry) => `middleware:${entry.name}`));

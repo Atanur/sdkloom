@@ -1,0 +1,38 @@
+{
+  "id": "0070-typed-multipart-unknown-part-is-an-argument-error",
+  "name": "a typed multipart body with a part the operation does not name is an ArgumentError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-013"
+  ],
+  "config": {},
+  "call": {
+    "op": "uploadAttachment",
+    "args": {
+      "id": "i1",
+      "body": {
+        "parts": [
+          {
+            "name": "file",
+            "value": "x",
+            "filename": "x.csv"
+          },
+          {
+            "name": "extra",
+            "value": "y"
+          }
+        ]
+      }
+    }
+  },
+  "respond": {
+    "status": 200,
+    "json": {
+      "key": "k",
+      "size": 8
+    }
+  },
+  "expect": {
+    "error": "ArgumentError"
+  }
+}

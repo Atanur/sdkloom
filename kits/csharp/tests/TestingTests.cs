@@ -76,5 +76,16 @@ namespace Sdkloom.Runtime.Tests
             Check.Throws<SdkArgumentException>(() => Url.Build("https://a.test", "/files/{+path}", new[] { new System.Collections.Generic.KeyValuePair<string, Json>("path", "docs/../secret") }, new System.Collections.Generic.KeyValuePair<string, Json>[0]));
         }
 
+
+        public static async Task ATextMockAnswersTheTextAsTextPlain()
+        {
+            var transport = new MockTransport();
+            new OperationMock<string>("export", transport.Route("GET", "/export"), null, null).ReturnsText("id,name\r\n");
+
+            var response = await Get(transport, "http://x/export");
+
+            Check.Equal("id,name\r\n", response.Text());
+            Check.Equal("text/plain; charset=utf-8", response.Header("content-type"));
+        }
     }
 }

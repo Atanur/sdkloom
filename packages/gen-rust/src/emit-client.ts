@@ -1,7 +1,7 @@
 // src/client.rs: Options, Client, one method per operation, RawClient, params structs, specs and error names.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, textResult, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { rustName } from "@sdkloom/transpile";
 import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldDecoder, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
@@ -27,13 +27,25 @@ export function kindOf(node: TypeNode | undefined): Kind {
   return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
-/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, else the decoded type. */
+/** What a successful response is read as: the kind of the returned type, or text for a result with a non-JSON media type. */
+export function resultKind(operation: Operation): "json" | "bytes" | "stream" | "text" | undefined {
+  if (operation.returns === undefined) return undefined;
+  return textResult(operation) ? "text" : (kindOf(operation.returns) as "json" | "bytes" | "stream");
+}
+
+/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, String for text, else the decoded type; Option of it when it may be absent. */
 export function resultType(operation: Operation): string {
   if (operation.events !== undefined) return `EventStream<${rustType(operation.events)}>`;
-  const kind = kindOf(operation.returns);
+  const kind = resultKind(operation);
   if (kind === undefined) return "()";
-  if (kind !== "json") return "Vec<u8>";
-  return fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
+  const type = kind === "text" ? "String" : kind !== "json" ? "Vec<u8>" : fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
+  return operation.returnsOptional === true ? `Option<${type}>` : type;
+}
+
+/** The type of a value the mock takes: the result itself, even when it may be absent (that is returns_nothing()). */
+export function mockResultType(operation: Operation): string {
+  const type = resultType(operation);
+  return operation.returnsOptional === true ? type.slice("Option<".length, -1) : type;
 }
 
 /** An event stream whose data stays text: no decoder, the data is a String. */
@@ -96,21 +108,30 @@ function emitParams(writer: CodeWriter, operation: Operation): void {
   writer.line("}").line();
 }
 
-const KIND: Readonly<Record<"json" | "bytes" | "stream" | "multipart", string>> = { json: "Kind::Json", bytes: "Kind::Bytes", stream: "Kind::Stream", multipart: "Kind::Multipart" };
+const KIND: Readonly<Record<"json" | "bytes" | "stream" | "multipart" | "form" | "text", string>> = {
+  json: "Kind::Json",
+  bytes: "Kind::Bytes",
+  stream: "Kind::Stream",
+  multipart: "Kind::Multipart",
+  form: "Kind::Form",
+  text: "Kind::Text",
+};
 
 function emitSpec(writer: CodeWriter, operation: Operation): void {
-  const body = kindOf(operation.body);
-  const result = kindOf(operation.returns);
-  const resultKind = operation.events !== undefined ? "Some(Kind::Events)" : result === undefined ? "None" : `Some(${KIND[result]})`;
+  const body = operation.form === true ? "form" : kindOf(operation.body);
+  const result = resultKind(operation);
+  const resultSpec = operation.events !== undefined ? "Some(Kind::Events)" : result === undefined ? "None" : `Some(${KIND[result]})`;
   writer.line(`static ${specName(operation)}: OperationSpec = OperationSpec {`).indent((spec) => {
     spec.line(`name: ${str(operation.name)},`);
     spec.line(`method: ${str(operation.method)},`);
     spec.line(`path: ${str(operation.path)},`);
     spec.line(`body: ${body === undefined ? "None" : `Some(${KIND[body]})`},`);
-    spec.line(`result: ${resultKind},`);
+    spec.line(`result: ${resultSpec},`);
     spec.line(`errors: &[${operation.errors.map((error) => `(${error.status}, ${errorFactory(error.name)})`).join(", ")}],`);
     spec.line(`uses: &[${operation.use.map(str).join(", ")}],`);
     spec.line(`since: ${operation.since === undefined ? "None" : `Some(${str(operation.since)})`},`);
+    spec.line(`content_type: ${operation.contentType === undefined ? "None" : `Some(${str(operation.contentType)})`},`);
+    spec.line(`accept: ${operation.accept === undefined ? "None" : `Some(${str(operation.accept)})`},`);
   });
   writer.line("};").line();
 }
@@ -134,7 +155,10 @@ function args(operation: Operation): string[] {
   const headers = operation.params.filter((param) => param.in === "header");
   const value = (param: Operation["params"][number]): string => `params.${snake(param.name)}.to_json()`;
   const kind = kindOf(operation.body);
-  const body = kind === undefined ? "None" : kind === "json" ? "Some(body.to_json().to_json_string().into_bytes())" : kind === "multipart" ? "Some(body.to_body())" : "Some(body.to_vec())";
+  const parts = (operation.multipart ?? []).map((part) => `PartSpec { name: ${str(part.name)}, file: ${part.file}, optional: ${part.optional}, content_type: ${part.contentType === undefined ? "None" : `Some(${str(part.contentType)})`} }`);
+  const multipart = parts.length > 0 ? `body.check_parts(&[${parts.join(", ")}])?.to_body()` : "body.to_body()";
+  const json = operation.form === true ? "encode_form(&body.to_json())?" : "body.to_json().to_json_string().into_bytes()";
+  const body = kind === undefined ? "None" : kind === "json" ? `Some(${json})` : kind === "multipart" ? `Some(${multipart})` : "Some(body.to_vec())";
   return [
     "Args {",
     `    path: vec![${path.map((param) => `(${str(paramWireName(param))}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
@@ -155,17 +179,57 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     lines.slice(1, -1).forEach((line) => fn.line(line));
     fn.line("};");
     fn.line(`let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
-    const kind = kindOf(operation.returns);
+    const kind = resultKind(operation);
+    const optional = operation.returnsOptional === true;
+    const wrap = (value: string): string => (optional ? `Some(${value})` : value);
     if (operation.events !== undefined) {
       const stream = textEvents(operation.events) ? "EventStream::text(&response)" : `EventStream::json(&response, ${decoder(ir, operation.events, `operations.${operation.name}.events`)})`;
       fn.line(`Ok(RawResult { data: ${stream}, response })`);
-    } else if (kind === undefined) fn.line("Ok(RawResult { data: (), response })");
-    else if (kind !== "json") fn.line("Ok(RawResult { data: response.body.clone(), response })");
+      return;
+    }
+    if (kind === undefined) {
+      fn.line("Ok(RawResult { data: (), response })");
+      return;
+    }
+    // A 204 or an empty body: no result when it is optional, the empty text for a text result, a decode error otherwise.
+    if (optional) fn.line("if no_content(&response) {").indent((branch) => branch.line("return Ok(RawResult { data: None, response });")).line("}");
+    else if (kind === "text") fn.line("if no_content(&response) {").indent((branch) => branch.line("return Ok(RawResult { data: String::new(), response });")).line("}");
+    else if (kind === "json" && operation.returnsNullable !== true) fn.line("if no_content(&response) {").indent((branch) => branch.line("return Err(no_body_error(&response));")).line("}");
+    if (kind === "text") fn.line(`let data = ${wrap("response.text()")};`).line("Ok(RawResult { data, response })");
+    else if (kind !== "json") fn.line(`let data = ${wrap("response.body.clone()")};`).line("Ok(RawResult { data, response })");
     else {
       fn.line("let value = response.json()?;");
       fn.line(`let data = (${fieldDecoder(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, `operations.${operation.name}.returns`)})(&value, "$")?;`);
-      fn.line("Ok(RawResult { data, response })");
+      fn.line(`Ok(RawResult { data: ${wrap("data")}, response })`);
     }
+  });
+  writer.line("}").line();
+}
+
+const HEADER_PARSER: Readonly<Record<string, string>> = { int: "parse_integer", int64: "parse_integer", number: "parse_number", bool: "parse_bool", decimal: "parse_decimal" };
+
+/** <Name>Headers and read_<name>_headers: the response headers an operation declares, typed, read from any response of the operation. */
+function emitHeaders(writer: CodeWriter, operation: Operation): void {
+  const headers = operation.responseHeaders;
+  if (headers === undefined) return;
+  const name = `${pascal(operation.name)}Headers`;
+  doc(writer, [`The response headers of ${snake(operation.name)}, converted to their types.`]);
+  writer.line("#[derive(Clone, Debug, PartialEq)]").line(`pub struct ${name} {`).indent((body) =>
+    headers.forEach((header) => {
+      doc(body, header.doc === undefined ? [] : [header.doc]);
+      body.line(`pub ${snake(header.name)}: ${fieldType({ type: header.type, optional: header.optional, nullable: false })},`);
+    }),
+  );
+  writer.line("}").line();
+  doc(writer, [`Reads them from a response of ${snake(operation.name)}, e.g. the response of its raw result.`, "A required header the response lacks is an Error::Decode."]);
+  writer.line(`pub fn read_${snake(operation.name)}_headers(response: &Response) -> Result<${name}, Error> {`).indent((fn) => {
+    fn.line(`Ok(${name} {`).indent((fields) =>
+      headers.forEach((header) => {
+        const parser = `headers::${header.type.kind === "primitive" ? (HEADER_PARSER[header.type.name] ?? "parse_text") : "parse_text"}`;
+        fields.line(`${snake(header.name)}: headers::${header.optional ? "read_header" : "require_header"}(response, ${str(header.wire ?? header.name)}, ${parser})?,`);
+      }),
+    );
+    fn.line("})");
   });
   writer.line("}").line();
 }
@@ -414,7 +478,10 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
+  writer.line("use crate::runtime::client::{no_body_error, no_content};");
+  writer.line("use crate::runtime::form::encode_form;");
+  writer.line("use crate::runtime::headers;");
   writer.line("use crate::runtime::pagination::{next_link, resolve_page_url};");
   writer.line("use crate::runtime::wait::wait_until;");
   writer.line("use std::collections::{BTreeMap, HashMap};").line("use std::sync::Arc;").line();
@@ -434,6 +501,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   );
   ir.operations.forEach((operation) => emitParams(writer, operation));
   ir.operations.forEach((operation) => emitSpec(writer, operation));
+  ir.operations.forEach((operation) => emitHeaders(writer, operation));
   emitClient(writer, ir, sdk);
   return writer.toString();
 }

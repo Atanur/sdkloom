@@ -1,7 +1,7 @@
 // <Name>Client: builder, one method per operation, a raw() view and one <Operation>Params class per operation with non-path parameters.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { bodyCursorPath, holdsSecret, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
+import { bodyCursorPath, holdsSecret, pagedItems, paramWireName, retainedPollParams, textResult, type Field, type Ir, type Operation, type Pagination, type Param, type TypeNode, type Wait } from "@sdkloom/ir";
 import { javaName } from "@sdkloom/transpile";
 import { deprecatedTags, exceptionName, fileStart, MODEL_IMPORTS } from "./emit-models.ts";
 import { camel, decoder, encoder, javadoc, javaType, nullableDecoder, pascal, str } from "./names.ts";
@@ -30,9 +30,18 @@ function kind(node: TypeNode | undefined): Kind | undefined {
   return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
-function resultType(operation: Operation): string {
+/** What a successful response is read as: the kind of the returned type, or text for a result with a non-JSON media type. */
+export function resultKind(operation: Operation): Kind | "text" | undefined {
+  if (operation.returns === undefined) return undefined;
+  return textResult(operation) ? "text" : kind(operation.returns);
+}
+
+/** The Java type of an operation's result: Void for none, String for text, Optional of the type when it may be absent. */
+export function resultType(operation: Operation): string {
   if (operation.events !== undefined) return `EventStream<${javaType(operation.events, `operations.${operation.name}.events`)}>`;
-  return operation.returns === undefined ? "Void" : javaType(operation.returns, `operations.${operation.name}.returns`);
+  if (operation.returns === undefined) return "Void";
+  const type = textResult(operation) ? "String" : javaType(operation.returns, `operations.${operation.name}.returns`);
+  return operation.returnsOptional === true ? `Optional<${type}>` : type;
 }
 
 /** An event stream whose data stays text: no decoder, the data is a String. */
@@ -89,12 +98,16 @@ function hasRequiredNamed(operation: Operation): boolean {
 }
 
 function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
-  const result = operation.events === undefined ? kind(operation.returns) : "events";
+  const result = operation.events === undefined ? resultKind(operation) : "events";
   const chain = [
     `OperationSpec.builder(${str(operation.name)}, ${str(operation.method)}, ${str(operation.path)})`,
     ...operation.params.map((param) => `.param(${str(paramWireName(param))}, ${str(param.in)})`),
-    ...(operation.body === undefined ? [] : [`.body(${str(kind(operation.body) ?? "json")})`]),
+    ...(operation.body === undefined ? [] : [`.body(${str(operation.form === true ? "form" : (kind(operation.body) ?? "json"))})`]),
+    ...(operation.contentType === undefined ? [] : [`.contentType(${str(operation.contentType)})`]),
+    ...(operation.multipart ?? []).map((part) => `.part(${str(part.name)}, ${part.file}, ${part.optional}, ${part.contentType === undefined ? "null" : str(part.contentType)})`),
     ...(result === undefined ? [] : [`.result(${str(result)})`]),
+    ...(operation.accept === undefined ? [] : [`.accept(${str(operation.accept)})`]),
+    ...(operation.returnsOptional === true ? [".optional()"] : []),
     ...(result === "json" && operation.returns !== undefined ? [`.decode(${(operation.returnsNullable === true ? nullableDecoder : decoder)(ir, operation.returns, `operations.${operation.name}.returns`)})`] : []),
     ...(operation.events !== undefined && !textEvents(operation.events) ? [`.decode(${decoder(ir, operation.events, `operations.${operation.name}.events`)})`] : []),
     ...operation.errors.map((error) => `.error(${error.status}, ${exceptionName(error.name)}::new)`),
@@ -103,6 +116,36 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     ".build();",
   ];
   writer.line(`private static final OperationSpec ${specName(operation)} = ${chain[0] ?? ""}`).indent((body) => chain.slice(1).forEach((part) => body.line(part)));
+}
+
+/** <Name>Headers: the response headers an operation declares, typed, read from any response of the operation. */
+export function emitHeaders(operation: Operation, header: string, pkg: string): string {
+  const name = `${pascal(operation.name)}Headers`;
+  const headers = operation.responseHeaders ?? [];
+  const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.HttpResponse`, `${pkg}.runtime.ResponseHeaders`]);
+  javadoc(writer, [`The response headers of ${operation.name}, converted to their types.`, "A required header the response lacks is a DecodeException; an optional one is an empty Optional."]);
+  writer.line(`public final class ${name} {`).indent((body) => {
+    const typeOf = (item: (typeof headers)[number]): string => javaType(item.type, `operations.${operation.name}.responseHeaders.${item.name}`);
+    headers.forEach((item) => body.line(`private final ${item.optional ? `Optional<${typeOf(item)}>` : typeOf(item)} ${camel(item.name)};`));
+    body.line().line(`private ${name}(HttpResponse response) {`).indent((fn) =>
+      headers.forEach((item) => {
+        const primitive = item.type.kind === "primitive" ? item.type.name : "string";
+        const reader = primitive === "int" || primitive === "int64" ? "Integer" : primitive === "number" ? "Number" : primitive === "bool" ? "Bool" : primitive === "decimal" ? "Decimal" : "Text";
+        const call = item.optional ? `ResponseHeaders.optional${reader}` : `ResponseHeaders.${reader.charAt(0).toLowerCase()}${reader.slice(1)}`;
+        fn.line(`this.${camel(item.name)} = ${call}(response, ${str(item.wire ?? item.name)});`);
+      }),
+    );
+    body.line("}");
+    body.line();
+    javadoc(body, [`Reads the headers from a response of ${operation.name}, e.g. the response() of its raw result.`]);
+    body.line(`public static ${name} from(HttpResponse response) {`).indent((fn) => fn.line(`return new ${name}(response);`)).line("}");
+    headers.forEach((item) => {
+      body.line();
+      javadoc(body, [`${item.doc ?? item.name} (header "${item.wire ?? item.name}").`]);
+      body.line(`public ${item.optional ? `Optional<${typeOf(item)}>` : typeOf(item)} ${camel(item.name)}() {`).indent((fn) => fn.line(`return ${camel(item.name)};`)).line("}");
+    });
+  });
+  return writer.line("}").toString();
 }
 
 function operationDoc(operation: Operation): string[] {

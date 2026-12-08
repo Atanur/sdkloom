@@ -3,7 +3,7 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extract } from "@sdkloom/core";
-import { wireName, type Field, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
+import { textResult, wireName, type Field, type Ir, type Operation, type TypeNode } from "@sdkloom/ir";
 import type { Io } from "../io.ts";
 import { loadProject, type Project } from "../project.ts";
 import { messageOf } from "./build.ts";
@@ -75,10 +75,14 @@ function matches(operation: Operation, method: string, path: string): boolean {
   return pattern.test(path);
 }
 
-function reply(response: ServerResponse, status: number, body?: unknown, binary = false): void {
+function reply(response: ServerResponse, status: number, body?: unknown, binary = false, mediaType?: string): void {
   if (body === undefined) {
     response.writeHead(status);
     response.end();
+  } else if (mediaType !== undefined) {
+    // A text result (text/csv, application/xml): plain text in the media type the operation asks for.
+    response.writeHead(status, { "content-type": mediaType });
+    response.end(String(body));
   } else if (binary) {
     response.writeHead(status, { "content-type": "application/octet-stream" });
     response.end(new TextEncoder().encode(String(body)));
@@ -112,7 +116,8 @@ function answer(ir: Ir, request: IncomingMessage, response: ServerResponse, log:
   const binary = result?.kind === "primitive" && (result.name === "bytes" || result.name === "stream");
   const success = status ?? (result === undefined ? 204 : 200);
   log(`${method} ${path} → ${success} (${operation.name})`);
-  reply(response, success, result === undefined ? undefined : binary ? "example" : exampleValue(ir, result), binary);
+  const text = textResult(operation);
+  reply(response, success, result === undefined ? undefined : binary || text ? "example" : exampleValue(ir, result), binary, text ? operation.accept : undefined);
 }
 
 export async function startServer(project: Project, port: number, log: (line: string) => void = () => undefined): Promise<RunningServer> {

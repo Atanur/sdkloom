@@ -1,0 +1,23 @@
+{
+  "id": "0061-optional-result-is-absent-on-an-empty-body",
+  "name": "an optional result is absent for a 200 with an empty body",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-010"
+  ],
+  "config": {},
+  "call": {
+    "op": "latestItem",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/items/latest"
+  },
+  "respond": {
+    "status": 200
+  },
+  "expect": {
+    "wire": null
+  }
+}

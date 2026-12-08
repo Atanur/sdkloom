@@ -1,0 +1,32 @@
+{
+  "id": "0034-export-payments-as-csv",
+  "name": "exportPaymentsCsv asks for text/csv and returns the body as text",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-009"
+  ],
+  "config": {
+    "apiKey": "sk_test"
+  },
+  "call": {
+    "op": "exportPaymentsCsv",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/payments/export",
+    "headers": {
+      "accept": "text/csv"
+    }
+  },
+  "respond": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/csv"
+    },
+    "text": "id,amount\r\npay_1,10.00\r\n"
+  },
+  "expect": {
+    "wire": "id,amount\r\npay_1,10.00\r\n"
+  }
+}
