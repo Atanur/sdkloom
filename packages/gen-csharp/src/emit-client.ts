@@ -5,7 +5,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorModels, bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { csharpName } from "@sdkloom/transpile";
 import { describeArgument, emitRedactedToString, propertyName } from "./emit-models.ts";
-import { csharp, csType, decode, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
+import { csharp, csType, decode, decodeNullable, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
@@ -33,7 +33,8 @@ export function resultType(ir: Ir, operation: Operation): string | undefined {
   if (operation.events !== undefined) return `IAsyncEnumerable<ServerSentEvent<${csType(ir, operation.events)}>>`;
   const kind = kindOf(operation.returns);
   if (kind === undefined) return undefined;
-  return kind === "json" ? csType(ir, operation.returns as TypeNode) : "byte[]";
+  if (kind !== "json") return "byte[]";
+  return fieldType(ir, { type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
 }
 
 /** An event stream whose data stays text: no decoder, the data is a string. */
@@ -154,7 +155,10 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
       fn.line(`return new RawResult<${type ?? ""}>(EventStreams.Read<${data}>(response, ${decode}, cancellationToken), response);`);
     } else if (result === undefined) fn.line("return response;");
     else if (result !== "json") fn.line(`return new RawResult<byte[]>(response.Body, response);`);
-    else fn.line(`return new RawResult<${type ?? ""}>(${decode(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, "response.Json()", '"$"')}, response);`);
+    else {
+      const read = operation.returnsNullable === true ? decodeNullable : decode;
+      fn.line(`return new RawResult<${type ?? ""}>(${read(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, "response.Json()", '"$"')}, response);`);
+    }
   });
   writer.line("}").line();
 }

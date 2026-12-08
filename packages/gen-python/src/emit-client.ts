@@ -4,7 +4,7 @@ import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { errorClass, python } from "./emit-models.ts";
 import { pythonName } from "@sdkloom/transpile";
-import { decoder, docstring, encoder, pyType, snake, str } from "./names.ts";
+import { decoder, docstring, encoder, pyType, resultDecoder, snake, str } from "./names.ts";
 import { classLine, def, PY3, preamble, typingImport, type Param, type PythonStyle } from "./style.ts";
 
 export function clientName(ir: Ir): string {
@@ -38,12 +38,12 @@ function kind(node: TypeNode | undefined): "json" | "bytes" | "stream" | "multip
   return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
 }
 
-export function resultType(node: TypeNode | undefined): string {
+export function resultType(node: TypeNode | undefined, nullable = false): string {
   const k = kind(node);
   if (k === undefined) return "None";
   if (k === "bytes") return "bytes";
   if (k === "stream") return "Iterator[bytes]";
-  return pyType(node as TypeNode);
+  return nullable ? `Optional[${pyType(node as TypeNode)}]` : pyType(node as TypeNode);
 }
 
 function bodyType(node: TypeNode): string {
@@ -89,7 +89,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     body.line(`params=(${operation.params.map((param) => `ParamSpec(${str(paramWireName(param))}, ${str(param.in)}), `).join("")}),`);
     if (operation.body !== undefined) body.line(`body=${str(kind(operation.body) ?? "json")},`);
     if (result !== undefined) body.line(`result=${str(result)},`);
-    if (result === "json" && operation.returns !== undefined) body.line(`decode=${decoder(ir, operation.returns, `operations.${operation.name}.returns`)},`);
+    if (result === "json" && operation.returns !== undefined) body.line(`decode=${resultDecoder(ir, operation, operation.returns)},`);
     if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decode_event=${decoder(ir, operation.events, `operations.${operation.name}.events`)},`);
     body.line("errors={").indent((errors) =>
       operation.errors.forEach((error) => errors.line(`${error.status}: lambda status, body, response: ${errorClass(error.name)}(status, body, response, ${str(error.name)}),`)),
@@ -171,7 +171,7 @@ function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const name = snake(operation.name);
-      const returns = operation.events === undefined ? resultType(operation.returns) : "AsyncIterator[ServerSentEvent]";
+      const returns = operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : "AsyncIterator[ServerSentEvent]";
       body.line().line(asyncDef(style, name, params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${name} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
@@ -228,7 +228,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
     });
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
-      const returns = operation.events === undefined ? resultType(operation.returns) : "Iterator[ServerSentEvent]";
+      const returns = operation.events === undefined ? resultType(operation.returns, operation.returnsNullable === true) : "Iterator[ServerSentEvent]";
       body.line().line(def(style, snake(operation.name), params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${snake(operation.name)} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
@@ -260,7 +260,7 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait, 
   const pollNamed = poll.params.filter((param) => param.in !== "path" && retained.includes(param)).map((param) => `${snake(param.name)}=${snake(param.name)}`);
   const pollCall = [...pollPath, ...pollNamed, "options=options"].join(", ");
   const [define, wait_, await_] = asynchronous ? [asyncDef, "wait_until_async", "await "] : [def, "wait_until", ""];
-  writer.line().line(define(style, `${name}_and_wait`, params, resultType(operation.returns))).indent((fn) => {
+  writer.line().line(define(style, `${name}_and_wait`, params, resultType(operation.returns, operation.returnsNullable === true))).indent((fn) => {
     docstring(fn, [
       `${name}, then ${snake(wait.poll)} every ${wait.intervalMs} ms until ${snake(wait.field)} is ${wait.done.join(" or ")}; the finished result.`,
       "",

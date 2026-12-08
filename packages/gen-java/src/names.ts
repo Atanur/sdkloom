@@ -138,6 +138,14 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
   }
 }
 
+/** The decoder of a nullable result: null (JSON null or an empty body) stays null, anything else is read by `decoder`. */
+export function nullableDecoder(ir: Ir, node: TypeNode, path: string): string {
+  const read = decoder(ir, node, path);
+  const reference = /^([\w.]+)::(\w+)$/.exec(read);
+  const call = reference === null ? `${read}.decode(value, path)` : `${reference[1] ?? ""}.${reference[2] ?? ""}(value, path)`;
+  return `(value, path) -> value == null ? null : ${call}`;
+}
+
 /** Expression turning a non-null Java value into its JSON tree; decimals become strings, unions add their tag. */
 export function encoder(ir: Ir, node: TypeNode, expr: string, depth = 0): string {
   const item = `item${depth}`;

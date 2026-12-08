@@ -3,7 +3,7 @@
 import type { Field, Ir } from "@sdkloom/ir";
 import { asyncClientName, clientName, configFields, textEvents } from "./emit-client.ts";
 import { python } from "./emit-models.ts";
-import { decoder, docstring, encoder, example, snake, str } from "./names.ts";
+import { decoder, docstring, encoder, example, resultDecoder, resultEncoder, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
@@ -44,9 +44,9 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, as
           return;
         }
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))
-          ? `, ${decoder(ir, operation.returns, `operations.${operation.name}.returns`)}`
+          ? `, ${resultDecoder(ir, operation, operation.returns)}`
           : "";
-        const encoded = operation.returns === undefined || decode === "" ? "value" : encoder(ir, operation.returns, "value");
+        const encoded = operation.returns === undefined || decode === "" ? "value" : resultEncoder(ir, operation, operation.returns, "value");
         const encode = encoded === "value" ? "" : `, lambda value: ${encoded}`;
         fn.line(`self.${snake(operation.name)} = OperationMock(${str(operation.name)}, transport.route(${str(operation.method)}, ${str(operation.path)})${decode}${encode})`);
       });

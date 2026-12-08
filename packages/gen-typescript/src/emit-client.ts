@@ -4,7 +4,7 @@ import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, pagedItems, retainedPollParams, wireTypes, type Field, type Ir, type Middleware, type Operation, type Pagination, type Wait } from "@sdkloom/ir";
 import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
-import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultType, textEvents, tsType } from "./types.ts";
+import { bodyKind, bodyType, decoderExpr, encoderFn, operationResultType, resultDecoder, resultType, textEvents, tsType } from "./types.ts";
 
 const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "clock"];
 
@@ -44,7 +44,7 @@ export function configFields(ir: Ir): Field[] {
 
 /** The result type a caller sees: void for operations without a result. */
 export function returnType(operation: Operation): string {
-  const type = resultType(operation.returns);
+  const type = resultType(operation.returns, operation.returnsNullable === true);
   return type === "undefined" ? "void" : type;
 }
 
@@ -206,7 +206,7 @@ function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<s
       const encode = kind === "json" && operation.body !== undefined ? encoderFn(operation.body, wired) : undefined;
       if (encode !== undefined) body.line(`encode: ${encode},`);
       if (result !== undefined) body.line(`result: ${quote(result)},`);
-      if (result === "json" && operation.returns !== undefined) body.line(`decode: ${decoderExpr(operation.returns, `operations.${operation.name}.returns`)},`);
+      if (result === "json" && operation.returns !== undefined) body.line(`decode: ${resultDecoder(operation, operation.returns)},`);
       if (operation.events !== undefined && !textEvents(operation.events)) body.line(`decodeEvent: ${decoderExpr(operation.events, `operations.${operation.name}.events`)},`);
       body.line("errors: {").indent((errors) =>
         operation.errors.forEach((error) =>

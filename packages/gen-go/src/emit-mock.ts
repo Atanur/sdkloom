@@ -3,7 +3,7 @@
 
 import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
-import { decoder, doc, encoderFunc, example, exported, go, goType, RUNTIME, str } from "./names.ts";
+import { decoder, doc, encoderFunc, example, exported, go, goType, resultDecoder, resultEncoderFunc, RUNTIME, str } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -78,8 +78,8 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
       }
       const route = `transport.Route(${str(operation.method)}, ${str(operation.path)}, nil)`;
       const json = kindOf(operation.returns) === "json";
-      const decode = json ? decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`, prefix) : "nil";
-      const encode = json ? encoderFunc(ir, operation.returns as TypeNode, prefix) : "nil";
+      const decode = json ? resultDecoder(ir, operation, operation.returns as TypeNode, prefix) : "nil";
+      const encode = json ? resultEncoderFunc(ir, operation, operation.returns as TypeNode, prefix) : "nil";
       fn.line(`mock.${exported(operation.name)} = ${RUNTIME}.NewOperationMock[${type}](${str(operation.name)}, ${route}, ${decode}, ${encode})`);
     });
     fn.line("return client, mock");

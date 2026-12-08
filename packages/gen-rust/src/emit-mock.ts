@@ -3,7 +3,7 @@
 
 import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
-import { boxed, decoder, doc, example, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
+import { boxed, decoder, doc, example, fieldDecoder, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -78,7 +78,7 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
         }
         const json = kindOf(operation.returns) === "json";
         // Casts: Some(closure) is not an Option of a function pointer until told so.
-        const decode = json ? `Some((|v: &Json, p: &str| (${decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)})(v, p)) as DecodeFn<${type}>)` : "None";
+        const decode = json ? `Some((|v: &Json, p: &str| (${fieldDecoder(ir, { type: operation.returns as TypeNode, nullable: operation.returnsNullable === true }, `operations.${operation.name}.returns`)})(v, p)) as DecodeFn<${type}>)` : "None";
         const encode = json ? `Some((|value: &${type}| value.to_json()) as fn(&${type}) -> Json)` : "None";
         fields.line(`${snake(operation.name)}: OperationMock::new(${str(operation.name)}, ${route}, ${decode}, ${encode}),`);
       });

@@ -5,7 +5,7 @@
 import { variantLabel, type Ir, type ObjectType, type TypeNode } from "@sdkloom/ir";
 import { configFields, kindOf, resultType, textEvents } from "./emit-client.ts";
 import { propertyName } from "./emit-models.ts";
-import { csharp, csType, decoder, doc, encoder, example, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
+import { csharp, csType, decoder, doc, encoder, example, nullableDecoder, nullableEncoder, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 const OPTION_NAMES = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "Clock"];
@@ -44,8 +44,9 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
           }
           const type = q(resultType(ir, operation) ?? "object?");
           const json = kindOf(operation.returns) === "json";
-          const decode = json ? q(decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)) : "null";
-          const encode = json ? `value => ${q(encoder(ir, operation.returns as TypeNode, "value"))}` : "null";
+          const nullable = operation.returnsNullable === true;
+          const decode = json ? q((nullable ? nullableDecoder : decoder)(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)) : "null";
+          const encode = json ? `value => ${q((nullable ? nullableEncoder : encoder)(ir, operation.returns as TypeNode, "value"))}` : "null";
           fn.line(`${pascal(operation.name)} = new OperationMock<${type}>(${str(operation.name)}, transport.Route(${str(operation.method)}, ${str(operation.path)}), ${decode}, ${encode});`);
         });
       });

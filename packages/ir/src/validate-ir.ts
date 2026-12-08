@@ -195,6 +195,7 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   checkParams(operation, path, context);
   if ("body" in operation) checkTypeNode(operation["body"], `${path}.body`, context, { allowStream: true, allowMultipart: true });
   if ("returns" in operation) checkTypeNode(operation["returns"], `${path}.returns`, context, { allowStream: true });
+  if ("returnsNullable" in operation) checkNullableResult(operation, path, context.report);
   if ("events" in operation) {
     checkTypeNode(operation["events"], `${path}.events`, context);
     if ("returns" in operation) context.report(`${path}.events`, "an operation returns either a result or events, not both");
@@ -205,6 +206,21 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   checkUse(operation["use"], `${path}.use`, context.middlewares, context.report);
   checkOptionalText(operation, "doc", path, context.report);
   checkOptionalText(operation, "deprecated", path, context.report);
+}
+
+/** returnsNullable: a boolean on an operation with a JSON result (a stream, bytes or multipart result, pagination and waiting read the result as a value). */
+function checkNullableResult(operation: Record<string, unknown>, path: string, report: Report): void {
+  const at = `${path}.returnsNullable`;
+  if (typeof operation["returnsNullable"] !== "boolean") {
+    report(at, "must be a boolean");
+    return;
+  }
+  if (operation["returnsNullable"] !== true) return;
+  const returns = operation["returns"];
+  if (!("returns" in operation)) report(at, "needs a result (returns)");
+  else if (isRecord(returns) && returns["kind"] === "primitive" && ["stream", "bytes", "multipart"].includes(String(returns["name"]))) report(at, "a stream, bytes or multipart result cannot be null");
+  if ("paginate" in operation) report(at, "a paginated operation cannot return null");
+  if ("wait" in operation) report(at, "an operation that is waited for cannot return null");
 }
 
 type Fields = readonly Record<string, unknown>[];
@@ -334,6 +350,10 @@ function checkWait(operation: Record<string, unknown>, path: string, operations:
   const returns = operation["returns"];
   if (!isRecord(returns) || returns["kind"] !== "ref" || JSON.stringify(returns) !== JSON.stringify(poll["returns"])) {
     report(`${at}.poll`, "must return the same model as the operation it waits for");
+    return;
+  }
+  if (poll["returnsNullable"] === true) {
+    report(`${at}.poll`, "must not return null");
     return;
   }
   const fields = objectFields(types, returns["name"]) ?? [];

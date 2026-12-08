@@ -94,6 +94,19 @@ export default sdk("Conformance", {
   use: [stamp],
   operations: {
     getItem: get("/items/{id}", { path: id, returns: Item, errors: { 404: "ItemNotFound" }, doc: "Returns one item; a 404 is ItemNotFound." }),
+    findItem: get("/items/find", {
+      query: { q: t.string() },
+      returns: t.nullable(Item),
+      doc: "A nullable result: the body is an item, or JSON null when nothing matches.",
+    }),
+    // Every shape of a nullable result: a value type, a reference type, an enum, a list, a list of models and a map.
+    findCount: get("/nullable/count", { returns: t.nullable(t.int()), doc: "A nullable int." }),
+    findFlag: get("/nullable/flag", { returns: t.nullable(t.bool()), doc: "A nullable bool." }),
+    findLabel: get("/nullable/label", { returns: t.nullable(t.string()), doc: "A nullable string." }),
+    findState: get("/nullable/state", { returns: t.nullable(t.enum(["open", "closed"])), doc: "A nullable enum." }),
+    findNames: get("/nullable/names", { returns: t.nullable(t.list(t.string())), doc: "A nullable list of strings." }),
+    findItems: get("/nullable/items", { returns: t.nullable(t.list(Item)), doc: "A nullable list of models." }),
+    findScores: get("/nullable/scores", { returns: t.nullable(t.map(t.int())), doc: "A nullable map." }),
     createItem: post("/items", {
       body: NewItem,
       returns: Item,

@@ -127,6 +127,11 @@ export interface Operation {
   readonly params: readonly Param[];
   readonly body?: TypeNode;
   readonly returns?: TypeNode;
+  /**
+   * The response body may be JSON `null` (t.nullable on `returns`): `returns` is the base type and the result is that type
+   * or null. Not allowed with events, pagination, wait, or a stream, bytes or multipart result.
+   */
+  readonly returnsNullable?: boolean;
   readonly errors: readonly ErrorResponse[];
   readonly stability: Stability;
   /** Middleware names applied to this operation, in order. */

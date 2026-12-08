@@ -1,0 +1,34 @@
+{
+  "id": "0053-nullable-list-result-body-is-decoded",
+  "name": "a list body is decoded for a nullable list result",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-JSON-007"
+  ],
+  "config": {},
+  "call": {
+    "op": "findNames",
+    "args": {}
+  },
+  "expectRequest": {
+    "method": "GET",
+    "path": "/nullable/names"
+  },
+  "respond": {
+    "status": 200,
+    "json": [
+      "a",
+      "b"
+    ]
+  },
+  "expect": {
+    "equals": [
+      "a",
+      "b"
+    ],
+    "decoded": [
+      "a",
+      "b"
+    ]
+  }
+}

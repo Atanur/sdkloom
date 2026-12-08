@@ -38,6 +38,7 @@ const STEPS: readonly Step[] = [
   { name: "kit check: examples/kits/sample", command: "node", args: [...SDKLOOM, "kit", "check", "examples/kits/sample"] },
   { name: "kit check: kits/template", command: "node", args: [...SDKLOOM, "kit", "check", "kits/template", "--allowed-sources", "examples/kits/allowed-sources.json"] },
   { name: "spec check", command: "node", args: [...SDKLOOM, "spec", "check"] },
+  { name: "OpenAPI corpus (offline): every document builds or is reported unsupported", command: "node", args: ["scripts/openapi-corpus.ts", "--check"] },
   { name: "conformance check", command: "node", args: [...SDKLOOM, "conformance", "check"] },
   { name: "conformance run (every language target)", command: "node", args: [...SDKLOOM, "conformance", "run", "--container"] },
   ...EXAMPLES.flatMap(exampleSteps),

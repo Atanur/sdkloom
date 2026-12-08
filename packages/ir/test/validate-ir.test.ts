@@ -754,3 +754,24 @@ test("int64 is a primitive; it is not a oneOf variant and not a logic input or r
     "logic[0].returns: a logic function returns an int, number, string or bool",
   ]);
 });
+
+test("returnsNullable is a boolean on an operation with a JSON result, and not with pagination or waiting", () => {
+  const nullable = (change: Loose = {}, flag: unknown = true): string[] =>
+    issuesAfter((ir) => {
+      ir["operations"].push({ name: "findOrder", method: "GET", path: "/orders/find", params: [], returns: { kind: "ref", name: "Order" }, returnsNullable: flag, errors: [], stability: "stable", use: [], ...change });
+    });
+
+  assert.deepEqual(nullable(), []);
+  assert.deepEqual(nullable({}, false), []);
+  assert.deepEqual(nullable({}, "yes"), ["operations[2].returnsNullable: must be a boolean"]);
+  assert.deepEqual(nullable({ returns: { kind: "primitive", name: "bytes" } }), ["operations[2].returnsNullable: a stream, bytes or multipart result cannot be null"]);
+  assert.deepEqual(nullable({ paginate: { kind: "link", items: undefined } }).includes("operations[2].returnsNullable: a paginated operation cannot return null"), true);
+  assert.deepEqual(nullable({ wait: { poll: "getOrder", param: "id", from: "id", field: "status", done: ["done"], intervalMs: 1, timeoutMs: 2 } }).includes("operations[2].returnsNullable: an operation that is waited for cannot return null"), true);
+});
+
+test("an operation without a result cannot be nullable, and a poll target cannot return null", () => {
+  const without = issuesAfter((ir) => {
+    ir["operations"].push({ name: "ping", method: "GET", path: "/ping", params: [], returnsNullable: true, errors: [], stability: "stable", use: [] });
+  });
+  assert.deepEqual(without, ["operations[2].returnsNullable: needs a result (returns)"]);
+});

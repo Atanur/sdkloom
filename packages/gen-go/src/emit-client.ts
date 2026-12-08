@@ -3,7 +3,7 @@
 import type { CodeWriter } from "@sdkloom/codegen";
 import { bodyCursorPath, pagedItems, paramWireName, retainedPollParams, type Field, type Ir, type Operation, type Pagination, type TypeNode, type Wait } from "@sdkloom/ir";
 import { emitRedactedString, errorType, formatArgument } from "./emit-models.ts";
-import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, RUNTIME, str } from "./names.ts";
+import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, local, resultDecoder, RUNTIME, str } from "./names.ts";
 import { goName } from "@sdkloom/transpile";
 
 /** Options every client has besides middleware configuration. */
@@ -39,7 +39,7 @@ export function resultType(operation: Operation, prefix = ""): string {
   if (kind === undefined) return "struct{}";
   if (kind === "bytes") return "[]byte";
   if (kind === "stream") return "io.Reader";
-  return goType(operation.returns as TypeNode, prefix);
+  return fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true }, prefix);
 }
 
 export function paramsType(operation: Operation): string {
@@ -153,7 +153,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     else {
       fn.line("value, err := response.JSON()");
       fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
-      fn.line(`data, err := ${decoder(ir, operation.returns as TypeNode, `operations.${operation.name}.returns`)}(value, "$")`);
+      fn.line(`data, err := ${resultDecoder(ir, operation, operation.returns as TypeNode)}(value, "$")`);
       fn.line("if err != nil {").indent((branch) => branch.line(`return ${result}{Response: response}, err`)).line("}");
       fn.line(`return ${result}{Data: data, Response: response}, nil`);
     }

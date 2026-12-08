@@ -1,7 +1,7 @@
 // Python names, literals, comments and the IR → Python type mapping.
 
 import { splitLines, type CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import type { Ir, NamedType, Operation, PrimitiveName, TypeNode } from "@sdkloom/ir";
 
 const KEYWORDS = new Set([
   "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
@@ -133,6 +133,18 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
     case "oneOf":
       return inline(path);
   }
+}
+
+/** The decoder of an operation's JSON result; a nullable result also reads null (JSON null or an empty body) as None. */
+export function resultDecoder(ir: Ir, operation: Operation, node: TypeNode): string {
+  const decode = decoder(ir, node, `operations.${operation.name}.returns`);
+  return operation.returnsNullable === true ? `lambda value, path: None if value is None else (${decode})(value, path)` : decode;
+}
+
+/** The expression turning a mock's result value into its JSON; None passes through for a nullable result. */
+export function resultEncoder(ir: Ir, operation: Operation, node: TypeNode, expr: string): string {
+  const encoded = encoder(ir, node, expr);
+  return operation.returnsNullable === true && encoded !== expr ? `(None if ${expr} is None else ${encoded})` : encoded;
 }
 
 /** Whether a oneOf has a variant that needs encoding (a union, or a list or map of them): otherwise it is its JSON. */

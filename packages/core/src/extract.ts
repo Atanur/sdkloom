@@ -182,6 +182,14 @@ export function extract(definition: SdkDef): Extraction {
       }),
     );
 
+  /** A result may be null (t.nullable) but is never optional or renamed. */
+  const unwrapResult = (def: Def, path: string): Unwrapped => {
+    const inner = unwrap(def);
+    if (inner.optional) fail(`${path}: a result cannot be optional; use t.nullable for a response that can be null`);
+    if (inner.wire !== undefined) fail(`${path}: a wire name is only allowed on model fields`);
+    return inner;
+  };
+
   const toError = (status: string, error: string | ErrorSpec, path: string): ErrorResponse => {
     if (typeof error === "string") return { status: Number(status), name: error };
     return { status: Number(status), name: error.name, ...(error.type === undefined ? {} : { type: toNode(error.type.def, path) }) };
@@ -190,13 +198,15 @@ export function extract(definition: SdkDef): Extraction {
   const toOperation = ([name, operation]: readonly [string, OperationDef]): Operation => {
     const { spec } = operation;
     const base = `operations.${name}`;
+    const returned = spec.returns === undefined ? undefined : unwrapResult(spec.returns.def, `${base}.returns`);
     return {
       name,
       method: operation.method,
       path: operation.path,
       params: toParams(name, spec),
       ...(spec.body === undefined ? {} : { body: toNode(spec.body.def, `${base}.body`) }),
-      ...(spec.returns === undefined ? {} : { returns: toNode(spec.returns.def, `${base}.returns`) }),
+      ...(returned === undefined ? {} : { returns: toNode(returned.def, `${base}.returns`) }),
+      ...(returned?.nullable === true ? { returnsNullable: true } : {}),
       errors: Object.entries(spec.errors ?? {}).map(([status, error]) => toError(status, error, `${base}.errors.${status}`)),
       stability: spec.stability ?? "stable",
       use: useMiddleware(spec.use),

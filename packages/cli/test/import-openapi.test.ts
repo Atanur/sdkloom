@@ -55,19 +55,13 @@ test("an imported definition that cannot build exits 1 and says why", async () =
   assert.equal((await sdkloom(root, "init", "--targets", "typescript", "--empty")).code, 0);
   const spec = {
     openapi: "3.0.3",
-    info: { title: "bad parameter", version: "1.0.0" },
+    info: { title: "bad path", version: "1.0.0" },
     servers: [{ url: "https://api.test" }],
     paths: {
-      "/things": {
+      // A path without its leading slash: the importer passes it on, and the IR refuses it.
+      things: {
         get: {
           operationId: "getThing",
-          parameters: [
-            {
-              name: "q",
-              in: "query",
-              schema: { oneOf: [{ type: "integer" }, { type: "object", properties: { a: { type: "string" } } }] },
-            },
-          ],
           responses: { "200": { description: "ok" } },
         },
       },
@@ -80,4 +74,25 @@ test("an imported definition that cannot build exits 1 and says why", async () =
   assert.equal(imported.code, 1);
   assert.ok(imported.err.some((line) => /the imported definition does not build/.test(line)), imported.err.join("\n"));
   assert.ok(imported.out.some((line) => /wrote sdk\/index\.ts/.test(line)), imported.out.join("\n"));
+});
+
+test("warnings are summarized by kind with counts instead of one line each", async () => {
+  const root = project();
+  assert.equal((await sdkloom(root, "init", "--targets", "typescript", "--empty")).code, 0);
+  const cookie = (name: string): unknown => ({ name, in: "cookie", schema: { type: "string" } });
+  const paths = Object.fromEntries(
+    Array.from({ length: 5 }, (_, index) => [`/things${index}`, { get: { operationId: `getThing${index}`, parameters: [cookie("a"), cookie("b")], responses: { "200": { description: "ok" } } } }]),
+  );
+  writeFileSync(join(root, "openapi.json"), JSON.stringify({ openapi: "3.0.3", info: { title: "many", version: "1" }, servers: [{ url: "https://api.test" }], paths }));
+
+  const imported = await sdkloom(root, "import", "openapi", "openapi.json");
+  const strict = await sdkloom(root, "import", "openapi", "openapi.json", "--strict", "--force");
+
+  assert.equal(imported.code, 0, imported.err.join("\n"));
+  assert.equal(imported.out.filter((line) => /warning:/.test(line)).length, 1, imported.out.join("\n"));
+  assert.ok(imported.out.some((line) => /\(and 9 more cookie-parameter\)/.test(line)), imported.out.join("\n"));
+  assert.ok(imported.out.some((line) => /10 warnings of 1 kinds/.test(line)));
+  assert.equal(strict.code, 1);
+  assert.equal(strict.err.filter((line) => /cookie-parameter/.test(line)).length, 1, strict.err.join("\n"));
+  assert.match(strict.err.join("\n"), /--strict: 10 constructs could not be carried over exactly/);
 });

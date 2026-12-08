@@ -7,7 +7,7 @@ import { pagedItems, type Ir, type Operation, type TypeNode } from "@sdkloom/ir"
 import { configFields, kindOf, methodName, paramsType } from "./emit-client.ts";
 import { webhookMethod, webhooksClass } from "./emit-webhooks.ts";
 import { logicClass } from "./generate.ts";
-import { csharp, decoder, encoder, pascal, pathParamName, str, typeName } from "./names.ts";
+import { csharp, decoder, encoder, nullableEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** The item type of a paginated operation, or undefined. */
 function itemsType(ir: Ir, operation: Operation): TypeNode | undefined {
@@ -80,7 +80,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       body.line("return Json.Array(events);");
     } else if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
     else if (result !== "json") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(${invoke}));`);
-    else body.line(`var result = ${invoke};`).line(`return ${encoder(ir, operation.returns as TypeNode, "result")};`);
+    else body.line(`var result = ${invoke};`).line(`return ${(operation.returnsNullable === true ? nullableEncoder : encoder)(ir, operation.returns as TypeNode, "result")};`);
   });
   writer.line("}");
 }

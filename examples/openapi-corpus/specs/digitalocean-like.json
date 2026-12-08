@@ -1,0 +1,644 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "DigitalOcean API (excerpt)",
+    "description": "Shaped like api-spec: shared error responses, readOnly ids, 202/204, link pagination.",
+    "version": "2.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.digitalocean.com",
+      "description": "production"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Droplets"
+    },
+    {
+      "name": "SSH Keys"
+    }
+  ],
+  "paths": {
+    "/v2/droplets": {
+      "get": {
+        "operationId": "droplets_list",
+        "tags": [
+          "Droplets"
+        ],
+        "summary": "List all Droplets",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "name": "tag_name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A JSON object with a `droplets` key.",
+            "headers": {
+              "ratelimit-limit": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "droplets": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/droplet"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/pagination"
+                    },
+                    {
+                      "$ref": "#/components/schemas/meta"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/too_many_requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/server_error"
+          },
+          "default": {
+            "$ref": "#/components/responses/unexpected_error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "droplets_create",
+        "tags": [
+          "Droplets"
+        ],
+        "summary": "Create a new Droplet",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/droplet_single_create"
+                  },
+                  {
+                    "$ref": "#/components/schemas/droplet_multi_create"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The response will be a JSON object with a key called `droplet`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "droplet": {
+                      "$ref": "#/components/schemas/droplet"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/too_many_requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/server_error"
+          },
+          "default": {
+            "$ref": "#/components/responses/unexpected_error"
+          }
+        }
+      }
+    },
+    "/v2/droplets/{droplet_id}": {
+      "get": {
+        "operationId": "droplets_get",
+        "tags": [
+          "Droplets"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/droplet_id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "droplet": {
+                      "$ref": "#/components/schemas/droplet"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/too_many_requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/server_error"
+          },
+          "default": {
+            "$ref": "#/components/responses/unexpected_error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "droplets_destroy",
+        "tags": [
+          "Droplets"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/droplet_id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The action was successful and the response body is empty."
+          },
+          "404": {
+            "$ref": "#/components/responses/not_found"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/too_many_requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/server_error"
+          },
+          "default": {
+            "$ref": "#/components/responses/unexpected_error"
+          }
+        }
+      }
+    },
+    "/v2/account/keys": {
+      "get": {
+        "operationId": "sshKeys_list",
+        "tags": [
+          "SSH Keys"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/per_page"
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ssh_keys": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/sshKeys"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/pagination"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/too_many_requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/server_error"
+          },
+          "default": {
+            "$ref": "#/components/responses/unexpected_error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "per_page": {
+        "name": "per_page",
+        "in": "query",
+        "description": "Number of items returned per page",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 20
+        }
+      },
+      "page": {
+        "name": "page",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "droplet_id": {
+        "name": "droplet_id",
+        "in": "path",
+        "required": true,
+        "description": "A unique identifier for a Droplet instance.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "example": 3164444
+        }
+      }
+    },
+    "responses": {
+      "unauthorized": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "too_many_requests": {
+        "description": "Too many requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "server_error": {
+        "description": "Server error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "unexpected_error": {
+        "description": "Unexpected error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "not_found": {
+        "description": "Not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "error": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message"
+        ]
+      },
+      "meta": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "pagination": {
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "object",
+            "properties": {
+              "pages": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "first": {
+                        "type": "string"
+                      },
+                      "next": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "prev": {
+                        "type": "string"
+                      },
+                      "last": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "droplet": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "memory",
+          "vcpus",
+          "disk",
+          "locked",
+          "status",
+          "created_at",
+          "size_slug",
+          "tags"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true,
+            "example": 3164444
+          },
+          "name": {
+            "type": "string"
+          },
+          "memory": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "vcpus": {
+            "type": "integer"
+          },
+          "disk": {
+            "type": "integer"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "active",
+              "off",
+              "archive"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "size_slug": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "networks": {
+            "type": "object",
+            "properties": {
+              "v4": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ip_address": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "public",
+                        "private"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "user_data": {
+            "type": "string",
+            "writeOnly": true
+          }
+        }
+      },
+      "droplet_create": {
+        "type": "object",
+        "required": [
+          "name",
+          "size",
+          "image"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "image": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "ssh_keys": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "user_data": {
+            "type": "string"
+          }
+        }
+      },
+      "droplet_single_create": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/droplet_create"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "private_networking": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          }
+        ]
+      },
+      "droplet_multi_create": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/droplet_create"
+          },
+          {
+            "type": "object",
+            "required": [
+              "names"
+            ],
+            "properties": {
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "sshKeys": {
+        "type": "object",
+        "required": [
+          "name",
+          "public_key"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "fingerprint": {
+            "type": "string",
+            "readOnly": true
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer_auth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

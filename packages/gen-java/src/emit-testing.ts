@@ -3,7 +3,7 @@
 import { variantLabel, type Field, type Ir } from "@sdkloom/ir";
 import { clientName, configFields } from "./emit-client.ts";
 import { fileStart, MODEL_IMPORTS } from "./emit-models.ts";
-import { camel, decoder, example, javadoc, str, wire } from "./names.ts";
+import { camel, decoder, example, javadoc, nullableDecoder, str, wire } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 
@@ -58,9 +58,10 @@ export function emitMock(ir: Ir, header: string, pkg: string): string {
           return;
         }
         const decode = operation.returns !== undefined && !(operation.returns.kind === "primitive" && ["bytes", "stream"].includes(operation.returns.name))
-          ? decoder(ir, operation.returns, `operations.${operation.name}.returns`)
+          ? (operation.returnsNullable === true ? nullableDecoder : decoder)(ir, operation.returns, `operations.${operation.name}.returns`)
           : "null";
-        const encode = operation.returns === undefined ? undefined : wire(ir, operation.returns, "value");
+        const wired = operation.returns === undefined ? undefined : wire(ir, operation.returns, "value");
+        const encode = wired !== undefined && operation.returnsNullable === true ? `value == null ? null : ${wired}` : wired;
         fn.line(`${camel(operation.name)}$ = new OperationMock(${str(operation.name)}, transport$.route(${str(operation.method)}, ${str(operation.path)}), ${decode}${encode === undefined ? "" : `, (value) -> ${encode}`});`);
       });
       const settings = configFields(ir).filter((item) => !item.optional).map((item) => `.${camel(item.name)}(${placeholder(item)})`);

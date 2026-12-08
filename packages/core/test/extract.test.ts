@@ -180,10 +180,25 @@ test("rejects two different middleware with the same name", () => {
   assert.throws(() => extract(def), /two different middleware are named auth/);
 });
 
-test("rejects optional or nullable outside fields and parameters", () => {
-  const def = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.optional(t.string()) }) } });
+test("rejects an optional result and optional or nullable inside one", () => {
+  const optional = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.optional(t.string()) }) } });
+  const inside = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.list(t.nullable(t.string())) }) } });
+  const wired = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.wire("x", t.string()) }) } });
 
-  assert.throws(() => extract(def), /operations\.ping\.returns: optional and nullable are only allowed on fields and parameters/);
+  assert.throws(() => extract(optional), /operations\.ping\.returns: a result cannot be optional/);
+  assert.throws(() => extract(inside), /operations\.ping\.returns\[\]: optional and nullable are only allowed on fields and parameters/);
+  assert.throws(() => extract(wired), /operations\.ping\.returns: a wire name is only allowed on model fields/);
+});
+
+test("a nullable result keeps its base type and sets returnsNullable", () => {
+  const Pet = model("Pet", { id: t.string() });
+  const def = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { find: get("/find", { returns: t.nullable(Pet) }), plain: get("/plain", { returns: Pet }) } });
+
+  const { ir } = extract(def);
+
+  assert.deepEqual(ir.operations.find((operation) => operation.name === "find")?.returns, { kind: "ref", name: "Pet" });
+  assert.equal(ir.operations.find((operation) => operation.name === "find")?.returnsNullable, true);
+  assert.equal("returnsNullable" in (ir.operations.find((operation) => operation.name === "plain") ?? {}), false);
 });
 
 test("rejects nullable parameters", () => {
