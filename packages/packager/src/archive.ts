@@ -7,6 +7,9 @@ const BLOCK = 512;
 /** 1985-10-26T08:15:00Z, the fixed time npm itself writes into tarballs. */
 const TAR_MTIME = 499162500;
 const encoder = new TextEncoder();
+/** Offset of the OS field in the gzip header (RFC 1952), and its value for "unspecified"; the header CRC does not cover it. */
+const GZIP_OS_BYTE = 9;
+const GZIP_OS_UNKNOWN = 0x00;
 
 /**
  * Refuses an entry that would leave the directory an archive is extracted into: an absolute path, a `..` or `.`
@@ -80,7 +83,11 @@ export function tarGz(files: ReadonlyMap<string, Uint8Array>): Uint8Array {
     parts.push(tarHeader(safeArchivePath(path), content.length), content, new Uint8Array((BLOCK - (content.length % BLOCK)) % BLOCK));
   }
   parts.push(new Uint8Array(BLOCK * 2));
-  return gzipSync(concat(parts), { level: 9 });
+  const bytes = gzipSync(concat(parts), { level: 9 });
+  // Byte 9 of a gzip header names the operating system that wrote it (zlib writes 3 on Unix, 11 on Windows).
+  // Zeroing it makes the same files give the same bytes on macOS, Linux and Windows.
+  bytes[GZIP_OS_BYTE] = GZIP_OS_UNKNOWN;
+  return bytes;
 }
 
 function u16(value: number): Uint8Array {

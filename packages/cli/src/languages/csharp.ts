@@ -187,7 +187,7 @@ function transpiledTests(suite: SuiteContext, runtimes: readonly InstalledRuntim
  * Compiles the SDK's library deterministically. The bytes depend on the compiler too, so the oldest tested .NET SDK that
  * is installed builds it: the same sources and the same SDK give the same package.
  */
-function compileLibrary(target: TargetBuild, workspace: string): Uint8Array {
+function compileLibrary(target: TargetBuild, workspace: string): { readonly library: Uint8Array; readonly documentation?: Uint8Array } {
   const versions = profilesOf("csharp").base.test;
   const found = versions.map((version) => resolveToolchain("csharp", version)).find((toolchain) => toolchain !== undefined);
   const dotnet = found?.command ?? "dotnet";
@@ -204,7 +204,9 @@ function compileLibrary(target: TargetBuild, workspace: string): Uint8Array {
   const args = ["build", join(dir, projectFile(target)), "-c", "Release", "-o", out, "-v", "q", "-nologo", "-p:ContinuousIntegrationBuild=true", "-p:Deterministic=true", `-p:PathMap=${dir}=/_/`];
   const built = spawnCommand([dotnet], args, { cwd: dir, env: dotnetEnv(), timeout: RUN_TIMEOUT_MS });
   if (built.status !== 0) throw new Error(`the generated C# SDK does not build:\n${`${built.stdout}${built.stderr}`.trim()}`);
-  return new Uint8Array(readFileSync(join(out, `${target.packageName}.dll`)));
+  const library = new Uint8Array(readFileSync(join(out, `${target.packageName}.dll`)));
+  const documentation = join(out, `${target.packageName}.xml`);
+  return existsSync(documentation) ? { library, documentation: new Uint8Array(readFileSync(documentation)) } : { library };
 }
 
 function dotnetInstallations(): string[] {
@@ -281,8 +283,8 @@ export const csharpLanguage: LanguageModule = {
 
   pack: (project, target, metadata, workspace) => {
     const version = project.config.version;
-    const library = compileLibrary(target, workspace);
-    const artifact = nugetPackage({ id: target.packageName, version, framework: FRAMEWORK, library, readme: target.files.get("README.md") ?? "" }, metadata);
+    const compiled = compileLibrary(target, workspace);
+    const artifact = nugetPackage({ id: target.packageName, version, framework: FRAMEWORK, ...compiled, readme: target.files.get("README.md") ?? "" }, metadata);
     return { target, artifact, name: target.packageName, purl: purl("csharp", target.packageName, version), upload: nugetUpload(artifact, target.packageName, version) };
   },
 };

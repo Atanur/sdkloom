@@ -179,6 +179,9 @@ function emitProject(input: CSharpInput): string {
     ["LangVersion", "8.0"],
     ["Nullable", "enable"],
     ["TreatWarningsAsErrors", "true"],
+    // The XML documentation file ships in the package, so editors show the doc comments; members without one (CS1591) are not an error.
+    ["GenerateDocumentationFile", "true"],
+    ["NoWarn", "$(NoWarn);CS1591"],
     ["Deterministic", "true"],
     ["RootNamespace", input.namespace],
     ["AssemblyName", input.packageId],
@@ -191,6 +194,12 @@ function emitProject(input: CSharpInput): string {
     .line('<Project Sdk="Microsoft.NET.Sdk">')
     .indent((project) => {
       project.line("<PropertyGroup>").indent((group) => properties.forEach(([name, value]) => group.line(`<${name}>${xml(value)}</${name}>`)));
+      project.line("</PropertyGroup>");
+      // Strong naming is opt-in and needs no change here: dotnet build -p:AssemblyOriginatorKeyFile=key.snk signs the assembly.
+      project.line("<PropertyGroup Condition=\"'$(AssemblyOriginatorKeyFile)' != ''\">").indent((group) => group.line("<SignAssembly>true</SignAssembly>"));
+      project.line("</PropertyGroup>");
+      // The trim and AOT analyzers exist from net8.0 on; netstandard2.1 builds ignore this group instead of failing on it (NETSDK1210, NETSDK1212).
+      project.line("<PropertyGroup Condition=\"$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))\">").indent((group) => group.line("<IsTrimmable>true</IsTrimmable>").line("<IsAotCompatible>true</IsAotCompatible>"));
       project.line("</PropertyGroup>");
     })
     .line("</Project>")

@@ -25,16 +25,47 @@ function xml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-/** Adds what Central requires (url, licenses, developers, scm) to the generated pom. */
+/** An SPDX license expression as its ids: "MIT OR (Apache-2.0 WITH LLVM-exception)" → ["MIT", "Apache-2.0"]. */
+function licenseIds(expression: string): string[] {
+  return expression
+    .split(/\s+(?:OR|AND)\s+/i)
+    .map((part) => part.replace(/[()]/g, "").replace(/\s+WITH\s+.*$/i, "").trim())
+    .filter((id) => id !== "");
+}
+
+/** The license's page on spdx.org, a stable URL for every SPDX id (Central requires `<license><url>`). */
+export function licenseUrl(id: string): string {
+  return `https://spdx.org/licenses/${encodeURIComponent(id.replace(/\+$/, ""))}.html`;
+}
+
+/** The read-write SCM address Central requires (`<developerConnection>`): ssh for https hosts, the address as given otherwise. */
+export function developerConnection(repository: string): string {
+  const match = /^https?:\/\/([^/]+)\/(.+?)(?:\.git)?\/?$/.exec(repository);
+  return match === null ? `scm:git:${repository}` : `scm:git:ssh://git@${match[1]}/${match[2]}.git`;
+}
+
+/** Adds what Central requires (url, licenses with urls, developers, scm with connection and developerConnection) to the generated pom. */
 export function publishablePom(pom: string, artifactId: string, metadata: PackageMetadata): string {
+  const licenses =
+    metadata.license === undefined
+      ? []
+      : ["    <licenses>", ...licenseIds(metadata.license).flatMap((id) => ["        <license>", `            <name>${xml(id)}</name>`, `            <url>${xml(licenseUrl(id))}</url>`, "        </license>"]), "    </licenses>"];
   const extra = [
     `    <name>${xml(artifactId)}</name>`,
     ...(metadata.homepage === undefined ? [] : [`    <url>${xml(metadata.homepage)}</url>`]),
-    ...(metadata.license === undefined ? [] : ["    <licenses>", "        <license>", `            <name>${xml(metadata.license)}</name>`, "        </license>", "    </licenses>"]),
+    ...licenses,
     ...(metadata.authors === undefined || metadata.authors.length === 0
       ? []
       : ["    <developers>", ...metadata.authors.flatMap((author) => ["        <developer>", `            <name>${xml(author)}</name>`, "        </developer>"]), "    </developers>"]),
-    ...(metadata.repository === undefined ? [] : ["    <scm>", `        <url>${xml(metadata.repository)}</url>`, `        <connection>scm:git:${xml(metadata.repository)}</connection>`, "    </scm>"]),
+    ...(metadata.repository === undefined
+      ? []
+      : [
+          "    <scm>",
+          `        <url>${xml(metadata.repository)}</url>`,
+          `        <connection>scm:git:${xml(metadata.repository)}</connection>`,
+          `        <developerConnection>${xml(developerConnection(metadata.repository))}</developerConnection>`,
+          "    </scm>",
+        ]),
   ];
   return pom.replace("    <packaging>jar</packaging>", ["    <packaging>jar</packaging>", ...extra].join("\n"));
 }

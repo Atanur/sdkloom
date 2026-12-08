@@ -11,7 +11,7 @@ import { generateJava } from "../../gen-java/src/index.ts";
 import { generatePython } from "../../gen-python/src/index.ts";
 import { generateTypeScript } from "../../gen-typescript/src/index.ts";
 import { definition, loadKit } from "../../gen-typescript/test/fixture.ts";
-import { cycloneDx, mavenBundle, npmPackage, purl, pythonWheel, type PackageMetadata } from "../src/index.ts";
+import { nugetPackage, cycloneDx, developerConnection, licenseUrl, mavenBundle, publishablePom, npmPackage, purl, pythonWheel, type PackageMetadata } from "../src/index.ts";
 
 const root = mkdtempSync(join(tmpdir(), "sdkloom-packages-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -112,7 +112,29 @@ test("the Maven bundle has every file Central needs, and its jar compiles a cons
   assert.equal(spawnSync("javac", ["--release", "11", "-cp", jarPath, "-d", join(root, "main"), join(root, "Main.java")], { encoding: "utf8" }).status, 0);
   const run = spawnSync("java", ["-cp", `${jarPath}:${join(root, "main")}`, "Main"], { encoding: "utf8" });
   assert.equal(`${run.stdout}${run.stderr}`.trim(), "3");
-  assert.match(readFileSync(join(unpacked, "com", "acme", "payments", "1.2.3", "payments-1.2.3.pom"), "utf8"), /<licenses>[\s\S]*Apache-2\.0[\s\S]*<scm>/);
+  const pom = readFileSync(join(unpacked, "com", "acme", "payments", "1.2.3", "payments-1.2.3.pom"), "utf8");
+  assert.match(pom, /<licenses>[\s\S]*Apache-2\.0[\s\S]*<scm>/);
+  assert.match(pom, /<license>\s*<name>Apache-2\.0<\/name>\s*<url>https:\/\/spdx\.org\/licenses\/Apache-2\.0\.html<\/url>/);
+  assert.match(pom, /<developerConnection>scm:git:ssh:\/\/git@github\.com\/acme\/sdk\.git<\/developerConnection>/);
+});
+
+test("the pom names every license of an SPDX expression with a url and derives the developer connection", () => {
+  const pom = publishablePom("    <packaging>jar</packaging>", "payments", { license: "MIT OR (Apache-2.0 WITH LLVM-exception)", repository: "https://git.example.com/acme/sdk.git/" });
+  assert.match(pom, /<name>MIT<\/name>\s*<url>https:\/\/spdx\.org\/licenses\/MIT\.html<\/url>/);
+  assert.match(pom, /<name>Apache-2\.0<\/name>\s*<url>https:\/\/spdx\.org\/licenses\/Apache-2\.0\.html<\/url>/);
+  assert.match(pom, /<developerConnection>scm:git:ssh:\/\/git@git\.example\.com\/acme\/sdk\.git<\/developerConnection>/);
+  assert.equal(licenseUrl("GPL-2.0+"), "https://spdx.org/licenses/GPL-2.0.html");
+  assert.equal(developerConnection("git@example.com:acme/sdk.git"), "scm:git:git@example.com:acme/sdk.git");
+  assert.doesNotMatch(publishablePom("    <packaging>jar</packaging>", "payments", {}), /<licenses>|<scm>/);
+});
+
+test("the nupkg carries the XML documentation next to the library, declared in its content types", () => {
+  const input = { id: "Acme.Payments", version: "1.0.0", framework: "netstandard2.1", library: new Uint8Array([1, 2, 3]), readme: "# Acme" };
+  const withDocs = nugetPackage({ ...input, documentation: new TextEncoder().encode("<doc />") }, METADATA);
+  assert.ok(withDocs.contents.includes("lib/netstandard2.1/Acme.Payments.xml"));
+  writeFileSync(join(root, "docs.nupkg"), withDocs.bytes);
+  assert.match(spawnSync("unzip", ["-p", join(root, "docs.nupkg"), "\\[Content_Types\\].xml"], { encoding: "utf8" }).stdout, /Extension="xml"/);
+  assert.ok(!nugetPackage(input, METADATA).contents.some((path) => path.endsWith(".xml") && path.startsWith("lib/")));
 });
 
 test("packages are deterministic and the SBOM lists zero dependencies", () => {
