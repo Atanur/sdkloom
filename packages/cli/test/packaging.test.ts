@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 const root = mkdtempSync(join(tmpdir(), "sdkloom-packaging-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -40,7 +40,8 @@ test("no signing key means no signatures and no gpg run", () => {
   assert.equal(existsSync(log), false);
 });
 
-test("gpg gets the key as an option value and the file after `--`, so a path is never read as an option", () => {
+// The fake gpg is a shebang script, which Windows cannot spawn directly (EFTYPE); the argument order is not platform specific.
+test("gpg gets the key as an option value and the file after `--`, so a path is never read as an option", { skip: sep === "\\" }, () => {
   env["SDKLOOM_GPG_KEY"] = "--not-an-option";
   const dir = workspace("sign");
   const signatures = sign(new Map([["-dash.jar", bytes("jar")]]), dir);

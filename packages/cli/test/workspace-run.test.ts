@@ -36,7 +36,7 @@ test("every SDK runs in its own directory and every line it prints names it", as
   });
 
   assert.equal(code, 0);
-  assert.deepEqual(cwds, ["/ws/pets", "/ws/orders", "/ws/billing"]);
+  assert.deepEqual(cwds, ["pets", "orders", "billing"].map((name) => resolve("/ws", name)));
   assert.deepEqual(out, ["▶ pets: build", "[pets] built pets", "[pets]", "▶ orders: build", "[orders] built orders", "[orders]", "▶ billing: build", "[billing] built billing", "[billing]", "", "✓ pets", "✓ orders", "✓ billing", "workspace build passed: 3 SDKs"]);
 });
 

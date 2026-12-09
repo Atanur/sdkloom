@@ -243,10 +243,10 @@ test("import openapi writes sdk/index.ts with warnings, and refuses to overwrite
 
     assert.equal(await run(["import", "openapi", "api.json"], io), 0);
     assert.match(readFileSync(join(root, "sdk", "index.ts"), "utf8"), /export default sdk\("Pets"[\s\S]*listPets: get\("\/pets"\)/);
-    assert.deepEqual(out, ["wrote sdk/index.ts", "  warning: no servers; added production at https://api.example.com, change it", "Next: review the definition, then sdkloom build."]);
+    assert.deepEqual(out, [`wrote ${join("sdk", "index.ts")}`, "  warning: no servers; added production at https://api.example.com, change it", "Next: review the definition, then sdkloom build."]);
 
     assert.equal(await run(["import", "openapi", "api.json"], io), 1);
-    assert.match(err.at(-1) ?? "", /sdk\/index\.ts already exists; not overwriting it/);
+    assert.match(err.at(-1) ?? "", /sdk[\\/]index\.ts already exists; not overwriting it/);
     assert.equal(await run(["import", "openapi", "api.json", "--out", "other/def.ts"], io), 0);
     assert.ok(existsSync(join(root, "other", "def.ts")));
   } finally {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCode, isTest, quickTests, untested } from "./check-pr.ts";
+import { isCode, isTest, quickTests, typecheckCommand, untested } from "./check-pr.ts";
 
 test("code and test paths are told apart", () => {
   assert.equal(isCode("packages/cli/src/commands/init.ts"), true);
@@ -27,4 +27,12 @@ test("tests that run other toolchains are left to npm run verify", () => {
     ["packages/cli/test/java.test.ts", "await run(['test'])"],
   ] as const;
   assert.deepEqual(quickTests(files), ["packages/ir/test/ir.test.ts"]);
+});
+
+test("the typecheck runs the compiler through node, never through npx (npx.cmd cannot be spawned on Windows)", () => {
+  const [command, args] = typecheckCommand("/repo");
+
+  assert.equal(command, process.execPath);
+  assert.deepEqual(args.slice(1), ["--noEmit", "-p", "tsconfig.json"]);
+  assert.match(args[0] ?? "", /typescript[\\/]bin[\\/]tsc$/);
 });
