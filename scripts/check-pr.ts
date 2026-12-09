@@ -60,9 +60,19 @@ function testFiles(): readonly (readonly [string, string])[] {
   });
 }
 
+/**
+ * The typecheck runs the compiler through Node.js itself. `npx` is `npx.cmd` on Windows, which spawnSync cannot start
+ * without a shell, and the failure would only show as a silent non-zero status.
+ */
+export function typecheckCommand(root: string): readonly [string, readonly string[]] {
+  return [process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit", "-p", "tsconfig.json"]];
+}
+
 function run(label: string, command: string, args: readonly string[]): boolean {
   console.log(`\n▶ ${label}`);
-  return spawnSync(command, args, { cwd: ROOT, stdio: "inherit" }).status === 0;
+  const result = spawnSync(command, args, { cwd: ROOT, stdio: "inherit" });
+  if (result.error !== undefined) console.error(`could not run ${command}: ${result.error.message}`);
+  return result.status === 0;
 }
 
 function changedFiles(base: string): readonly string[] | undefined {
@@ -95,7 +105,7 @@ if (import.meta.main) {
     }
   }
 
-  ok = run("typecheck", "npx", ["tsc", "--noEmit", "-p", "tsconfig.json"]) && ok;
+  ok = run("typecheck", ...typecheckCommand(ROOT)) && ok;
   ok = run("unit tests (Node.js only)", process.execPath, ["--test", ...quickTests(testFiles())]) && ok;
 
   console.log(ok ? "\n✔ pull request checks passed (run npm run verify for every language)" : "\n✖ pull request checks failed");
