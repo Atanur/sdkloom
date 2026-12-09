@@ -43,7 +43,7 @@ export function loadKit(language: Language, dir: string, extension: string, prof
   const { name, version, supports } = manifest(language);
   const files = listFiles(join(root, dir))
     .filter((path) => path.endsWith(extension) && included(profile, path))
-    .map((path) => ({ path, text: readFileSync(join(root, dir, path), "utf8") }));
+    .map((path) => ({ path, text: readFileSync(join(root, dir, path), "utf8").replace(/\r\n/g, "\n") }));
   // The default line keeps the manifest's range; a variant states its own.
   return { name, version, supports: profile.name === DEFAULT_PROFILE ? supports : profile.range, files };
 }

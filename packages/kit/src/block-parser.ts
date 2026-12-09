@@ -156,7 +156,7 @@ export function parseBlocks(text: string, options: ParseOptions): ParseResult {
   };
   let draft: Draft | null = null;
 
-  text.split("\n").forEach((rawLine, index) => {
+  text.split(/\r?\n/).forEach((rawLine, index) => {
     const lineNumber = index + 1;
     const tagLine = readTag(rawLine);
 
