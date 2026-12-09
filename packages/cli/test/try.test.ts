@@ -12,13 +12,17 @@ const SCRATCH = join(REPO, ".tmp");
 mkdirSync(SCRATCH, { recursive: true });
 const roots: string[] = [];
 const outsideTemp = mkdtempSync(join(SCRATCH, "try-tmp-"));
-const savedTmpdir = process.env["TMPDIR"];
+const TMP_VARS = ["TMPDIR", "TEMP", "TMP"] as const; // os.tmpdir() reads TMPDIR on POSIX and TEMP/TMP on Windows
+const savedTmp = TMP_VARS.map((name) => process.env[name]);
 
 // The command makes its workspace under the system temp directory; point that at a directory the tests can inspect.
-Object.assign(process.env, { TMPDIR: outsideTemp });
+TMP_VARS.forEach((name) => Object.assign(process.env, { [name]: outsideTemp }));
 after(() => {
-  if (savedTmpdir === undefined) Reflect.deleteProperty(process.env, "TMPDIR");
-  else Object.assign(process.env, { TMPDIR: savedTmpdir });
+  TMP_VARS.forEach((name, index) => {
+    const saved = savedTmp[index];
+    if (saved === undefined) Reflect.deleteProperty(process.env, name);
+    else Object.assign(process.env, { [name]: saved });
+  });
   [outsideTemp, ...roots].forEach((root) => rmSync(root, { recursive: true, force: true }));
 });
 

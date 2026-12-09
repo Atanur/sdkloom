@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { loadConfig, loadProject, releaseTags } from "../src/project.ts";
 import { layersOf, loadWorkspace, membershipOf, mergeSettings, parseWorkspace, WorkspaceError } from "../src/workspace.ts";
 
@@ -33,7 +33,7 @@ test("a manifest lists SDKs in order with their absolute directories and own set
   const workspace = parse({ defaults: { tests: "spec" }, sdks: { pets: { root: "sdks/pets", version: "2.0.0" }, orders: { root: "sdks/orders" } } });
 
   assert.deepEqual(workspace.members.map((member) => member.name), ["pets", "orders"]);
-  assert.equal(workspace.members[0]?.root, "/ws/sdks/pets");
+  assert.equal(workspace.members[0]?.root, resolve("/ws", "sdks", "pets"));
   assert.deepEqual(workspace.members[0]?.overrides, { version: "2.0.0" });
   assert.deepEqual(workspace.defaults, { tests: "spec" });
 });

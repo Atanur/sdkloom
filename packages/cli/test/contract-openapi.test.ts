@@ -14,11 +14,15 @@ const root = mkdtempSync(join(REPO, ".tmp", "drift-"));
 // The command builds its scratch project under the system temp directory; the tests point that inside the repository so
 // @sdkloom/core resolves (the sdkloom executable registers a resolve hook for projects elsewhere) and so it can be inspected.
 const scratch = mkdtempSync(join(REPO, ".tmp", "drift-tmp-"));
-const savedTmpdir = process.env["TMPDIR"];
-Object.assign(process.env, { TMPDIR: scratch });
+const TMP_VARS = ["TMPDIR", "TEMP", "TMP"] as const; // os.tmpdir() reads TMPDIR on POSIX and TEMP/TMP on Windows
+const savedTmp = TMP_VARS.map((name) => process.env[name]);
+TMP_VARS.forEach((name) => Object.assign(process.env, { [name]: scratch }));
 after(() => {
-  if (savedTmpdir === undefined) Reflect.deleteProperty(process.env, "TMPDIR");
-  else Object.assign(process.env, { TMPDIR: savedTmpdir });
+  TMP_VARS.forEach((name, index) => {
+    const saved = savedTmp[index];
+    if (saved === undefined) Reflect.deleteProperty(process.env, name);
+    else Object.assign(process.env, { [name]: saved });
+  });
   [root, scratch].forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 

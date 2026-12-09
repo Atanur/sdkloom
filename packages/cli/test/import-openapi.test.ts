@@ -73,7 +73,7 @@ test("an imported definition that cannot build exits 1 and says why", async () =
 
   assert.equal(imported.code, 1);
   assert.ok(imported.err.some((line) => /the imported definition does not build/.test(line)), imported.err.join("\n"));
-  assert.ok(imported.out.some((line) => /wrote sdk\/index\.ts/.test(line)), imported.out.join("\n"));
+  assert.ok(imported.out.some((line) => /wrote sdk[\\/]index\.ts/.test(line)), imported.out.join("\n"));
 });
 
 test("warnings are summarized by kind with counts instead of one line each", async () => {
