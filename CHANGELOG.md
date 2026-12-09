@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 (2026-12-09)
+
+### Fixes
+
+- run the typecheck through node so check:pr works on Windows
+- parse kit files with CRLF line endings so Windows checkouts pass
+
+### Other
+
+- make CLI tests pass on Windows
+
 ## 0.3.0 (2026-12-08)
 
 ### Features

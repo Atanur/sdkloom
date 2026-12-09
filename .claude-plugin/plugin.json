@@ -1,7 +1,7 @@
 {
   "name": "sdkloom",
   "description": "Skills for sdkloom, the open-source SDK generator for TypeScript, Python, Java, Go, Rust and C#: move an existing SDK into sdkloom and report what it is missing.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": {
     "name": "sdkloom contributors"
   },
