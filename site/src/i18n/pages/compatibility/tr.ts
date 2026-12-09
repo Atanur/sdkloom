@@ -26,10 +26,10 @@ export const messages: Messages = {
   gapsTitle: "Henüz desteklenmeyenler",
   gapsLede: "Geçiş özellik haritasından. Bu listedeki her şey sessizce yaklaşık olarak karşılanmaz, bir eksik olarak bildirilir.",
   notAvailableYet: [
-    "HEAD ve OPTIONS işlemleri, çerez parametreleri.",
+    "Çerez parametreleri.",
     "Özyinelemeli modeller (kendini içeren bir model).",
     "Varyantları aynı JSON türünü paylaşan, ayırt edici alanı olmayan birleşimler (alanlarına göre ayırt edilen iki nesne): `t.oneOf` yalnızca string, number, bool, liste ve nesneyi birbirinden ayırır.",
-    "JSON, bayt, akış ve multipart dışındaki istek gövdeleri (form-urlencoded ve XML `t.bytes()` üzerinden geçer).",
+    "XML istek gövdeleri (`contentType` ile `t.bytes()` üzerinden geçer).",
     "Üretilen modellerde ek metotlar.",
     "Python ve Rust asenkron istemcilerinde engellemeyen G/Ç (engelleyen istemciyi iş parçacıklarında çalıştırırlar; çağrı başına bir iş parçacığı yerine görev başına bir bağlantı isteyen bir kütüphane kendi aktarım katmanına ihtiyaç duyar).",
     "WebSockets.",

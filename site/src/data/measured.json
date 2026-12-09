@@ -1,23 +1,23 @@
 {
   "measuredOn": "2026-12-06",
-  "definitionLines": 247,
-  "testLines": 119,
-  "generatedLines": 32329,
-  "ratio": 131,
-  "scenarios": 31,
+  "definitionLines": 278,
+  "testLines": 117,
+  "generatedLines": 39666,
+  "ratio": 143,
+  "scenarios": 36,
   "columns": 18,
   "runtimes": 14,
   "checks": 486,
   "lines": {
-    "typescript": 3472,
-    "python": 3748,
-    "java": 8654,
-    "go": 5434,
-    "rust": 5852,
-    "csharp": 5169
+    "typescript": 4251,
+    "python": 4622,
+    "java": 10424,
+    "go": 7105,
+    "rust": 7005,
+    "csharp": 6259
   },
   "code": {
-    "definition": "import { get, middleware, model, sdk, t } from \"@sdkloom/core\";\n\nconst Payment = model(\n  \"Payment\",\n  {\n    id: t.string({ doc: \"Payment id, e.g. pay_123.\" }),\n    amount: t.decimal({ doc: \"Amount in the currency's main unit, e.g. 10.50.\" }),\n    currency: t.enum(CURRENCIES),\n    status: t.enum([\"pending\", \"succeeded\", \"failed\", \"refunded\"]),\n    method: PaymentMethod,\n    description: t.optional(t.nullable(t.string({ doc: \"Free text shown on the receipt.\" }))),\n    metadata: t.optional(t.map(t.string())),\n    createdAt: t.datetime(),\n  },\n  { doc: \"A payment.\" },\n);\n\nconst bearer = middleware(\"bearer\", { config: { apiKey: t.secret({ doc: \"Secret API key.\" }) } }, async (req, next, ctx) =>\n  next(req.withHeader(\"authorization\", `Bearer ${ctx.config.apiKey}`)),\n);\n\nexport default sdk(\"Payments\", {\n  servers: { production: \"https://api.payments.example.com/v1\", sandbox: \"…\" },\n  use: [timing, bearer, retry],\n  operations: {\n    getPayment: get(\"/payments/{id}\", { path: id, returns: Payment, errors: { 404: \"PaymentNotFound\" }, doc: \"Returns one payment.\" }),\n    // … 16 more operations, webhooks and logic functions\n  },\n});",
+    "definition": "import { get, middleware, model, sdk, t } from \"@sdkloom/core\";\n\nconst Payment = model(\n  \"Payment\",\n  {\n    id: t.string({ doc: \"Payment id, e.g. pay_123.\" }),\n    amount: t.decimal({ doc: \"Amount in the currency's main unit, e.g. 10.50.\" }),\n    currency: t.enum(CURRENCIES),\n    status: t.enum([\"pending\", \"succeeded\", \"failed\", \"refunded\"]),\n    method: PaymentMethod,\n    description: t.optional(t.nullable(t.string({ doc: \"Free text shown on the receipt.\" }))),\n    metadata: t.optional(t.map(t.string())),\n    createdAt: t.datetime(),\n  },\n  { doc: \"A payment.\" },\n);\n\nconst bearer = middleware(\"bearer\", { config: { apiKey: t.secret({ doc: \"Secret API key.\" }) } }, async (req, next, ctx) =>\n  next(req.withHeader(\"authorization\", `Bearer ${ctx.config.apiKey}`)),\n);\n\nexport default sdk(\"Payments\", {\n  servers: { production: \"https://api.payments.example.com/v1\", sandbox: \"…\" },\n  use: [timing, bearer, retry],\n  operations: {\n    getPayment: get(\"/payments/{id}\", { path: id, returns: Payment, errors: { 404: \"PaymentNotFound\" }, doc: \"Returns one payment.\" }),\n    // … 20 more operations, webhooks and logic functions\n  },\n});",
     "scenario": "{\n  \"id\": \"0002-payment-not-found\",\n  \"name\": \"getPayment turns a 404 into PaymentNotFound\",\n  \"level\": \"MUST\",\n  \"requirements\": [\"PAYMENTS-ERRORS\"],\n  \"config\": { \"apiKey\": \"sk_test\" },\n  \"call\": { \"op\": \"getPayment\", \"args\": { \"id\": \"pay/unknown\" } },\n  \"expectRequest\": { \"method\": \"GET\", \"path\": \"/payments/pay%2Funknown\" },\n  \"respond\": { \"status\": 404, \"json\": { \"code\": \"not_found\", \"message\": \"No such payment.\" } },\n  \"expect\": { \"error\": \"PaymentNotFound\" }\n}",
     "typescript": "/**\n * Returns one payment.\n *\n * HTTP: GET /payments/{id}\n * @throws {PaymentNotFoundError} 404\n * @throws {ApiError} for any other non-2xx response\n */\nasync getPayment(args: GetPaymentArgs, options?: CallOptions): Promise<Payment> {\n  return (await this.raw.getPayment(args, options)).data;\n}",
     "python": "def get_payment(self, id: str, *, options: Optional[CallOptions] = None) -> Payment:\n    \"\"\"Returns one payment.\n\n    HTTP: GET /payments/{id}\n    Raises PaymentNotFoundError for HTTP 404.\n    Raises ApiError for any other non-2xx response.\n    \"\"\"\n    return self.raw.get_payment(id, options=options).data",
@@ -747,7 +747,7 @@
       "to": "0.2.0"
     }
   },
-  "sdkloomVersion": "0.2.0",
+  "sdkloomVersion": "0.3.1",
   "compatibility": {
     "typescript": {
       "range": ">=18",
@@ -861,10 +861,10 @@
     }
   },
   "notAvailableYet": [
-    "HEAD and OPTIONS operations, cookie parameters.",
+    "Cookie parameters.",
     "Recursive models (a model containing itself).",
     "Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields): `t.oneOf` only tells string, number, bool, list and object apart.",
-    "Request bodies other than JSON, bytes, streams and multipart (form-urlencoded and XML go through `t.bytes()`).",
+    "XML request bodies (they go through `t.bytes()` with a `contentType`).",
     "Extra methods on generated models.",
     "Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).",
     "WebSockets."
