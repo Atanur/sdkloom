@@ -55,7 +55,7 @@ export function vendorKitFile(file: KitFile, kit: Kit, header: string): Vendored
   writer.line(header).line();
   let blockIndex = 0;
   let inMetadata = false;
-  for (const line of file.text.split("\n")) {
+  for (const line of file.text.split(/\r?\n/)) {
     const tag = TAG_LINE.exec(line)?.[1];
     if (tag === "block") {
       const block = parsed.blocks[blockIndex];

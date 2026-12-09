@@ -61,7 +61,7 @@ function readAllowedSources(path: string, display: string, io: Io): readonly str
 export function parseKitSources(dir: string, syntax: LanguageSyntax): { blocks: Block[]; errors: ParseError[] } {
   const results = listFiles(join(dir, "src"))
     .filter((path) => syntax.extensions.includes(extname(path)))
-    .map((path) => parseBlocks(readFileSync(join(dir, "src", path), "utf8"), { commentPrefix: syntax.commentPrefix, file: `src/${path}` }));
+    .map((path) => parseBlocks(readFileSync(join(dir, "src", path), "utf8").replace(/\r\n/g, "\n"), { commentPrefix: syntax.commentPrefix, file: `src/${path}` }));
   return { blocks: results.flatMap((result) => [...result.blocks]), errors: results.flatMap((result) => [...result.errors]) };
 }
 

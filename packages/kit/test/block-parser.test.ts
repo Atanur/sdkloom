@@ -164,3 +164,11 @@ test("reports a tag with an empty value", () => {
 
   assert.match(result.errors[0]?.message ?? "", /@summary needs a value/);
 });
+
+test("parses CRLF line endings the same as LF", () => {
+  const lf = parseBlocks(SEND_BLOCK.join("\n"), PYTHON_OPTIONS);
+  const crlf = parseBlocks(SEND_BLOCK.join("\r\n"), PYTHON_OPTIONS);
+
+  assert.deepEqual(crlf.errors, []);
+  assert.deepEqual(crlf.blocks, lf.blocks);
+});
