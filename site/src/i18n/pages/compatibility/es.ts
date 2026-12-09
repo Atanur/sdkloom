@@ -26,10 +26,10 @@ export const messages: Messages = {
   gapsTitle: "Aún no admitido",
   gapsLede: "Del mapa de funciones de migración. Todo lo de esta lista se notifica como una carencia en lugar de aproximarse en silencio.",
   notAvailableYet: [
-    "Operaciones HEAD y OPTIONS, parámetros de cookie.",
+    "Parámetros de cookie.",
     "Modelos recursivos (un modelo que se contiene a sí mismo).",
     "Uniones sin campo discriminador cuyas variantes comparten un mismo tipo JSON (dos objetos que se distinguen por sus campos): `t.oneOf` solo distingue entre string, number, bool, lista y objeto.",
-    "Cuerpos de petición distintos de JSON, bytes, flujos y multipart (form-urlencoded y XML pasan por `t.bytes()`).",
+    "Cuerpos de petición XML (pasan por `t.bytes()` con un `contentType`).",
     "Métodos adicionales en los modelos generados.",
     "E/S no bloqueante en los clientes asíncronos de Python y Rust (ejecutan el cliente bloqueante en hilos; una biblioteca que necesite una conexión por tarea en lugar de un hilo por llamada necesita su propio transporte).",
     "WebSockets.",

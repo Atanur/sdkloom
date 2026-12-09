@@ -26,10 +26,10 @@ export const messages: Messages = {
   gapsTitle: "Noch nicht unterstützt",
   gapsLede: "Aus der Feature-Map für die Migration. Alles auf dieser Liste wird als Lücke gemeldet, statt stillschweigend angenähert zu werden.",
   notAvailableYet: [
-    "HEAD- und OPTIONS-Operationen, Cookie-Parameter.",
+    "Cookie-Parameter.",
     "Rekursive Modelle (ein Modell, das sich selbst enthält).",
     "Vereinigungen ohne Diskriminatorfeld, deren Varianten dieselbe JSON-Art teilen (zwei Objekte, die an ihren Feldern unterschieden werden): `t.oneOf` unterscheidet nur string, number, bool, Liste und Objekt.",
-    "Request-Bodys außer JSON, Bytes, Streams und Multipart (form-urlencoded und XML laufen über `t.bytes()`).",
+    "XML-Request-Bodys (sie laufen mit einem `contentType` über `t.bytes()`).",
     "Zusätzliche Methoden an generierten Modellen.",
     "Nicht blockierendes I/O in den asynchronen Python- und Rust-Clients (sie führen den blockierenden Client in Threads aus; eine Bibliothek, die eine Verbindung pro Task statt eines Threads pro Aufruf braucht, benötigt einen eigenen Transport).",
     "WebSockets.",

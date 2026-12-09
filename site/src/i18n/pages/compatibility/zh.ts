@@ -26,10 +26,10 @@ export const messages: Messages = {
   gapsTitle: "尚不支持",
   gapsLede: "来自迁移功能对照表。此列表中的任何内容都会作为缺口报告，而不是被悄悄近似处理。",
   notAvailableYet: [
-    "HEAD 和 OPTIONS 操作、Cookie 参数。",
+    "Cookie 参数。",
     "递归模型（包含自身的模型）。",
     "没有判别字段、且各变体共享同一 JSON 类型的联合类型（靠字段区分的两个对象）：`t.oneOf` 只能区分 string、number、bool、列表和对象。",
-    "JSON、字节、流和 multipart 之外的请求体（form-urlencoded 和 XML 通过 `t.bytes()` 处理）。",
+    "XML 请求体（通过带 `contentType` 的 `t.bytes()` 处理）。",
     "生成的模型上的额外方法。",
     "Python 和 Rust 异步客户端中的非阻塞 I/O（它们在线程上运行阻塞客户端；如果某个库需要每个任务一个连接，而不是每次调用一个线程，则需要自己的传输层）。",
     "WebSockets。",
