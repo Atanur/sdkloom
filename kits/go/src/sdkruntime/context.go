@@ -61,25 +61,20 @@ func NewState(clock Clock) *State {
 	return &State{clock: clock, entries: map[string]stateEntry{}}
 }
 
-// Get returns the value, or nil when it is absent or expired.
-func (s *State) Get(key string) any {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
+// live returns the entry's value, dropping it when expired; the caller holds the mutex.
+func (s *State) live(key string) (any, bool) {
 	entry, ok := s.entries[key]
 	if !ok {
-		return nil
+		return nil, false
 	}
 	if entry.expires && s.clock.Now() >= entry.expiresAt {
 		delete(s.entries, key)
-		return nil
+		return nil, false
 	}
-	return entry.value
+	return entry.value, true
 }
 
-// Set stores a value, optionally for ttlMs milliseconds.
-func (s *State) Set(key string, value any, ttlMs ...int64) {
-	s.mutex.Lock()
-	defer s.mutex.Unlock()
+func (s *State) store(key string, value any, ttlMs []int64) {
 	entry := stateEntry{value: value}
 	if len(ttlMs) > 0 {
 		entry.expires, entry.expiresAt = true, s.clock.Now()+ttlMs[0]
@@ -87,11 +82,46 @@ func (s *State) Set(key string, value any, ttlMs ...int64) {
 	s.entries[key] = entry
 }
 
+// Get returns the value, or nil when it is absent or expired.
+func (s *State) Get(key string) any {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	value, _ := s.live(key)
+	return value
+}
+
+// Set stores a value, optionally for ttlMs milliseconds.
+func (s *State) Set(key string, value any, ttlMs ...int64) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.store(key, value, ttlMs)
+}
+
+// SetIfAbsent stores the value only when the key is absent or expired, atomically; it reports whether it stored it.
+func (s *State) SetIfAbsent(key string, value any, ttlMs ...int64) bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if current, _ := s.live(key); current != nil {
+		return false
+	}
+	s.store(key, value, ttlMs)
+	return true
+}
+
 // Delete removes a value.
 func (s *State) Delete(key string) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	delete(s.entries, key)
+}
+
+// DeleteIf removes the value only when it is still the text expected, atomically.
+func (s *State) DeleteIf(key string, expected string) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if current, _ := s.live(key); current == any(expected) {
+		delete(s.entries, key)
+	}
 }
 
 // EventListener receives every event a middleware emits.

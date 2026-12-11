@@ -109,6 +109,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     );
     spec.line("},");
     spec.line(`Use: []string{${operation.use.map(str).join(", ")}},`);
+    if (operation.skip !== undefined && operation.skip.length > 0) spec.line(`Skip: []string{${operation.skip.map(str).join(", ")}},`);
     if (operation.since !== undefined) spec.line(`Since: ${str(operation.since)},`);
   });
   writer.line("}").line();
@@ -363,7 +364,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
   writer.line("type Options struct {").indent((body) => {
     config.forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
-      body.line(`${exported(item.name)} ${fieldType({ type: item.type, optional: item.optional, nullable: false })}`);
+      body.line(`${exported(item.name)} ${fieldType({ type: item.type, optional: item.optional, nullable: false, credential: item.credential })}`);
     });
     doc(body, ["Server is a key of Servers; DefaultServer when empty."]);
     body.line("Server string");

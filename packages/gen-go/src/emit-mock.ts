@@ -51,7 +51,8 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
     fn.line(`mock := &Mock{Transport: transport, Clock: ${RUNTIME}.NewFakeClock(0)}`);
     required.forEach((item) => {
       const value = placeholder(item.type);
-      if (value !== undefined) fn.line(`if options.${exported(item.name)} == "" {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${value}`)).line("}");
+      if (item.credential === true) fn.line(`if options.${exported(item.name)} == nil {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${RUNTIME}.StaticCredential("test")`)).line("}");
+      else if (value !== undefined) fn.line(`if options.${exported(item.name)} == "" {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${value}`)).line("}");
     });
     fn.line("listener := options.OnEvent");
     fn.line("options.OnEvent = func(name string, fields map[string]any) {").indent((inner) => {

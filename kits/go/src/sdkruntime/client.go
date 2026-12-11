@@ -33,10 +33,66 @@ type MiddlewareEntry struct {
 	Run  Middleware
 }
 
-// Entry binds a middleware to its configuration.
+// Credential gives a secret as text when a call needs it, e.g. a token that is refreshed or read from a vault. It is
+// called before every request the middleware it configures handles.
+type Credential func(ctx context.Context) (string, error)
+
+// StaticCredential is a Credential that always gives text.
+func StaticCredential(text string) Credential {
+	return func(context.Context) (string, error) { return text, nil }
+}
+
+// CredentialError is a Credential that failed; it names the middleware and the field, never the value.
+type CredentialError struct {
+	Middleware string
+	Field      string
+	Err        error
+}
+
+func (e *CredentialError) Error() string {
+	return "credential " + e.Field + " of middleware " + e.Middleware + " failed: " + e.Err.Error()
+}
+
+func (e *CredentialError) Unwrap() error { return e.Err }
+
+// resolveCredentials gives the config with every Credential replaced by its text; a nil Credential is empty text.
+func resolveCredentials(goContext context.Context, name string, config map[string]any) (map[string]any, error) {
+	var resolved map[string]any
+	for field, value := range config {
+		credential, ok := value.(Credential)
+		if !ok {
+			continue
+		}
+		text := ""
+		if credential != nil {
+			var err error
+			if text, err = credential(goContext); err != nil {
+				return nil, &CredentialError{Middleware: name, Field: field, Err: err}
+			}
+		}
+		if resolved == nil {
+			resolved = make(map[string]any, len(config))
+			for key, original := range config {
+				resolved[key] = original
+			}
+		}
+		resolved[field] = text
+	}
+	if resolved == nil {
+		return config, nil
+	}
+	return resolved, nil
+}
+
+// Entry binds a middleware to its configuration. A config value that is a Credential is called before every request
+// and the middleware gets its text.
 func Entry(name string, middleware Middleware, config map[string]any) MiddlewareEntry {
 	return MiddlewareEntry{Name: name, Run: func(request Request, next Next, ctx Context) (Response, error) {
-		return middleware(request, next, ctx.WithConfig(config))
+		resolved, err := resolveCredentials(ctx.Go, name, config)
+		if err != nil {
+			return Response{}, err
+		}
+		return middleware(request, next, ctx.WithConfig(resolved))
 	}}
 }
 
@@ -65,6 +121,8 @@ type OperationSpec struct {
 	Result string
 	Errors map[int]ErrorFactory
 	Use    []string
+	// Skip names SDK-wide middleware this operation does not run.
+	Skip []string
 	// Since is the first API version that has the operation; "" for every version.
 	Since string
 	// ContentType replaces the default Content-Type of a JSON, bytes or stream body (application/merge-patch+json).
@@ -326,7 +384,12 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		emit:      emit,
 		send:      send,
 	}
-	entries := append([]MiddlewareEntry{}, runtime.Middleware...)
+	entries := make([]MiddlewareEntry, 0, len(runtime.Middleware))
+	for _, entry := range runtime.Middleware {
+		if indexOf(spec.Skip, entry.Name) < 0 {
+			entries = append(entries, entry)
+		}
+	}
 	for _, name := range spec.Use {
 		entry, ok := runtime.Registry[name]
 		if !ok {
