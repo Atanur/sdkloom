@@ -154,7 +154,7 @@ test("a one-shot stream body sent twice (a retry) is refused instead of sent emp
       const retry = entry("retry", async (request, next) => {
         await next(request);
         return next(request);
-      }, undefined);
+      }, {});
       async function* body(): AsyncGenerator<Uint8Array> {
         yield new TextEncoder().encode("once");
       }

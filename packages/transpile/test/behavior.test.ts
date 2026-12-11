@@ -659,7 +659,7 @@ fn main() {
         *i += 1;
         Ok(answer(&send_answers, *i - 1))
     });
-    let ctx = Context { config, operation: OperationInfo { name: "getThing".into(), method: "GET".into(), path: "/things/{id}".into() }, clock: clock.clone(), state, sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "same".into() }, listeners: vec![listener], send };
+    let ctx = Context { config, operation: OperationInfo { name: "getThing".into(), method: "GET".into(), path: "/things/{id}".into() }, clock: clock.clone(), state, sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "same".into() }, listeners: vec![listener], send, timeout_ms: None };
     let next = |request: Request| -> Result<Response, Error> {
         sent.lock().unwrap().push(view(&request));
         let mut i = next_index.lock().unwrap();
@@ -672,7 +672,7 @@ fn main() {
     let runs = plan.get("runs").unwrap().as_i64().unwrap();
     for run in 0..runs {
         if run > 0 { clock.advance(plan.get("advance").unwrap().as_i64().unwrap()); }
-        let request = Request { method: initial.get("method").unwrap().as_str().unwrap().into(), url: initial.get("url").unwrap().as_str().unwrap().into(), headers: headers.clone(), body: None };
+        let request = Request { method: initial.get("method").unwrap().as_str().unwrap().into(), url: initial.get("url").unwrap().as_str().unwrap().into(), headers: headers.clone(), body: None, stream: None };
         match middleware(request, &next, &ctx) {
             Ok(response) => results.push(Json::int(i64::from(response.status))),
             Err(error) => results.push(Json::String(format!("error: {}", error))),

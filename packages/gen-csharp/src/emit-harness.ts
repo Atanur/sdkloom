@@ -178,7 +178,7 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                 var start = lines[0].Split(' ');
                 var headers = new List<KeyValuePair<string, Json>>();
                 var length = 0;
-                var chunked = false;
+                var requestChunked = false;
                 foreach (var line in lines.Skip(1).Where(line => line.Length > 0))
                 {
                     var colon = line.IndexOf(':');
@@ -191,15 +191,15 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
 
                     if (name == "transfer-encoding" && value.ToLowerInvariant().Contains("chunked"))
                     {
-                        chunked = true;
+                        requestChunked = true;
                     }
 
                     headers.Add(new KeyValuePair<string, Json>(name, value));
                 }
 
-                var body = chunked ? ReadChunked(stream) : new byte[length];
+                var body = requestChunked ? ReadChunked(stream) : new byte[length];
                 var read = 0;
-                while (!chunked && read < length)
+                while (!requestChunked && read < length)
                 {
                     read += await stream.ReadAsync(body, read, length - read);
                 }
@@ -335,9 +335,9 @@ export function emitHarness(ir: Ir, namespace: string): string {
       body.line("private static Json RoundTrip(string name, Json value)").line("{").indent((fn) => {
         fn.line("switch (name)").line("{").indent((arms) => {
           ir.types.forEach((named) => {
-            if (named.type.kind === "object") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
-            if (named.type.kind === "oneOf") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
-            if (named.type.kind === "union") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.ToJson(${typeName(named.name)}.FromJson(value, "$"));`));
+            if (named.type.kind === "object") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${namespace}.${typeName(named.name)}.FromJson(value, "$").ToJson();`));
+            if (named.type.kind === "oneOf") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${namespace}.${typeName(named.name)}.FromJson(value, "$").ToJson();`));
+            if (named.type.kind === "union") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${namespace}.${typeName(named.name)}.ToJson(${namespace}.${typeName(named.name)}.FromJson(value, "$"));`));
           });
           arms.line("default:").indent((arm) => arm.line('throw new SdkException("MissingDecoder: " + name);'));
         });

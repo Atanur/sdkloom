@@ -1,4 +1,5 @@
 // @requirement SDKL-HTTP-004
+#pragma warning disable SYSLIB0057
 using System;
 using System.IO;
 using System.Net;

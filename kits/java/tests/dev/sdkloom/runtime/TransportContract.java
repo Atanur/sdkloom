@@ -285,7 +285,7 @@ public abstract class TransportContract {
 
     /** 64 MiB: far more than a test would hold comfortably, and never held here: every side counts and sums bytes as they pass. */
     private static final long LARGE = 64L * 1024 * 1024;
-    private static final int PIECE = 8192;
+    private static final int PIECE = 65536;
     private static final long WAIT_SECONDS = 10;
 
     /** The byte at a position of the generated payload. */

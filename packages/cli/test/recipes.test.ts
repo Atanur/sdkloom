@@ -121,7 +121,7 @@ test("recipe list shows every recipe; recipe add copies one into sdk/recipes and
 
     const unknown = await sdkloom("recipe", "add", "nope");
     assert.equal(unknown.code, 1);
-    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, hmacSign, idempotencyKey, oauthClientCredentials, oauthRefreshToken, retry, timing, userAgent/);
+    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, circuitBreaker, hmacSign, idempotencyKey, oauthClientCredentials, oauthRefreshToken, rateLimit, requestId, retry, timing, userAgent/);
     assert.equal(existsSync(join(root, "sdk", "recipes", "nope.ts")), false);
   } finally {
     rmSync(root, { recursive: true, force: true });

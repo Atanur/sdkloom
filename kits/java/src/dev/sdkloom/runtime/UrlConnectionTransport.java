@@ -112,7 +112,7 @@ public final class UrlConnectionTransport implements Transport {
                 throw new ProtocolException("HttpURLConnection cannot send a body with " + request.method() + "; use the Java 11+ package");
             }
             sendStream(connection, request.bodyStream());
-            return receive(connection, options);
+            return receive(connection, options, request.method());
         }
         byte[] body = request.body();
         if (body != null && bodyless) {
@@ -130,7 +130,7 @@ public final class UrlConnectionTransport implements Transport {
                 out.write(body);
             }
         }
-        return receive(connection, options);
+        return receive(connection, options, request.method());
     }
 
     /** Sends the body with chunked transfer coding as it is read, a chunk at a time; it is never collected. */
@@ -145,13 +145,13 @@ public final class UrlConnectionTransport implements Transport {
         }
     }
 
-    private static HttpResponse receive(HttpURLConnection connection, SendOptions options) throws IOException {
+    private static HttpResponse receive(HttpURLConnection connection, SendOptions options, String method) throws IOException {
         int status = connection.getResponseCode();
         if (options != null && options.stream() && status >= 200 && status <= 299) {
             // Handed over unread; the read timeout still bounds each wait for more of the body.
             return new HttpResponse(status, headers(connection), new byte[0], connection.getInputStream());
         }
-        return new HttpResponse(status, headers(connection), readBody(connection, status, "HEAD".equals(request.method())));
+        return new HttpResponse(status, headers(connection), readBody(connection, status, "HEAD".equals(method)));
     }
 
     /** HttpURLConnection refuses PATCH; on JVMs that still allow it, the method field is set directly. */

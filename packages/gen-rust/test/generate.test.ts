@@ -344,7 +344,7 @@ test("async: true adds the async client, its runtime blocks and an async mock, a
   assert.match(client, /pub fn get_order\(&self, id: &str, params: &GetOrderParams\) -> Blocking<Result<Order, Error>>/);
   assert.match(client, /bounded pool shared by every `AsyncClient` \(8 threads/);
   assert.match(client, /pub fn get_order_with\(&self, id: &str, params: &GetOrderParams, options: &CallOptions\) -> Blocking<Result<Order, Error>>/);
-  assert.match(client, /use crate::runtime::\{AsyncStream, Blocking, CallOptions,/);
+  assert.match(client, /use crate::runtime::\{AsyncStream, Blocking, BodyStream, CallOptions,/);
   assert.match(files.get("Cargo.toml") ?? "", /\[dependencies\]\n$/);
   assert.deepEqual([...generateRust({ ...input(), async: true }).files], [...generateRust({ ...input(), async: true }).files]);
 });

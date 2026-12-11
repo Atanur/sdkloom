@@ -19,7 +19,7 @@ import (
 // @requirement SDKL-JSON-002
 // @requirement SDKL-JSON-003
 
-func isDigits(text string) bool {
+func allDigits(text string) bool {
 	for i := 0; i < len(text); i++ {
 		if text[i] < '0' || text[i] > '9' {
 			return false
@@ -42,7 +42,7 @@ func validFullDate(text string) bool {
 		return false
 	}
 	year, month, day := text[:4], text[5:7], text[8:]
-	if !isDigits(year) || !isDigits(month) || !isDigits(day) {
+	if !allDigits(year) || !allDigits(month) || !allDigits(day) {
 		return false
 	}
 	y, m, d := digits(year), digits(month), digits(day)
@@ -62,7 +62,7 @@ func validFullTime(text string) bool {
 		return false
 	}
 	hour, minute, second := text[:2], text[3:5], text[6:8]
-	if !isDigits(hour) || !isDigits(minute) || !isDigits(second) || digits(hour) > 23 || digits(minute) > 59 || digits(second) > 60 {
+	if !allDigits(hour) || !allDigits(minute) || !allDigits(second) || digits(hour) > 23 || digits(minute) > 59 || digits(second) > 60 {
 		return false
 	}
 	rest := text[8:]
@@ -80,7 +80,7 @@ func validFullTime(text string) bool {
 	case rest == "Z" || rest == "z":
 		return true
 	case len(rest) == 6 && (rest[0] == '+' || rest[0] == '-') && rest[3] == ':':
-		return isDigits(rest[1:3]) && isDigits(rest[4:]) && digits(rest[1:3]) <= 23 && digits(rest[4:]) <= 59
+		return allDigits(rest[1:3]) && allDigits(rest[4:]) && digits(rest[1:3]) <= 23 && digits(rest[4:]) <= 59
 	}
 	return false
 }

@@ -124,7 +124,7 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 31);
+  assert.equal(first.blocks.length, 32);
 });
 
 test("bytes inside JSON models are a Uint8Array read from base64", () => {
@@ -211,6 +211,6 @@ test("credential config fields take text or a provider, skip reaches the operati
   assert.match(client, /path: "\/health",[\s\S]*?use: \[\],\n\s+skip: \["bearer"\],/);
   assert.doesNotMatch(client, /path: "\/me",[\s\S]*?skip:/);
   assert.match(client, /readonly tls\?: TlsOptions;/);
-  assert.match(client, /transport: options\.transport \?\? \(options\.tls === undefined \? fetchTransport\(\) : nodeTransport\(options\.tls\)\),/);
+  assert.match(client, /const transport = options\.transport \?\? \(options\.tls === undefined \? fetchTransport\(\) : nodeTransport\(options\.tls\)\);/);
   assert.match(files.get("README.md") ?? "", /\| token \| `string \\\| \(\(\) => string \\\| Promise<string>\)` \| yes \|/);
 });

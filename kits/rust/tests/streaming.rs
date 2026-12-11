@@ -72,6 +72,8 @@ fn runtime(base_url: String) -> Runtime {
         sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "rust".into() },
         api_version: None,
         tracer: None,
+        retry: sdkruntime::runtime::RetryPolicy::default(),
+        max_redirects: 5,
     }
 }
 
