@@ -11,7 +11,7 @@
 // @requirement SDKL-JSON-002
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callOperation, entry, type ClientRuntime, type OperationSpec } from "../src/client.ts";
+import { callOperation, CredentialError, entry, type ClientRuntime, type Credential, type OperationSpec } from "../src/client.ts";
 import { createState, systemClock, type Clock } from "../src/context.ts";
 import { ApiError } from "../src/errors.ts";
 import { ArgumentError, HttpRequest, HttpResponse } from "../src/http.ts";
@@ -191,6 +191,57 @@ test("runs SDK, operation and user middleware in order around the transport", as
   await callOperation(client, spec, { id: "1" });
 
   assert.deepEqual(order, ["a>", "b>", "c>", "transport", "<c", "<b", "<a"]);
+});
+
+test("an operation's skip leaves out the SDK-wide middleware it names", async () => {
+  const order: string[] = [];
+  const mark = (name: string) => entry(name, async (request, next) => {
+    order.push(name);
+    return next(request);
+  }, {});
+  const client = runtime(async () => json(200, { id: "1" }), { middleware: [mark("auth"), mark("retry")], registry: { local: mark("local") } });
+
+  await callOperation(client, { ...GET_ORDER, use: ["local"], skip: ["auth"] }, { id: "1" });
+  assert.deepEqual(order, ["retry", "local"]);
+});
+
+test("a credential given as a function is resolved before every request and reaches the middleware as text", async () => {
+  let fetched = 0;
+  const seen: string[] = [];
+  const bearer = entry<{ readonly token: Credential }>("bearer", async (request, next, ctx) => {
+    seen.push(String(ctx.config.token));
+    return next(request.withHeader("authorization", `Bearer ${String(ctx.config.token)}`));
+  }, {
+    token: async () => {
+      fetched += 1;
+      return `t${fetched}`;
+    },
+  });
+  const headers: (string | undefined)[] = [];
+  const client = runtime(async (request) => {
+    headers.push(request.header("authorization"));
+    return json(200, { id: "1" });
+  }, { middleware: [bearer] });
+
+  await callOperation(client, GET_ORDER, { id: "1" });
+  await callOperation(client, GET_ORDER, { id: "1" });
+  assert.deepEqual(seen, ["t1", "t2"]);
+  assert.deepEqual(headers, ["Bearer t1", "Bearer t2"]);
+});
+
+test("a failing or non-text credential provider fails the call with a CredentialError and sends nothing", async () => {
+  let sent = 0;
+  const make = (token: Credential) =>
+    runtime(async () => {
+      sent += 1;
+      return json(200, { id: "1" });
+    }, { middleware: [entry<{ readonly token: Credential }>("bearer", async (request, next) => next(request), { token })] });
+
+  await assert.rejects(callOperation(make(() => Promise.reject(new Error("vault is down"))), GET_ORDER, { id: "1" }), (error: unknown) =>
+    error instanceof CredentialError && error.message === "the credential token of middleware bearer failed: vault is down");
+  await assert.rejects(callOperation(make((() => 42) as unknown as Credential), GET_ORDER, { id: "1" }), (error: unknown) =>
+    error instanceof CredentialError && error.message === "the credential token of middleware bearer did not return text");
+  assert.equal(sent, 0);
 });
 
 test("a middleware may call next more than once and sees the operation", async () => {

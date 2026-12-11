@@ -37,6 +37,7 @@ test("generates the expected files", () => {
       "src/runtime/pipeline.ts",
       "src/runtime/sse.ts",
       "src/runtime/testing.ts",
+      "src/runtime/transport-node.ts",
       "src/runtime/transport.ts",
       "src/runtime/wait.ts",
       "src/runtime/webhooks.ts",
@@ -119,7 +120,7 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 27);
+  assert.equal(first.blocks.length, 28);
 });
 
 test("rejects bytes inside JSON models", () => {
@@ -243,4 +244,28 @@ test("AndWait polls with the path parameters and optional query of the first cal
 
   assert.match(client, /async startRunAndWait\(args: StartRunArgs, options\?: CallOptions\): Promise<Run>/);
   assert.match(client, /this\.getRun\(\{ owner: args\["owner"\], repo: args\["repo"\], runId: current\["id"\], \.\.\.\(args\["ref"\] === undefined \? \{\} : \{ ref: args\["ref"\] \}\) \}, options\)/);
+});
+
+test("credential config fields take text or a provider, skip reaches the operation spec, and tls selects the Node transport", () => {
+  const bearer = middleware("bearer", { auth: true, config: { token: t.credential({ doc: "Access token." }) } }, async (req, next, ctx) =>
+    next(req.withHeader("authorization", `Bearer ${ctx.config.token}`)),
+  );
+  const def = sdk("A", {
+    servers: { prod: "https://a.example.com" },
+    use: [bearer],
+    operations: { health: get("/health", { auth: [] }), me: get("/me") },
+  });
+  const { ir, middlewareSources } = extract(def);
+  const files = generateTypeScript({ ...input(), ir, middlewareSources }).files;
+  const client = files.get("src/client.ts") ?? "";
+  const middlewareFile = files.get("src/middleware.ts") ?? "";
+
+  assert.match(client, /readonly token: Credential;/);
+  assert.match(client, /import \{[^}]*type Credential[^}]*\} from "\.\/runtime\/client\.ts";/);
+  assert.match(middlewareFile, /Middleware<\{ readonly token: string \}>/);
+  assert.match(client, /path: "\/health",[\s\S]*?use: \[\],\n\s+skip: \["bearer"\],/);
+  assert.doesNotMatch(client, /path: "\/me",[\s\S]*?skip:/);
+  assert.match(client, /readonly tls\?: TlsOptions;/);
+  assert.match(client, /transport: options\.transport \?\? \(options\.tls === undefined \? fetchTransport\(\) : nodeTransport\(options\.tls\)\),/);
+  assert.match(files.get("README.md") ?? "", /\| token \| `string \\\| \(\(\) => string \\\| Promise<string>\)` \| yes \|/);
 });
