@@ -104,3 +104,13 @@ export function verifyLock(lock: LockFile, files: FileTree): string[] {
   const unexpected = [...files.keys()].filter((path) => !locked.has(path)).map((path) => `unexpected: ${path}`);
   return [...differences, ...unexpected];
 }
+
+/**
+ * A copy of `lock` that also records `extra` (files added to a target after its generator ran, such as the agent
+ * guidance), each traced to `from`. A path already locked is replaced; files stay sorted by path like a FileTree.
+ */
+export function withLockedFiles(lock: LockFile, extra: FileTree, from: readonly string[]): LockFile {
+  const added = [...extra.entries()].map(([path, content]) => ({ path, sha256: sha256(content), from: [...new Set(from)].sort(compareText) }));
+  const files = [...lock.files.filter((file) => !extra.has(file.path)), ...added].sort((a, b) => compareText(a.path, b.path));
+  return { ...lock, files, output: { sha256: sha256(canonicalJson(files)) } };
+}

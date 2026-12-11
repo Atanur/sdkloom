@@ -49,3 +49,15 @@ export {
   type ExampleLiteral,
   type ReadmePlan,
 } from "./readme.ts";
+export {
+  DOC_ITEM_KINDS,
+  docCoverage,
+  docItems,
+  packageKind,
+  percentOf,
+  type DocCount,
+  type DocCoverage,
+  type DocItem,
+  type DocItemKind,
+  type PackageKind,
+} from "./doc-coverage.ts";

@@ -9,6 +9,7 @@ import { compareCommand } from "./commands/compare.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
 import { conformanceRun } from "./commands/conformance-run.ts";
 import { diffCommand } from "./commands/diff.ts";
+import { docsCommand } from "./commands/docs.ts";
 import { publishCommand } from "./commands/publish.ts";
 import { contractCommand } from "./commands/contract.ts";
 import { importOpenApiCommand } from "./commands/import-openapi.ts";
@@ -58,6 +59,10 @@ const USAGE = [
   "                                               approvals. A local run reports SBOMs and approvals as advisory; --ci enforces them and",
   "                                               --require-approvals enforces approvals alone; --json prints the audit report, --out saves it",
   "  doctor [--json]                              Supported versions, runtimes found here, end-of-life notes",
+  "  docs coverage [--json] [--min <percent>]     Documentation and example coverage per language: doc comments of operations,",
+  "                                               models, errors and logic; README install and first-call guidance; which",
+  "                                               operations the examples show; agent guidance (docs: { agents: true }); --min",
+  "                                               fails below that percent of documented API",
   "  variants <language>                          Packages for older versions a language kit offers",
   "  diff [--against <git ref> | --baseline <api.json>] [--behavior] [--fail-on <bump>] [--json | --sarif]",
   "                                               API changes since the last release, per language; --behavior also runs",
@@ -147,7 +152,7 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
   try {
     parsed = parseArgs({
       args: argv,
-      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
+      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true }, min: { type: "string" } },
       allowPositionals: true,
       strict: true,
     });
@@ -219,6 +224,8 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
       return verifyCommand(io, parsed.values["container"] === true, parsed.values.json === true);
     case "doctor":
       return doctorCommand(io, parsed.values.json === true);
+    case "docs":
+      return docsCommand(subcommand, io, { json: parsed.values.json === true, ...(typeof parsed.values["min"] === "string" ? { min: parsed.values["min"] } : {}) });
     case "variants":
       return variantsCommand(subcommand, io);
     case "publish":

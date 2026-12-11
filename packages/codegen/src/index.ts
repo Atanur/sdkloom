@@ -8,6 +8,7 @@ export { sha256 } from "./hash.ts";
 export {
   createLock,
   verifyLock,
+  withLockedFiles,
   type LockBlockInput,
   type LockedBlock,
   type LockedFile,
@@ -16,3 +17,4 @@ export {
   type LockInput,
   type LockKitInput,
 } from "./lock.ts";
+export { agentsMarkdown, llmsText, type GuideEntry, type PackageGuide } from "./package-guide.ts";
