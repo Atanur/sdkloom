@@ -2,7 +2,7 @@
 
 import { createCodeWriter, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { rustString } from "@sdkloom/transpile";
-import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { recursiveField, type Field, type Ir, type NamedType, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 
 export const rust = (): CodeWriter => createCodeWriter({ indent: "    " });
 
@@ -74,6 +74,9 @@ const RUST_TYPE: Readonly<Record<PrimitiveName, string>> = {
   string: "String",
   secret: "String",
   datetime: "String",
+  date: "String",
+  uuid: "String",
+  unknown: "Json",
   decimal: "Decimal",
   int: "i64",
   int64: "i64",
@@ -87,7 +90,11 @@ const RUST_TYPE: Readonly<Record<PrimitiveName, string>> = {
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: "as_string",
   secret: "as_string",
-  datetime: "as_string",
+  datetime: "as_datetime",
+  date: "as_date",
+  uuid: "as_uuid",
+  unknown: "as_unknown",
+  bytes: "as_bytes",
   decimal: "as_decimal",
   int: "as_integer",
   int64: "as_integer",
@@ -155,26 +162,9 @@ export function decoder(ir: Ir, node: TypeNode, path: string): string {
   }
 }
 
-/** Named types reachable from a type through its fields and variants. */
-function reachable(ir: Ir, from: string, seen: Set<string> = new Set()): Set<string> {
-  const visit = (node: TypeNode): void => {
-    if (node.kind === "list") visit(node.item);
-    else if (node.kind === "map") visit(node.value);
-    else if (node.kind === "ref" && !seen.has(node.name)) {
-      seen.add(node.name);
-      reachable(ir, node.name, seen);
-    }
-  };
-  const named = namedType(ir, from).type;
-  if (named.kind === "object") named.fields.forEach((item) => visit(item.type));
-  else if (named.kind === "union") named.variants.forEach((variant) => visit({ kind: "ref", name: variant.type }));
-  else if (named.kind === "oneOf") named.variants.forEach(visit);
-  return seen;
-}
-
-/** A model field that refers back to its own model, directly or through others, is boxed so the struct has a size. */
+/** A model field that closes a cycle of values held in place is boxed so the struct has a finite size. */
 export function boxed(ir: Ir, owner: string, node: TypeNode): boolean {
-  return node.kind === "ref" && reachable(ir, node.name).has(owner);
+  return recursiveField(ir, owner, { type: node });
 }
 
 /** A model field's type: like fieldType, with recursive references boxed. */
@@ -187,6 +177,8 @@ export function modelFieldType(ir: Ir, owner: string, item: Pick<Field, "type" |
 
 /** A model field's decoder: like fieldDecoder, with recursive references boxed. */
 export function modelFieldDecoder(ir: Ir, owner: string, item: Pick<Field, "type" | "nullable">, path: string): string {
+  // A model field of type unknown that cannot be null refuses null; inside a list or map, and as a result, unknown takes it.
+  if (item.type.kind === "primitive" && item.type.name === "unknown" && !item.nullable) return "as_unknown_not_null";
   if (!boxed(ir, owner, item.type)) return fieldDecoder(ir, item, path);
   const base = `|v: &Json, p: &str| ${decoder(ir, item.type, path)}(v, p).map(std::boxed::Box::new)`;
   return item.nullable ? `|v: &Json, p: &str| nullable(v, p, ${base})` : base;
@@ -202,6 +194,10 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: `${str("string")}.to_string()`,
   secret: `${str("secret")}.to_string()`,
   datetime: `${str("2026-01-01T00:00:00Z")}.to_string()`,
+  date: `${str("2026-01-01")}.to_string()`,
+  uuid: `${str("00000000-0000-4000-8000-000000000000")}.to_string()`,
+  unknown: "Json::Object(Vec::new())",
+  bytes: "Vec::new()",
   decimal: `Decimal::new("1.00")`,
   int: "1",
   int64: "1",
