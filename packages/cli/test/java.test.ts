@@ -51,7 +51,10 @@ const JAVA_TEST = [
   "",
   "import com.example.petstore.NotFoundException;",
   "import com.example.petstore.PetstoreClient;",
+  "import com.example.petstore.runtime.CallOptions;",
+  "import com.example.petstore.runtime.Cancellation;",
   "import com.example.petstore.runtime.Test;",
+  "import com.example.petstore.runtime.TransportException;",
   "import com.example.petstore.testing.PetstoreExamples;",
   "import com.example.petstore.testing.PetstoreMock;",
   "import java.util.Map;",
@@ -73,6 +76,18 @@ const JAVA_TEST = [
   "        PetstoreClient client = mock.client();",
   "",
   '        assertThrows(NotFoundException.class, () -> client.getPet("missing"));',
+  "    }",
+  "",
+  "    @Test",
+  "    public void everyMethodTakesCallOptions() {",
+  "        PetstoreMock mock = PetstoreMock.create();",
+  '        mock.getPet().returns(PetstoreExamples.pet().id("p1").name("Rex").build());',
+  "        Cancellation token = new Cancellation();",
+  "",
+  '        assertEquals("Rex", mock.client().getPet("p1", CallOptions.builder().header("x-trace", "t1").build()).name());',
+  '        assertEquals("t1", mock.getPet().calls().get(0).header("x-trace"));',
+  "        token.cancel();",
+  '        assertThrows(TransportException.class, () -> mock.client().getPet("p1", CallOptions.builder().cancellation(token).build()));',
   "    }",
   "}",
   "",
@@ -113,7 +128,7 @@ test("test runs every scenario in Java and the author's Java tests", async () =>
   }
   assert.ok(result.out.includes("tests/pets.test.ts → java: 2 of 2 tests transpiled"), result.out.join("\n"));
   assert.ok(result.out.includes("ok GetPetTest.returnsThePetAndSendsTheApiKey"), result.out.join("\n"));
-  assert.ok(result.out.includes("Ran 2 tests"), result.out.join("\n"));
+  assert.ok(result.out.includes("Ran 3 tests"), result.out.join("\n"));
 });
 
 test("a scenario failing only in Java is reported for Java", async () => {

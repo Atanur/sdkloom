@@ -29,6 +29,8 @@ import javax.net.ssl.SSLContext;
 // @tests       tests/dev/sdkloom/runtime/TransportContract.java
 // @requirement SDKL-HTTP-004
 // @requirement SDKL-HTTP-014
+// @requirement SDKL-HTTP-016
+// @requirement SDKL-LIFE-001
 public final class JdkTransport implements Transport {
     /** Headers java.net.http sets itself and refuses to take from callers. */
     private static final Set<String> RESTRICTED = Set.of("connection", "content-length", "expect", "host", "upgrade");
@@ -101,7 +103,20 @@ public final class JdkTransport implements Transport {
             throw new TransportException("network", error);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw new TransportException("network", error);
+            throw TransportException.cancelled(error);
+        }
+    }
+
+    /**
+     * Closes the HttpClient where the JDK can (21 and later); before that it does nothing, and the pool is released with the client.
+     * The kit compiles for Java 11, so close() is looked up by name instead of called.
+     */
+    @Override
+    public void close() {
+        try {
+            client.getClass().getMethod("close").invoke(client);
+        } catch (ReflectiveOperationException | RuntimeException absent) {
+            // Java 11 to 20: HttpClient is not closeable.
         }
     }
 }

@@ -1,0 +1,39 @@
+{
+  "id": "0086-chunked-response-is-read-whole",
+  "name": "a body sent with chunked transfer coding is read whole",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-015"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    },
+    "chunked": true
+  },
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

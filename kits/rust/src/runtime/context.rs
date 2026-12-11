@@ -16,9 +16,12 @@ use std::time::{Duration, Instant};
 // @quote       [2] "A mutual exclusion primitive useful for protecting shared data"
 // @source      [3] https://doc.rust-lang.org/std/panic/fn.catch_unwind.html
 // @quote       [3] "Invokes a closure, capturing the cause of an unwinding panic if one occurs."
-// @retrieved   2026-12-05
+// @source      [4] https://doc.rust-lang.org/std/time/struct.SystemTime.html
+// @quote       [4] "A measurement of the system clock, useful for talking to external entities like the file system or other processes."
+// @retrieved   2026-12-11
 // @tests       tests/client.rs
 // @requirement SDKL-PIPE-002
+// @requirement SDKL-CALL-001
 
 /// Time in milliseconds and a way to wait; tests use FakeClock.
 pub trait Clock: Send + Sync {
@@ -26,14 +29,17 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, ms: i64);
 }
 
-/// Milliseconds on the monotonic clock.
+/// Milliseconds since the Unix epoch, counted on the monotonic clock from the moment the clock was made, so that it
+/// never goes back and can be compared with an HTTP-date (Retry-After).
 pub struct SystemClock {
     start: Instant,
+    epoch_ms: i64,
 }
 
 impl SystemClock {
     pub fn new() -> SystemClock {
-        SystemClock { start: Instant::now() }
+        let epoch_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_millis() as i64).unwrap_or(0);
+        SystemClock { start: Instant::now(), epoch_ms }
     }
 }
 
@@ -45,7 +51,7 @@ impl Default for SystemClock {
 
 impl Clock for SystemClock {
     fn now(&self) -> i64 {
-        self.start.elapsed().as_millis() as i64
+        self.epoch_ms + self.start.elapsed().as_millis() as i64
     }
 
     fn sleep(&self, ms: i64) {
@@ -239,6 +245,8 @@ pub struct Context {
     pub sdk: SdkInfo,
     pub listeners: Vec<EventListener>,
     pub send: SendFn,
+    /// The call's timeout in milliseconds (its CallOptions, else the client's); None when there is none.
+    pub timeout_ms: Option<i64>,
 }
 
 impl Context {

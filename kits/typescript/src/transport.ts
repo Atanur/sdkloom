@@ -19,11 +19,14 @@ export interface SendOptions {
   readonly stream?: boolean;
 }
 
-export type Transport = (request: HttpRequest, options: SendOptions) => Promise<HttpResponse>;
+export type Transport = ((request: HttpRequest, options: SendOptions) => Promise<HttpResponse>) & {
+  /** Releases what the transport holds (pooled connections); a client's close() calls it. */
+  readonly close?: () => void | Promise<void>;
+};
 // @end
 
 // @block       transport.fetch
-// @summary     The default transport, built on the global fetch() with timeouts and cancellation. A stream request body is sent as it is read (a ReadableStream with duplex "half", chunked); a successful response's body is handed over as it arrives when the caller asks for a stream. Other bodies are read whole. An error the body's source throws is passed on as it is, not as a transport error.
+// @summary     The default transport, built on the global fetch() with timeouts and cancellation; it never follows redirects (the client does, see client.redirect) and hands a 3xx back as it is. A stream request body is sent as it is read (a ReadableStream with duplex "half", chunked); a successful response's body is handed over as it arrives when the caller asks for a stream. Other bodies are read whole. An error the body's source throws is passed on as it is, not as a transport error.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch
 // @quote       [1] "The fetch() method of the Window interface starts the process of fetching a resource from the network, returning a promise that is fulfilled once the response is available."
@@ -35,11 +38,14 @@ export type Transport = (request: HttpRequest, options: SendOptions) => Promise<
 // @quote       [4] "The arrayBuffer() method of the Response interface takes a Response stream and reads it to completion."
 // @source      [5] https://fetch.spec.whatwg.org/#dom-requestinit-duplex
 // @quote       [5] "This member needs to be set when body is a ReadableStream object."
+// @source      [6] https://developer.mozilla.org/en-US/docs/Web/API/RequestInit
+// @quote       [6] "Automatically follow redirects."
 // @retrieved   2026-12-11
 // @tests       tests/transport.test.ts
 // @tests       tests/stream.test.ts
 // @requirement SDKL-HTTP-004
 // @requirement SDKL-HTTP-014
+// @requirement SDKL-HTTP-016
 export function fetchTransport(): Transport {
   return async (request, options) => {
     // Read the signal each time: it can be aborted while the request is in flight.
@@ -79,6 +85,7 @@ export function fetchTransport(): Transport {
         method: request.method,
         headers: request.headers.map(([name, value]): [string, string] => [name, value]),
         ...(body === undefined ? {} : body instanceof Uint8Array ? { body } : { body, duplex: "half" as const }),
+        redirect: "manual",
         signal: controller.signal,
       });
       const reader = options.stream === true && response.ok ? response.body?.getReader() : undefined;

@@ -11,6 +11,7 @@ package dev.sdkloom.runtime;
 // @requirement SDKL-MOCK-002
 public final class FakeClock implements Clock {
     private long now;
+    private final java.util.List<Long> sleeps = new java.util.ArrayList<>();
 
     public FakeClock(long start) {
         this.now = start;
@@ -27,7 +28,19 @@ public final class FakeClock implements Clock {
 
     @Override
     public synchronized void sleep(long ms) {
+        sleeps.add(ms);
         now += ms;
+    }
+
+    /** Wall-clock time: the fake time itself, so new FakeClock(epochMs) puts HTTP-dates in relation to it. */
+    @Override
+    public synchronized long epochMs() {
+        return now;
+    }
+
+    /** The length of every sleep so far, in order. */
+    public synchronized java.util.List<Long> sleeps() {
+        return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(sleeps));
     }
 
     public synchronized void advance(long ms) {

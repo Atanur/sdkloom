@@ -166,13 +166,14 @@ function emitInit(ir: Ir, header: string, asynchronous: boolean): string {
   const hooks = (ir.webhooks ?? []).map(webhookFunction);
   const logic = (ir.logic ?? []).map((entry) => pythonName(entry.name));
   const credentials = ir.middlewares.some((middleware) => middleware.config.some((item) => item.credential === true));
-  const names = [clientName(ir), ...(asynchronous ? [asyncClientName(ir)] : []), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", ...(credentials ? ["CredentialError"] : []), "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", "Tracer", "Span", "SpanResult", "log_listener", "new_traceparent", "format_traceparent", "parse_traceparent", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
+  const names = [clientName(ir), ...(asynchronous ? [asyncClientName(ir)] : []), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", ...(credentials ? ["CredentialError"] : []), "DecodeError", "UNSET", "CallOptions", "RetryPolicy", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", "Tracer", "Span", "SpanResult", "log_listener", "new_traceparent", "format_traceparent", "parse_traceparent", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];
   const writer = python().line(header);
   writer.line(`from .client import ${clientName(ir)}, ${asynchronous ? `${asyncClientName(ir)}, ` : ""}SERVERS`);
   if (errors.length > 0) writer.line(`from .errors import ${errors.join(", ")}`);
   if (models.length > 0) writer.line(`from .models import ${models.join(", ")}`);
   writer.line("from ._runtime.errors import ApiError, TransportError");
   if (credentials) writer.line("from ._runtime.credentials import CredentialError");
+  writer.line("from ._runtime.resilience import RetryPolicy");
   writer.line("from ._runtime.models import UNSET, DecodeError");
   writer.line("from ._runtime.client import CallOptions, MiddlewareEntry, RawResult, entry");
   writer.line("from ._runtime.http import HttpRequest, HttpResponse");

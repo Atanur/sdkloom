@@ -1,7 +1,11 @@
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-HTTP-015
+// @requirement SDKL-LIFE-001
 use sdkruntime::runtime::{Error, Request, SendOptions, StdTransport, Transport};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -95,7 +99,7 @@ fn reports_timeouts_network_failures_and_https() {
 #[test]
 fn routes_requests_through_a_proxy() {
     let base = server();
-    let transport = StdTransport { proxy: Some(base) };
+    let transport = StdTransport::with_proxy(Some(base));
     let response = transport.send(&Request::new("GET", "http://api.example.invalid/proxied"), &SendOptions::default()).unwrap();
     assert_eq!(response.text(), "got:http://api.example.invalid/proxied:");
 }
@@ -215,4 +219,187 @@ fn stream_hands_over_a_chunked_body_as_it_arrives_past_the_whole_response_timeou
 
     assert_eq!(response.body, Vec::<u8>::new());
     assert_eq!(events, vec!["one".to_string(), "two".to_string()]);
+}
+
+/// A server that keeps connections open and answers requests in a loop; it counts the connections it accepted.
+/// /ok, /chunked: normal replies. /close: says `connection: close` and closes. /silent: replies, then closes without
+/// saying so. /eof: no length, the body ends with the connection. /truncated: promises more than it sends.
+fn keep_alive_server() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let count = accepted.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let stream = stream.unwrap();
+            count.fetch_add(1, Ordering::SeqCst);
+            thread::spawn(move || {
+                let mut writer = stream.try_clone().unwrap();
+                let mut reader = BufReader::new(stream);
+                loop {
+                    let mut request_line = String::new();
+                    if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let mut length = 0;
+                    loop {
+                        let mut line = String::new();
+                        reader.read_line(&mut line).unwrap();
+                        if line.trim().is_empty() {
+                            break;
+                        }
+                        if let Some((name, value)) = line.split_once(':') {
+                            if name.eq_ignore_ascii_case("content-length") {
+                                length = value.trim().parse().unwrap();
+                            }
+                        }
+                    }
+                    let mut body = vec![0; length];
+                    reader.read_exact(&mut body).unwrap();
+                    let target = request_line.split_whitespace().nth(1).unwrap_or("/").to_string();
+                    let text = format!("echo:{}", String::from_utf8_lossy(&body));
+                    let (reply, keep) = match target.as_str() {
+                        "/chunked" => ("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n".to_string(), true),
+                        "/close" => (format!("HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{}", text.len(), text), false),
+                        "/silent" => (format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{}", text.len(), text), false),
+                        "/eof" => (format!("HTTP/1.1 200 OK\r\n\r\n{}", text), false),
+                        "/truncated" => ("HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\nshort".to_string(), false),
+                        "/http10" => (format!("HTTP/1.0 200 OK\r\ncontent-length: {}\r\n\r\n{}", text.len(), text), true),
+                        _ => (format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{}", text.len(), text), true),
+                    };
+                    let _ = writer.write_all(reply.as_bytes());
+                    if !keep {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    (format!("http://{}", address), accepted)
+}
+
+fn fetch(transport: &StdTransport, base: &str, path: &str) -> Result<sdkruntime::runtime::Response, Error> {
+    transport.send(&Request::new("GET", &format!("{}{}", base, path)), &SendOptions::default())
+}
+
+#[test]
+fn requests_reuse_one_connection_when_the_server_keeps_it_open() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+
+    for _ in 0..3 {
+        assert_eq!(fetch(&transport, &base, "/ok").unwrap().text(), "echo:");
+    }
+    assert_eq!(fetch(&transport, &base, "/chunked").unwrap().text(), "Wikipedia");
+    assert_eq!(fetch(&transport, &base, "/ok").unwrap().status, 200);
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_post_body_is_sent_whole_on_a_reused_connection() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+    let post = |body: &str| transport.send(&Request::new("POST", &format!("{}/ok", base)).with_body(Some(body.as_bytes().to_vec())), &SendOptions::default()).unwrap().text();
+
+    assert_eq!((post("one"), post("two")), ("echo:one".to_string(), "echo:two".to_string()));
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_response_that_says_connection_close_is_not_reused() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+
+    fetch(&transport, &base, "/close").unwrap();
+    fetch(&transport, &base, "/ok").unwrap();
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn bodies_read_to_the_end_of_the_connection_and_http_1_0_responses_are_not_reused() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+
+    assert_eq!(fetch(&transport, &base, "/eof").unwrap().text(), "echo:");
+    assert_eq!(fetch(&transport, &base, "/http10").unwrap().text(), "echo:");
+    assert_eq!(fetch(&transport, &base, "/ok").unwrap().text(), "echo:");
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn a_connection_the_server_closed_quietly_is_replaced_by_a_fresh_one() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+
+    assert_eq!(fetch(&transport, &base, "/silent").unwrap().status, 200);
+    // Give the server's close time to arrive, so the idle connection is found closed.
+    thread::sleep(Duration::from_millis(50));
+    assert_eq!(fetch(&transport, &base, "/ok").unwrap().status, 200);
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_connection_closed_after_the_check_is_retried_once_on_a_fresh_one() {
+    // The server answers once per connection and closes without saying so, as the older test servers here do.
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let count = accepted.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            count.fetch_add(1, Ordering::SeqCst);
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap_or(0) > 0 {
+                if line.trim().is_empty() {
+                    break;
+                }
+                line.clear();
+            }
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nhi");
+        }
+    });
+    let transport = StdTransport::new();
+    let base = format!("http://{}", address);
+
+    for _ in 0..4 {
+        assert_eq!(fetch(&transport, &base, "/x").unwrap().text(), "hi");
+    }
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 4);
+}
+
+#[test]
+fn a_truncated_body_is_a_network_error_and_its_connection_is_dropped() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+
+    match fetch(&transport, &base, "/truncated") {
+        Err(Error::Transport(failure)) => assert_eq!(failure.reason, "network"),
+        other => panic!("expected a transport error, got {:?}", other),
+    }
+    assert_eq!(fetch(&transport, &base, "/ok").unwrap().status, 200);
+
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn clones_share_idle_connections_and_close_drops_them() {
+    let (base, accepted) = keep_alive_server();
+    let transport = StdTransport::new();
+    let clone = transport.clone();
+
+    fetch(&transport, &base, "/ok").unwrap();
+    fetch(&clone, &base, "/ok").unwrap();
+    assert_eq!(accepted.load(Ordering::SeqCst), 1);
+
+    transport.close();
+    fetch(&clone, &base, "/ok").unwrap();
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
 }

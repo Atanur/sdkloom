@@ -146,7 +146,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
 /** Runtime types an application names (to implement a Transport, write middleware, match errors); the kit itself is internal. */
 const FACADE_TYPES = [
   "APIError", "ArgumentError", "CallOption", "Clock", "Context", "DecodeError", "Decimal", "EventListener", "HTTPTransport", "Header", "Middleware", "MiddlewareEntry", "MultipartForm", "MultipartPart", "Next",
-  "OperationInfo", "Request", "Response", "SdkInfo", "SendOptions", "Span", "SpanResult", "Tracer", "Traceparent", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
+  "OperationInfo", "Request", "Response", "RetryPolicy", "SdkInfo", "SendOptions", "Span", "SpanResult", "Tracer", "Traceparent", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
 ];
 
 /** Runtime functions an application calls; the generic ones are wrapped, as Go before 1.24 cannot alias a generic type. */
@@ -154,6 +154,8 @@ const FACADE_FUNCTIONS: readonly (readonly [name: string, declaration: string, b
   ["Some", "[T any](value T) sdkruntime.Opt[T]", "sdkruntime.Some(value)"],
   ["Ptr", "[T any](value T) *T", "sdkruntime.Ptr(value)"],
   ["WithTimeout", "(ms int64) sdkruntime.CallOption", "sdkruntime.WithTimeout(ms)"],
+  ["WithRetry", "(policy sdkruntime.RetryPolicy) sdkruntime.CallOption", "sdkruntime.WithRetry(policy)"],
+  ["WithIdempotencyKey", "(key string) sdkruntime.CallOption", "sdkruntime.WithIdempotencyKey(key)"],
   ["WithHeader", "(name, value string) sdkruntime.CallOption", "sdkruntime.WithHeader(name, value)"],
   ["WithBaseURL", "(url string) sdkruntime.CallOption", "sdkruntime.WithBaseURL(url)"],
   ["WithURL", "(url string) sdkruntime.CallOption", "sdkruntime.WithURL(url)"],

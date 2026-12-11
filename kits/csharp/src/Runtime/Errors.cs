@@ -5,7 +5,7 @@ using System;
 namespace Sdkloom.Runtime
 {
     // @block       errors.api_error
-    // @summary     One exception family for every failure: ApiException for an HTTP error response (with status, decoded body, request id (x-request-id, request-id or x-amzn-requestid, also in its message) and whether a retry may succeed; each declared error is a subclass), TransportException for a failed request, DecodeException for an unexpected response body, and SdkException for an error a middleware threw.
+    // @summary     One exception family for every failure: ApiException for an HTTP error response (with status, decoded body, request id (x-request-id, request-id or x-amzn-requestid, also in its message) and whether a retry may succeed (408, 429 and 5xx; TransportException: network and timeout); each declared error is a subclass), TransportException for a failed request, DecodeException for an unexpected response body, and SdkException for an error a middleware threw.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
     // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -15,6 +15,7 @@ namespace Sdkloom.Runtime
     // @tests       tests/ClientTests.cs
     // @requirement SDKL-ERR-001
     // @requirement SDKL-ERR-002
+    // @requirement SDKL-ERR-004
 
     /// <summary>Every failure of a call; Name is the declared error's name for HTTP errors, else "TransportError", "DecodeError" or "Error".</summary>
     public class SdkException : Exception
@@ -35,6 +36,7 @@ namespace Sdkloom.Runtime
     /// <summary>A non-2xx response. Declared errors are subclasses, e.g. PaymentNotFoundException; others are ApiException with Name "ApiError".</summary>
     public class ApiException : SdkException
     {
+        private const int RequestTimeout = 408;
         private const int TooManyRequests = 429;
         private const int FirstServerError = 500;
         private readonly string _name;
@@ -67,8 +69,8 @@ namespace Sdkloom.Runtime
 
         public string? RequestId { get; }
 
-        /// <summary>True for 429 and 5xx: sending the same request again may succeed.</summary>
-        public bool Retryable => Status == TooManyRequests || Status >= FirstServerError;
+        /// <summary>True for 408, 429 and 5xx: sending the same request again may succeed.</summary>
+        public bool Retryable => Status == RequestTimeout || Status == TooManyRequests || Status >= FirstServerError;
     }
 
     /// <summary>A call argument the SDK cannot send (a missing path parameter, a path parameter of "." or ".."), found before any request is made.</summary>
@@ -82,7 +84,7 @@ namespace Sdkloom.Runtime
         public override string Name => "ArgumentError";
     }
 
-    /// <summary>A request that got no response; Reason is "timeout" or "network".</summary>
+    /// <summary>A request that got no response; Reason is "timeout" or "network". A cancelled call is an OperationCanceledException instead.</summary>
     public sealed class TransportException : SdkException
     {
         public TransportException(string reason, Exception? cause)
@@ -94,6 +96,9 @@ namespace Sdkloom.Runtime
         public override string Name => "TransportError";
 
         public string Reason { get; }
+
+        /// <summary>True for "network" and "timeout": sending the same request again may succeed.</summary>
+        public bool Retryable => Reason == "network" || Reason == "timeout";
     }
 
     /// <summary>A JSON value that did not match the expected type, e.g. at "$.items[0].amount".</summary>

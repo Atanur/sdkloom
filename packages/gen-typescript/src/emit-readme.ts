@@ -46,6 +46,8 @@ function builtInOptions(ir: Ir): string[][] {
     ["transport", "`Transport`", "no", "Sends requests. Defaults to `fetch()`."],
     ["tls", "`TlsOptions`", "no", "Node.js only: trusted CA certificates (`ca`) and a client certificate and key (`cert`, `key`) for mutual TLS, as PEM text."],
     ["timeoutMs", "`number`", "no", "Per-request timeout in milliseconds. Defaults to 60000."],
+    ["retry", "`RetryPolicy`", "no", "Built-in retries of 408, 429, 5xx, network errors and timeouts (POST and PATCH only with an idempotency key). Off by default."],
+    ["maxRedirects", "`number`", "no", "Redirects followed per attempt; credentials are never sent to another origin. Defaults to 5; 0 turns following off."],
     ["allowedPaginationOrigins", "`readonly string[]`", "no", "Extra origins a `Link` pagination URL may point to."],
     ["middleware", "`readonly MiddlewareEntry[]`", "no", "Your own middleware, run after the SDK's and before the transport."],
     ["onEvent", "`EventListener \\| readonly EventListener[]`", "no", "One listener or a list; receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],

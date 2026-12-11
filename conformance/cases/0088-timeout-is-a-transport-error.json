@@ -1,0 +1,36 @@
+{
+  "id": "0088-timeout-is-a-transport-error",
+  "name": "an answer slower than the call's timeout is a TransportError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-015"
+  ],
+  "config": {
+    "timeoutMs": 300
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    },
+    "delayMs": 3000
+  },
+  "expect": {
+    "error": "TransportError"
+  }
+}

@@ -29,6 +29,8 @@ fn runtime(transport: Arc<MockTransport>, middleware: Vec<MiddlewareEntry>) -> R
         user_middleware: vec![],
         listeners: vec![],
         timeout_ms: None,
+        retry: RetryPolicy::default(),
+        max_redirects: 5,
         allowed_pagination_origins: vec![],
         sdk: SdkInfo { name: "acme".into(), version: "1.0.0".into(), language: "rust".into() },
         api_version: None,

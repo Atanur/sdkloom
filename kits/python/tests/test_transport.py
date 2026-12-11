@@ -1,4 +1,7 @@
 # @requirement SDKL-HTTP-004
+# @requirement SDKL-HTTP-014
+# @requirement SDKL-HTTP-015
+# @requirement SDKL-LIFE-001
 from __future__ import absolute_import, division, unicode_literals
 
 import socket
@@ -10,10 +13,9 @@ import unittest
 import support  # noqa: E402,F401 - puts the kit on the path
 from support import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: E402
 
-from sdkloom_runtime.compat import request  # noqa: E402
 from sdkloom_runtime.errors import TransportError  # noqa: E402
 from sdkloom_runtime.http import HttpRequest  # noqa: E402
-from sdkloom_runtime.transport import SendOptions, UrllibTransport, _SensitiveRedirectHandler  # noqa: E402
+from sdkloom_runtime.transport import SendOptions, UrllibTransport  # noqa: E402
 
 
 RELEASE = threading.Event()
@@ -46,6 +48,11 @@ class Handler(BaseHTTPRequestHandler):
             RELEASE.wait(30)
             self.wfile.write(b"data: two\n\n")
             self.close_connection = True
+            return
+        if self.path.endswith("/moved"):
+            self.send_response(302)
+            self.send_header("location", "/elsewhere")
+            self.end_headers()
             return
         status, body = (404, b'{"message":"no"}') if self.path == "/missing" else (200, self.path.encode("utf-8"))
         self.send_response(status)
@@ -102,17 +109,12 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(response.status, 404)
         self.assertEqual(response.json(), {"message": "no"})
 
-    def test_redirects_keep_credentials_on_the_same_origin_and_drop_them_across_origins(self):
-        handler = _SensitiveRedirectHandler()
-        original = request.Request("http://a.example/start", headers={"Authorization": "Bearer secret", "Cookie": "session=1"})
+    def test_a_redirect_is_a_response_not_followed(self):
+        response = UrllibTransport()(HttpRequest("GET", self.base + "/moved"), SendOptions())
+        proxied = UrllibTransport(proxy=self.base)(HttpRequest("GET", "http://api.example.invalid/moved"), SendOptions())
 
-        same = handler.redirect_request(original, None, 302, "Found", {}, "http://a.example/next")
-        other = handler.redirect_request(original, None, 302, "Found", {}, "http://b.example/next")
-
-        self.assertEqual(same.get_header("Authorization"), "Bearer secret")
-        self.assertEqual(same.get_header("Cookie"), "session=1")
-        self.assertIsNone(other.get_header("Authorization"))
-        self.assertIsNone(other.get_header("Cookie"))
+        self.assertEqual((response.status, response.header("location")), (302, "/elsewhere"))
+        self.assertEqual((proxied.status, proxied.header("location")), (302, "/elsewhere"))
 
     def test_reports_a_timeout(self):
         with self.assertRaises(TransportError) as caught:
@@ -134,6 +136,134 @@ class TransportTests(unittest.TestCase):
         response = transport(HttpRequest("GET", "http://api.example.invalid/proxied"), SendOptions())
 
         self.assertEqual(response.text(), "http://api.example.invalid/proxied")
+
+
+class KeepAliveHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    connections = set()
+
+    def do_GET(self):
+        KeepAliveHandler.connections.add(self.client_address)
+        if self.path == "/chunked":
+            self.send_response(200)
+            self.send_header("transfer-encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"3\r\nabc\r\n3\r\ndef\r\n0\r\n\r\n")
+            return
+        if self.path == "/truncated":
+            self.send_response(200)
+            self.send_header("content-length", "40")
+            self.end_headers()
+            self.wfile.write(b"short")
+            self.close_connection = True
+            return
+        if self.path == "/close":
+            self.send_response(200)
+            self.send_header("content-length", "2")
+            self.send_header("connection", "close")
+            self.end_headers()
+            self.wfile.write(b"ok")
+            return
+        body = self.path.encode("utf-8")
+        self.send_response(200)
+        self.send_header("content-length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class KeepAliveTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), KeepAliveHandler)
+        cls.base = "http://127.0.0.1:%d" % cls.server.server_address[1]
+        thread = threading.Thread(target=cls.server.serve_forever)
+        thread.daemon = True
+        thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        KeepAliveHandler.connections.clear()
+
+    def test_requests_one_after_another_reuse_a_connection(self):
+        transport = UrllibTransport()
+        bodies = [transport(HttpRequest("GET", self.base + "/" + name), SendOptions()).text() for name in ("a", "b", "c")]
+        transport.close()
+
+        self.assertEqual(bodies, ["/a", "/b", "/c"])
+        self.assertEqual(len(KeepAliveHandler.connections), 1)
+
+    def test_close_releases_the_connection_and_the_transport_opens_a_new_one_after_it(self):
+        transport = UrllibTransport()
+        transport(HttpRequest("GET", self.base + "/a"), SendOptions())
+        transport.close()
+        transport(HttpRequest("GET", self.base + "/b"), SendOptions())
+        transport.close()
+
+        self.assertEqual(len(KeepAliveHandler.connections), 2)
+
+    def test_threads_use_connections_of_their_own_and_close_reaches_them(self):
+        transport = UrllibTransport()
+        found = []
+        release = threading.Event()
+
+        def work():
+            found.append(transport(HttpRequest("GET", self.base + "/t"), SendOptions()).text())
+            release.wait(10)
+
+        threads = [threading.Thread(target=work) for _ in range(3)]
+        for thread in threads:
+            thread.start()
+        while len(found) < 3:
+            time.sleep(0.01)
+        pooled = [connection for holder in list(transport._holders) for connection in holder.by_origin.values()]
+        transport.close()
+        remaining = [connection for holder in list(transport._holders) for connection in holder.by_origin.values()]
+        release.set()
+        for thread in threads:
+            thread.join()
+
+        self.assertEqual(found, ["/t"] * 3)
+        self.assertEqual((len(pooled), len(remaining)), (3, 0))
+
+    def test_a_connection_the_server_closes_is_not_kept(self):
+        transport = UrllibTransport()
+        transport(HttpRequest("GET", self.base + "/close"), SendOptions())
+        transport(HttpRequest("GET", self.base + "/after"), SendOptions())
+        transport.close()
+
+        self.assertEqual(len(KeepAliveHandler.connections), 2)
+
+    def test_a_connection_that_went_stale_is_replaced_for_a_repeatable_request(self):
+        transport = UrllibTransport()
+        transport(HttpRequest("GET", self.base + "/a"), SendOptions())
+        for holder in list(transport._holders):
+            for connection in holder.by_origin.values():
+                connection.sock.close()  # as if the server had hung up while the connection was idle
+        response = transport(HttpRequest("GET", self.base + "/b"), SendOptions())
+        transport.close()
+
+        self.assertEqual(response.text(), "/b")
+
+    def test_a_chunked_body_is_read_whole(self):
+        transport = UrllibTransport()
+        self.assertEqual(transport(HttpRequest("GET", self.base + "/chunked"), SendOptions()).body, b"abcdef")
+        transport.close()
+
+    def test_a_body_shorter_than_its_length_is_a_network_failure(self):
+        transport = UrllibTransport()
+        with self.assertRaises(TransportError) as caught:
+            transport(HttpRequest("GET", self.base + "/truncated"), SendOptions())
+        transport.close()
+
+        self.assertEqual(caught.exception.reason, "network")
+        self.assertTrue(caught.exception.retryable)
 
 
 if __name__ == "__main__":

@@ -18,10 +18,14 @@ import (
 // @retrieved   2026-12-05
 // @tests       tests/client_test.go
 // @tests       tests/stream_test.go
+// @tests       tests/retry_test.go
+// @tests       tests/redirect_test.go
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
-// @requirement SDKL-HTTP-014
+// @requirement SDKL-HTTP-016
+// @requirement SDKL-CALL-001
+// @requirement SDKL-LIFE-001
 
 // Next sends a request on to the rest of the chain.
 type Next func(request Request) (Response, error)
@@ -148,7 +152,11 @@ type Args struct {
 type CallOptions struct {
 	TimeoutMs Opt[int64]
 	Headers   []Header
-	BaseURL   string
+	// Retry replaces the client's retry policy for this call; nil keeps the client's.
+	Retry *RetryPolicy
+	// IdempotencyKey is sent in the policy's idempotency header on every attempt.
+	IdempotencyKey string
+	BaseURL        string
 	// URL is called instead of the URL the path and query make (the next page a Link header named); see ResolveURL.
 	URL string
 }
@@ -159,6 +167,17 @@ type CallOption func(*CallOptions)
 // WithTimeout limits one call to ms milliseconds.
 func WithTimeout(ms int64) CallOption {
 	return func(options *CallOptions) { options.TimeoutMs = Some(ms) }
+}
+
+// WithRetry replaces the client's retry policy for one call.
+func WithRetry(policy RetryPolicy) CallOption {
+	return func(options *CallOptions) { options.Retry = &policy }
+}
+
+// WithIdempotencyKey sends key in the retry policy's idempotency header (Idempotency-Key by default) on every attempt,
+// which also lets a POST or PATCH be retried.
+func WithIdempotencyKey(key string) CallOption {
+	return func(options *CallOptions) { options.IdempotencyKey = key }
 }
 
 // WithHeader adds a header to one call.
@@ -187,6 +206,10 @@ type Runtime struct {
 	UserMiddleware []MiddlewareEntry
 	Listeners      []EventListener
 	TimeoutMs      Opt[int64]
+	// Retry is the client's retry policy; the zero value retries nothing.
+	Retry RetryPolicy
+	// MaxRedirects is how many redirects one attempt follows; DefaultMaxRedirects when unset, 0 turns following off.
+	MaxRedirects Opt[int]
 	// AllowedPaginationOrigins lists extra origins (scheme://host[:port]) a Link pagination URL may leave BaseURL for.
 	AllowedPaginationOrigins []string
 	SDK            SdkInfo
@@ -354,6 +377,20 @@ func runPipeline(handlers []func(Request, Next) (Response, error), request Reque
 	return step(0)(request)
 }
 
+func (r *Runtime) retryPlanFor(options CallOptions) retryPlan {
+	if options.Retry != nil {
+		return options.Retry.plan()
+	}
+	return r.Retry.plan()
+}
+
+// closeStream closes the body of a streamed response that is not handed to the caller (a failed call).
+func closeStream(response Response) {
+	if response.Stream != nil {
+		_ = response.Stream.Close()
+	}
+}
+
 // Call sends one operation through the middleware chain and returns the 2xx response, or the error for any other.
 func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args Args, opts ...CallOption) (Response, error) {
 	if goContext == nil {
@@ -374,8 +411,16 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 	if options.TimeoutMs.Set {
 		timeout = options.TimeoutMs
 	}
+	plan := runtime.retryPlanFor(options)
+	if options.IdempotencyKey != "" {
+		request = request.WithHeader(plan.header, options.IdempotencyKey)
+	}
+	// One attempt follows redirects; the retry loop sits around it and the observer counts attempts between them.
+	maxRedirects := runtime.MaxRedirects.Or(DefaultMaxRedirects)
 	send := func(current Request) (Response, error) {
-		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents || spec.Result == KindStream})
+		return FollowRedirects(maxRedirects, func(hop Request) (Response, error) {
+			return runtime.Transport.Send(goContext, hop, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents || spec.Result == KindStream})
+		}, current)
 	}
 	state := runtime.State
 	if state == nil {
@@ -389,6 +434,7 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		Clock:     runtime.Clock,
 		State:     state,
 		SDK:       runtime.SDK,
+		TimeoutMs: timeout,
 		emit:      emit,
 		send:      send,
 	}
@@ -411,12 +457,18 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		run := entry.Run
 		handlers[i] = func(current Request, next Next) (Response, error) { return run(current, next, base) }
 	}
-	response, err := runPipeline(handlers, observer.request, observer.wrap(send))
+	attempt := observer.wrap(send)
+	last := func(current Request) (Response, error) {
+		return sendWithRetries(goContext, runtime.Clock, plan, current, attempt)
+	}
+	response, err := runPipeline(handlers, observer.request, last)
 	if err != nil {
+		closeStream(response)
 		observer.fail(err)
 		return Response{}, err
 	}
 	if response.Status < 200 || response.Status > 299 {
+		closeStream(response)
 		failure := errorFor(spec, response)
 		observer.fail(failure)
 		return response, failure

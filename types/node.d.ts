@@ -188,6 +188,7 @@ declare module "node:http" {
     readonly headers: Readonly<Record<string, string | string[] | undefined>>;
     on(event: "data", listener: (chunk: Uint8Array) => void): this;
     on(event: "end", listener: () => void): this;
+    readonly socket: { destroy(): void };
   }
   export interface ServerResponse {
     writeHead(status: number, headers?: Readonly<Record<string, string>>): this;
@@ -314,10 +315,12 @@ declare const console: {
 };
 
 declare class URL {
-  constructor(input: string);
+  constructor(input: string, base?: string);
   static canParse(input: string): boolean;
+  readonly href: string;
   readonly protocol: string;
   readonly hostname: string;
+  readonly port: string;
   readonly pathname: string;
   readonly origin: string;
   readonly search: string;

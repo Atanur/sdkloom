@@ -1,4 +1,6 @@
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-HTTP-014
+// @requirement SDKL-HTTP-015
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -124,6 +126,37 @@ test("stream: a successful body arrives chunk by chunk, past the timeout; an err
       assert.equal(new TextDecoder().decode(first.value ?? new Uint8Array()), "data: one\n\n");
       assert.equal(rest.join(""), "data: two\n\n");
       assert.deepEqual([missing.status, await missing.json()], [404, { error: "no" }]);
+    },
+  );
+});
+
+test("never follows a redirect: the 3xx and its Location come back as they are", async () => {
+  let requests = 0;
+  await withServer(
+    (_request, response) => {
+      requests += 1;
+      response.writeHead(302, { location: "/elsewhere" });
+      response.end();
+    },
+    async (baseUrl) => {
+      const response = await fetchTransport()(new HttpRequest("GET", `${baseUrl}/start`), {});
+
+      assert.equal(response.status, 302);
+      assert.equal(response.header("location"), "/elsewhere");
+      assert.equal(requests, 1);
+    },
+  );
+});
+
+test("a body shorter than its Content-Length is a network failure", async () => {
+  await withServer(
+    (request, response) => {
+      response.writeHead(200, { "content-length": "100" });
+      response.write("short");
+      setTimeout(() => request.socket.destroy(), 10);
+    },
+    async (baseUrl) => {
+      await assert.rejects(fetchTransport()(new HttpRequest("GET", `${baseUrl}/cut`), {}), reason("network"));
     },
   );
 });

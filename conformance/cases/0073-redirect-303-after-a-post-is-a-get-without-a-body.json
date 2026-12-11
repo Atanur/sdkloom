@@ -1,0 +1,56 @@
+{
+  "id": "0073-redirect-303-after-a-post-is-a-get-without-a-body",
+  "name": "a 303 answering a POST is followed with a GET and no body",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-014"
+  ],
+  "config": {},
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": "Widget"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/items",
+      "json": {
+        "name": "Widget"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/items/i9",
+      "text": ""
+    }
+  ],
+  "respond": [
+    {
+      "status": 303,
+      "headers": {
+        "location": "/items/i9"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i9",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "i9",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

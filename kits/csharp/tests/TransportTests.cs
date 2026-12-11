@@ -141,5 +141,50 @@ namespace Sdkloom.Runtime.Tests
             Check.Equal(0, response.Body.Length);
             Check.Equal("one,two", string.Join(",", events));
         }
+
+        public static async Task ABodyThatEndsBeforeItsContentLengthIsANetworkError()
+        {
+            var (url, _) = Serve("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{\"a\":1}");
+
+            var error = await Check.ThrowsAsync<TransportException>(() => new HttpClientTransport().Send(new HttpRequest("GET", url + "/"), new SendOptions(5000, CancellationToken.None)));
+
+            Check.Equal("network", error.Reason);
+            Check.Equal(true, error.Retryable);
+        }
+
+        public static async Task AChunkedBodyIsReadWhole()
+        {
+            var (url, _) = Serve("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4\r\n{\"a\"\r\n4\r\n:1}\n\r\n0\r\n\r\n");
+
+            var response = await new HttpClientTransport().Send(new HttpRequest("GET", url + "/"), new SendOptions(5000, CancellationToken.None));
+
+            Check.Equal("{\"a\":1}\n", response.Text());
+        }
+
+        public static async Task DisposeReleasesTheOwnClientButLeavesAGivenOneAlone()
+        {
+            using var given = new System.Net.Http.HttpClient();
+            var borrowed = new HttpClientTransport(given);
+            var owned = new HttpClientTransport();
+
+            borrowed.Dispose();
+            owned.Dispose();
+
+            await Check.ThrowsAsync<ObjectDisposedException>(() => owned.Send(new HttpRequest("GET", "http://127.0.0.1:1/"), new SendOptions(1000, CancellationToken.None)));
+            var (other, _) = Serve("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            var response = await new HttpClientTransport(given).Send(new HttpRequest("GET", other + "/"), new SendOptions(5000, CancellationToken.None));
+            Check.Equal(200, response.Status);
+        }
+
+        public static async Task AStreamedErrorResponseIsBufferedAndItsConnectionReleased()
+        {
+            var (url, _) = Serve("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 4\r\nConnection: close\r\n\r\ndown");
+
+            var response = await new HttpClientTransport().Send(new HttpRequest("GET", url + "/"), new SendOptions(5000, CancellationToken.None, stream: true));
+
+            Check.Equal(503, response.Status);
+            Check.Equal(null, response.Stream);
+            Check.Equal("down", response.Text());
+        }
     }
 }

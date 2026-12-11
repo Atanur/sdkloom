@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, unicode_literals
 import threading
 import time
 
-from .compat import TYPE_CHECKING, Record, monotonic, replace, text_type
+from .compat import TYPE_CHECKING, Record, replace, text_type
 from .http import HttpRequest
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
@@ -15,10 +15,10 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       context.create
-# @summary     The capabilities a middleware gets through ctx: a clock, thread-safe per-client state with expiry, and events whose listeners can never break a call.
+# @summary     The capabilities a middleware gets through ctx: a clock (epoch milliseconds), the call's timeout, thread-safe per-client state with expiry, and events whose listeners can never break a call.
 # @versions    >=2.7
-# @source      [1] https://docs.python.org/3/library/time.html#time.monotonic
-# @quote       [1] "Return the value (in fractional seconds) of a monotonic clock, i.e. a clock that cannot go backwards."
+# @source      [1] https://docs.python.org/3/library/time.html#time.time
+# @quote       [1] "Return the time in seconds since the epoch as a floating-point number."
 # @source      [2] https://docs.python.org/3/library/time.html#time.sleep
 # @quote       [2] "Suspend execution of the calling thread for the given number of seconds."
 # @source      [3] https://docs.python.org/3/library/threading.html#lock-objects
@@ -29,11 +29,11 @@ except ImportError:  # pragma: no cover
 # @tests       tests/test_client.py
 # @requirement SDKL-PIPE-002
 class SystemClock(object):
-    """Milliseconds from a monotonic clock (wall time on Python 2.7, which has none)."""
+    """Milliseconds since the epoch, which is also what a Retry-After date is compared with."""
 
     def now(self):
         # type: () -> int
-        return int(monotonic() * 1000)
+        return int(time.time() * 1000)
 
     def sleep(self, ms):
         # type: (int) -> None
@@ -149,10 +149,11 @@ UNKNOWN_SDK = SdkInfo("", "", "python")
 
 
 class Context(Record):
-    """What a middleware gets as ctx: config, operation, clock, state, emit, send and sdk."""
+    """What a middleware gets as ctx: config, operation, clock, state, emit, send, sdk and timeout_ms (the call's own
+    timeout, None when the call sets none)."""
 
-    _fields = ("config", "operation", "clock", "state", "emit", "send", "sdk")
-    _defaults = {"sdk": UNKNOWN_SDK}
+    _fields = ("config", "operation", "clock", "state", "emit", "send", "sdk", "timeout_ms")
+    _defaults = {"sdk": UNKNOWN_SDK, "timeout_ms": None}
     _secret = ("config",)
 
     def request(self, method, url):

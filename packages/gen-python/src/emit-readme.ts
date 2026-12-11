@@ -58,14 +58,16 @@ function builtInOptions(ir: Ir): string[][] {
   const rows = [
     ["server", "`str`", `Named server: ${ir.servers.map((server) => `\`${server.name}\``).join(", ")}. Defaults to \`${ir.defaultServer}\`.`],
     ["base_url", "`Optional[str]`", "Replaces the server URL, e.g. for a proxy or a local mock."],
-    ["transport", "`Optional[Transport]`", "Sends requests. Defaults to urllib."],
+    ["transport", "`Optional[Transport]`", "Sends requests. Defaults to a transport that keeps one connection per origin and thread; call `client.close()` (or use `with`) to release them."],
     ["timeout_ms", "`int`", "Per-request timeout in milliseconds. Defaults to 60000."],
+    ["retry", "`Optional[RetryPolicy]`", "Retries (off by default): `RetryPolicy(max_retries=3)` repeats a 408, 429, 5xx or a network or timeout failure with backoff and `Retry-After`; a `POST` or `PATCH` only with an idempotency key, `auto_idempotency_key=True` or `retry_non_idempotent=True`. `CallOptions(retry=..., idempotency_key=...)` replaces it per call."],
+    ["max_redirects", "`int`", "Redirects followed per attempt (301, 302, 303, 307, 308; never from https to http; credentials dropped across origins). Defaults to 5; 0 turns following off."],
     ["allowed_pagination_origins", "`Sequence[str]`", "Extra origins a `Link` pagination URL may point to."],
     ["middleware", "`Sequence[MiddlewareEntry]`", "Your own middleware, run after the SDK's."],
     ["on_event", "`EventListener` or `Sequence[EventListener]`", "One listener or a list; receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],
     ["tracer", "`Optional[Tracer]`", "Starts a span per call and sends its `traceparent` header (OpenTelemetry adapter)."],
     ["clock", "`Any`", "Time source, replaced in tests."],
-    ["proxy", "`Optional[str]`", "Proxy URL for the default transport."],
+    ["proxy", "`Optional[str]`", "Proxy URL for the default transport (connections are not kept open through a proxy)."],
     ["ssl_context", "`Optional[ssl.SSLContext]`", "TLS settings for the default transport."],
   ];
   const versions = ir.apiVersions;

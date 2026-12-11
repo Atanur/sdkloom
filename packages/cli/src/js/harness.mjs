@@ -111,14 +111,32 @@ async function scenario(item) {
       const answer = answerFor(item.answers, requests.length);
       requests.push({ method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(chunks).toString("utf8") });
       const json = answer.json;
-      response.writeHead(answer.status, { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(answer.headers ?? {}) });
-      response.end(answer.text ?? (json === undefined ? "" : dump(json)));
+      const body = Buffer.from(answer.text ?? (json === undefined ? "" : dump(json)), "utf8");
+      const headers = { ...(json === undefined ? {} : { "content-type": "application/json" }), ...(answer.headers ?? {}) };
+      const reply = () => {
+        if (answer.truncate) {
+          // A Content-Length longer than the body, then the connection closes: the body ends early.
+          response.writeHead(answer.status, { ...headers, "content-length": String(body.length + 16) });
+          response.write(body);
+          setTimeout(() => request.socket.destroy(), 10);
+        } else if (answer.chunked) {
+          // Without a Content-Length, node sends the body with chunked transfer coding, here in two chunks.
+          response.writeHead(answer.status, headers);
+          response.write(body.subarray(0, Math.floor(body.length / 2)));
+          response.end(body.subarray(Math.floor(body.length / 2)));
+        } else {
+          response.writeHead(answer.status, headers);
+          response.end(body);
+        }
+      };
+      if (answer.delayMs === undefined) reply();
+      else setTimeout(reply, answer.delayMs);
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const Client = sdk[plan.client];
-    const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: 5000 });
+    const client = new Client({ ...(item.config ?? {}), baseUrl: `http://127.0.0.1:${server.address().port}`, timeoutMs: item.config?.timeoutMs ?? 5000 });
     let outcome;
     // The result as the SDK's user sees it (SDK field names); absent when the call failed.
     let seen;

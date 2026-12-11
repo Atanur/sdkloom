@@ -71,3 +71,24 @@ An SDK whose API has versions lets a client pin one (the newest by default) and 
 
 ### SDKL-ASYNC-001 (MAY) — status: stable
 A Python or Rust target may opt in to an async client (`async: true` in its config) next to the synchronous one. It needs no third-party package and no particular runtime: it runs the blocking call, with the same middleware, on a worker thread and completes without blocking the caller's event loop or executor. A call returns the same result or error as the synchronous call; paginated and event-stream operations are iterated asynchronously and still fetch and read only as the consumer asks; waiting uses the client's clock. Nothing starts before the call is awaited or iterated, and dropping or cancelling it does not stop work already started.
+
+### SDKL-RETRY-001 (MUST) — status: draft
+The client retries a retryable outcome (a 408, 429 or 5xx response, or a `network` or `timeout` transport error) up to the policy's `maxRetries` (default 0: off), waiting `min(maxDelayMs, initialDelayMs * 2^(n-1))` with optional jitter, through the client's clock. See [resilience.md](../resilience.md#retries-sdkl-retry-001-sdkl-retry-002-sdkl-retry-003).
+
+### SDKL-RETRY-002 (MUST) — status: draft
+A retryable response's `Retry-After`, as delta-seconds or an HTTP-date, replaces the backoff delay, capped at `maxDelayMs`.
+
+### SDKL-RETRY-003 (MUST) — status: draft
+A POST or PATCH is retried only when it carries the idempotency header (from the call's idempotency key or `autoIdempotencyKey`, the same key on every attempt) or the policy sets `retryNonIdempotent`.
+
+### SDKL-ERR-004 (MUST) — status: draft
+`ApiError.retryable` is true for 408, 429 and every 5xx; `TransportError.retryable` is true for the `network` and `timeout` reasons and false for a cancellation.
+
+### SDKL-CALL-001 (MUST) — status: draft
+Every operation method accepts call options: a timeout, extra headers, a retry policy that replaces the client's, an idempotency key and the language's cancellation. Middleware sees the call's timeout in its context.
+
+### SDKL-LIFE-001 (MUST) — status: draft
+A client can be closed (close, Close, Dispose, Drop, a context manager) and closing releases the connections its default transport pools; default transports reuse connections.
+
+### SDKL-LIFE-002 (MUST) — status: draft
+A cancelled call fails with a cancellation of its own (never a `network` transport error), stops a retry's wait, and is never retried.

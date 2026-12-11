@@ -34,6 +34,8 @@ fn runtime(transport: Arc<dyn Transport>, clock: Arc<dyn Clock>) -> (Runtime, Se
         user_middleware: vec![],
         listeners: vec![Arc::new(move |name: &str, fields: &Json| sink.lock().unwrap().push((name.to_string(), fields.clone())))],
         timeout_ms: None,
+        retry: RetryPolicy::default(),
+        max_redirects: 5,
         allowed_pagination_origins: vec![],
         sdk: SdkInfo { name: String::new(), version: String::new(), language: "rust".into() },
         api_version: None,

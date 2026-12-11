@@ -71,6 +71,23 @@
     "0068-typed-multipart-sends-parts-with-the-declared-file-type",
     "0069-typed-multipart-missing-required-part-is-an-argument-error",
     "0070-typed-multipart-unknown-part-is-an-argument-error",
-    "0071-typed-multipart-text-field-sent-as-a-file-is-an-argument-error"
+    "0071-typed-multipart-text-field-sent-as-a-file-is-an-argument-error",
+    "0072-redirect-302-on-the-same-origin-is-followed",
+    "0073-redirect-303-after-a-post-is-a-get-without-a-body",
+    "0074-redirect-307-keeps-the-method-and-the-body",
+    "0075-redirect-limit-ends-with-the-redirect-as-an-api-error",
+    "0076-redirects-are-not-followed-with-max-redirects-zero",
+    "0077-retry-a-503-get-is-retried",
+    "0078-retry-a-408-is-retried",
+    "0079-retry-429-honours-retry-after-in-seconds",
+    "0080-retry-503-honours-retry-after-as-an-http-date",
+    "0081-retry-gives-up-after-max-retries",
+    "0082-retry-never-repeats-a-post-without-an-idempotency-key",
+    "0083-retry-repeats-a-post-when-retry-non-idempotent-is-set",
+    "0084-retries-are-off-by-default",
+    "0085-retry-does-not-repeat-a-client-error",
+    "0086-chunked-response-is-read-whole",
+    "0087-truncated-body-is-a-transport-error",
+    "0088-timeout-is-a-transport-error"
   ]
 }

@@ -1,0 +1,46 @@
+{
+  "id": "0082-retry-never-repeats-a-post-without-an-idempotency-key",
+  "name": "a POST without an idempotency key is not retried",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-RETRY-003"
+  ],
+  "config": {
+    "retry": {
+      "maxRetries": 2,
+      "initialDelayMs": 1,
+      "jitter": false
+    }
+  },
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": "Widget"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/items"
+    }
+  ],
+  "respond": [
+    {
+      "status": 503
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i9",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "error": "ApiError"
+  }
+}

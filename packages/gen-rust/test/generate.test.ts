@@ -256,7 +256,9 @@ test("async: true adds the async client, its runtime blocks and an async mock, a
   assert.match(files.get("src/lib.rs") ?? "", /pub use async_client::AsyncClient;/);
   assert.match(files.get("src/mock.rs") ?? "", /pub fn async_mock_client\(/);
   assert.match(client, /pub fn get_order\(&self, id: &str, params: &GetOrderParams\) -> Blocking<Result<Order, Error>>/);
-  assert.match(client, /thread of its own/);
+  assert.match(client, /bounded pool shared by every `AsyncClient` \(8 threads/);
+  assert.match(client, /pub fn get_order_with\(&self, id: &str, params: &GetOrderParams, options: &CallOptions\) -> Blocking<Result<Order, Error>>/);
+  assert.match(client, /use crate::runtime::\{AsyncStream, Blocking, CallOptions,/);
   assert.match(files.get("Cargo.toml") ?? "", /\[dependencies\]\n$/);
   assert.deepEqual([...generateRust({ ...input(), async: true }).files], [...generateRust({ ...input(), async: true }).files]);
 });
@@ -278,7 +280,7 @@ test("the runtime module is private to the crate; its public types are re-export
 
   assert.match(lib, /pub\(crate\) mod runtime;/);
   assert.doesNotMatch(lib, /pub mod runtime;/);
-  assert.match(lib, /pub use runtime::\{ApiError, CallOptions,[^}]*SendOptions[^}]*Transport\};\npub use runtime::BodyStream;/);
+  assert.match(lib, /pub use runtime::\{ApiError, CallOptions,[^}]*RetryPolicy[^}]*SendOptions[^}]*Transport\};\npub use runtime::BodyStream;/);
   assert.match(lib, /#\[doc\(hidden\)\]\npub mod support \{\n\s+pub use crate::runtime::models::\*;\n\s+pub use crate::runtime::\{Clock, DecodeError\};/);
   assert.match(files.get("src/models.rs") ?? "", /#\[derive\(Clone, Debug, PartialEq\)\]\n#\[non_exhaustive\]\npub enum PaymentMethod /);
 });
@@ -352,3 +354,26 @@ if (TOOLCHAINS.length > 0) {
     assert.equal(built.status, 0, built.output);
   });
 }
+
+test("every operation also has a _with variant taking CallOptions, and the client options include retry and max_redirects", () => {
+  const client = generateRust(input()).files.get("src/client.rs") ?? "";
+
+  assert.match(client, /pub fn get_order_with\(&self, id: &str, params: &GetOrderParams, options: &CallOptions\) -> Result<Order, Error> \{\n\s+self\.raw\(\)\.get_order\(options, id, params\)\.map\(\|result\| result\.data\)/);
+  assert.match(client, /pub fn get_order\(&self, id: &str, params: &GetOrderParams\) -> Result<Order, Error> \{/);
+  assert.match(client, /pub retry: Option<RetryPolicy>,/);
+  assert.match(client, /pub max_redirects: Option<u32>,/);
+  assert.match(client, /retry: options\.retry\.clone\(\)\.unwrap_or_default\(\),\n\s+max_redirects: options\.max_redirects\.unwrap_or\(DEFAULT_MAX_REDIRECTS\),/);
+  assert.match(client, /Arc::new\(StdTransport::with_proxy\(options\.proxy\.clone\(\)\)\)/);
+});
+
+test("the harness maps retry, maxRedirects and timeoutMs from the plan's config and serves delayMs, chunked and truncate", () => {
+  const harness = emitHarness(input().ir, "acme_payments");
+
+  assert.match(harness, /config\.get\("retry"\)/);
+  assert.match(harness, /config\.get\("maxRedirects"\)/);
+  assert.match(harness, /config\.get\("timeoutMs"\)\.and_then\(Json::as_i64\)\.unwrap_or\(5000\)/);
+  assert.match(harness, /respond\.get\("delayMs"\)/);
+  assert.match(harness, /flag\("chunked"\)/);
+  assert.match(harness, /payload\.len\(\) \+ 16/);
+  assert.match(harness, /connection: close/);
+});

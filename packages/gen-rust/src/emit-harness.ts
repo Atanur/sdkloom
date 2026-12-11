@@ -173,8 +173,22 @@ fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>)
                 answers[(list.len() - 1).min(answers.len().saturating_sub(1))].clone()
             };
             let status = respond.get("status").and_then(Json::as_i64).unwrap_or(200);
-            let payload = respond.get("text").and_then(Json::as_str).map(str::to_string).unwrap_or_else(|| respond.get("json").map(Json::to_json_string).unwrap_or_default());
-            let mut head = format!("HTTP/1.1 {} X\\r\\ncontent-length: {}\\r\\nconnection: close\\r\\n", status, payload.len());
+            let payload = respond.get("text").and_then(Json::as_str).map(str::to_string).unwrap_or_else(|| respond.get("json").map(Json::to_json_string).unwrap_or_default()).into_bytes();
+            let flag = |name: &str| respond.get(name).and_then(Json::as_bool).unwrap_or(false);
+            // The answer may wait first (a slow server); the client may give up and close meanwhile.
+            if let Some(delay) = respond.get("delayMs").and_then(Json::as_i64) {
+                std::thread::sleep(std::time::Duration::from_millis(delay.max(0) as u64));
+            }
+            // Every answer closes its connection, so the client never reuses one this server has stopped reading.
+            let mut head = format!("HTTP/1.1 {} X\\r\\nconnection: close\\r\\n", status);
+            if flag("chunked") {
+                head.push_str("transfer-encoding: chunked\\r\\n");
+            } else if flag("truncate") {
+                // Announces 16 bytes more than it sends, then closes.
+                head.push_str(&format!("content-length: {}\\r\\n", payload.len() + 16));
+            } else {
+                head.push_str(&format!("content-length: {}\\r\\n", payload.len()));
+            }
             if respond.get("json").is_some() {
                 head.push_str("content-type: application/json\\r\\n");
             }
@@ -186,7 +200,20 @@ fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>)
             head.push_str("\\r\\n");
             let mut stream = stream;
             let _ = stream.write_all(head.as_bytes());
-            let _ = stream.write_all(payload.as_bytes());
+            if flag("chunked") {
+                // Two chunks, so a reader has to join them.
+                let (first, second) = payload.split_at(payload.len() / 2);
+                for chunk in [first, second] {
+                    if !chunk.is_empty() {
+                        let _ = stream.write_all(format!("{:x}\\r\\n", chunk.len()).as_bytes());
+                        let _ = stream.write_all(chunk);
+                        let _ = stream.write_all(b"\\r\\n");
+                    }
+                }
+                let _ = stream.write_all(b"0\\r\\n\\r\\n");
+            } else {
+                let _ = stream.write_all(&payload);
+            }
         }
     });
     (format!("http://{}", address), received, stop)
@@ -243,6 +270,20 @@ export function emitHarness(ir: Ir, lib: string, options: HarnessOptions = {}): 
       const read = `arg(config, ${str(item.name)}, ${fieldDecoder(ir, { type: item.type, nullable: false }, "config")})?`;
       fn.line(`if config.get(${str(item.name)}).is_some() {`).indent((branch) => branch.line(`options.${snake(item.name)} = ${item.credential === true ? (item.optional ? `Some(${lib}::Credential::from(${read}))` : `${lib}::Credential::from(${read})`) : item.optional ? `Some(${read})` : read};`)).line("}");
     });
+    // The shared settings of the resilience cases: retry policy (camelCase), redirect limit, timeout (5000 ms by default).
+    fn.line('if let Some(policy) = config.get("retry") {').indent((branch) => {
+      branch.line(`let mut retry = ${lib}::RetryPolicy::default();`);
+      branch.line('if let Some(value) = policy.get("maxRetries").and_then(Json::as_i64) { retry.max_retries = value.max(0) as u32; }');
+      branch.line('if let Some(value) = policy.get("initialDelayMs").and_then(Json::as_i64) { retry.initial_delay_ms = value.max(0) as u64; }');
+      branch.line('if let Some(value) = policy.get("maxDelayMs").and_then(Json::as_i64) { retry.max_delay_ms = value.max(0) as u64; }');
+      branch.line('if let Some(value) = policy.get("jitter").and_then(Json::as_bool) { retry.jitter = value; }');
+      branch.line('if let Some(value) = policy.get("retryNonIdempotent").and_then(Json::as_bool) { retry.retry_non_idempotent = value; }');
+      branch.line('if let Some(value) = policy.get("idempotencyHeader").and_then(Json::as_str) { retry.idempotency_header = value.to_string(); }');
+      branch.line('if let Some(value) = policy.get("autoIdempotencyKey").and_then(Json::as_bool) { retry.auto_idempotency_key = value; }');
+      branch.line("options.retry = Some(retry);");
+    }).line("}");
+    fn.line('if let Some(limit) = config.get("maxRedirects").and_then(Json::as_i64) { options.max_redirects = Some(limit.max(0) as u32); }');
+    fn.line('options.timeout_ms = Some(config.get("timeoutMs").and_then(Json::as_i64).unwrap_or(5000));');
     if (ir.apiVersions !== undefined) fn.line('if let Some(version) = config.get("apiVersion").and_then(Json::as_str) {').indent((branch) => branch.line("options.api_version = Some(version.to_string());")).line("}");
     fn.line("Ok(options)");
   });
@@ -329,7 +370,6 @@ export function emitHarness(ir: Ir, lib: string, options: HarnessOptions = {}): 
     fn.line('let wait = plan.get("wait").and_then(Json::as_bool).unwrap_or(false);');
     fn.line('let result = options(plan.get("config").unwrap_or(&Json::Object(vec![]))).and_then(|mut settings| {').indent((inner) => {
       inner.line("settings.base_url = Some(base);");
-      inner.line("settings.timeout_ms = Some(5000);");
       const invocation = (function_: string): string => `${function_}(&client, plan.get("op").and_then(Json::as_str).unwrap_or(""), plan.get("args").cloned().unwrap_or(Json::Object(vec![])), all, wait)`;
       if (options.async === true) {
         inner.line('if plan.get("async").and_then(Json::as_bool).unwrap_or(false) {').indent((branch) => {

@@ -1,10 +1,12 @@
 # @requirement SDKL-ASYNC-001
 # @requirement SDKL-PAGE-001
 # @requirement SDKL-WAIT-001
+# @requirement SDKL-LIFE-002
 import asyncio
 import contextvars
 import json
 import threading
+import time
 import unittest
 
 import support  # noqa: F401 - puts the kit on the path
@@ -14,6 +16,7 @@ from sdkloom_runtime.client import ClientRuntime, OperationSpec, ParamSpec, entr
 from sdkloom_runtime.credentials import CredentialError
 from sdkloom_runtime.context import SdkInfo, State, SystemClock
 from sdkloom_runtime.http import HttpResponse
+from sdkloom_runtime.resilience import RetryPolicy
 from sdkloom_runtime.testing import FakeClock
 from sdkloom_runtime.wait import WaitTimeoutError
 
@@ -207,6 +210,27 @@ class CallAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.data, {"url": "https://api.test/things/a%20b"})
         self.assertNotEqual(threads, [threading.get_ident()])
         self.assertEqual(len(threads), 1)
+
+    async def test_cancelling_the_task_ends_a_retry_wait_and_sends_no_further_attempt(self):
+        attempts = []
+        sent = threading.Event()
+
+        def transport(request, options):
+            attempts.append(1)
+            sent.set()
+            return HttpResponse(503, (), b"")
+
+        runtime = ClientRuntime(base_url="https://api.test", transport=transport, clock=SystemClock(), state=State(SystemClock()), retry=RetryPolicy(max_retries=3, initial_delay_ms=60000, max_delay_ms=60000, jitter=False))
+        task = asyncio.ensure_future(call_async(runtime, GET, {"id": "x"}))
+        await run_blocking(sent.wait, 5)
+        started = time.time()
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        await asyncio.sleep(0.2)
+
+        self.assertEqual(len(attempts), 1)
+        self.assertTrue(time.time() - started < 5)
 
 
 def _bearer(request, call_next, ctx):

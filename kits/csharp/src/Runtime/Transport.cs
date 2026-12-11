@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       transport.httpclient
-    // @summary     The default transport, on System.Net.Http.HttpClient: one shared client that follows no redirects and keeps no cookies, a per-request timeout that fails as a TransportException("timeout") while the caller's own cancellation stays an OperationCanceledException, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. A streamed request body is sent as it is read (chunked unless the stream can seek, never collected in memory; a seekable stream is rewound for each send, one that cannot seek is sent once) and a successful body is handed over as it arrives when the caller asks for a stream. Proxies and TLS come from the handler; pass your own HttpClient to change them, or client certificates and trusted roots for mutual TLS.
+    // @summary     The default transport, on System.Net.Http.HttpClient: one client per transport (on SocketsHttpHandler with a PooledConnectionLifetime where the runtime has it, so DNS changes are seen) that follows no redirects and keeps no cookies and is released by Dispose, a per-request timeout that fails as a TransportException("timeout") while the caller's own cancellation stays an OperationCanceledException, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. A streamed request body is sent as it is read (chunked unless the stream can seek, never collected in memory; a seekable stream is rewound for each send, one that cannot seek is sent once) and a successful body is handed over as it arrives when the caller asks for a stream. Proxies and TLS come from the handler; pass your own HttpClient to change them, or client certificates and trusted roots for mutual TLS.
     // @versions    >=3
     // @source      [1] https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient
     // @quote       [1] "HttpClient is intended to be instantiated once and reused throughout the life of an application."
@@ -26,10 +26,17 @@ namespace Sdkloom.Runtime
     // @quote       [5] "The operation should complete as soon as a response is available and headers are read. The content is not read yet."
     // @source      [6] https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.x509certificates.x509chainpolicy.customtruststore
     // @quote       [6] "Represents a collection of certificates replacing the default certificate trust."
+    // @source      [7] https://learn.microsoft.com/en-us/dotnet/api/system.net.http.socketshttphandler.pooledconnectionlifetime
+    // @quote       [7] "Gets or sets how long a connection can be in the pool to be considered reusable."
+    // @source      [8] https://learn.microsoft.com/en-us/dotnet/api/system.idisposable
+    // @quote       [8] "Provides a mechanism for releasing unmanaged resources."
     // @retrieved   2026-12-11
     // @tests       tests/TransportTests.cs
     // @requirement SDKL-HTTP-004
     // @requirement SDKL-HTTP-014
+    // @requirement SDKL-HTTP-015
+    // @requirement SDKL-HTTP-016
+    // @requirement SDKL-LIFE-001
 
     /// <summary>How one request is sent.</summary>
     public sealed class SendOptions
@@ -56,15 +63,17 @@ namespace Sdkloom.Runtime
         Task<HttpResponse> Send(HttpRequest request, SendOptions options);
     }
 
-    /// <summary>The default transport, on HttpClient. A successful body is handed over as it arrives when the caller asks for a stream.</summary>
-    public sealed class HttpClientTransport : ITransport
+    /// <summary>
+    /// The default transport, on HttpClient. A successful body is handed over as it arrives when the caller asks for a
+    /// stream. Dispose releases the connections of the client it made itself, never a client you passed in.
+    /// </summary>
+    public sealed class HttpClientTransport : ITransport, IDisposable
     {
-        private static readonly Lazy<HttpClient> Shared = new Lazy<HttpClient>(() =>
-            new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = System.Threading.Timeout.InfiniteTimeSpan });
+        /// <summary>How long a pooled connection is reused before it is replaced, so that DNS changes are seen.</summary>
+        private static readonly TimeSpan PooledConnectionLifetime = TimeSpan.FromMinutes(2);
 
         private static readonly string[] Restricted = { "host", "connection", "content-length", "transfer-encoding" };
         private static readonly string[] BodyMethods = { "POST", "PUT", "PATCH" };
-
         // Where each seekable request stream started, so a resend (a retry) reads it from the start again.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, System.Runtime.CompilerServices.StrongBox<long>> Starts =
             new System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, System.Runtime.CompilerServices.StrongBox<long>>();
@@ -72,12 +81,74 @@ namespace Sdkloom.Runtime
         // Request streams that cannot seek and were already sent: sending one again would send what is left, or nothing.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, object> Sent =
             new System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, object>();
-        private readonly HttpClient? _client;
+        private readonly HttpClient? _given;
+        private readonly object _gate = new object();
+        private HttpClient? _owned;
+        private bool _disposed;
 
-        /// <summary>Uses the given client, or one shared client that follows no redirects.</summary>
+        /// <summary>Uses the given client (you dispose it), or a client of its own that follows no redirects.</summary>
         public HttpClientTransport(HttpClient? client = null)
         {
-            _client = client;
+            _given = client;
+        }
+
+        /// <summary>Releases the connections of the client this transport made; a client passed to the constructor is left alone.</summary>
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                _disposed = true;
+                _owned?.Dispose();
+                _owned = null;
+            }
+        }
+
+        private HttpClient Client()
+        {
+            if (_given != null)
+            {
+                return _given;
+            }
+
+            lock (_gate)
+            {
+                if (_disposed)
+                {
+                    throw new ObjectDisposedException(nameof(HttpClientTransport));
+                }
+
+                return _owned ??= new HttpClient(CreateHandler()) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+            }
+        }
+
+        /// <summary>
+        /// SocketsHttpHandler (no redirects, no cookies, a pooled connection lifetime) where the runtime has it (.NET Core 2.1
+        /// and later; the library targets netstandard2.1, which does not reference it, so it is found by name), else an
+        /// HttpClientHandler without redirects and cookies.
+        /// </summary>
+        private static HttpMessageHandler CreateHandler()
+        {
+            var type = typeof(HttpClientHandler).Assembly.GetType("System.Net.Http.SocketsHttpHandler", false);
+            var property = type?.GetProperty("PooledConnectionLifetime");
+            if (type != null && property != null && type.GetProperty("AllowAutoRedirect") != null && type.GetProperty("UseCookies") != null)
+            {
+                try
+                {
+                    if (Activator.CreateInstance(type) is HttpMessageHandler sockets)
+                    {
+                        property.SetValue(sockets, PooledConnectionLifetime);
+                        type.GetProperty("AllowAutoRedirect")!.SetValue(sockets, false);
+                        type.GetProperty("UseCookies")!.SetValue(sockets, false);
+                        return sockets;
+                    }
+                }
+                catch (Exception error) when (error is System.Reflection.TargetInvocationException || error is MissingMethodException || error is MemberAccessException || error is NotSupportedException || error is ArgumentException)
+                {
+                    // A trimmed or restricted runtime without the handler's members: the portable handler below is the fallback.
+                }
+            }
+
+            return new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
         }
 
         /// <summary>
@@ -106,7 +177,7 @@ namespace Sdkloom.Runtime
                 handler.ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) => TrustsServer(roots, certificate, chain, errors);
             }
 
-            _client = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+            _owned = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
         }
 
         /// <summary>True when the server's certificate chains to one of the roots and its name matches.</summary>
@@ -155,26 +226,38 @@ namespace Sdkloom.Runtime
             }
 
             using var message = ToMessage(request);
+            var client = Client();
             try
             {
                 if (options.Stream)
                 {
-                    var streamed = await (_client ?? Shared.Value).SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-                    var status = (int)streamed.StatusCode;
-                    if (status >= 200 && status <= 299)
+                    var streamed = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                    var handedOver = false;
+                    try
                     {
-                        // The timeout covered the headers; disposing the body stream ends the request.
-                        var stream = await streamed.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                        return new HttpResponse(status, HeadersOf(streamed), Array.Empty<byte>(), new ResponseStream(stream, streamed));
-                    }
+                        var status = (int)streamed.StatusCode;
+                        if (status >= 200 && status <= 299)
+                        {
+                            // The timeout covered the headers; disposing the body stream ends the request.
+                            var stream = await streamed.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                            var result = new HttpResponse(status, HeadersOf(streamed), Array.Empty<byte>(), new ResponseStream(stream, streamed));
+                            handedOver = true;
+                            return result;
+                        }
 
-                    using (streamed)
-                    {
                         return new HttpResponse(status, HeadersOf(streamed), await streamed.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
+                    }
+                    finally
+                    {
+                        // Until the response is handed to the caller, a failure (or an error status) must not leak its connection.
+                        if (!handedOver)
+                        {
+                            streamed.Dispose();
+                        }
                     }
                 }
 
-                using var response = await (_client ?? Shared.Value).SendAsync(message, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false);
+                using var response = await client.SendAsync(message, HttpCompletionOption.ResponseContentRead, timeout.Token).ConfigureAwait(false);
                 var body = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                 return new HttpResponse((int)response.StatusCode, HeadersOf(response), body);
             }
@@ -184,6 +267,11 @@ namespace Sdkloom.Runtime
             }
             catch (HttpRequestException error)
             {
+                throw new TransportException("network", error);
+            }
+            catch (System.IO.IOException error)
+            {
+                // A body that ends before its Content-Length, or a connection that closed while it was read.
                 throw new TransportException("network", error);
             }
         }

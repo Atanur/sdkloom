@@ -7,7 +7,7 @@ import { decoder, doc, encode, encoderFunc, exported, fieldType, go, goType, loc
 import { goName } from "@sdkloom/transpile";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["Server", "BaseURL", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock", "Proxy", "TLSConfig"];
+export const CLIENT_OPTIONS = ["Server", "BaseURL", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock", "Proxy", "TLSConfig", "Retry", "MaxRedirects"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -375,6 +375,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line(`Transport ${RUNTIME}.Transport`);
     doc(body, ["TimeoutMs limits each call; DefaultTimeoutMs when unset."]);
     body.line(`TimeoutMs ${RUNTIME}.Opt[int64]`);
+    doc(body, ["Retry is the retry policy of every call; the zero value retries nothing. A call's WithRetry replaces it."]);
+    body.line(`Retry ${RUNTIME}.RetryPolicy`);
+    doc(body, ["MaxRedirects is how many redirects one attempt follows (the client follows them, not the transport); 5 when unset, Some(0) turns following off."]);
+    body.line(`MaxRedirects ${RUNTIME}.Opt[int]`);
     doc(body, ["AllowedPaginationOrigins lists extra origins (scheme://host[:port]) a Link pagination URL may leave BaseURL for; same-origin is always allowed."]);
     body.line("AllowedPaginationOrigins []string");
     doc(body, ["Middleware runs after the SDK's own, in order."]);
@@ -405,13 +409,15 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     `${RUNTIME}.ShownField("Server", m.Server)`,
     `${RUNTIME}.ShownField("BaseURL", m.BaseURL)`,
     `${RUNTIME}.ShownField("TimeoutMs", m.TimeoutMs)`,
+    `${RUNTIME}.ShownField("Retry", m.Retry)`,
+    `${RUNTIME}.ShownField("MaxRedirects", m.MaxRedirects)`,
     `${RUNTIME}.ShownField("Proxy", m.Proxy)`,
     ...(ir.apiVersions === undefined ? [] : [`${RUNTIME}.ShownField("APIVersion", m.APIVersion)`]),
   ]);
 
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
   doc(writer, [`Client ${ir.doc ?? ir.name}`.trim(), "", "Safe for concurrent use: build one and share it."]);
-  writer.line("type Client struct {").indent((body) => body.line(`runtime *${RUNTIME}.Runtime`)).line("}").line();
+  writer.line("type Client struct {").indent((body) => body.line(`runtime *${RUNTIME}.Runtime`).line(`owned *${RUNTIME}.HTTPTransport`)).line("}").line();
   doc(writer, ["RawClient has the same operations, returning the response too."]);
   writer.line("type RawClient struct {").indent((body) => body.line(`runtime *${RUNTIME}.Runtime`)).line("}").line();
   doc(writer, ["NewClient builds a client; it fails for an unknown server or an invalid proxy URL."]);
@@ -426,10 +432,11 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     });
     fn.line("}");
     fn.line("transport := options.Transport");
+    fn.line(`var owned *${RUNTIME}.HTTPTransport`);
     fn.line("if transport == nil {").indent((branch) => {
       branch.line(`created, err := ${RUNTIME}.NewHTTPTransport(options.Proxy, options.TLSConfig)`);
       branch.line("if err != nil {").indent((inner) => inner.line("return nil, err")).line("}");
-      branch.line("transport = created");
+      branch.line("transport, owned = created, created");
     });
     fn.line("}");
     fn.line("clock := options.Clock");
@@ -454,21 +461,28 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fields.line("Listeners: listeners,");
       fields.line("Tracer: options.Tracer,");
       fields.line("TimeoutMs: timeout,");
+      fields.line("Retry: options.Retry,");
+      fields.line("MaxRedirects: options.MaxRedirects,");
       fields.line("AllowedPaginationOrigins: options.AllowedPaginationOrigins,");
       fields.line(`SDK: ${RUNTIME}.SdkInfo{Name: ${str(sdk.name)}, Version: ${str(sdk.version)}, Language: "go"},`);
       const versions = ir.apiVersions;
       if (versions !== undefined) fields.line(`APIVersion: &${RUNTIME}.APIVersion{Header: ${str(versions.header)}, Value: apiVersion, Values: []string{${versions.values.map(str).join(", ")}}},`);
     });
     fn.line("}");
-    fn.line("return &Client{runtime: runtime}, nil");
+    fn.line("return &Client{runtime: runtime, owned: owned}, nil");
   });
   writer.line("}").line();
+  doc(writer, ["Close releases the idle connections of the transport the client created itself. A Transport passed in Options is the caller's to close.", "Calls in flight are not interrupted, and the client can still be used afterwards; it is safe to call more than once."]);
+  writer.line("func (c *Client) Close() error {").indent((fn) => {
+    fn.line("if c.owned == nil {").indent((branch) => branch.line("return nil")).line("}");
+    fn.line("return c.owned.Close()");
+  }).line("}").line();
   doc(writer, ["Raw gives the operations that also return the response."]);
   writer.line("func (c *Client) Raw() *RawClient {").indent((fn) => fn.line("return &RawClient{runtime: c.runtime}")).line("}").line();
 }
 
 /** Method names a Client already has; an operation with one of them would not compile. */
-const TAKEN = ["Raw"];
+const TAKEN = ["Raw", "Close"];
 
 export function emitClientFile(ir: Ir, header: string, pkg: string, module: string, sdk: { readonly name: string; readonly version: string }): string {
   ir.operations.forEach((operation) => {

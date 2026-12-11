@@ -194,7 +194,7 @@ function emitLib(input: RustInput, header: string): string {
     .line()
     .line("pub use client::*;")
     .line("pub use models::*;")
-    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventListener, EventStream, Json, log_listener, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, SendOptions, ServerSentEvent, Span, SpanResult, ToJson, Tracer, Transport};")
+    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventListener, EventStream, Json, log_listener, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, RetryPolicy, SendOptions, ServerSentEvent, Span, SpanResult, ToJson, Tracer, Transport};")
     .line("pub use runtime::BodyStream;");
   if (hasCredentials(input.ir)) writer.line("pub use runtime::Credential;");
   if (asynchronous) writer.line('#[cfg(feature = "async")]').line("pub use async_client::AsyncClient;");

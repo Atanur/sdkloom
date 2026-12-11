@@ -27,7 +27,8 @@ function planCase(scenario: Scenario, operation: Operation, pkg: string): Record
   const needsParams = given.length > 0 || named.some((param) => !param.optional);
   return {
     id: scenario.id,
-    timeoutMs: SCENARIO_TIMEOUT_MS,
+    // config.timeoutMs, 5000 ms without it: every harness gives the client the same call timeout.
+    timeoutMs: typeof scenario.config?.["timeoutMs"] === "number" ? scenario.config["timeoutMs"] : SCENARIO_TIMEOUT_MS,
     config: Object.fromEntries(Object.entries(scenario.config ?? {}).map(([key, value]) => [camel(key), value])),
     positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
     ...(operation.body === undefined ? {} : { body: args["body"] }),

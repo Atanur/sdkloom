@@ -119,6 +119,10 @@ export interface Context<C> {
   request(method: string, url: string): HttpRequest;
   /** Sends a request straight to the transport, skipping the middleware chain. */
   send(request: HttpRequest): Promise<HttpResponse>;
+  /** The call's timeout for each attempt, in milliseconds; absent when the call has none. */
+  readonly timeoutMs?: number;
+  /** The call's cancellation signal, when the caller gave one. */
+  readonly signal?: AbortSignal;
 }
 
 export type ContextBase = Omit<Context<never>, "config">;

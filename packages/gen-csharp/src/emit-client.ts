@@ -245,10 +245,10 @@ function emitHeaders(writer: CodeWriter, ir: Ir, operation: Operation): void {
 function emitMethod(writer: CodeWriter, ir: Ir, operation: Operation): void {
   const type = resultType(ir, operation);
   const { parameters, call } = signature(ir, operation);
-  doc(writer, operationDoc(operation));
+  doc(writer, [...operationDoc(operation), "options changes this call: its timeout, headers, retry policy and idempotency key."]);
   if (operation.deprecated !== undefined) writer.line(`[Obsolete(${str(operation.deprecated)})]`);
-  const all = [...parameters, "CancellationToken cancellationToken = default"];
-  const raw = `Raw.${methodName(operation)}(${[...call, "null", "cancellationToken"].join(", ")})`;
+  const all = [...parameters, "CallOptions? options = null", "CancellationToken cancellationToken = default"];
+  const raw = `Raw.${methodName(operation)}(${[...call, "options", "cancellationToken"].join(", ")})`;
   if (operation.events !== undefined) {
     // An async iterator: the request is sent when iteration starts.
     const events = all.map((parameter) => (parameter.startsWith("CancellationToken ") ? `[EnumeratorCancellation] ${parameter}` : parameter));
@@ -287,7 +287,7 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
     `Throws WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms.`,
   ]);
   writer.line(`public async Task<${type}> ${pascal(operation.name)}AndWaitAsync(${[...parameters, "CancellationToken cancellationToken = default"].join(", ")})`).line("{").indent((fn) => {
-    fn.line(`var first = await ${methodName(operation)}(${[...call, "cancellationToken"].join(", ")}).ConfigureAwait(false);`);
+    fn.line(`var first = await ${methodName(operation)}(${[...call, "cancellationToken: cancellationToken"].join(", ")}).ConfigureAwait(false);`);
     fn.line(`var done = new[] { ${wait.done.map(str).join(", ")} };`);
     fn.line(`return await Waits.Until(first, (current, token) => ${methodName(poll)}(${[...pollPath, ...pollParams, "cancellationToken: token"].join(", ")}), current => Array.IndexOf(done, ${read(wait.field)}) >= 0, Raw.Clock, ${wait.intervalMs}, ${wait.timeoutMs}, cancellationToken).ConfigureAwait(false);`);
   });
@@ -323,7 +323,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
   const bodyPath = paginate.kind === "cursor" ? bodyCursorPath(paginate) : undefined;
   const inBody = bodyPath !== undefined && operation.body !== undefined;
   const state = inBody ? { type: csType(ir, operation.body as TypeNode), first: "body" } : { type: params, first: `parameters ?? new ${params}()` };
-  const fetchArgs = [...call.map((arg) => (arg === (inBody ? "body" : "parameters") ? "current" : arg)), "token"];
+  const fetchArgs = [...call.map((arg) => (arg === (inBody ? "body" : "parameters") ? "current" : arg)), "cancellationToken: token"];
   const property = (name: string): string => propertyName(page?.name ?? "", name);
   const name = `${pascal(operation.name)}AllAsync`;
   doc(writer, [`Every item of every ${pascal(operation.name)} page, fetched as you iterate: await foreach (var item in client.${name}(...)).`]);
@@ -393,6 +393,8 @@ function configEntry(ir: Ir, name: string): string {
 }
 
 function emitOptions(writer: CodeWriter, ir: Ir): void {
+  const reserved = configFields(ir).find((item) => ["Retry", "MaxRedirects"].includes(pascal(item.name)));
+  if (reserved !== undefined) throw new Error(`a middleware config field ${reserved.name} collides with the ${pascal(reserved.name)} client option; rename the field`);
   doc(writer, ["How a Client is configured; set what you need."]);
   writer.line("public partial class Options").line("{").indent((body) => {
     configFields(ir).forEach((item) => {
@@ -406,10 +408,12 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     };
     option(["A key of Client.Servers; Client.DefaultServer when null."], "public string? Server { get; set; }");
     option(["Replaces the server's URL, e.g. for a proxy or a test server."], "public string? BaseUrl { get; set; }");
-    option(["Sends requests; one shared HttpClient (no redirects) when null. Wrap your own HttpClient in HttpClientTransport to change proxies or TLS."], "public ITransport? Transport { get; set; }");
+    option(["Sends requests; an HttpClientTransport of its own (no redirects) when null, which Dispose releases. Wrap your own HttpClient in HttpClientTransport to change proxies or TLS; a transport you pass is yours to dispose."], "public ITransport? Transport { get; set; }");
     option(["Client certificates for mutual TLS, offered to the server by the default transport. Ignored when Transport is set."], "public System.Security.Cryptography.X509Certificates.X509Certificate2Collection? ClientCertificates { get; set; }");
     option(["Certificate authorities that must have issued the server's certificate, instead of the system's, for the default transport. Ignored when Transport is set."], "public System.Security.Cryptography.X509Certificates.X509Certificate2Collection? TrustedRoots { get; set; }");
     option(["Limits each call; Client.DefaultTimeoutMs when null."], "public long? TimeoutMs { get; set; }");
+    option(["Retries a call is given up to: off (MaxRetries 0) unless set. CallOptions.Retry replaces it for one call."], "public RetryPolicy? Retry { get; set; }");
+    option(["How many redirects one attempt follows (301, 302, 303, 307, 308); 0 follows none."], "public int MaxRedirects { get; set; } = Redirects.DefaultMaxRedirects;");
     option(["Extra origins (scheme://host[:port]) a Link pagination URL may leave BaseUrl for. Same-origin is always allowed."], "public IReadOnlyList<string> AllowedPaginationOrigins { get; set; } = Array.Empty<string>();");
     option(["Runs after the SDK's own middleware, in order."], "public IReadOnlyList<MiddlewareEntry> Middleware { get; set; } = Array.Empty<MiddlewareEntry>();");
     option(["Receives the request lifecycle events (request.start, request.retry, request.end, request.error) and every event middleware emits. Combine several handlers with += and each stays a listener of its own."], "public EventListener? OnEvent { get; set; }");
@@ -439,8 +443,8 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
 
 function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; readonly version: string }): void {
   const opLevel = [...new Set(ir.operations.flatMap((operation) => operation.use))].sort();
-  doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it."]);
-  writer.line("public partial class Client").line("{").indent((body) => {
+  doc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one and share it. Dispose it when done: it releases the connections of the transport it made."]);
+  writer.line("public partial class Client : IDisposable").line("{").indent((body) => {
     body.line("private static readonly KeyValuePair<string, Json>[] None = Array.Empty<KeyValuePair<string, Json>>();").line();
     body.line("private readonly ClientRuntime _runtime;").line();
     doc(body, ["The API's servers by name."]);
@@ -455,9 +459,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fn.line("var server = settings.Server ?? DefaultServer;");
       fn.line('var baseUrl = settings.BaseUrl ?? (Servers.TryGetValue(server, out var url) ? url : throw new SdkException("unknown server " + server));');
       fn.line("var clock = settings.Clock ?? new SystemClock();");
+      fn.line("var transport = settings.Transport ?? new HttpClientTransport(settings.ClientCertificates, settings.TrustedRoots);");
       fn.line("var runtime = new ClientRuntime(").indent((args) => {
         args.line("baseUrl,");
-        args.line("settings.Transport ?? new HttpClientTransport(settings.ClientCertificates, settings.TrustedRoots),");
+        args.line("transport,");
         args.line("clock,");
         args.line(`new MiddlewareEntry[] {${ir.use.length === 0 ? "" : ` ${ir.use.map((name) => configEntry(ir, name)).join(", ")} `}},`);
         args.line(`new Dictionary<string, MiddlewareEntry> {${opLevel.length === 0 ? "" : ` ${opLevel.map((name) => `[${str(name)}] = ${configEntry(ir, name)}`).join(", ")} `}},`);
@@ -465,10 +470,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         args.line("Events.Combine(settings.OnEvent, settings.OnEvents),");
         args.line("settings.TimeoutMs ?? DefaultTimeoutMs,");
         const versions = ir.apiVersions;
-        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"), null, settings.AllowedPaginationOrigins, settings.Tracer);`);
+        if (versions === undefined) args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"), null, settings.AllowedPaginationOrigins, settings.Tracer, settings.Retry, settings.MaxRedirects, settings.Transport == null);`);
         else {
           args.line(`new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "csharp"),`);
-          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }), settings.AllowedPaginationOrigins, settings.Tracer);`);
+          args.line(`new ApiVersion(${str(versions.header)}, settings.ApiVersion ?? ${str(versions.values.at(-1) ?? "")}, new[] { ${versions.values.map(str).join(", ")} }), settings.AllowedPaginationOrigins, settings.Tracer, settings.Retry, settings.MaxRedirects, settings.Transport == null);`);
         }
       });
       fn.line("_runtime = runtime;");
@@ -477,6 +482,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("}").line();
     doc(body, ["The operations that also return the response and take per-call options."]);
     body.line("public RawClient Raw { get; }").line();
+    doc(body, ["Releases the connections of the transport this client made; a transport passed in Options is not disposed."]);
+    body.line("public void Dispose() => _runtime.Dispose();").line();
     ir.operations.forEach((operation) => {
       emitMethod(body, ir, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
@@ -518,7 +525,7 @@ export function emitErrors(ir: Ir, header: string, namespace: string): string {
 }
 
 /** Method names a Client already has. */
-const TAKEN = ["Raw", "Servers", "DefaultServer", "DefaultTimeoutMs"];
+const TAKEN = ["Raw", "Servers", "DefaultServer", "DefaultTimeoutMs", "Dispose"];
 
 export function emitClientFile(ir: Ir, header: string, namespace: string, sdk: { readonly name: string; readonly version: string }): string {
   ir.operations.forEach((operation) => {

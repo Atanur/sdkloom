@@ -80,6 +80,13 @@ function checkOneResponse(value: unknown, report: Report, at: string): void {
   checkStringMap(value, "headers", at, report);
   if ("text" in value && typeof value["text"] !== "string") report(`${at}.text`, "must be a string");
   if ("text" in value && "json" in value) report(at, "has either json or text, not both");
+  // How the harness's server sends it (spec/resilience.md): late, in chunks, or cut short.
+  const delay = value["delayMs"];
+  if ("delayMs" in value && (typeof delay !== "number" || !Number.isInteger(delay) || delay < 0)) report(`${at}.delayMs`, "must be a whole number of milliseconds, 0 or more");
+  ["chunked", "truncate"].forEach((key) => {
+    if (key in value && typeof value[key] !== "boolean") report(`${at}.${key}`, "must be a boolean");
+  });
+  if (value["chunked"] === true && value["truncate"] === true) report(at, "is either chunked or truncated, not both");
 }
 
 /** One response, or a list answered in order (the last one repeats). */

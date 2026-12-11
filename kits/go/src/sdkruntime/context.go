@@ -8,7 +8,7 @@ import (
 )
 
 // @block       context.create
-// @summary     The capabilities a middleware gets through ctx: a clock, goroutine-safe per-client state with expiry, and events whose listeners can never break a call.
+// @summary     The capabilities a middleware gets through ctx: a clock (milliseconds since the epoch, with a wait the context can end), the call's timeout, goroutine-safe per-client state with expiry, and events whose listeners can never break a call.
 // @versions    >=1.18
 // @source      [1] https://pkg.go.dev/time
 // @quote       [1] "Sleep pauses the current goroutine for at least the duration d."
@@ -18,29 +18,79 @@ import (
 // @quote       [3] "Package context defines the Context type, which carries deadlines, cancellation signals, and other request-scoped values across API boundaries and between processes."
 // @retrieved   2026-12-05
 // @tests       tests/client_test.go
+// @tests       tests/retry_test.go
 // @requirement SDKL-PIPE-002
+// @requirement SDKL-CALL-001
+// @requirement SDKL-LIFE-002
 
-// Clock gives the time in milliseconds and waits; tests use FakeClock.
+// Clock gives the time in milliseconds since the Unix epoch and waits; tests use FakeClock. The retry loop compares an
+// HTTP-date in Retry-After with Now, so a Clock must count from the epoch.
 type Clock interface {
 	Now() int64
 	Sleep(ms int64)
 }
 
-type systemClock struct {
-	start time.Time
+// ContextClock is a Clock whose wait ends early with the context's error when the context is done. The retry wait and
+// the long-running-operation wait use it when the client's Clock has it; with another Clock they check the context
+// before and after Sleep.
+type ContextClock interface {
+	Clock
+	SleepContext(ctx context.Context, ms int64) error
 }
 
-// SystemClock measures milliseconds on the monotonic clock.
+type systemClock struct {
+	start     time.Time
+	startedAt int64
+}
+
+// SystemClock counts milliseconds from the Unix epoch, advancing on the monotonic clock (so a change of the wall clock
+// does not disturb durations).
 func SystemClock() Clock {
-	return systemClock{start: time.Now()}
+	now := time.Now()
+	return systemClock{start: now, startedAt: now.UnixNano() / int64(time.Millisecond)}
 }
 
 func (c systemClock) Now() int64 {
-	return time.Since(c.start).Milliseconds()
+	return c.startedAt + time.Since(c.start).Milliseconds()
 }
 
 func (c systemClock) Sleep(ms int64) {
 	time.Sleep(time.Duration(ms) * time.Millisecond)
+}
+
+// SleepContext implements ContextClock.
+func (c systemClock) SleepContext(ctx context.Context, ms int64) error {
+	if ctx == nil {
+		c.Sleep(ms)
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	timer := time.NewTimer(time.Duration(ms) * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// SleepOn waits ms on the clock and returns the context's error when it ended before or during the wait.
+func SleepOn(ctx context.Context, clock Clock, ms int64) error {
+	if ctx == nil {
+		clock.Sleep(ms)
+		return nil
+	}
+	if sleeper, ok := clock.(ContextClock); ok {
+		return sleeper.SleepContext(ctx, ms)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	clock.Sleep(ms)
+	return ctx.Err()
 }
 
 type stateEntry struct {
@@ -202,6 +252,8 @@ type Context struct {
 	Clock     Clock
 	State     *State
 	SDK       SdkInfo
+	// TimeoutMs is the call's timeout, unset when there is none; a middleware that retries can budget with it.
+	TimeoutMs Opt[int64]
 	emit      func(name string, fields map[string]any)
 	send      func(request Request) (Response, error)
 }
