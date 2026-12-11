@@ -241,6 +241,38 @@ that has an unknown setting, is refused before anything runs. Because versions a
 `sdkloom version` compare an SDK with the git tag `<sdk>/v<version>` (for example `pets/v1.2.0`), then `v<version>`,
 then HEAD; the whole portfolio can live in one repository.
 
+`sdkloom workspace check` (in the workspace root) validates the portfolio as a whole without building anything to
+disk: every SDK's kind (`api`, `logic-only` or `models-only`), version, operations, logic functions and package names,
+and the problems only visible across SDKs, such as a directory without a project, a definition that does not load, or
+two SDKs publishing the same package name in one language. `--json` prints the same document for scripts.
+
+### Logic-only packages
+
+Not every package talks to an API. Shared pricing rules, formatting or validation can ship as a package of pure
+functions and models in every language, written once and transpiled like logic in an API SDK. `sdkloom init
+--logic-only` starts one: a definition with `operations: {}`, two `logic()` functions, a model listed in `types` (models
+no operation uses are exported when listed there) and a scenario that checks a function's result in every language.
+Such a definition needs no `servers`; the generated packages still contain the (unused) client type, pointed at
+`https://logic-only.invalid`, a reserved name that never resolves. `docs coverage`, `workspace check` and the agent
+guidance report the package as `logic-only`.
+
+### Documentation and coding agents
+
+`sdkloom docs coverage` shows how well the generated packages document themselves, per language: the share of
+operations, models, model fields, errors, logic functions and webhooks with a doc comment (generators carry the same
+docs into every language), whether each README has install guidance and a compiled first-call example, which
+operations and logic functions the README examples show, and whether agent guidance is generated. `--json` prints it
+for scripts and `--min 80` fails below 80% documented.
+
+With `docs: { agents: true }` in `sdkloom.config.ts`, every package also gets `AGENTS.md` (install command, first-call
+pointers, the API in that language's names with one-line docs, errors and the rules a coding agent should follow) and
+`llms.txt` (a summary with links). Both are generated from the definition, recorded in `sdkloom.lock.json` and checked
+by `build --check`, so they never drift from the code. sdkloom's own author workflows are skills in
+[skills/](skills): starting from OpenAPI, adding an operation, preparing a release, and migrating an existing SDK.
+`sdkloom mcp` serves the stable, read-mostly commands (`build --check`, `docs coverage`, `release check`, `doctor`,
+`diff`, `workspace check`, …) as Model Context Protocol tools over stdio, from the machine-readable list `sdkloom
+contracts --json` prints; nothing it exposes publishes or calls a real API.
+
 ### Release gate
 
 By default a missing runtime, a skipped test or a test the transpiler could not translate leaves the run green. To make
@@ -273,6 +305,50 @@ Every entry has one status: `passed`, `failed`, `not installed` (the version is 
 `unsupported` (the policy requires something the project or kit does not have, or the transpiler rejected a test's syntax
 with an `SL-` diagnostic) or `skipped` (it could have run but has no result). This repository's own gate is
 `npm run verify`: the kit tests run with `--strict`, and each example carries its policy in `examples/<name>/sdkloom.gate.json`.
+
+### Release readiness, CI and recovery
+
+`sdkloom release check` says whether the current version can be released, without building a package or contacting a
+registry, and exits 1 on a blocker. Every check has a stable id (`--json` prints them for scripts) and a fix:
+
+| Check | Blocks when |
+|---|---|
+| `version.semver` | the version is not `MAJOR.MINOR.PATCH` |
+| `metadata.*` | `publish.license` is missing, or any of license, repository, homepage and authors when a Maven target exists |
+| `build.reproducible` | the generated files differ from a fresh build |
+| `publish.partial` | some registries accepted this version and others did not (see below) |
+
+It warns about a missing `CHANGELOG.md` entry, release-gate policy, registry token (`NPM_TOKEN`, `PYPI_TOKEN`,
+`MAVEN_CENTRAL_TOKEN`, `CARGO_REGISTRY_TOKEN`, `NUGET_API_KEY`) or `SDKLOOM_GPG_KEY`, and lists the evidence: each
+package's name, version and locked output hash, the SBOM `publish` writes, and what each registry already accepted.
+`sdkloom verify` prints the same blockers as advice (its own steps decide), and `verify --json` includes the report.
+
+**Provenance is reported, never implied.** For each target the report says what the registry can verify and what this
+release will actually carry: `attested` (the CI job attested the `dist/` artifacts with its OIDC identity), `signed`
+(Maven artifacts signed with `SDKLOOM_GPG_KEY`), `checksum-log` (Go: the module hash is logged in sum.golang.org) or
+`none`. sdkloom uploads through each registry's HTTP API and does not attach npm provenance or PEP 740 attestations
+itself; a local run has no CI identity, so it reports `none` and says why.
+
+`sdkloom ci github [--provenance]` writes `.github/workflows/sdkloom-release.yml`: on a `v*` tag (`<sdk>/v*` in a
+workspace) it sets up the configured languages' toolchains, runs `verify`, `release check`, `publish --dry-run` and
+`publish --yes` with the pinned sdkloom version, reads registry tokens from repository secrets by name, and keeps
+`dist/publish-state.json` as a build artifact. `--provenance` adds `id-token: write` and attests `dist/*/*` with
+`actions/attest-build-provenance`. The file is yours: sdkloom is only the command the job runs, `--check` compares it
+with what sdkloom would write, and an edited file is never replaced without `--force`.
+
+**When a release fails half-way.** A published version is immutable on every registry, so a release that some
+registries accepted is finished, never restarted under a new version:
+
+1. `sdkloom release check` reports `publish.partial` with the registries that accepted the version, those that failed
+   (with the registry's answer) or were never tried, and the command that uploads exactly those:
+   `sdkloom publish --yes --target python` (`--sdk <name>` in a workspace).
+2. Fix the cause (a token, a missing metadata field, a name the registry refused) and run that command. `publish` reads
+   `dist/publish-state.json` and skips every target already on its registry, so running it again is always safe.
+3. Run `release check` again: when every registry has the version, the blocker is gone. Push the tag last if it is not
+   pushed yet (Go modules are published by the tag).
+
+Keep `dist/publish-state.json` (the generated workflow uploads it): without it, `publish` cannot tell an accepted upload
+from one that never happened, and the registry's refusal of a duplicate version is the only guard.
 
 Older versions are never dropped; they are separate packages the author opts into, with the same API and version:
 

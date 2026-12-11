@@ -484,3 +484,22 @@ test("rejects skipping middleware that is not SDK-wide, or skipping one that aut
   assert.throws(() => extract(make({ skip: [local] })), /skip names local, which is not SDK-wide middleware/);
   assert.throws(() => extract(make({ skip: [apiKey], auth: [[apiKey]] })), /apiKey is both skipped and named in auth/);
 });
+
+test("a logic-only package needs no operations' servers: it gets the unreachable placeholder", async () => {
+  const { LOGIC_ONLY_SERVER } = await import("../src/index.ts");
+  const fee = logic("fee", { input: { cents: t.int() }, returns: t.int() }, (input) => input.cents + 1);
+  const Price = model("Price", { cents: t.int() }, { doc: "A price." });
+  const { ir } = extract(sdk("Fees", { operations: {}, types: [Price], logic: [fee] }));
+  assert.deepEqual(ir.servers, [{ name: "none", url: "https://logic-only.invalid" }]);
+  assert.equal(ir.defaultServer, LOGIC_ONLY_SERVER.name);
+  assert.deepEqual(ir.types.map((type) => [type.name, type.doc]), [["Price", "A price."]]);
+  assert.deepEqual(ir.operations, []);
+});
+
+test("types lists models no operation uses; anything else is refused, and servers stay required with operations", () => {
+  const Unused = model("Unused", { id: t.string() });
+  const { ir } = extract(sdk("Api", { servers: { production: "https://example.com" }, operations: { ping: get("/ping") }, types: [Unused] }));
+  assert.ok(ir.types.some((type) => type.name === "Unused"));
+  assert.throws(() => extract(sdk("Bad", { operations: {}, types: [t.string()] })), /types\[0\]: only models and unions/);
+  assert.throws(() => extract(sdk("NoServer", { operations: { ping: get("/ping") } })), /servers: must list at least one server/);
+});

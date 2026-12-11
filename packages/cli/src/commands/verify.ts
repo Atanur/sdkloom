@@ -13,6 +13,8 @@ import { buildCommand, messageOf } from "./build.ts";
 import { compare } from "./diff.ts";
 import { hasPolicy, policyCheckCommand } from "./policy.ts";
 import { publishCommand } from "./publish.ts";
+import { readinessOf } from "./release.ts";
+import type { ReadinessReport } from "../release-readiness.ts";
 import { testCommand } from "./test.ts";
 
 interface Step {
@@ -83,9 +85,16 @@ export async function verifyCommand(io: Io, container = false, json = false): Pr
     results.push({ name: step.name, passed, output: lines });
   }
   const failed = results.filter((result) => !result.passed).length;
+  // Release readiness only advises here: verify's steps decide; `sdkloom release check` fails on blockers.
+  const readiness = await readinessOf(io).catch((): ReadinessReport | undefined => undefined);
   if (json) {
-    io.out(JSON.stringify({ command: "verify", ok: failed === 0, steps: results }, null, 2));
+    io.out(JSON.stringify({ command: "verify", ok: failed === 0, steps: results, ...(readiness === undefined ? {} : { readiness }) }, null, 2));
     return failed === 0 ? 0 : 1;
+  }
+  if (readiness !== undefined) {
+    const blockers = readiness.checks.filter((check) => check.status === "blocker");
+    io.out(blockers.length === 0 ? "release readiness: no blockers (sdkloom release check for evidence and provenance)" : `release readiness: ${blockers.length} blocker${blockers.length === 1 ? "" : "s"}; see sdkloom release check`);
+    blockers.forEach((check) => io.out(`  ✗ ${check.message}${check.fix === undefined ? "" : ` → ${check.fix}`}`));
   }
   io.out("");
   results.forEach(({ name, passed }) => io.out(`${passed ? "✓" : "✗"} ${name}`));
