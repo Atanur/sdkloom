@@ -24,7 +24,7 @@ pub use aio::{AsyncStream, Blocking}; // opt-in: async
 pub use client::{call, entry, ApiVersion, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
 pub use context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock};
 pub use errors::{ApiError, DecodeError, Error, ErrorFactory, TransportError};
-pub use http::{is_sensitive_header, redact_headers, BodyStream, Redacted, Request, Response};
+pub use http::{is_sensitive_header, redact_headers, BodyStream, Redacted, Request, Response, StreamBody};
 pub use json::Json;
 pub use models::{Decimal, ToJson};
 pub use multipart::{MultipartForm, PartSpec};

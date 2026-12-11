@@ -33,18 +33,22 @@ export function resultKind(operation: Operation): "json" | "bytes" | "stream" | 
   return textResult(operation) ? "text" : (kindOf(operation.returns) as "json" | "bytes" | "stream");
 }
 
-/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, String for text, else the decoded type; Option of it when it may be absent. */
+/** The type of a stream body argument: any reader, read as the request is sent (moved, so the async client can send it from a thread). */
+export const STREAM_ARGUMENT = "impl std::io::Read + Send + 'static";
+
+/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes, a BodyStream read as it arrives for a stream, String for text, else the decoded type; Option of it when it may be absent. */
 export function resultType(operation: Operation): string {
   if (operation.events !== undefined) return `EventStream<${rustType(operation.events)}>`;
   const kind = resultKind(operation);
   if (kind === undefined) return "()";
-  const type = kind === "text" ? "String" : kind !== "json" ? "Vec<u8>" : fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
+  const type = kind === "text" ? "String" : kind === "stream" ? "BodyStream" : kind !== "json" ? "Vec<u8>" : fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
   return operation.returnsOptional === true ? `Option<${type}>` : type;
 }
 
-/** The type of a value the mock takes: the result itself, even when it may be absent (that is returns_nothing()). */
+/** The type of a value the mock takes: the result itself, even when it may be absent (that is returns_nothing()); a stream result is answered with its bytes. */
 export function mockResultType(operation: Operation): string {
-  const type = resultType(operation);
+  const stream = operation.events === undefined && resultKind(operation) === "stream";
+  const type = stream ? (operation.returnsOptional === true ? "Option<Vec<u8>>" : "Vec<u8>") : resultType(operation);
   return operation.returnsOptional === true ? type.slice("Option<".length, -1) : type;
 }
 
@@ -77,7 +81,7 @@ export function argumentsOf(operation: Operation): Argument[] {
   const path = operation.params.filter((param) => param.in === "path");
   return [
     ...path.map((param) => ({ name: pathParamName(param.name), type: argument(param.type) })),
-    ...(operation.body === undefined ? [] : [{ name: "body", type: kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : "&[u8]" }]),
+    ...(operation.body === undefined ? [] : [{ name: "body", type: kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : kindOf(operation.body) === "stream" ? STREAM_ARGUMENT : "&[u8]" }]),
     ...(named(operation).length === 0 ? [] : [{ name: "params", type: `&${paramsType(operation)}` }]),
   ];
 }
@@ -158,13 +162,14 @@ function args(operation: Operation): string[] {
   const parts = (operation.multipart ?? []).map((part) => `PartSpec { name: ${str(part.name)}, file: ${part.file}, optional: ${part.optional}, content_type: ${part.contentType === undefined ? "None" : `Some(${str(part.contentType)})`} }`);
   const multipart = parts.length > 0 ? `body.check_parts(&[${parts.join(", ")}])?.to_body()` : "body.to_body()";
   const json = operation.form === true ? "encode_form(&body.to_json())?" : "body.to_json().to_json_string().into_bytes()";
-  const body = kind === undefined ? "None" : kind === "json" ? `Some(${json})` : kind === "multipart" ? `Some(${multipart})` : "Some(body.to_vec())";
+  const body = kind === undefined || kind === "stream" ? "None" : kind === "json" ? `Some(${json})` : kind === "multipart" ? `Some(${multipart})` : "Some(body.to_vec())";
   return [
     "Args {",
     `    path: vec![${path.map((param) => `(${str(paramWireName(param))}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
     `    query: vec![${query.map((param) => `(${str(paramWireName(param))}, ${value(param)})`).join(", ")}],`,
     `    headers: vec![${headers.map((param) => `(${str(paramWireName(param))}, ${value(param)})`).join(", ")}],`,
     `    body: ${body},`,
+    `    stream: ${kind === "stream" ? "Some(StreamBody::new(body))" : "None"},`,
     "}",
   ];
 }
@@ -196,6 +201,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     else if (kind === "text") fn.line("if no_content(&response) {").indent((branch) => branch.line("return Ok(RawResult { data: String::new(), response });")).line("}");
     else if (kind === "json" && operation.returnsNullable !== true) fn.line("if no_content(&response) {").indent((branch) => branch.line("return Err(no_body_error(&response));")).line("}");
     if (kind === "text") fn.line(`let data = ${wrap("response.text()")};`).line("Ok(RawResult { data, response })");
+    else if (kind === "stream") fn.line(`let data = ${wrap("response.body_reader()")};`).line("Ok(RawResult { data, response })");
     else if (kind !== "json") fn.line(`let data = ${wrap("response.body.clone()")};`).line("Ok(RawResult { data, response })");
     else {
       fn.line("let value = response.json()?;");
@@ -478,7 +484,7 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, BodyStream, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, StreamBody, SystemClock, ToJson, Tracer, Transport};");
   writer.line("use crate::runtime::client::{no_body_error, no_content};");
   writer.line("use crate::runtime::form::encode_form;");
   writer.line("use crate::runtime::headers;");

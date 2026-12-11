@@ -3,7 +3,7 @@
 use super::context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State};
 use super::errors::{Error, ErrorFactory};
 use super::observe::{observe_call, Tracer};
-use super::http::{build_url, redact_headers, scalar, Request, Response};
+use super::http::{build_url, redact_headers, scalar, Request, Response, StreamBody};
 use super::json::Json;
 use super::transport::{SendOptions, Transport};
 use std::collections::HashMap;
@@ -11,7 +11,7 @@ use std::fmt;
 use std::sync::Arc;
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error. A stream body is handed to the transport unread and a stream result is asked for as a stream, so neither is collected in memory.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -19,9 +19,11 @@ use std::sync::Arc;
 // @quote       [2] "A thread-safe reference-counting pointer."
 // @retrieved   2026-12-05
 // @tests       tests/client.rs
+// @tests       tests/streaming.rs
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-HTTP-014
 
 /// Sends a request on to the rest of the chain.
 pub type Next<'a> = &'a dyn Fn(Request) -> Result<Response, Error>;
@@ -81,6 +83,8 @@ pub struct Args<'a> {
     pub query: Vec<(&'a str, Json)>,
     pub headers: Vec<(&'a str, Json)>,
     pub body: Option<Vec<u8>>,
+    /// A stream body, read as it is sent (Kind::Stream); body is None then.
+    pub stream: Option<StreamBody>,
 }
 
 /// Changes one call.
@@ -153,10 +157,10 @@ pub struct RawResult<T> {
     pub response: Response,
 }
 
-/// A response with nothing to read: a 204 or 205, or an empty body. A result that is optional is absent then; a
+/// A response with nothing to read: a 204 or 205, or an empty body that was not streamed. A result that is optional is absent then; a
 /// required one is a decode error (see no_body_error) and a text result is the empty string.
 pub fn no_content(response: &Response) -> bool {
-    response.status == 204 || response.status == 205 || response.body.is_empty()
+    response.status == 204 || response.status == 205 || (response.stream.is_none() && response.body.is_empty())
 }
 
 /// The DecodeError of a required JSON result whose response has no body.
@@ -180,7 +184,7 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
         request = request.with_header(&version.header, &version.value);
     }
     if let Some(kind) = spec.body {
-        if args.body.is_some() {
+        if args.body.is_some() || args.stream.is_some() {
             let content_type = match kind {
                 Kind::Json => spec.content_type.unwrap_or("application/json").to_string(),
                 Kind::Form => super::form::FORM_TYPE.to_string(),
@@ -198,7 +202,7 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
     for (name, value) in &options.headers {
         request = request.with_header(name, value);
     }
-    Ok(request.with_body(args.body))
+    Ok(Request { body: args.body, stream: args.stream, ..request })
 }
 
 fn error_for(spec: &OperationSpec, response: Response) -> Error {
@@ -224,7 +228,7 @@ pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallO
     let request = build_request(runtime, spec, args, options)?;
     let operation = OperationInfo { name: spec.name.to_string(), method: spec.method.to_string(), path: spec.path.to_string() };
     let observer = observe_call(&runtime.listeners, runtime.clock.as_ref(), runtime.tracer.as_ref(), &operation, request);
-    let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms), stream: matches!(spec.result, Some(Kind::Events)) };
+    let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms), stream: matches!(spec.result, Some(Kind::Events) | Some(Kind::Stream)) };
     let transport = runtime.transport.clone();
     let send = move |current: Request| transport.send(&current, &send_options);
     let ctx = Context {

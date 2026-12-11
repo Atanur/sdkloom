@@ -8,13 +8,17 @@ use std::io::Read;
 use std::sync::{Arc, Mutex};
 
 // @block       http.request
-// @summary     An HTTP request value whose header names are matched case-insensitively; its with_ methods return changed copies.
+// @summary     An HTTP request value whose header names are matched case-insensitively; its with_ methods return changed copies. A stream body (StreamBody) is read once, as it is sent, never collected first; a second send of it (a retry) fails instead of sending an empty body.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
 // @quote       [1] "Field names are case-insensitive"
-// @retrieved   2026-12-05
+// @source      [2] https://doc.rust-lang.org/std/io/trait.Read.html
+// @quote       [2] "The Read trait allows for reading bytes from a source."
+// @retrieved   2026-12-11
 // @tests       tests/http.rs
+// @tests       tests/streaming.rs
 // @requirement SDKL-HTTP-001
+// @requirement SDKL-HTTP-014
 
 fn find_header(headers: &[(String, String)], name: &str) -> Option<String> {
     headers.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.clone())
@@ -45,7 +49,40 @@ pub fn redact_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
     headers.iter().map(|(name, value)| (name.clone(), if is_sensitive_header(name) { "[REDACTED]".to_string() } else { value.clone() })).collect()
 }
 
-/// An HTTP request. Headers keep their order; with_header replaces any value the header had.
+/// A request body read as it is sent: the transport takes the reader once and writes it in chunks, so it is never held
+/// in memory whole. The copies of a request share it; a second send (a retry) fails because the bytes are gone.
+#[derive(Clone)]
+pub struct StreamBody(Arc<Mutex<Option<Box<dyn Read + Send>>>>);
+
+impl StreamBody {
+    pub fn new(reader: impl Read + Send + 'static) -> StreamBody {
+        StreamBody(Arc::new(Mutex::new(Some(Box::new(reader)))))
+    }
+
+    /// The reader, once; after that an error: a streamed body can be sent only once.
+    pub fn take(&self) -> Result<Box<dyn Read + Send>, Error> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()
+            .ok_or_else(|| Error::thrown("the request body is a stream that was already sent; a streamed body can be sent only once"))
+    }
+}
+
+impl fmt::Debug for StreamBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("StreamBody")
+    }
+}
+
+impl PartialEq for StreamBody {
+    fn eq(&self, other: &StreamBody) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+/// An HTTP request. Headers keep their order; with_header replaces any value the header had. The body is either bytes
+/// (body) or a stream read as it is sent (stream), not both.
 /// Its Debug output hides the value of credential headers and shows the size of the body, never its bytes.
 #[derive(Clone, PartialEq)]
 pub struct Request {
@@ -53,11 +90,29 @@ pub struct Request {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
+    pub stream: Option<StreamBody>,
 }
 
 impl Request {
     pub fn new(method: &str, url: &str) -> Request {
-        Request { method: method.to_string(), url: url.to_string(), headers: Vec::new(), body: None }
+        Request { method: method.to_string(), url: url.to_string(), headers: Vec::new(), body: None, stream: None }
+    }
+
+    /// A copy whose body is read from reader as it is sent.
+    pub fn with_stream(&self, reader: impl Read + Send + 'static) -> Request {
+        Request { body: None, stream: Some(StreamBody::new(reader)), ..self.clone() }
+    }
+
+    /// A copy with a stream body read whole into body (for mocks and tests); the stream is used up.
+    pub fn collected(&self) -> Result<Request, Error> {
+        match &self.stream {
+            None => Ok(self.clone()),
+            Some(stream) => {
+                let mut bytes = Vec::new();
+                stream.take()?.read_to_end(&mut bytes).map_err(|error| Error::thrown(format!("reading the request body failed: {}", error)))?;
+                Ok(Request { body: Some(bytes), stream: None, ..self.clone() })
+            }
+        }
     }
 
     pub fn header(&self, name: &str) -> Option<String> {
@@ -79,10 +134,10 @@ impl Request {
     }
 
     pub fn with_body(&self, body: Option<Vec<u8>>) -> Request {
-        Request { body, ..self.clone() }
+        Request { body, stream: None, ..self.clone() }
     }
 
-    /// The body as UTF-8 text (invalid bytes become U+FFFD), "" without one.
+    /// The body as UTF-8 text (invalid bytes become U+FFFD), "" without one or for a stream body (it is not read).
     pub fn text(&self) -> String {
         self.body.as_deref().map(|body| String::from_utf8_lossy(body).into_owned()).unwrap_or_default()
     }
@@ -95,6 +150,7 @@ impl fmt::Debug for Request {
             .field("url", &self.url)
             .field("headers", &redact_headers(&self.headers))
             .field("body", &self.body.as_ref().map(|body| format!("{} bytes", body.len())))
+            .field("stream", &self.stream)
             .finish()
     }
 }
@@ -102,7 +158,7 @@ impl fmt::Debug for Request {
 // @end
 
 // @block       http.response
-// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it.
+// @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it (event streams and stream results, which are never collected in memory).
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/string/struct.String.html#method.from_utf8_lossy
 // @quote       [1] "Converts a slice of bytes to a string, including invalid characters."
