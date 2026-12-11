@@ -171,6 +171,27 @@ export function extract(definition: SdkDef): Extraction {
       return entry.name;
     });
 
+  /**
+   * `use`, `skip` and `auth` of an operation. Its `auth` alternatives skip every SDK-wide authentication middleware they
+   * do not name and add the ones they name that are not SDK-wide to `use`.
+   */
+  const operationAuth = (operation: string, spec: OperationSpec): { use: string[]; skip?: string[]; auth?: string[][] } => {
+    const own = useMiddleware(spec.use);
+    const skipped = useMiddleware(spec.skip);
+    for (const name of skipped) if (!sdkWide().includes(name)) fail(`operation ${operation}: skip names ${name}, which is not SDK-wide middleware`);
+    if (spec.auth === undefined) return { use: own, ...(skipped.length === 0 ? {} : { skip: skipped }) };
+    const auth = spec.auth.map((alternative) => useMiddleware(alternative));
+    const named = new Set(auth.flat());
+    const authSkip = sdkWide().filter((name) => middlewares.get(name)?.auth === true && !named.has(name));
+    const conflict = skipped.find((name) => named.has(name));
+    if (conflict !== undefined) fail(`operation ${operation}: ${conflict} is both skipped and named in auth`);
+    const skip = [...new Set([...skipped, ...authSkip])];
+    const added = [...named].filter((name) => !sdkWide().includes(name) && !own.includes(name));
+    return { use: [...own, ...added], ...(skip.length === 0 ? {} : { skip }), auth };
+  };
+  let sdkWideNames: string[] | undefined;
+  const sdkWide = (): string[] => sdkWideNames ?? fail("SDK-wide middleware are read before they are known");
+
   const toParams = (operation: string, spec: OperationSpec): Param[] =>
     PARAM_SOURCES.flatMap(([location, key]) =>
       Object.entries(spec[key] ?? ({} as Fields)).map(([name, type]): Param => {
@@ -238,7 +259,7 @@ export function extract(definition: SdkDef): Extraction {
       ...(spec.responseHeaders === undefined || Object.keys(spec.responseHeaders).length === 0 ? {} : { responseHeaders: toResponseHeaders(name, spec.responseHeaders) }),
       errors: Object.entries(spec.errors ?? {}).map(([status, error]) => toError(status, error, `${base}.errors.${status}`)),
       stability: spec.stability ?? "stable",
-      use: useMiddleware(spec.use),
+      ...operationAuth(name, spec),
       ...(spec.paginate === undefined ? {} : { paginate: spec.paginate }),
       ...(spec.events === undefined ? {} : { events: toNode(spec.events.def, `${base}.events`) }),
       ...(spec.wait === undefined ? {} : { wait: spec.wait }),
@@ -250,11 +271,17 @@ export function extract(definition: SdkDef): Extraction {
 
   const toMiddleware = (entry: MiddlewareDef): Middleware => ({
     name: entry.name,
-    config: Object.entries(entry.config).map(([key, type]) => toField(key, type.def, `middlewares.${entry.name}.${key}`)),
+    config: Object.entries(entry.config).map(([key, type]) => {
+      const field = toField(key, type.def, `middlewares.${entry.name}.${key}`);
+      const inner = unwrap(type.def).def;
+      return inner.kind === "primitive" && inner.credential === true ? { ...field, credential: true as const } : field;
+    }),
     ...(entry.doc === undefined ? {} : { doc: entry.doc }),
+    ...(entry.auth === true ? { auth: true as const } : {}),
   });
 
   const use = useMiddleware(definition.use);
+  sdkWideNames = use;
   const operations = Object.entries(definition.operations).map(toOperation);
   const middlewareIr = [...middlewares.values()].map(toMiddleware).sort(byName);
 

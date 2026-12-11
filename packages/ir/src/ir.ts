@@ -39,6 +39,12 @@ export interface Field {
   readonly nullable: boolean;
   readonly doc?: string;
   readonly deprecated?: string;
+  /**
+   * Only on a secret field of a middleware's config (t.credential): the SDK user may give the value as text or as a
+   * function that returns it (synchronously or not). SDKs call the function before every request the middleware handles
+   * and hand the middleware the text, so a middleware never sees the difference.
+   */
+  readonly credential?: true;
 }
 
 export interface ObjectType {
@@ -183,6 +189,20 @@ export interface Operation {
   readonly stability: Stability;
   /** Middleware names applied to this operation, in order. */
   readonly use: readonly string[];
+  /**
+   * Names of SDK-wide middleware (of Ir.use) this operation does not run: a public endpoint leaves out the
+   * authentication middleware (OpenAPI `security: []`), and an operation that accepts only some schemes leaves out the
+   * others. Empty or absent: every SDK-wide middleware runs.
+   */
+  readonly skip?: readonly string[];
+  /**
+   * The authentication this operation accepts, as in OpenAPI `security`: a list of alternatives, any one of which is
+   * enough (OR), each the names of middleware that authenticate together (AND). `[]` is a public endpoint. It documents
+   * the operation and is checked against `use` and `skip`: every middleware it names runs for the operation, and an
+   * authentication middleware that it does not name is in `skip`. Middleware of alternatives that are not configured
+   * pass the request on unchanged (the recipes do), so the configured alternative authenticates the call.
+   */
+  readonly auth?: readonly (readonly string[])[];
   /** The operation returns one page of a list; generated SDKs also offer an iterator over every item. */
   readonly paginate?: Pagination;
   /**
@@ -224,6 +244,8 @@ export interface Middleware {
   readonly name: string;
   readonly config: readonly Field[];
   readonly doc?: string;
+  /** The middleware authenticates requests; an operation's `auth` that does not name it skips it. */
+  readonly auth?: true;
 }
 
 /** The HMAC hash functions a webhook may be signed with. */

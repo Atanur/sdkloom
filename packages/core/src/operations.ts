@@ -39,6 +39,15 @@ export interface OperationSpec {
   readonly errors?: Readonly<Record<number, string | ErrorSpec>>;
   /** Middleware for this operation only, applied after the SDK-wide `use`. */
   readonly use?: readonly MiddlewareDef[];
+  /** SDK-wide middleware this operation does not run (a public endpoint leaves out the authentication middleware). */
+  readonly skip?: readonly MiddlewareDef[];
+  /**
+   * The authentication this operation accepts, as in OpenAPI `security`: alternatives, any one of which is enough (OR),
+   * each the middleware that authenticate together (AND). `auth: []` is a public endpoint. SDK-wide middleware declared
+   * with `auth: true` that no alternative names is skipped, and a named middleware that is not SDK-wide runs for this
+   * operation, after the SDK-wide ones.
+   */
+  readonly auth?: readonly (readonly MiddlewareDef[])[];
   /** The operation returns one page; SDKs also get an iterator over every item (see page.cursor, page.after, page.offset, page.link). */
   readonly paginate?: Pagination;
   /** The response is a stream of server-sent events whose data has this type; SDKs return an iterator over them. */

@@ -268,6 +268,31 @@ test("state entries expire after their time to live", () => {
   assert.equal(state.get("missing"), undefined);
 });
 
+test("setIfAbsent stores only into an absent or expired key and says whether it did", () => {
+  let now = 1_000;
+  const clock: Clock = { now: () => now, sleep: async () => undefined };
+  const state = createState(clock);
+
+  assert.equal(state.setIfAbsent("lease", "a", { ttlMs: 100 }), true);
+  assert.equal(state.setIfAbsent("lease", "b"), false);
+  assert.equal(state.get("lease"), "a");
+  now = 1_100;
+  assert.equal(state.setIfAbsent("lease", "c"), true);
+  assert.equal(state.get("lease"), "c");
+});
+
+test("deleteIf removes a value only while it is still the expected text", () => {
+  const state = createState(systemClock);
+  state.set("token", "fresh");
+
+  state.deleteIf("token", "stale");
+  assert.equal(state.get("token"), "fresh");
+  state.deleteIf("token", "fresh");
+  assert.equal(state.get("token"), undefined);
+  state.deleteIf("missing", "x");
+  assert.equal(state.get("missing"), undefined);
+});
+
 test("the system clock reads real time and sleeps", async () => {
   const before = systemClock.now();
   await systemClock.sleep(5);

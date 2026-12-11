@@ -51,7 +51,17 @@ export interface Clock {
 export interface State {
   get(key: string): unknown;
   set(key: string, value: unknown, options?: { readonly ttlMs?: number }): void;
+  /**
+   * Stores the value only when the key is absent (or expired), in one atomic step, and says whether it did. Concurrent
+   * calls use it as a lease: the one that gets true does the work (fetching a token, say), the others wait for its result.
+   */
+  setIfAbsent(key: string, value: unknown, options?: { readonly ttlMs?: number }): boolean;
   delete(key: string): void;
+  /**
+   * Removes the value only when it is still the text `expected`, in one atomic step, so a call never removes what another
+   * call stored after it read the key (a fresh token, a lease it does not hold).
+   */
+  deleteIf(key: string, expected: string): void;
 }
 
 /** Which generated SDK the middleware runs in, e.g. for a User-Agent such as "acme-python/1.2.0". */
@@ -83,14 +93,25 @@ export interface MiddlewareDef {
   /** Settings the SDK user passes to the client; available as `ctx.config`. */
   readonly config: Fields;
   readonly doc?: string;
+  /** The middleware authenticates requests: an operation's `auth` leaves it out when no alternative names it. */
+  readonly auth?: true;
   readonly fn: (...args: never[]) => unknown;
 }
 
 export interface MiddlewareOptions<F extends Fields> {
   readonly config?: F;
   readonly doc?: string;
+  /** The middleware authenticates requests (see the `auth` of an operation). */
+  readonly auth?: boolean;
 }
 
 export function middleware<F extends Fields = {}>(name: string, options: MiddlewareOptions<F>, fn: MiddlewareFn<InferFields<F>>): MiddlewareDef {
-  return { kind: "middleware", name, config: options.config ?? {}, ...(options.doc === undefined ? {} : { doc: options.doc }), fn };
+  return {
+    kind: "middleware",
+    name,
+    config: options.config ?? {},
+    ...(options.doc === undefined ? {} : { doc: options.doc }),
+    ...(options.auth === true ? { auth: true as const } : {}),
+    fn,
+  };
 }

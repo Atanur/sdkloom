@@ -775,3 +775,69 @@ test("an operation without a result cannot be nullable, and a poll target cannot
   });
   assert.deepEqual(without, ["operations[2].returnsNullable: needs a result (returns)"]);
 });
+
+test("an operation's skip names SDK-wide middleware once each", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].skip = ["bearer"];
+    }),
+    [],
+  );
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.operations[0].skip = ["hmacSign", "bearer", "bearer"];
+    }),
+    ["operations[0].skip[0]: hmacSign is not SDK-wide middleware (Ir.use)", "operations[0].skip[2]: duplicate bearer"],
+  );
+});
+
+test("an operation's auth alternatives run for it, and authentication middleware it does not name is skipped", () => {
+  const withAuthFlag = (ir: Loose): void => {
+    ir.middlewares[0].auth = true;
+  };
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      withAuthFlag(ir);
+      ir.operations[0].auth = [];
+      ir.operations[0].skip = ["bearer"];
+    }),
+    [],
+  );
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      withAuthFlag(ir);
+      ir.operations[0].auth = [];
+    }),
+    ["operations[0].skip: authentication middleware bearer is not in auth and must be skipped"],
+  );
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      withAuthFlag(ir);
+      ir.operations[0].auth = [["bearer"], ["hmacSign"], ["nope"]];
+    }),
+    ["operations[0].auth[1][0]: hmacSign does not run for this operation (add it to use)", "operations[0].auth[2][0]: unknown middleware nope"],
+  );
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.middlewares[0].auth = "yes";
+      ir.operations[0].auth = "bearer";
+    }),
+    ["middlewares[0].auth: must be true when present", "operations[0].auth: must be a list of alternatives"],
+  );
+});
+
+test("credential is only allowed, as true, on a secret middleware config field", () => {
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.middlewares[0].config[0].credential = true;
+    }),
+    [],
+  );
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir.middlewares[0].config[0].type = STRING;
+      ir.middlewares[0].config[0].credential = true;
+    }),
+    ["middlewares[0].config[0].credential: is only allowed on a secret field"],
+  );
+});
