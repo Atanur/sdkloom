@@ -40,7 +40,7 @@ export function installCommand(language: Language, packageName: string, version:
     case "python":
       return `pip install ${packageName}==${version}`;
     case "java":
-      return `<dependency> ${packageName.split(":").join(" / ")} / ${version} </dependency>  (Maven: groupId / artifactId / version)`;
+      return `mvn dependency:get -Dartifact=${packageName}:${version}`;
     case "go":
       return `go get ${packageName}@v${version}`;
     case "rust":

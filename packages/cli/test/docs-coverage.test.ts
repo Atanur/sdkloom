@@ -83,7 +83,7 @@ test("names and install commands follow each language", () => {
   assert.equal(installCommand("go", "example.com/pets", "1.0.0"), "go get example.com/pets@v1.0.0");
   assert.equal(installCommand("rust", "pets", "1.0.0"), "cargo add pets@1.0.0");
   assert.equal(installCommand("csharp", "Acme.Pets", "1.0.0"), "dotnet add package Acme.Pets --version 1.0.0");
-  assert.match(installCommand("java", "com.acme:pets", "1.0.0"), /com\.acme \/ pets \/ 1\.0\.0/);
+  assert.equal(installCommand("java", "com.acme:pets", "1.0.0"), "mvn dependency:get -Dartifact=com.acme:pets:1.0.0");
 });
 
 test("a logic-only definition reports as logic-only and examples cover its functions", () => {

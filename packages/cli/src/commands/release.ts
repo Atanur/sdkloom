@@ -3,12 +3,12 @@
 // sdkloom ci github [--provenance] [--out <file>] [--check] [--force] — writes the release workflow for GitHub Actions.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { buildInMemory, checkBuild, SDKLOOM_VERSION } from "../build.ts";
 import { githubWorkflow, WORKFLOW_FILE } from "../ci-workflow.ts";
 import { GATE_POLICY_FILE } from "../gate.ts";
 import { gitHasRef } from "../git.ts";
-import { containedPath, toPosix, type Io } from "../io.ts";
+import { containedPath, type Io } from "../io.ts";
 import { loadProject, releaseTags, type Project } from "../project.ts";
 import { readState } from "../publish-state.ts";
 import { formatReadiness, releaseReadiness, type ReadinessReport } from "../release-readiness.ts";
@@ -78,7 +78,7 @@ export async function ciCommand(subcommand: string | undefined, io: Io, options:
     const project = await loadProject(io.cwd, io.config);
     const { targets } = buildInMemory(project);
     const membership = await membershipOf(io.cwd);
-    const workspace = membership === undefined ? undefined : { sdk: membership.member.name, directory: toPosix(relative(membership.workspace.root, io.cwd)) };
+    const workspace = membership === undefined ? undefined : { sdk: membership.member.name };
     const text = githubWorkflow({
       languages: targets.map((target) => target.language),
       sdkloomVersion: SDKLOOM_VERSION,

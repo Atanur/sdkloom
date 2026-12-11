@@ -106,11 +106,11 @@ test("the GitHub workflow runs verify, readiness and publish with secrets by nam
   assert.match(plain, /SDKLOOM_GPG_KEY: \$\{\{ secrets\.SDKLOOM_GPG_KEY \}\}/);
   assert.match(plain, /actions\/setup-java@v4/);
   assert.doesNotMatch(plain, /id-token: write|attest-build-provenance/);
-  const attested = githubWorkflow({ languages: ["rust"], sdkloomVersion: "0.3.1", provenance: true, hasJava: false, workspace: { sdk: "pets", directory: "sdks/pets" } });
+  const attested = githubWorkflow({ languages: ["rust"], sdkloomVersion: "0.3.1", provenance: true, hasJava: false, workspace: { sdk: "pets" } });
   assert.match(attested, /id-token: write\n {2}attestations: write/);
   assert.match(attested, /actions\/attest-build-provenance@v2/);
   assert.match(attested, /SDKLOOM_ATTEST: "1"/);
   assert.match(attested, /tags: \["pets\/v\*"\]/);
   assert.match(attested, /publish --yes --sdk pets/);
-  assert.equal(attested, githubWorkflow({ languages: ["rust", "rust"], sdkloomVersion: "0.3.1", provenance: true, hasJava: false, workspace: { sdk: "pets", directory: "sdks/pets" } }));
+  assert.equal(attested, githubWorkflow({ languages: ["rust", "rust"], sdkloomVersion: "0.3.1", provenance: true, hasJava: false, workspace: { sdk: "pets" } }));
 });
