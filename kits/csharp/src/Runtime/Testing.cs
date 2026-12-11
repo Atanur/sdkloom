@@ -344,7 +344,7 @@ namespace Sdkloom.Runtime
     // @requirement SDKL-MOCK-002
 
     /// <summary>Moves only when slept or advanced. Thread-safe.</summary>
-    public sealed class FakeClock : IClock
+    public sealed class FakeClock : IClock, IWallClock
     {
         private long _now;
 
@@ -353,10 +353,16 @@ namespace Sdkloom.Runtime
             _now = start;
         }
 
+        /// <summary>The wall time at Now() == 0, for a Retry-After given as an HTTP-date; the Unix epoch unless set.</summary>
+        public DateTimeOffset UtcStart { get; set; } = DateTimeOffset.FromUnixTimeSeconds(0);
+
         public long Now() => Interlocked.Read(ref _now);
+
+        public DateTimeOffset UtcNow() => UtcStart.AddMilliseconds(Now());
 
         public Task Sleep(long ms, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Advance(ms);
             return Task.CompletedTask;
         }

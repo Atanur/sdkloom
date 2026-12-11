@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       client.call
-    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body (with the call's idempotency key), runs the middleware chain, then, around the transport, retries (client.retry) and follows redirects (client.redirect) inside each counted attempt, and turns a non-2xx response into the declared error. The client runtime disposes the transport it owns.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
     // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -20,6 +20,8 @@ namespace Sdkloom.Runtime
     // @requirement SDKL-ERR-001
     // @requirement SDKL-PIPE-001
     // @requirement SDKL-OBS-001
+    // @requirement SDKL-CALL-001
+    // @requirement SDKL-LIFE-001
 
     /// <summary>Sends a request on to the rest of the chain.</summary>
     public delegate Task<HttpResponse> Next(HttpRequest request);
@@ -140,13 +142,22 @@ namespace Sdkloom.Runtime
 
         /// <summary>Called instead of the URL the path and query make (the next page a Link header named); see Links.Resolve.</summary>
         public string? Url { get; set; }
+
+        /// <summary>Replaces the client's retry policy for this call; null uses the client's.</summary>
+        public RetryPolicy? Retry { get; set; }
+
+        /// <summary>Sent in the retry policy's IdempotencyHeader on every attempt, which also lets a POST or PATCH be repeated.</summary>
+        public string? IdempotencyKey { get; set; }
     }
 
     /// <summary>Everything a client shares between calls. Thread-safe.</summary>
-    public sealed class ClientRuntime
+    public sealed class ClientRuntime : IDisposable
     {
-        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null, ITracer? tracer = null)
+        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null, ITracer? tracer = null, RetryPolicy? retry = null, int maxRedirects = Redirects.DefaultMaxRedirects, bool ownsTransport = false)
         {
+            Retry = retry ?? new RetryPolicy();
+            MaxRedirects = maxRedirects;
+            _ownsTransport = ownsTransport;
             Tracer = tracer;
             ApiVersion = apiVersion;
             BaseUrl = baseUrl;
@@ -162,9 +173,26 @@ namespace Sdkloom.Runtime
             AllowedPaginationOrigins = allowedPaginationOrigins ?? Array.Empty<string>();
         }
 
+        private readonly bool _ownsTransport;
+
         public string BaseUrl { get; }
 
         public ITransport Transport { get; }
+
+        /// <summary>The client's retry policy; a call's CallOptions.Retry replaces it.</summary>
+        public RetryPolicy Retry { get; }
+
+        /// <summary>How many redirects one attempt follows; 0 follows none.</summary>
+        public int MaxRedirects { get; }
+
+        /// <summary>Releases the transport when the client made it; a transport you passed in is yours to dispose.</summary>
+        public void Dispose()
+        {
+            if (_ownsTransport && Transport is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+        }
 
         public IClock Clock { get; }
 
@@ -241,7 +269,7 @@ namespace Sdkloom.Runtime
     /// <summary>Sends operations; generated clients call it.</summary>
     public static class Call
     {
-        private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options)
+        private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options, RetryPolicy policy)
         {
             var baseUrl = options.BaseUrl ?? runtime.BaseUrl;
             var url = options.Url == null ? Url.Build(baseUrl, spec.Path, args.Path, args.Query) : Links.Resolve(baseUrl, options.Url);
@@ -269,6 +297,11 @@ namespace Sdkloom.Runtime
             foreach (var header in options.Headers)
             {
                 request = request.WithHeader(header.Key, header.Value);
+            }
+
+            if (options.IdempotencyKey != null)
+            {
+                request = request.WithHeader(policy.IdempotencyHeader, options.IdempotencyKey);
             }
 
             return request.WithBody(args.Body);
@@ -306,12 +339,15 @@ namespace Sdkloom.Runtime
         {
             var settings = options ?? new CallOptions();
             runtime.ApiVersion?.Check(spec.Name, spec.Since);
-            var request = BuildRequest(runtime, spec, args, settings);
-            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events);
+            var policy = settings.Retry ?? runtime.Retry;
+            var request = BuildRequest(runtime, spec, args, settings, policy);
+            var timeoutMs = settings.TimeoutMs ?? runtime.TimeoutMs;
+            var sendOptions = new SendOptions(timeoutMs, cancellationToken, spec.Result == BodyKind.Events);
             Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);
+            Task<HttpResponse> Attempt(HttpRequest current) => Redirects.Follow(runtime.MaxRedirects, current, Transmit);
             var operation = new OperationInfo(spec.Name, spec.Method, spec.Path);
             var observer = Observe.Begin(runtime.Listeners, runtime.Clock, runtime.Tracer, operation, request);
-            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), operation, runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
+            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), operation, runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken, timeoutMs);
             var handlers = runtime.Middleware.Select(entry => entry.Run).ToList();
             foreach (var name in spec.Uses)
             {
@@ -319,10 +355,13 @@ namespace Sdkloom.Runtime
             }
 
             handlers.AddRange(runtime.UserMiddleware.Select(entry => entry.Run));
+            // After the middleware and around the transport: each attempt is counted by the observer and follows its own redirects.
+            var counted = observer.Wrap(Attempt);
+            Task<HttpResponse> Last(HttpRequest current) => Retries.Run(policy, runtime.Clock, cancellationToken, current, counted);
             HttpResponse response;
             try
             {
-                response = await RunChain(handlers, 0, observer.Request, ctx, observer.Wrap(Transmit)).ConfigureAwait(false);
+                response = await RunChain(handlers, 0, observer.Request, ctx, Last).ConfigureAwait(false);
             }
             catch (Exception error)
             {

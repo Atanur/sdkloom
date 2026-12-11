@@ -55,6 +55,7 @@ const TAKEN_TYPES = new Set([
   "SystemClock", "MockTransport", "MockRoute", "OperationMock", "RecordedEvent", "HttpClientTransport", "ClientRuntime", "OperationSpec",
   "ErrorFactory", "MiddlewareEntry", "EventListener", "SendOptions", "DecodeException", "TransportException", "OperationInfo", "SdkInfo",
   "ArgumentException", "Program", "ITracer", "ISpan", "SpanResult", "Traceparent", "Observe", "CallObserver",
+  "RetryPolicy", "Retries", "Redirects", "IWallClock",
 ]);
 
 /** The C# name of a model or union: PascalCase, with "Model" appended when it would hide another type. */
