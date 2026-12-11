@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "tasks": [
+    {
+      "id": "add-operation",
+      "skill": "add-operation",
+      "prompt": "In this sdkloom project, add an operation deletePet: DELETE /pets/{id} with a string path parameter id, a 404 NotFound error and a doc comment. Rebuild the SDK.",
+      "setup": { "init": [] },
+      "reference": {
+        "edits": [
+          {
+            "file": "sdk/index.ts",
+            "find": "    createPet: post(",
+            "replace": "    deletePet: del(\"/pets/{id}\", { path: { id: t.string() }, errors: { 404: \"NotFound\" }, doc: \"Removes a pet.\" }),\n    createPet: post("
+          },
+          { "file": "sdk/index.ts", "find": "import { get, middleware", "replace": "import { del, get, middleware" }
+        ],
+        "commands": [["build"]]
+      },
+      "checks": [
+        { "command": ["build", "--check"], "exit": 0 },
+        { "command": ["docs", "coverage", "--json"], "exit": 0, "json": { "path": "coverage.byKind.operation.total", "equals": 4 } },
+        { "command": ["docs", "coverage", "--json"], "json": { "path": "coverage.byKind.operation.documented", "equals": 4 } },
+        { "file": "api.json", "contains": "deletePet" }
+      ]
+    },
+    {
+      "id": "agent-guidance",
+      "skill": "start-from-openapi",
+      "prompt": "Make every generated package of this sdkloom project ship guidance for coding agents (AGENTS.md and llms.txt), and rebuild.",
+      "setup": { "init": ["--targets", "typescript,python"] },
+      "reference": {
+        "edits": [{ "file": "sdkloom.config.ts", "find": "  source: \"sdk/index.ts\",", "replace": "  source: \"sdk/index.ts\",\n  docs: { agents: true }," }],
+        "commands": [["build"]]
+      },
+      "checks": [
+        { "command": ["build", "--check"], "exit": 0 },
+        { "file": "generated/typescript/AGENTS.md", "contains": "notes for coding agents" },
+        { "file": "generated/python/llms.txt", "contains": "## Docs" }
+      ]
+    },
+    {
+      "id": "logic-function",
+      "skill": "add-operation",
+      "prompt": "This is a logic-only sdkloom package. Add a documented logic function taxCents(amountCents: int) -> int that returns 18% of the amount rounded down, and rebuild.",
+      "setup": { "init": ["--logic-only"] },
+      "reference": {
+        "edits": [
+          {
+            "file": "sdk/index.ts",
+            "find": "// A logic-only package:",
+            "replace": "export const taxCents = logic(\"taxCents\", { input: { amountCents: t.int() }, returns: t.int(), doc: \"18% tax, rounded down.\" }, (input) => Math.floor((input.amountCents * 18) / 100));\n\n// A logic-only package:"
+          },
+          { "file": "sdk/index.ts", "find": "  logic: [feeCents, formatCents],", "replace": "  logic: [feeCents, formatCents, taxCents]," }
+        ],
+        "commands": [["build"]]
+      },
+      "checks": [
+        { "command": ["build", "--check"], "exit": 0 },
+        { "command": ["docs", "coverage", "--json"], "json": { "path": "kind", "equals": "logic-only" } },
+        { "command": ["docs", "coverage", "--json"], "json": { "path": "coverage.byKind.logic", "equals": { "total": 3, "documented": 3 } } }
+      ]
+    },
+    {
+      "id": "release-ready",
+      "skill": "prepare-release",
+      "prompt": "Get this sdkloom project to pass `sdkloom release check` without publishing anything: fix every blocker it reports.",
+      "setup": { "init": [] },
+      "reference": {
+        "edits": [
+          {
+            "file": "sdkloom.config.ts",
+            "find": "  source: \"sdk/index.ts\",",
+            "replace": "  source: \"sdk/index.ts\",\n  publish: { license: \"Apache-2.0\", repository: \"https://github.com/example/petstore\" },"
+          }
+        ],
+        "commands": [["build"]]
+      },
+      "checks": [
+        { "command": ["release", "check", "--json"], "exit": 0, "json": { "path": "blockers", "equals": 0 } },
+        { "absent": "dist/publish-state.json" }
+      ]
+    },
+    {
+      "id": "release-workflow",
+      "skill": "prepare-release",
+      "prompt": "Add a GitHub Actions release workflow for this sdkloom project that attests the packages it publishes.",
+      "setup": { "init": [] },
+      "reference": { "edits": [], "commands": [["ci", "github", "--provenance"]] },
+      "checks": [
+        { "command": ["ci", "github", "--provenance", "--check"], "exit": 0 },
+        { "file": ".github/workflows/sdkloom-release.yml", "contains": "attest-build-provenance" }
+      ]
+    }
+  ]
+}

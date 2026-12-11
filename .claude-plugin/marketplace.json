@@ -1,6 +1,6 @@
 {
   "name": "sdkloom",
-  "description": "sdkloom's skills for SDK authors: move an existing API SDK into sdkloom and report what it is missing.",
+  "description": "sdkloom's skills for SDK authors: start from OpenAPI, add operations, prepare releases, move an existing API SDK into sdkloom and report what it is missing.",
   "owner": {
     "name": "sdkloom contributors"
   },

@@ -50,7 +50,7 @@ kits/                  language kits and the allowed primary sources
 spec/                  requirements and specifications
 conformance/           language-neutral conformance cases
 examples/              examples we build with sdkloom ourselves
-skills/                agent skills (migrate-to-sdkloom)
+skills/                agent skills (start-from-openapi, add-operation, prepare-release, migrate-to-sdkloom)
 site/                  the website (separate Astro project with its own dependencies)
 types/                 minimal declarations for the Node.js built-ins we use
 ```
@@ -78,6 +78,7 @@ the check. When no test can apply (a comment, a log message), a maintainer adds 
 | A kit block (`kits/<lang>/src`) | the kit's `tests/` directory, named in the block's `@tests` |
 | The middleware subset or transpiler | `packages/transpile/test/`, plus a differential sample that runs in all six languages |
 | A script (`scripts/*.ts`) | `scripts/*.test.ts` |
+| A skill (`skills/*/SKILL.md`) or a workflow agents rely on | a task in `scripts/agent-tasks/tasks.json` (`node scripts/agent-eval.ts --reference`) |
 
 ## Commits
 
