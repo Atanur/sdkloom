@@ -386,6 +386,15 @@ separate servers or separate SDK definitions.
 
 A path placeholder `{+key}` takes a value with slashes (`"2026/12/receipt.pdf"`), each segment encoded on its own.
 
+Large uploads and downloads use `t.stream()`: a `body: t.stream()` is sent as it is read, with chunked transfer
+encoding, and a `returns: t.stream()` result is the response body as it arrives, so neither is held in memory whole.
+The caller passes and gets the language's own stream: `AsyncIterable<Uint8Array>` in TypeScript, an iterable of `bytes`
+in Python (an iterator, or an async iterator from the async client), `InputStream` in Java, `io.Reader` in Go, `Read` in
+Rust and `Stream` in C#. Read a stream result to the end, or close it, to free the connection. An error response is
+still read whole. A stream that can be read only once (a generator, an `InputStream`) cannot be sent again, so a retry
+of it fails with an error instead of sending an empty body. `t.bytes()` is a value held in memory (`Uint8Array`,
+`bytes`, `byte[]`, `[]byte`, `Vec<u8>`), meant for small payloads.
+
 An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each
 event (`event`, `id`, `data`) comes out of an iterator as soon as it is complete: an async generator in TypeScript, a
 generator in Python, an `EventStream` (Iterable, Closeable) in Java, `Next`/`Event`/`Err` in Go, an `Iterator` of
