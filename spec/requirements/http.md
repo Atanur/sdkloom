@@ -38,3 +38,6 @@ The response headers an operation declares are handed over, typed, with the raw 
 
 ### SDKL-HTTP-013 (MUST) — status: draft
 A multipart body whose operation names its parts is checked before any request is sent: a required part must be present, a text field must not have a file name and a file must have one, and a part the operation does not name is refused, each with an ArgumentError. A file sent without a content type takes the part's declared one. Without named parts any fields and files are accepted.
+
+### SDKL-HTTP-014 (MUST) — status: draft
+A `stream` request body is sent as it is read, with chunked transfer encoding and no Content-Length, and a `stream` result is handed over as the response body arrives (TypeScript `AsyncIterable<Uint8Array>`, Python an iterator of `bytes`, Java `InputStream`, Go `io.Reader`, Rust `Read`, C# `Stream`); neither is collected in memory, so a payload of any size moves in bounded chunks. An error response's body is still read whole. A stream that can be read only once (a generator, an `InputStream`) and is sent again, by a retry say, fails with an error instead of sending an empty body. A `bytes` body or result is a value held in memory; large payloads use `stream`.

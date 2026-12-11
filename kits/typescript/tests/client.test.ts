@@ -274,7 +274,7 @@ test("the system clock reads real time and sleeps", async () => {
   assert.ok(systemClock.now() >= before);
 });
 
-test("returns bytes and stream results and collects stream bodies", async () => {
+test("returns bytes and stream results and passes stream bodies on unread", async () => {
   async function* upload(): AsyncGenerator<Uint8Array> {
     yield new Uint8Array([1]);
     yield new Uint8Array([2]);
@@ -289,9 +289,10 @@ test("returns bytes and stream results and collects stream bodies", async () => 
 
   assert.deepEqual((await callOperation(runtime(transport), bytesSpec, {})).data, new Uint8Array([9, 8]));
   const chunks: Uint8Array[] = [];
-  for await (const chunk of (await callOperation(runtime(transport), streamSpec, { body: upload() })).data) chunks.push(chunk);
+  const body = upload();
+  for await (const chunk of (await callOperation(runtime(transport), streamSpec, { body })).data) chunks.push(chunk);
   assert.deepEqual(chunks, [new Uint8Array([9, 8])]);
-  assert.deepEqual(seen[1]?.body, new Uint8Array([1, 2]));
+  assert.equal(seen[1]?.body, body);
   assert.equal(seen[1]?.header("content-type"), "application/octet-stream");
 });
 
