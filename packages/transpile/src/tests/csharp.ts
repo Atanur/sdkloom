@@ -29,7 +29,7 @@ const TAKEN_TYPES = new Set([
   "ITransport", "IClock", "IToJson", "Dictionary", "KeyValuePair", "IReadOnlyList", "IReadOnlyDictionary", "Runtime", "Testing", "FakeClock",
   "SystemClock", "MockTransport", "MockRoute", "OperationMock", "RecordedEvent", "HttpClientTransport", "ClientRuntime", "OperationSpec",
   "ErrorFactory", "MiddlewareEntry", "EventListener", "SendOptions", "DecodeException", "TransportException", "OperationInfo", "SdkInfo",
-  "ArgumentException", "Program",
+  "ArgumentException", "Program", "BodyStreams",
 ]);
 
 function words(name: string): string[] {
@@ -303,7 +303,8 @@ export function csharpDialect(ir: Ir, target: CSharpTarget, base: string): Diale
       return decoder.includes("=>") ? `${check("Decoded")}((Func<Json, string, ${csType(type)}>)(${decoder}), ${json})` : `${check("Decoded")}(${decoder}, ${json})`;
     },
     optional: (code) => code,
-    bytesBody: (code) => code,
+    bytesBody: (code, stream) => (stream ? `new System.IO.MemoryStream(${code})` : code),
+    streamResult: (code) => `BodyStreams.ReadAll(${code})`,
     bytes: (values) => `new byte[] { ${values.join(", ")} }`,
     utf8: (text) => `System.Text.Encoding.UTF8.GetBytes(${text})`,
     text: (bytes) => `System.Text.Encoding.UTF8.GetString(${bytes})`,

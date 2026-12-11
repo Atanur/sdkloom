@@ -1,0 +1,47 @@
+{
+  "id": "0085-retry-does-not-repeat-a-client-error",
+  "name": "a 404 is not retryable even with retries on",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-RETRY-001"
+  ],
+  "config": {
+    "retry": {
+      "maxRetries": 2,
+      "initialDelayMs": 1,
+      "jitter": false
+    }
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": [
+    {
+      "status": 404,
+      "json": {
+        "code": "missing"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "error": "ItemNotFound"
+  }
+}

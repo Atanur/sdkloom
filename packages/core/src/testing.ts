@@ -110,14 +110,25 @@ function script(answers: readonly Answer[], what: string): () => SdkResponse {
 
 function createTestState(now: () => number): State {
   const entries = new Map<string, { readonly value: unknown; readonly expiresAt: number | undefined }>();
+  const get = (key: string): unknown => {
+    const entry = entries.get(key);
+    if (entry === undefined || (entry.expiresAt !== undefined && now() >= entry.expiresAt)) return undefined;
+    return entry.value;
+  };
+  const set = (key: string, value: unknown, options?: { readonly ttlMs?: number }): void =>
+    void entries.set(key, { value, expiresAt: options?.ttlMs === undefined ? undefined : now() + options.ttlMs });
   return {
-    get: (key) => {
-      const entry = entries.get(key);
-      if (entry === undefined || (entry.expiresAt !== undefined && now() >= entry.expiresAt)) return undefined;
-      return entry.value;
+    get,
+    set,
+    setIfAbsent: (key, value, options) => {
+      if (get(key) !== undefined) return false;
+      set(key, value, options);
+      return true;
     },
-    set: (key, value, options) => void entries.set(key, { value, expiresAt: options?.ttlMs === undefined ? undefined : now() + options.ttlMs }),
     delete: (key) => void entries.delete(key),
+    deleteIf: (key, expected) => {
+      if (get(key) === expected) entries.delete(key);
+    },
   };
 }
 

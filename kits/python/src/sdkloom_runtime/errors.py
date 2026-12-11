@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       errors.api_error
-# @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 429 and 5xx as retryable.
+# @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 408, 429 and 5xx as retryable.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 # @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -21,7 +21,9 @@ except ImportError:  # pragma: no cover
 # @tests       tests/test_client.py
 # @requirement SDKL-ERR-001
 # @requirement SDKL-ERR-002
+# @requirement SDKL-ERR-004
 _REQUEST_ID_HEADERS = ("x-request-id", "request-id", "x-amzn-requestid")
+_REQUEST_TIMEOUT = 408
 _TOO_MANY_REQUESTS = 429
 _FIRST_SERVER_ERROR = 500
 
@@ -34,6 +36,12 @@ def request_id_of(response):
         if value:
             return value
     return None
+
+
+def is_retryable_status(status):
+    # type: (int) -> bool
+    """True for 408, 429 and every 5xx: the statuses a retry may turn into a success."""
+    return status in (_REQUEST_TIMEOUT, _TOO_MANY_REQUESTS) or status >= _FIRST_SERVER_ERROR
 
 
 class ApiError(Exception):
@@ -50,8 +58,8 @@ class ApiError(Exception):
     @property
     def retryable(self):
         # type: () -> bool
-        """True for 429 and 5xx: sending the same request again may succeed."""
-        return self.status == _TOO_MANY_REQUESTS or self.status >= _FIRST_SERVER_ERROR
+        """True for 408, 429 and 5xx: sending the same request again may succeed."""
+        return is_retryable_status(self.status)
 
 
 if TYPE_CHECKING:
@@ -64,13 +72,16 @@ else:
 # @end
 
 # @block       errors.transport_error
-# @summary     The error for a request that got no HTTP response: a network failure or a timeout.
+# @summary     The error for a request that got no HTTP response: a network failure, a timeout or a cancellation. Network failures and timeouts are retryable, a cancellation never is.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/urllib.request.html#urllib.request.urlopen
 # @quote       [1] "Open url, which can be either a string containing a valid, properly encoded URL, or a Request object."
 # @retrieved   2026-12-05
 # @tests       tests/test_transport.py
+# @tests       tests/test_resilience.py
 # @requirement SDKL-HTTP-004
+# @requirement SDKL-ERR-004
+# @requirement SDKL-LIFE-002
 class TransportError(Exception):
     def __init__(self, reason, cause=None):
         # type: (str, Optional[BaseException]) -> None
@@ -78,4 +89,10 @@ class TransportError(Exception):
         self.name = "TransportError"
         self.reason = reason
         self.__cause__ = cause
+
+    @property
+    def retryable(self):
+        # type: () -> bool
+        """True for "network" and "timeout"; a "cancelled" call is never repeated."""
+        return self.reason in ("network", "timeout")
 # @end

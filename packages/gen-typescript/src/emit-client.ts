@@ -6,7 +6,7 @@ import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyType, decoderExpr, encoderFn, headersName, headerSpec, headerType, operationResultType, requestKind, resultDecoder, resultKind, textEvents, tsType } from "./types.ts";
 
-const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "tracer", "clock"];
+const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "tls", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "tracer", "clock"];
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -168,7 +168,7 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     .indent((body) => {
       configFields(ir).forEach((field) => {
         docComment(body, memberDoc(field.doc, field.deprecated));
-        body.line(`readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${fieldType(field)};`);
+        body.line(`readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${field.credential === true ? "Credential" : fieldType(field)};`);
       });
       docComment(body, [`Named server. Defaults to ${quote(ir.defaultServer)}.`]);
       body.line("readonly server?: ServerName;");
@@ -176,8 +176,14 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
       body.line("readonly baseUrl?: string;");
       docComment(body, ["Sends requests. Defaults to fetch()."]);
       body.line("readonly transport?: Transport;");
+      docComment(body, ["TLS for the default transport on Node.js: extra trusted CA certificates, and a client certificate and key for mutual TLS (PEM text). Ignored when `transport` is set."]);
+      body.line("readonly tls?: TlsOptions;");
       docComment(body, ["Per-request timeout in milliseconds. Defaults to 60000."]);
       body.line("readonly timeoutMs?: number;");
+      docComment(body, ["The built-in retry policy (408, 429, 5xx, network errors and timeouts; POST and PATCH only with an idempotency key). Off by default; a call's options can replace it."]);
+      body.line("readonly retry?: RetryPolicy;");
+      docComment(body, ["Redirects followed per attempt. Defaults to 5; 0 turns following off. Credentials are never sent to another origin."]);
+      body.line("readonly maxRedirects?: number;");
       docComment(body, ["Extra origins (scheme://host[:port]) a Link pagination URL may leave the base URL for. Same-origin is always allowed."]);
       body.line("readonly allowedPaginationOrigins?: readonly string[];");
       docComment(body, ["Your own middleware, run after the SDK's middleware and before the transport."]);
@@ -249,6 +255,7 @@ function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<s
       );
       body.line("},");
       body.line(`use: [${operation.use.map(quote).join(", ")}],`);
+      if (operation.skip !== undefined && operation.skip.length > 0) body.line(`skip: [${operation.skip.map(quote).join(", ")}],`);
       if (operation.since !== undefined) body.line(`since: ${quote(operation.since)},`);
     })
     .line("};")
@@ -296,10 +303,14 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
   writer.line(`export class ${clientName(ir)} {`).indent((body) => {
     docComment(body, ["The same operations, resolving to { data, response } so the HTTP status and headers are available."]);
     body.line(`readonly raw: ${ir.name}Raw;`).line();
+    body.line("readonly #transport: Transport | undefined;").line();
     const waits = ir.operations.some((operation) => operation.wait !== undefined);
     if (waits) body.line("readonly #clock: Clock;").line();
     if (ir.operations.some((operation) => operation.paginate?.kind === "link")) body.line("readonly #runtime: ClientRuntime;").line();
     body.line(`constructor(options: ${ir.name}Options) {`).indent((ctor) => {
+      ctor.line("const transport = options.transport ?? (options.tls === undefined ? fetchTransport() : nodeTransport(options.tls));");
+      ctor.line("// Only a transport the client made is the client's to close.");
+      ctor.line("this.#transport = options.transport === undefined ? transport : undefined;");
       if (ir.operations.length === 0) {
         ctor.line("this.raw = {};");
         return;
@@ -308,7 +319,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       if (waits) ctor.line("this.#clock = clock;");
       ctor.line("const runtime: ClientRuntime = {").indent((runtime) => {
         runtime.line("baseUrl: options.baseUrl ?? SERVERS[options.server ?? DEFAULT_SERVER],");
-        runtime.line("transport: options.transport ?? fetchTransport(),");
+        runtime.line("transport,");
         runtime.line(`middleware: [${ir.use.map((name) => entryExpr(ir, name)).join(", ")}],`);
         runtime.line("registry: {").indent((registry) => opLevel.forEach((name) => registry.line(`${propertyKey(name)}: ${entryExpr(ir, name)},`)));
         runtime.line("},");
@@ -318,6 +329,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
         runtime.line("listeners: ([] as EventListener[]).concat(options.onEvent ?? []),");
         runtime.line("...(options.tracer === undefined ? {} : { tracer: options.tracer }),");
         runtime.line("timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,");
+        runtime.line("...(options.retry === undefined ? {} : { retry: options.retry }),");
+        runtime.line("...(options.maxRedirects === undefined ? {} : { maxRedirects: options.maxRedirects }),");
         runtime.line("allowedPaginationOrigins: options.allowedPaginationOrigins ?? [],");
         runtime.line(`sdk: { name: ${quote(sdk.name)}, version: ${quote(sdk.version)}, language: "typescript" },`);
         const versions = ir.apiVersions;
@@ -338,6 +351,10 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       );
       ctor.line("};");
     });
+    body.line("}");
+    body.line();
+    docComment(body, ["Releases what the client holds (the default transport's connections). A transport you passed in is yours to close."]);
+    body.line("async close(): Promise<void> {").indent((method) => method.line("await this.#transport?.close?.();"));
     body.line("}");
 
     ir.operations.forEach((operation) => {
@@ -465,10 +482,12 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
 }
 
 const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
-  ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "MiddlewareEntry", "OperationSpec", "RawResult"]],
+  ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "Credential", "MiddlewareEntry", "OperationSpec", "RawResult"]],
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
   ["./runtime/observe.ts", [], ["Tracer"]],
+  ["./runtime/resilience.ts", [], ["RetryPolicy"]],
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
+  ["./runtime/transport-node.ts", ["nodeTransport"], ["TlsOptions"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
   ["./runtime/pagination.ts", ["nextLink", "paginate", "resolvePageUrl"], []],
   ["./runtime/sse.ts", [], ["ServerSentEvent"]],

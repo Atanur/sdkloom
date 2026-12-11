@@ -36,6 +36,9 @@ export interface ImportResult {
 /** What a definition may use from @sdkloom/core; only the used ones are imported. */
 const CORE_NAMES = ["del", "get", "head", "model", "options", "part", "patch", "post", "put", "sdk", "t", "union"] as const;
 
+/** Parameters are strings, numbers, booleans, enums, dates and uuids, or lists of them: never null, bytes or unknown. */
+const PARAMETER = { nulls: "drop", scalars: "param" } as const;
+
 const METHODS: Readonly<Record<string, string>> = { get: "get", post: "post", put: "put", patch: "patch", delete: "del", head: "head", options: "options" };
 
 /** One parameter as the definition has it: where it goes, the name it is sent under, its type as code. */
@@ -139,6 +142,26 @@ class Importer {
     });
   }
 
+  /** The recipe that implements a security scheme, if one does. */
+  #recipe(name: string): string | undefined {
+    const components = isRecord(this.#document["components"]) ? this.#document["components"] : {};
+    const schemes = isRecord(components["securitySchemes"]) ? components["securitySchemes"] : {};
+    const scheme = resolve(this.#document, schemes[name]);
+    if (scheme === undefined) return undefined;
+    const flows = scheme["flows"];
+    return scheme["type"] === "apiKey" && scheme["in"] === "header"
+      ? "apiKeyHeader"
+      : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "bearer"
+        ? "bearer"
+        : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "basic"
+          ? "basic"
+          : scheme["type"] === "oauth2" && isRecord(flows) && isRecord(flows["clientCredentials"])
+            ? "oauthClientCredentials"
+            : scheme["type"] === "oauth2" && isRecord(flows) && isRecord(flows["authorizationCode"])
+              ? "oauthRefreshToken"
+              : undefined;
+  }
+
   /** Comments naming the recipe for each security scheme: sdkloom keeps authentication in middleware you own. */
   #security(): string[] {
     const components = isRecord(this.#document["components"]) ? this.#document["components"] : {};
@@ -146,17 +169,7 @@ class Importer {
     return Object.entries(schemes).flatMap(([name, value]) => {
       const scheme = resolve(this.#document, value);
       if (scheme === undefined) return [];
-      const flows = scheme["flows"];
-      const recipe =
-        scheme["type"] === "apiKey" && scheme["in"] === "header"
-          ? "apiKeyHeader"
-          : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "bearer"
-            ? "bearer"
-            : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "basic"
-              ? "basic"
-              : scheme["type"] === "oauth2" && isRecord(flows) && isRecord(flows["clientCredentials"])
-                ? "oauthClientCredentials"
-                : undefined;
+      const recipe = this.#recipe(name);
       if (recipe === undefined) {
         this.#warn("security-scheme-unsupported", `securitySchemes.${name}`, `security scheme ${commentText(name)} (${commentText(String(scheme["type"]))}) has no recipe; write a middleware for it`, scheme);
         return [];
@@ -249,9 +262,9 @@ class Importer {
       } else if (kind === "scalar" && where === "path" && (style === "matrix" || style === "label")) {
         asString("parameter-style-unsupported", `uses the ${style} style, which adds a prefix to the value`);
       } else if (kind === "scalar") {
-        entries.push({ group, wire, type: this.#schemas.type(schema, hint, { nulls: "drop" }), required });
+        entries.push({ group, wire, type: this.#schemas.type(schema, hint, PARAMETER), required });
       } else if (kind === "list" && where === "query" && style === "form" && explode) {
-        entries.push({ group, wire, type: this.#schemas.type(schema, hint, { nulls: "drop" }), required });
+        entries.push({ group, wire, type: this.#schemas.type(schema, hint, PARAMETER), required });
       } else if (kind === "list") {
         asString("parameter-style-unsupported", `is a list in the ${style} style${explode ? "" : " without explode"}, which is not one query parameter per item`);
       } else {
@@ -264,7 +277,7 @@ class Importer {
         wires.forEach((candidate) => claimed.add(`query:${candidate}`));
         this.#warn("parameter-expanded", name, `${name}: query parameter ${paramName} is an object sent as ${wires.length} query parameter${wires.length === 1 ? "" : "s"} (${wires.join(", ")})`);
         Object.entries(flat.properties).forEach(([property, propertySchema], index) => {
-          entries.push({ group, wire: wires[index] ?? property, type: this.#schemas.type(propertySchema, `${hint}${pascal(property)}`, { nulls: "drop" }), required: required && flat.required.includes(property) });
+          entries.push({ group, wire: wires[index] ?? property, type: this.#schemas.type(propertySchema, `${hint}${pascal(property)}`, PARAMETER), required: required && flat.required.includes(property) });
         });
       }
     }
@@ -323,7 +336,7 @@ class Importer {
     }
     const form = types.find((type) => type.toLowerCase() === "application/x-www-form-urlencoded");
     if (form !== undefined && this.#flatForm((content[form] as Schema)["schema"])) {
-      return [`form: ${this.#schemas.type((content[form] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, request)}`];
+      return [`form: ${this.#schemas.type((content[form] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, { ...request, scalars: "form" })}`];
     }
     if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return [this.#multipart(content)];
     if (types.length > 0 && !types.some((type) => /octet-stream|^image\/|^audio\/|^video\/|^application\/pdf/i.test(type))) {
@@ -370,7 +383,7 @@ class Importer {
       const itemSchema = isRecord(stream) ? stream["itemSchema"] : undefined;
       const properties = isRecord(itemSchema) ? itemSchema["properties"] : undefined;
       const data = isRecord(properties) ? properties["data"] : undefined;
-      parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`, { ...forResponse, place: "list-body", nulls: "drop" })}`);
+      parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`, { ...forResponse, place: "event", nulls: "drop" })}`);
     } else if (json !== undefined) {
       const type = this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Response`, { ...forResponse, nulls: "keep" });
       // Another 2xx with no content (204, or a 200 without a body) makes the result optional; a nullable result already reads an empty body as null.
@@ -408,7 +421,7 @@ class Importer {
         const entry = errorJson === undefined ? undefined : errorContent[errorJson];
         const schema = isRecord(entry) ? entry["schema"] : undefined;
         const errorName = str(ERROR_NAMES[status] ?? `Http${status}`);
-        return `${status}: ${schema === undefined || schema === null ? errorName : `{ name: ${errorName}, type: ${this.#schemas.type(schema, `${pascal(name)}Error${status}`, { ...forResponse, nulls: "drop" })} }`}`;
+        return `${status}: ${schema === undefined || schema === null ? errorName : `{ name: ${errorName}, type: ${this.#schemas.type(schema, `${pascal(name)}Error${status}`, { ...forResponse, place: "error", nulls: "drop" })} }`}`;
       });
     if (errors.length > 0) parts.push(`errors: { ${errors.join(", ")} }`);
     return parts;
@@ -432,18 +445,45 @@ class Importer {
           this.#warn("callbacks-ignored", name, `${name}: callbacks (${Object.keys(entry["callbacks"]).join(", ")}) are not part of the SDK; left out`, entry["callbacks"]);
         }
         const doc = text(entry["summary"]) ?? text(entry["description"]);
+        const auth = this.#operationSecurity(entry, name);
         const spec = [
           ...this.#parameters(path, pathItem, entry, name),
           // A HEAD request has no body and its response has none: only its headers count.
           ...(call === "head" ? [] : this.#body(entry, name)),
           ...this.#responses(entry, name).filter((part) => call !== "head" || !/^(returns|events|accept):/.test(part)),
           ...(entry["deprecated"] === true ? [`deprecated: ${str("Deprecated in the OpenAPI document.")}`] : []),
+          ...(auth.public ? ["auth: []"] : []),
           ...(doc === undefined ? [] : [`doc: ${str(doc)}`]),
         ];
+        if (auth.comment !== undefined) operations.push(auth.comment);
         operations.push(`${key(name)}: ${call}(${str(path)}${spec.length === 0 ? "" : `, { ${spec.join(", ")} }`}),`);
       }
     }
     return operations;
+  }
+
+  /**
+   * An operation's own `security`. `security: []` makes it public: `auth: []` skips every SDK-wide authentication
+   * middleware (those declared with `auth: true`, as the recipes are). Other requirements that differ from the
+   * document's are alternatives (OR) of schemes that apply together (AND); they name middleware the definition does not
+   * import yet, so a comment spells out the `auth` to write once the recipes are added.
+   */
+  #operationSecurity(operation: Schema, name: string): { readonly public: boolean; readonly comment?: string } {
+    const own = operation["security"];
+    if (!Array.isArray(own)) return { public: false };
+    const requirements = own.filter(isRecord);
+    if (requirements.length === 0) return { public: true };
+    const global = this.#document["security"];
+    if (JSON.stringify(own) === JSON.stringify(global)) return { public: false };
+    const names = (requirement: Schema): string[] => Object.keys(requirement).map((scheme) => this.#recipe(scheme) ?? scheme);
+    const alternatives = requirements.map((requirement) => `[${names(requirement).join(", ")}]`);
+    const optional = requirements.some((requirement) => Object.keys(requirement).length === 0);
+    const unknown = requirements.flatMap((requirement) => Object.keys(requirement)).filter((scheme) => this.#recipe(scheme) === undefined);
+    if (unknown.length > 0) {
+      this.#warn("security-scheme-unsupported", name, `${name}: security scheme ${[...new Set(unknown)].map(commentText).join(", ")} has no recipe; write a middleware for it`, own);
+    }
+    const what = optional ? "authentication is optional" : requirements.length > 1 ? "any one of these authenticates" : "this authenticates";
+    return { public: false, comment: `// ${commentText(name)}: ${what}; once the recipes are in use, add auth: [${alternatives.join(", ")}].` };
   }
 
   /**
@@ -496,7 +536,7 @@ class Importer {
       "",
     ];
     const body = lines.join("\n");
-    const used = CORE_NAMES.filter((name) => name === "sdk" || new RegExp(`(^|[^.\\w])${name}[(.]`, "m").test(body));
+    const used = [...CORE_NAMES.filter((name) => name === "sdk" || new RegExp(`(^|[^.\\w])${name}[(.]`, "m").test(body)), ...this.#schemas.typeImports.map((name) => `type ${name}`)];
     const source = body.replace("\n\n", `\n\nimport { ${used.join(", ")} } from "@sdkloom/core";\n`);
     this.#schemas.summary.forEach((message) => this.#diagnostics.add("int64-as-int", "document", message));
     return source;

@@ -24,6 +24,8 @@ node packages/cli/src/main.ts help         # the sdkloom command
 node packages/cli/src/main.ts conformance run [--strict] [--container]   # the shared cases on all six targets; skipped and n/a targets are named, --strict fails on skips
 node scripts/kit-tests.ts <language>       # one kit's tests (--container for missing runtimes)
 cd examples/payments && node ../../packages/cli/src/main.ts test
+node packages/cli/src/main.ts contracts --json   # the commands agents may call: argv, arguments, JSON output, exit codes
+node scripts/agent-eval.ts --reference           # the agent task set: every reference solution must pass its checks
 ```
 
 ## Where things live
@@ -38,4 +40,5 @@ cd examples/payments && node ../../packages/cli/src/main.ts test
 | `packages/cli` | the `sdkloom` command |
 | `packages/openapi` | the OpenAPI importer |
 | `examples/` | SDKs we build with sdkloom ourselves; `payments` covers most features |
-| `skills/migrate-to-sdkloom` | the skill for moving existing SDKs; its `references/gaps.md` maps gaps to code |
+| `skills/` | author skills: `start-from-openapi`, `add-operation`, `prepare-release`, and `migrate-to-sdkloom` (its `references/gaps.md` maps gaps to code) |
+| `scripts/agent-tasks/` | the agent task set `scripts/agent-eval.ts` runs; a skill change that breaks a workflow fails it |

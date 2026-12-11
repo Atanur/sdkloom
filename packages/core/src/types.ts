@@ -20,6 +20,8 @@ export interface PrimitiveDef extends FieldMeta {
   readonly name: PrimitiveName;
   /** The typed parts of a `multipart` body (see t.multipart and part). */
   readonly parts?: Readonly<Record<string, MultipartPartDef>>;
+  /** A middleware config secret the SDK user may also give as a function (see t.credential). */
+  readonly credential?: true;
 }
 
 /** One part of a typed multipart body, made with part.field() or part.file(). */
@@ -91,7 +93,13 @@ export interface WireDef {
   readonly inner: Def;
 }
 
-export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OneOfDef | OptionalDef | NullableDef | WireDef;
+/** A type read only when the definition is extracted, so a model can refer to itself or to a model declared after it. */
+export interface LazyDef {
+  readonly kind: "lazy";
+  readonly get: () => Def;
+}
+
+export type Def = PrimitiveDef | EnumDef | ListDef | MapDef | ModelDef | UnionDef | OneOfDef | OptionalDef | NullableDef | WireDef | LazyDef;
 
 /** A described type. `T` is the TypeScript type it stands for (used only for inference). */
 export interface Type<T> {
@@ -156,9 +164,16 @@ export const t = {
   bool: primitive<boolean>("bool"),
   /** Exact decimal, carried as a string ("10.50") so no precision is lost. */
   decimal: primitive<string>("decimal"),
-  /** ISO 8601 date-time string. */
+  /** An RFC 3339 date-time ("2026-01-01T00:00:00Z"), kept as the string received; SDKs refuse one that is not. */
   datetime: primitive<string>("datetime"),
+  /** An RFC 3339 full-date ("2026-01-01"), kept as the string received; SDKs refuse one that is not. */
+  date: primitive<string>("date"),
+  /** A UUID (RFC 9562) in its 8-4-4-4-12 hex form, kept as the string received; SDKs refuse one that is not. */
+  uuid: primitive<string>("uuid"),
+  /** Raw bytes as an operation body or result; inside JSON (a model field, a list) they travel as base64 (RFC 4648). */
   bytes: primitive<Uint8Array>("bytes"),
+  /** Any JSON value (an object, a list, a string, a number, a bool or null), kept as received. */
+  unknown: primitive<unknown>("unknown"),
   stream: primitive<ByteStream>("stream"),
   /**
    * A multipart/form-data body of text fields and files (RFC 7578); only an operation body. Without arguments any
@@ -169,6 +184,13 @@ export const t = {
   }),
   /** A string that is never logged or emitted in plain text. */
   secret: primitive<string>("secret"),
+  /**
+   * A middleware config secret the SDK user gives either as text or as a function that returns it, possibly
+   * asynchronously (a token provider backed by Vault, AWS STS, or a GCP or Azure workload identity). Every SDK calls the
+   * function before each request the middleware handles, so the middleware always reads the current text in
+   * `ctx.config`. Only for middleware config; it is a secret otherwise.
+   */
+  credential: (options?: FieldMeta): Type<string> => ({ def: { kind: "primitive", name: "secret", credential: true, ...fieldMetaOf(options) } }),
   enum<const V extends readonly string[]>(values: V, options?: FieldMeta): Type<V[number]> {
     return { def: { kind: "enum", values: [...values], ...fieldMetaOf(options) } };
   },
@@ -197,6 +219,14 @@ export const t = {
    */
   wire<T>(name: string, inner: Type<T>): Type<T> {
     return { def: { kind: "wire", wire: name, inner: inner.def } };
+  },
+  /**
+   * A type read later, so a model can refer to itself or to one declared after it:
+   * `const Node: ModelType<NodeShape> = model("Node", { children: t.list(t.lazy(() => Node)) })`. TypeScript cannot
+   * infer a type that refers to itself, so the constant names its type (an interface written for it).
+   */
+  lazy<T>(get: () => Type<T>): Type<T> {
+    return { def: { kind: "lazy", get: () => get().def } };
   },
   /** The field or parameter may be absent. */
   optional<T>(inner: Type<T>): Type<T | undefined> {

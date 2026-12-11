@@ -1,7 +1,7 @@
 // src/models.rs: structs with extra fields, decoders and ToJson; unions as enums with an Unknown variant.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, objectVariants, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { decoder, doc, modelFieldDecoder, modelFieldType, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const RESERVED = new Set(["extra_fields"]);
@@ -133,23 +133,43 @@ function emitUnion(writer: CodeWriter, named: NamedType, node: UnionType): void 
   writer.line("}").line();
 }
 
-/** A oneOf: an enum with a variant per JSON kind, read by the kind of the value. */
+/** A oneOf: an enum with a variant per JSON kind, read by the kind of the value; Unknown keeps a value no variant matches. */
 function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType): void {
   const name = typeName(named.name);
-  const variants = node.variants.map((variant) => ({ variant: pascal(variantLabel(variant)), kind: kindOfVariant(ir, variant), type: rustType(variant), read: decoder(ir, variant, `types.${named.name}`) }));
-  doc(writer, [named.doc ?? name, "", `One of: ${variants.map((entry) => `${entry.variant} (a JSON ${entry.kind})`).join(", ")}; read by the JSON kind of the value.`]);
+  const variants = node.variants.map((variant) => ({ node: variant, variant: pascal(variantLabel(variant)), kind: kindOfVariant(ir, variant), type: rustType(variant), read: decoder(ir, variant, `types.${named.name}`) }));
+  if (variants.some((entry) => entry.variant === "Unknown")) throw new Error(`types.${named.name}: a oneOf variant is called Unknown, the name of the variant that holds a value no other variant matches; rename the type`);
+  doc(writer, [named.doc ?? name, "", `One of: ${variants.map((entry) => `${entry.variant} (a JSON ${entry.kind})`).join(", ")}; read by the JSON kind of the value.`, "Unknown keeps a value no variant matches and writes it back unchanged."]);
   deprecation(named).forEach((line) => writer.line(line));
   // A oneOf can gain a variant in a later API version; non_exhaustive makes that a minor change for users who match on it.
   writer.line("#[derive(Clone, Debug, PartialEq)]").line("#[non_exhaustive]");
-  writer.line(`pub enum ${name} {`).indent((body) => variants.forEach((entry) => body.line(`${entry.variant}(${entry.type}),`)));
+  writer.line(`pub enum ${name} {`).indent((body) => {
+    variants.forEach((entry) => body.line(`${entry.variant}(${entry.type}),`));
+    body.line("Unknown(Json),");
+  });
   writer.line("}").line();
 
+  const objects = objectVariants(ir, node);
   writer.line(`impl ${name} {`).indent((body) => {
     doc(body, [`Reads a ${name} by the JSON kind of the value; path names it in errors, e.g. "$".`]);
     body.line(`pub fn from_json(value: &Json, path: &str) -> Result<${name}, DecodeError> {`).indent((fn) => {
       fn.line("match json_kind(value) {").indent((arms) => {
-        variants.forEach((entry) => arms.line(`${str(entry.kind)} => Ok(${name}::${entry.variant}((${entry.read})(value, path)?)),`));
-        arms.line(`_ => Err(one_of_mismatch(path, &[${variants.map((entry) => str(entry.kind)).join(", ")}], value)),`);
+        variants
+          .filter((entry) => entry.kind !== "object")
+          .forEach((entry) => arms.line(`${str(entry.kind)} => Ok(${name}::${entry.variant}((${entry.read})(value, path)?)),`));
+        if (objects.length > 0) {
+          arms.line('"object" => {').indent((object) => {
+            // The first object variant that has all its required fields reads the object.
+            objects.forEach((entry) => {
+              const variant = variants.find((candidate) => candidate.node === entry.variant);
+              if (variant === undefined) throw new Error(`types.${named.name}: an object variant is missing`);
+              object.line(`if has_fields(value, &[${entry.required.map(str).join(", ")}]) {`).indent((branch) => branch.line(`return Ok(${name}::${variant.variant}((${variant.read})(value, path)?));`)).line("}");
+            });
+            object.line(`Ok(${name}::Unknown(value.clone()))`);
+          });
+          arms.line("}");
+        }
+        arms.line(`"null" => Err(one_of_mismatch(path, &[${[...new Set(variants.map((entry) => entry.kind))].map(str).join(", ")}], value)),`);
+        arms.line(`_ => Ok(${name}::Unknown(value.clone())),`);
       });
       fn.line("}");
     });
@@ -159,7 +179,10 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
 
   writer.line(`impl ToJson for ${name} {`).indent((body) => {
     body.line("fn to_json(&self) -> Json {").indent((fn) => {
-      fn.line("match self {").indent((arms) => variants.forEach((entry) => arms.line(`${name}::${entry.variant}(value) => value.to_json(),`)));
+      fn.line("match self {").indent((arms) => {
+        variants.forEach((entry) => arms.line(`${name}::${entry.variant}(value) => value.to_json(),`));
+        arms.line(`${name}::Unknown(raw) => raw.clone(),`);
+      });
       fn.line("}");
     });
     body.line("}");

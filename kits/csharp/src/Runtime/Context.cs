@@ -19,6 +19,7 @@ namespace Sdkloom.Runtime
     // @retrieved   2026-12-05
     // @tests       tests/ClientTests.cs
     // @requirement SDKL-PIPE-002
+    // @requirement SDKL-CALL-001
 
     /// <summary>Time in milliseconds and a way to wait; tests use FakeClock.</summary>
     public interface IClock
@@ -29,11 +30,14 @@ namespace Sdkloom.Runtime
     }
 
     /// <summary>Milliseconds on a monotonic clock.</summary>
-    public sealed class SystemClock : IClock
+    public sealed class SystemClock : IClock, IWallClock
     {
         private readonly Stopwatch _watch = Stopwatch.StartNew();
 
         public long Now() => _watch.ElapsedMilliseconds;
+
+        /// <summary>The system's UTC time, for a Retry-After given as an HTTP-date.</summary>
+        public DateTimeOffset UtcNow() => DateTimeOffset.UtcNow;
 
         /// <summary>Waits ms milliseconds; Task.Delay takes at most int.MaxValue, so a longer wait waits until cancelled.</summary>
         public Task Sleep(long ms, CancellationToken cancellationToken = default) =>
@@ -57,18 +61,7 @@ namespace Sdkloom.Runtime
         {
             lock (_gate)
             {
-                if (!_entries.TryGetValue(key, out var entry))
-                {
-                    return Json.Null;
-                }
-
-                if (entry.Expires.HasValue && _clock.Now() >= entry.Expires.Value)
-                {
-                    _entries.Remove(key);
-                    return Json.Null;
-                }
-
-                return entry.Value;
+                return Live(key, out var value) ? value : Json.Null;
             }
         }
 
@@ -76,7 +69,22 @@ namespace Sdkloom.Runtime
         {
             lock (_gate)
             {
-                _entries[key] = (value, ttlMs.HasValue ? _clock.Now() + ttlMs.Value : (long?)null);
+                Write(key, value, ttlMs);
+            }
+        }
+
+        /// <summary>Stores the value only when the key is absent or expired, atomically; true when it stored it.</summary>
+        public bool SetIfAbsent(string key, Json value, long? ttlMs = null)
+        {
+            lock (_gate)
+            {
+                if (Live(key, out _))
+                {
+                    return false;
+                }
+
+                Write(key, value, ttlMs);
+                return true;
             }
         }
 
@@ -87,6 +95,41 @@ namespace Sdkloom.Runtime
                 _entries.Remove(key);
             }
         }
+
+        /// <summary>Removes the value only when it is still the text expected, atomically.</summary>
+        public void DeleteIf(string key, string expected)
+        {
+            lock (_gate)
+            {
+                if (Live(key, out var value) && value.AsString() == expected)
+                {
+                    _entries.Remove(key);
+                }
+            }
+        }
+
+        // Callers hold _gate. An expired entry is removed and counts as absent.
+        private bool Live(string key, out Json value)
+        {
+            if (!_entries.TryGetValue(key, out var entry))
+            {
+                value = Json.Null;
+                return false;
+            }
+
+            if (entry.Expires.HasValue && _clock.Now() >= entry.Expires.Value)
+            {
+                _entries.Remove(key);
+                value = Json.Null;
+                return false;
+            }
+
+            value = entry.Value;
+            return true;
+        }
+
+        private void Write(string key, Json value, long? ttlMs) =>
+            _entries[key] = (value, ttlMs.HasValue ? _clock.Now() + ttlMs.Value : (long?)null);
     }
 
     /// <summary>Receives every event a middleware emits.</summary>
@@ -188,7 +231,7 @@ namespace Sdkloom.Runtime
         private readonly IReadOnlyList<KeyValuePair<string, Json>> _config;
         private readonly Func<HttpRequest, Task<HttpResponse>> _send;
 
-        public Context(IReadOnlyList<KeyValuePair<string, Json>> config, OperationInfo operation, IClock clock, State state, SdkInfo sdk, IReadOnlyList<EventListener> listeners, Func<HttpRequest, Task<HttpResponse>> send, CancellationToken cancellationToken)
+        public Context(IReadOnlyList<KeyValuePair<string, Json>> config, OperationInfo operation, IClock clock, State state, SdkInfo sdk, IReadOnlyList<EventListener> listeners, Func<HttpRequest, Task<HttpResponse>> send, CancellationToken cancellationToken, long? timeoutMs = null)
         {
             _config = config;
             Operation = operation;
@@ -198,6 +241,7 @@ namespace Sdkloom.Runtime
             Listeners = listeners;
             _send = send;
             CancellationToken = cancellationToken;
+            TimeoutMs = timeoutMs;
         }
 
         public OperationInfo Operation { get; }
@@ -213,6 +257,9 @@ namespace Sdkloom.Runtime
         /// <summary>Cancels the call; Sleep and Send observe it.</summary>
         public CancellationToken CancellationToken { get; }
 
+        /// <summary>The call's timeout in milliseconds, per attempt; null when there is none.</summary>
+        public long? TimeoutMs { get; }
+
         /// <summary>A config value; null when the field is not set.</summary>
         public Json Config(string name) => _config.Where(entry => entry.Key == name).Select(entry => entry.Value).LastOrDefault() ?? Json.Null;
 
@@ -226,7 +273,7 @@ namespace Sdkloom.Runtime
 
         public HttpRequest Request(string method, string url) => new HttpRequest(method, url);
 
-        public Context WithConfig(IReadOnlyList<KeyValuePair<string, Json>> config) => new Context(config, Operation, Clock, State, Sdk, Listeners, _send, CancellationToken);
+        public Context WithConfig(IReadOnlyList<KeyValuePair<string, Json>> config) => new Context(config, Operation, Clock, State, Sdk, Listeners, _send, CancellationToken, TimeoutMs);
 
         /// <summary>The operation, not the configuration: it holds secrets such as API keys.</summary>
         public override string ToString() => "Context { Operation = " + Operation.Name + ", Config = " + Redaction.Redacted + " }";

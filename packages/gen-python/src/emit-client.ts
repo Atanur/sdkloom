@@ -20,7 +20,7 @@ function asyncDef(style: PythonStyle, name: string, params: readonly Param[], re
   return `async ${def(style, name, params, returns)}`;
 }
 
-const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "tracer", "clock", "proxy", "ssl_context"];
+const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "retry", "max_redirects", "allowed_pagination_origins", "middleware", "on_event", "tracer", "clock", "proxy", "ssl_context"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -31,6 +31,16 @@ export function configFields(ir: Ir): Field[] {
     }
   }
   return [...fields.values()];
+}
+
+/** The type of a config field: a credential may also be a function that returns the text (the async client's may be async). */
+export function configType(item: Field, asynchronous = false): string {
+  if (item.credential !== true) return pyType(item.type);
+  return asynchronous ? "Union[str, Callable[[], Union[str, Awaitable[str]]]]" : "Union[str, Callable[[], str]]";
+}
+
+function hasCredential(ir: Ir): boolean {
+  return configFields(ir).some((item) => item.credential === true);
 }
 
 function kind(node: TypeNode | undefined): "json" | "bytes" | "stream" | "multipart" | undefined {
@@ -50,6 +60,11 @@ export function resultType(node: TypeNode | undefined, nullable = false): string
 export function returnsType(operation: Operation): string {
   const type = textResult(operation) ? "str" : resultType(operation.returns, operation.returnsNullable === true);
   return operation.returnsOptional === true && type !== "None" ? `Optional[${type}]` : type;
+}
+
+/** What the async client's call gives for a stream result: an async iterator over the chunks as they arrive. */
+function asyncStreamType(operation: Operation): string {
+  return operation.returnsOptional === true ? "Optional[AsyncIterator[bytes]]" : "AsyncIterator[bytes]";
 }
 
 function bodyType(node: TypeNode): string {
@@ -117,6 +132,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     );
     body.line("},");
     body.line(`use=(${operation.use.map((name) => `${str(name)}, `).join("")}),`);
+    if (operation.skip !== undefined && operation.skip.length > 0) body.line(`skip=(${operation.skip.map((name) => `${str(name)}, `).join("")}),`);
     if (operation.since !== undefined) body.line(`since=${str(operation.since)},`);
   });
   writer.line(")").line();
@@ -139,20 +155,24 @@ function operationDoc(operation: Operation): string[] {
 function configValue(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
-  return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
+  const credentials = middleware.config.filter((item) => item.credential === true);
+  const names = credentials.length === 0 ? "" : `, (${credentials.map((item) => `${str(snake(item.name))}, `).join("")})`;
+  return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}}${names})`;
 }
 
 /** The constructor's parameters, shared by the blocking and the async client. */
-function clientSettings(ir: Ir): Param[] {
+function clientSettings(ir: Ir, asynchronous: boolean): Param[] {
   return [
     ["self"],
     "*",
     // A parameter that defaults to None is Optional[...]: PEP 484 forbids an implicit Optional, and mypy and pyright reject it.
-    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), `Optional[${pyType(item.type)}]`, "None"] : [snake(item.name), pyType(item.type)])),
+    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), `Optional[${configType(item, asynchronous)}]`, "None"] : [snake(item.name), configType(item, asynchronous)])),
     ["server", "str", "DEFAULT_SERVER"],
     ["base_url", "Optional[str]", "None"],
     ["transport", "Optional[Transport]", "None"],
     ["timeout_ms", "int", "DEFAULT_TIMEOUT_MS"],
+    ["retry", "Optional[RetryPolicy]", "None"],
+    ["max_redirects", "int", "DEFAULT_MAX_REDIRECTS"],
     ["allowed_pagination_origins", "Sequence[str]", "()"],
     ["middleware", "Sequence[MiddlewareEntry]", "()"],
     ["on_event", "Union[EventListener, Sequence[EventListener], None]", "None"],
@@ -167,8 +187,9 @@ function clientSettings(ir: Ir): Param[] {
 const ASYNC_NOTE = [
   "Runs the blocking client on worker threads (asyncio's default executor): the standard library has no asynchronous",
   "HTTP, so each call, and each step of an event stream, holds one thread while it waits for the network. Middleware,",
-  "transport and errors are those of the blocking client. Cancelling an awaiting task does not stop a call that has",
-  "started. Safe to share between tasks and threads.",
+  "transport and errors are those of the blocking client. Cancelling an awaiting task stops the wait at once; a request",
+  "already sent may finish in the background, but no retry, redirect or wait goes on. Safe to share between tasks and",
+  "threads. Close it with `await client.aclose()` or `async with`.",
 ];
 
 function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
@@ -182,22 +203,36 @@ function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
   });
   writer.line().line();
 
-  const settings = clientSettings(ir);
+  const settings = clientSettings(ir, true);
   const forwarded = settings.flatMap((param) => (param === "*" || param[0] === "self" ? [] : [`${param[0]}=${param[0]}`]));
   writer.line(classLine(style, asyncClientName(ir))).indent((body) => {
     docstring(body, [ir.doc ?? ir.name, "", `The async client: the operations of ${clientName(ir)} as coroutines, async generators and async iterators.`, "", ...ASYNC_NOTE]);
     body.line(def(style, "__init__", settings, "None")).indent((fn) => {
-      fn.line(`client = ${clientName(ir)}(${forwarded.join(", ")})`);
+      fn.line(`client = ${clientName(ir)}(${forwarded.join(", ")})${hasCredential(ir) ? "  # type: ignore[arg-type]" : ""}`);
+      fn.line("self._client = client");
       fn.line("self.raw = _AsyncRaw(client.raw._runtime)");
       fn.line("self._clock = client._clock");
     });
+    body.line().line(asyncDef(style, "aclose", [["self"]], "None")).indent((fn) => {
+      docstring(fn, ["Releases the connections the default transport keeps; a transport you passed in is yours to close."]);
+      fn.line("self._client.close()");
+    });
+    body.line().line(asyncDef(style, "__aenter__", [["self"]], asyncClientName(ir))).indent((fn) => fn.line("return self"));
+    body.line().line(asyncDef(style, "__aexit__", [["self"], ["*exc_info", "Any"]], "None")).indent((fn) => fn.line("await self.aclose()"));
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const name = snake(operation.name);
-      const returns = operation.events === undefined ? returnsType(operation) : "AsyncIterator[ServerSentEvent]";
+      // A stream result is an async iterator over the chunks as they arrive: each one is read on a worker thread.
+      const streamed = operation.events === undefined && !textResult(operation) && kind(operation.returns) === "stream";
+      const returns = operation.events !== undefined ? "AsyncIterator[ServerSentEvent]" : streamed ? asyncStreamType(operation) : returnsType(operation);
       body.line().line(asyncDef(style, name, params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${name} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
+        if (streamed) {
+          fn.line(`data = (await self.raw.${name}(${call})).data`);
+          fn.line(operation.returnsOptional === true ? "return None if data is None else iterate_blocking(data)" : "return iterate_blocking(data)");
+          return;
+        }
         if (operation.events === undefined) {
           fn.line(`return (await self.raw.${name}(${call})).data`);
           return;
@@ -225,7 +260,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
   });
   writer.line().line();
 
-  const settings = clientSettings(ir);
+  const settings = clientSettings(ir, false);
   writer.line(classLine(style, clientName(ir))).indent((body) => {
     docstring(body, [ir.doc ?? ir.name, "", "Thread-safe: one client can be shared between threads."]);
     body.line(def(style, "__init__", settings, "None")).indent((fn) => {
@@ -241,6 +276,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
         args.line("listeners=(on_event,) if callable(on_event) else tuple(on_event or ()),");
         args.line("tracer=tracer,");
         args.line("timeout_ms=timeout_ms,");
+        args.line("retry=retry,");
+        args.line("max_redirects=max_redirects,");
         args.line("allowed_pagination_origins=tuple(allowed_pagination_origins),");
         args.line(`sdk=SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "python"),`);
         const versions = ir.apiVersions;
@@ -249,7 +286,15 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
       fn.line(")");
       fn.line("self.raw = _Raw(runtime)");
       fn.line("self._clock = clock");
+      fn.line("self._owns_transport = transport is None");
     });
+    body.line().line(def(style, "close", [["self"]], "None")).indent((fn) => {
+      docstring(fn, ["Releases the connections the default transport keeps open; a transport you passed in is yours to close."]);
+      fn.line("close = getattr(self.raw._runtime.transport, \"close\", None)");
+      fn.line("if self._owns_transport and close is not None:").indent((branch) => branch.line("close()"));
+    });
+    body.line().line(def(style, "__enter__", [["self"]], clientName(ir))).indent((fn) => fn.line("return self"));
+    body.line().line(def(style, "__exit__", [["self"], ["*exc_info", "Any"]], "None")).indent((fn) => fn.line("self.close()"));
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const returns = operation.events === undefined ? returnsType(operation) : "Iterator[ServerSentEvent]";
@@ -356,7 +401,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
 }
 
 /** Client and mock attributes besides the operations; an operation with one of these names would shadow them. */
-const TAKEN = ["raw", "transport", "clock", "events"];
+const TAKEN = ["raw", "transport", "clock", "events", "close", "aclose"];
 
 export function emitClient(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }, style: PythonStyle = PY3, asynchronous = false): string {
   ir.operations.forEach((operation) => {
@@ -374,12 +419,13 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   const writer = preamble(python().line(header), style);
   writer.line("import ssl as _ssl").line("import warnings  # noqa: F401");
   writer.line("from decimal import Decimal  # noqa: F401");
-  typingImport(writer, style, `Any, ${asynchronous ? "AsyncIterator, " : ""}Dict, Iterable, Iterator, List, Optional, Sequence, Union`).line();
+  typingImport(writer, style, `Any, ${asynchronous ? "AsyncIterator, " : ""}${hasCredential(ir) ? `${asynchronous ? "Awaitable, " : ""}Callable, ` : ""}Dict, Iterable, Iterator, List, Optional, Sequence, Union`).line();
   writer.line("from . import middleware as _middleware  # noqa: F401");
   writer.line("from ._runtime.client import ApiVersion, CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.observe import Tracer");
-  writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
+  writer.line("from ._runtime.resilience import DEFAULT_MAX_REDIRECTS, RetryPolicy");
+  writer.line("from ._runtime.models import UNSET, as_boolean, as_bytes, as_date, as_datetime, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string, as_unknown, as_uuid  # noqa: F401");
   writer.line("from ._runtime.compat import replace  # noqa: F401");
   writer.line("from ._runtime.pagination import next_link, paginate, resolve_page_url  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");

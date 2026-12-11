@@ -371,6 +371,55 @@ test("the async client runs against its mocks", () => {
   assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
 });
 
+const LIFECYCLE_CHECK = [
+  "import asyncio, json, sys",
+  `sys.path.insert(0, ${JSON.stringify(join(root, "lifecycle"))})`,
+  "from acme_payments import AsyncPaymentsClient, CallOptions, PaymentsClient, RetryPolicy",
+  "from acme_payments._runtime.http import HttpResponse",
+  "",
+  "closed = []",
+  "class Mine:",
+  "    def __call__(self, request, options):",
+  "        seen.append((request.method, request.header('idempotency-key'), options.timeout_ms))",
+  "        ok = json.dumps({'id': 'o1', 'amount': '1.50', 'currency': 'TRY', 'tags': []}).encode()",
+  "        return HttpResponse(503, (), b'') if len(seen) < 2 else HttpResponse(200, (), ok)",
+  "    def close(self):",
+  "        closed.append(1)",
+  "seen = []",
+  "with PaymentsClient(api_key='k', transport=Mine(), retry=RetryPolicy(max_retries=1, initial_delay_ms=1, jitter=False), max_redirects=2) as client:",
+  "    assert client.raw._runtime.max_redirects == 2 and client.raw._runtime.retry.max_retries == 1",
+  "    try:",
+  "        client.get_order('o1', options=CallOptions(idempotency_key='z'))",
+  "    except Exception as error:",
+  "        assert type(error).__name__ == 'DecodeError', error  # the second attempt got the 200 whose body is not an order",
+  "    assert [item[1] for item in seen] == ['z', 'z'], seen",
+  "assert closed == [], 'a transport the user passed in is theirs to close'",
+  "default = PaymentsClient(api_key='k')",
+  "assert hasattr(default.raw._runtime.transport, 'close')",
+  "default.close()",
+  "async def main():",
+  "    async with AsyncPaymentsClient(api_key='k') as async_client:",
+  "        assert async_client.raw._runtime.max_redirects == 5",
+  "asyncio.run(main())",
+  "print('OK')",
+].join("\n");
+
+test("clients close, are context managers, and take retry and max_redirects", () => {
+  const dir = join(root, "lifecycle");
+  for (const [path, text] of generatePython({ ...input(null), async: true }).files) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  writeFileSync(join(dir, "check.py"), LIFECYCLE_CHECK);
+  const result = spawnSync("python3", ["-I", join(dir, "check.py")], { encoding: "utf8", timeout: 60_000 });
+
+  assert.equal(`${result.stdout}${result.stderr}`.trim(), "OK");
+  const client = generatePython({ ...input(null), async: true }).files.get("acme_payments/client.py") ?? "";
+  assert.match(client, /^    def close\(self\) -> None:$/m);
+  assert.match(client, /^    async def aclose\(self\) -> None:$/m);
+  assert.match(client, /retry: Optional\[RetryPolicy\] = None, max_redirects: int = DEFAULT_MAX_REDIRECTS/);
+});
+
 const ASYNC_EDGE_CHECK = [
   "import asyncio, sys",
   `sys.path.insert(0, ${JSON.stringify(join(root, "edge-async"))})`,

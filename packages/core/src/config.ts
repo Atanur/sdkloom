@@ -107,6 +107,15 @@ export interface PublishMetadata {
   readonly authors?: readonly string[];
 }
 
+/** Extra documentation written into every generated package. */
+export interface DocsOptions {
+  /**
+   * Also write AGENTS.md (an API summary and rules for coding agents) and llms.txt next to each package's README. Off by
+   * default; both files are generated from the definition, recorded in sdkloom.lock.json and checked by build --check.
+   */
+  readonly agents?: boolean;
+}
+
 export interface SdkloomConfig {
   readonly name: string;
   /** Version written into every generated package. */
@@ -121,6 +130,7 @@ export interface SdkloomConfig {
   readonly publish?: PublishMetadata;
   /** Release-gate policy file, relative to the config file. Defaults to "sdkloom.gate.json" when that file exists. */
   readonly gate?: string;
+  readonly docs?: DocsOptions;
 }
 
 export function defineConfig(config: SdkloomConfig): SdkloomConfig {

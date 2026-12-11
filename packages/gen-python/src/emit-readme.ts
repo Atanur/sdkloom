@@ -3,7 +3,7 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { asyncClientName, clientName, configFields, parameters, returnsType } from "./emit-client.ts";
+import { asyncClientName, clientName, configFields, configType, parameters, returnsType } from "./emit-client.ts";
 import { errorClass, python } from "./emit-models.ts";
 import type { PythonInput } from "./generate.ts";
 import { pyType, snake, str } from "./names.ts";
@@ -58,14 +58,16 @@ function builtInOptions(ir: Ir): string[][] {
   const rows = [
     ["server", "`str`", `Named server: ${ir.servers.map((server) => `\`${server.name}\``).join(", ")}. Defaults to \`${ir.defaultServer}\`.`],
     ["base_url", "`Optional[str]`", "Replaces the server URL, e.g. for a proxy or a local mock."],
-    ["transport", "`Optional[Transport]`", "Sends requests. Defaults to urllib."],
+    ["transport", "`Optional[Transport]`", "Sends requests. Defaults to a transport that keeps one connection per origin and thread; call `client.close()` (or use `with`) to release them."],
     ["timeout_ms", "`int`", "Per-request timeout in milliseconds. Defaults to 60000."],
+    ["retry", "`Optional[RetryPolicy]`", "Retries (off by default): `RetryPolicy(max_retries=3)` repeats a 408, 429, 5xx or a network or timeout failure with backoff and `Retry-After`; a `POST` or `PATCH` only with an idempotency key, `auto_idempotency_key=True` or `retry_non_idempotent=True`. `CallOptions(retry=..., idempotency_key=...)` replaces it per call."],
+    ["max_redirects", "`int`", "Redirects followed per attempt (301, 302, 303, 307, 308; never from https to http; credentials dropped across origins). Defaults to 5; 0 turns following off."],
     ["allowed_pagination_origins", "`Sequence[str]`", "Extra origins a `Link` pagination URL may point to."],
     ["middleware", "`Sequence[MiddlewareEntry]`", "Your own middleware, run after the SDK's."],
     ["on_event", "`EventListener` or `Sequence[EventListener]`", "One listener or a list; receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],
     ["tracer", "`Optional[Tracer]`", "Starts a span per call and sends its `traceparent` header (OpenTelemetry adapter)."],
     ["clock", "`Any`", "Time source, replaced in tests."],
-    ["proxy", "`Optional[str]`", "Proxy URL for the default transport."],
+    ["proxy", "`Optional[str]`", "Proxy URL for the default transport (connections are not kept open through a proxy)."],
     ["ssl_context", "`Optional[ssl.SSLContext]`", "TLS settings for the default transport."],
   ];
   const versions = ir.apiVersions;
@@ -95,7 +97,7 @@ function emitQuickStart(writer: CodeWriter, ir: Ir, plan: ReadmePlan, input: Pyt
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [snake(field.name), `\`${pyType(field.type)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [snake(field.name), `\`${configType(field)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line(`\`${clientName(ir)}(...)\` takes keyword arguments:`).line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));
@@ -108,6 +110,10 @@ function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line(`Credentials are client options, set when the client is created. ${required ? "Read them from the environment instead of writing them in source code; the examples use:" : "None is required."}`).line();
   plan.config.filter((entry) => entry.env !== undefined).forEach((entry) => writer.line(`- \`${snake(entry.field.name)}\`: the \`${entry.env}\` environment variable`));
   writer.line();
+  const credentials = configFields(ir).filter((field) => field.credential === true).map((field) => `\`${snake(field.name)}\``);
+  if (credentials.length > 0) {
+    writer.line(`${credentials.join(", ")} can also be a function that returns the text, for a token that changes: it is called before every request that uses it, so the client always sends the current one (the async client also accepts an \`async def\` function). If the function raises, the call fails with a \`CredentialError\` that names the field, never its value.`).line();
+  }
 }
 
 function emitPagination(writer: CodeWriter, ir: Ir, plan: ReadmePlan, input: PythonInput): void {
@@ -186,7 +192,7 @@ export function emitReadme(input: PythonInput): string {
     writer
       .line("## Async")
       .line()
-      .line(`\`${asyncClient}\` has the same operations as coroutines (\`await client.get(...)\`), \`async for\` iteration for pagination and event streams, and \`from ${input.module}.testing import async_mock_client\`. The standard library has no asynchronous HTTP, so each call runs the blocking client on a worker thread of asyncio's default executor: the event loop is never blocked, but every call in flight, and every open event stream, holds a thread. Python 3.8 or later.`)
+      .line(`\`${asyncClient}\` has the same operations as coroutines (\`await client.get(...)\`), \`async for\` iteration for pagination, event streams and the chunks of a stream result (\`async for chunk in await client.download(...)\`), and \`from ${input.module}.testing import async_mock_client\`. The standard library has no asynchronous HTTP, so each call runs the blocking client on a worker thread of asyncio's default executor: the event loop is never blocked, but every call in flight, and every open event stream, holds a thread. Python 3.8 or later.`)
       .line();
   }
   return writer.toString();

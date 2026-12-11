@@ -5,7 +5,7 @@ use super::json::Json;
 use std::fmt;
 
 // @block       errors.api_error
-// @summary     One error type for every failure: an HTTP error response (with status, decoded body, request id from x-request-id, request-id or x-amzn-requestid, and whether a retry may succeed), a failed request, an unexpected response body, an argument the SDK cannot send, a webhook whose signature does not match, a wait that timed out, or an error a middleware threw; each implements std::error::Error and Error reports its inner error through source().
+// @summary     One error type for every failure: an HTTP error response (with status, decoded body, request id from x-request-id, request-id or x-amzn-requestid, and whether a retry may succeed: 408, 429 and 5xx), a failed request, an unexpected response body, an argument the SDK cannot send, a webhook whose signature does not match, a wait that timed out, or an error a middleware threw; each implements std::error::Error and Error reports its inner error through source().
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -18,10 +18,17 @@ use std::fmt;
 // @requirement SDKL-ERR-001
 // @requirement SDKL-ERR-002
 // @requirement SDKL-ERR-003
+// @requirement SDKL-ERR-004
 
 const REQUEST_ID_HEADERS: [&str; 3] = ["x-request-id", "request-id", "x-amzn-requestid"];
+const REQUEST_TIMEOUT: u16 = 408;
 const TOO_MANY_REQUESTS: u16 = 429;
 const FIRST_SERVER_ERROR: u16 = 500;
+
+/// Whether a status says sending the same request again may succeed: 408, 429 and every 5xx.
+pub fn retryable_status(status: u16) -> bool {
+    status == REQUEST_TIMEOUT || status == TOO_MANY_REQUESTS || status >= FIRST_SERVER_ERROR
+}
 
 /// The request id a response carries: x-request-id, request-id or x-amzn-requestid (first found, any letter case).
 pub fn request_id_of(response: &Response) -> Option<String> {
@@ -44,9 +51,9 @@ impl ApiError {
         ApiError { name: name.to_string(), status, body, response, request_id }
     }
 
-    /// True for 429 and 5xx: sending the same request again may succeed.
+    /// True for 408, 429 and 5xx: sending the same request again may succeed.
     pub fn retryable(&self) -> bool {
-        self.status == TOO_MANY_REQUESTS || self.status >= FIRST_SERVER_ERROR
+        retryable_status(self.status)
     }
 }
 
@@ -62,11 +69,18 @@ impl fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
-/// A request that got no response; `reason` is "timeout" or "network".
+/// A request that got no response; `reason` is "timeout", "network" or "cancelled".
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransportError {
     pub reason: String,
     pub cause: String,
+}
+
+impl TransportError {
+    /// True for the reasons "network" and "timeout"; a cancellation is never retried.
+    pub fn retryable(&self) -> bool {
+        self.reason == "network" || self.reason == "timeout"
+    }
 }
 
 impl fmt::Display for TransportError {
@@ -128,6 +142,11 @@ impl Error {
     /// The error for an HTTP error response.
     pub fn api_error(name: &str, status: u16, body: Json, response: Response) -> Error {
         Error::Api(Box::new(ApiError::new(name, status, body, response)))
+    }
+
+    /// The error of a call that was cancelled (its async future was dropped): never retried.
+    pub fn cancelled() -> Error {
+        Error::transport("cancelled", "the call was cancelled")
     }
 
     pub fn thrown(message: impl Into<String>) -> Error {

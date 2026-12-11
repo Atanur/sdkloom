@@ -54,5 +54,35 @@ public final class State {
     public void delete(String key) {
         entries.remove(key);
     }
+
+    /** Stores the value only when the key is absent or expired, atomically; true when it stored it. */
+    public boolean setIfAbsent(String key, Object value) {
+        return putIfAbsent(key, value, null);
+    }
+
+    public boolean setIfAbsent(String key, Object value, long ttlMs) {
+        return putIfAbsent(key, value, clock.now() + ttlMs);
+    }
+
+    private boolean putIfAbsent(String key, Object value, Long expiresAt) {
+        boolean[] stored = {false};
+        // compute runs atomically for the key: the check for a live entry and the store cannot interleave with another call.
+        entries.compute(key, (name, current) -> {
+            if (current != null && (current.expiresAt == null || clock.now() < current.expiresAt)) {
+                return current;
+            }
+            stored[0] = true;
+            return new Entry(value, expiresAt);
+        });
+        return stored[0];
+    }
+
+    /** Removes the value only when it is still the text {@code expected}, atomically. */
+    public void deleteIf(String key, String expected) {
+        entries.computeIfPresent(key, (name, current) -> {
+            boolean live = current.expiresAt == null || clock.now() < current.expiresAt;
+            return live && expected != null && expected.equals(current.value) ? null : current;
+        });
+    }
 }
 // @end

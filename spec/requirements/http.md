@@ -38,3 +38,12 @@ The response headers an operation declares are handed over, typed, with the raw 
 
 ### SDKL-HTTP-013 (MUST) — status: draft
 A multipart body whose operation names its parts is checked before any request is sent: a required part must be present, a text field must not have a file name and a file must have one, and a part the operation does not name is refused, each with an ArgumentError. A file sent without a content type takes the part's declared one. Without named parts any fields and files are accepted.
+
+### SDKL-HTTP-014 (MUST) — status: draft
+Default transports never follow redirects; the client follows 301, 302, 303, 307 and 308 itself, up to `maxRedirects` (default 5) per attempt, resolving `Location` against the request URL, never from `https` to `http`, turning 303 (and 301 or 302 for a method other than GET or HEAD) into a GET without a body, and removing `Authorization`, `Cookie` and `Proxy-Authorization` once the origin changes. See [resilience.md](../resilience.md#redirects-sdkl-http-014).
+
+### SDKL-HTTP-015 (MUST) — status: draft
+A chunked response body is read whole; a body that ends before its `Content-Length` is a transport error (`network`); a response that does not arrive within the call's timeout is a transport error (`timeout`).
+
+### SDKL-HTTP-016 (MUST) — status: draft
+A `stream` request body is sent as it is read, with chunked transfer encoding and no Content-Length, and a `stream` result is handed over as the response body arrives (TypeScript `AsyncIterable<Uint8Array>`, Python an iterator of `bytes`, Java `InputStream`, Go `io.Reader`, Rust `Read`, C# `Stream`); neither is collected in memory, so a payload of any size moves in bounded chunks. An error response's body is still read whole. A stream that can be read only once (a generator, an `InputStream`) and is sent again, by a retry say, fails with an error instead of sending an empty body. A `bytes` body or result is a value held in memory; large payloads use `stream`.

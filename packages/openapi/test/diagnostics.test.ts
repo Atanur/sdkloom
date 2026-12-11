@@ -15,7 +15,6 @@ test("each warning has a stable code, a location, a suggestion and whether it is
     diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.lossy]),
     [
       ["cookie-parameter", true],
-      ["recursive-schema", true],
       ["method-unsupported", true],
     ],
   );
@@ -36,7 +35,6 @@ test("a diagnostic keeps the fragment of the document it is about", () => {
   const cookie = diagnostics.find((diagnostic) => diagnostic.code === "cookie-parameter");
   assert.equal((cookie?.fragment as { name: string } | undefined)?.name, "session");
   assert.equal((cookie?.fragment as { in: string } | undefined)?.in, "cookie");
-  assert.deepEqual(diagnostics.find((diagnostic) => diagnostic.code === "recursive-schema")?.fragment, { $ref: "#/components/schemas/Category" });
   assert.ok(JSON.stringify(diagnostics.find((diagnostic) => diagnostic.code === "method-unsupported")?.fragment).includes("health"));
   // Diagnostics are plain data: they survive a round trip through JSON.
   assert.deepEqual(JSON.parse(JSON.stringify(diagnostics)), diagnostics);
@@ -74,7 +72,7 @@ test("lossy schema constructs get their own codes", () => {
 
   assert.deepEqual(
     diagnostics.map((diagnostic) => diagnostic.code).sort(),
-    ["body-raw-bytes", "binary-in-model", "enum-non-string", "free-form-object", "free-form-object", "ref-external", "ref-missing", "union-approximated", "unsupported-type"].sort(),
+    ["body-raw-bytes", "binary-in-model", "enum-non-string", "ref-external", "ref-missing", "union-approximated", "unsupported-type"].sort(),
   );
   assert.ok(diagnostics.every((diagnostic) => diagnostic.lossy));
 });
@@ -95,8 +93,8 @@ test("things the importer repairs are not lossy", () => {
 test("blocking is what --strict fails on: lossy and not acknowledged", () => {
   const { diagnostics } = importOpenApi(SHOP);
 
-  assert.deepEqual(blocking(diagnostics).map((diagnostic) => diagnostic.code), ["cookie-parameter", "recursive-schema", "method-unsupported"]);
-  const accepted = acknowledge(diagnostics, ["recursive-schema", "cookie-parameter:listProducts"]);
+  assert.deepEqual(blocking(diagnostics).map((diagnostic) => diagnostic.code), ["cookie-parameter", "method-unsupported"]);
+  const accepted = acknowledge(diagnostics, ["cookie-parameter:listProducts"]);
   assert.deepEqual(blocking(accepted).map((diagnostic) => diagnostic.code), ["method-unsupported"]);
   assert.equal(acknowledge(diagnostics, []), diagnostics);
 });
@@ -105,7 +103,7 @@ test("the review checklist lists open items first, with the fix and the source f
   const { diagnostics } = importOpenApi(SHOP);
   const text = checklist("openapi.json", acknowledge(diagnostics, ["cookie-parameter"]));
 
-  assert.match(text, /^# Review checklist: openapi\.json\n\n3 items to review/);
+  assert.match(text, /^# Review checklist: openapi\.json\n\n2 items to review/);
   assert.match(text, /- \[ \] \*\*method-unsupported\*\* \(lossy\) `TRACE \/health`/);
   assert.match(text, /- \[x\] \*\*cookie-parameter\*\* \(acknowledged\) `listProducts`/);
   assert.match(text, / {2}- Fix: send the cookie from a middleware/);
@@ -164,7 +162,7 @@ test("approximations beyond schemas are diagnosed too: several types, ignored re
 });
 
 test("a schema used in several places reports each problem once", () => {
-  const free = { type: "object", additionalProperties: true };
+  const free = { type: "weird" };
   const { diagnostics } = importOpenApi({
     openapi: "3.0.3",
     info: { title: "dup" },
@@ -173,5 +171,5 @@ test("a schema used in several places reports each problem once", () => {
     components: { schemas: { Free: free } },
   });
 
-  assert.equal(diagnostics.filter((diagnostic) => diagnostic.code === "free-form-object" && diagnostic.location === "Free").length, 1);
+  assert.equal(diagnostics.filter((diagnostic) => diagnostic.code === "unsupported-type" && diagnostic.location === "Free").length, 1);
 });

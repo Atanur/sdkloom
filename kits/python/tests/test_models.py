@@ -16,6 +16,13 @@ from sdkloom_runtime.models import (  # noqa: E402
     UNSET,
     DecodeError,
     as_boolean,
+    as_bytes,
+    as_date,
+    as_datetime,
+    as_unknown,
+    as_unknown_field,
+    as_uuid,
+    encode_bytes,
     as_decimal,
     as_enum,
     as_integer,
@@ -129,6 +136,46 @@ class OneOfTests(unittest.TestCase):
     def test_one_of_mismatch_lists_the_kinds_a_one_of_accepts(self):
         error = one_of_mismatch("$.to", ["string", "array"], 5)
         self.assertEqual(str(error), "$.to: expected a value of one of these JSON kinds: string, array, got number 5")
+
+
+    def test_date_time_and_date_follow_rfc_3339_and_keep_the_string(self):
+        for good in ("2026-01-01T00:00:00Z", "2026-01-01t00:00:00.123z", "2024-02-29T23:59:60+23:59", "2026-12-31T12:00:00-05:30"):
+            self.assertEqual(as_datetime(good, "$"), good)
+        for bad in ("2026-01-01", "2026-13-01T00:00:00Z", "2026-02-29T00:00:00Z", "1900-02-29T00:00:00Z", "2026-04-31T00:00:00Z",
+                    "2026-01-01T24:00:00Z", "2026-01-01T00:60:00Z", "2026-01-01T00:00:61Z", "2026-01-01T00:00:00+24:00",
+                    "2026-01-01T00:00:00+00:60", "2026-01-01T00:00:00", "2026-01-01 00:00:00Z", "2026-01-01T00:00:00Z\n", 5):
+            with self.assertRaisesRegex(DecodeError, "expected an RFC 3339 date-time"):
+                as_datetime(bad, "$.at")
+        self.assertEqual(as_date("2000-02-29", "$"), "2000-02-29")
+        for bad in ("2026-02-29", "2026-00-10", "2026-01-00", "2026-1-01", "2026-01-01\n", None):
+            with self.assertRaisesRegex(DecodeError, "expected an RFC 3339 full-date"):
+                as_date(bad, "$")
+
+    def test_uuid_is_hex_and_dash_in_either_case(self):
+        for good in ("00000000-0000-4000-8000-000000000000", "ABCDEF01-2345-6789-abcd-EF0123456789"):
+            self.assertEqual(as_uuid(good, "$"), good)
+        for bad in ("00000000000040008000000000000000", "0000000-0000-4000-8000-000000000000", "g0000000-0000-4000-8000-000000000000", "00000000-0000-4000-8000-000000000000\n", 1):
+            with self.assertRaisesRegex(DecodeError, "expected a UUID"):
+                as_uuid(bad, "$")
+
+    def test_bytes_are_standard_base64_with_optional_padding(self):
+        self.assertEqual(encode_bytes(b"\xfb\xff"), "+/8=")
+        self.assertEqual(encode_bytes(b""), "")
+        self.assertEqual(as_bytes("+/8=", "$"), b"\xfb\xff")
+        self.assertEqual(as_bytes("+/8", "$"), b"\xfb\xff")
+        self.assertEqual(as_bytes("QQ", "$"), b"A")
+        self.assertEqual(as_bytes("", "$"), b"")
+        for bad in ("-_8=", "QQ=", "Q", "QUJDR", "Q===", "QQ==QQ==", "QQ ==", "QQ==\n", " QQ", 3):
+            with self.assertRaisesRegex(DecodeError, "expected base64 bytes"):
+                as_bytes(bad, "$.blob")
+
+    def test_unknown_keeps_any_value_and_a_field_refuses_null(self):
+        value = {"a": [1, None, {"b": 2.5}]}
+        self.assertIs(as_unknown(value, "$"), value)
+        self.assertIsNone(as_unknown(None, "$"))
+        self.assertIs(as_unknown_field(value, "$"), value)
+        with self.assertRaisesRegex(DecodeError, "expected a JSON value, got null"):
+            as_unknown_field(None, "$.data")
 
 
 if __name__ == "__main__":

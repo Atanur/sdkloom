@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       client.call
-    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body (with the call's idempotency key), runs the middleware chain, then, around the transport, retries (client.retry) and follows redirects (client.redirect) inside each counted attempt, and turns a non-2xx response into the declared error. A stream body is passed to the transport as a stream and a stream result is asked for as one, so neither is collected in memory. The client runtime disposes the transport it owns.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
     // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -20,6 +20,9 @@ namespace Sdkloom.Runtime
     // @requirement SDKL-ERR-001
     // @requirement SDKL-PIPE-001
     // @requirement SDKL-OBS-001
+    // @requirement SDKL-HTTP-016
+    // @requirement SDKL-CALL-001
+    // @requirement SDKL-LIFE-001
 
     /// <summary>Sends a request on to the rest of the chain.</summary>
     public delegate Task<HttpResponse> Next(HttpRequest request);
@@ -40,9 +43,84 @@ namespace Sdkloom.Runtime
 
         public Middleware Run { get; }
 
-        /// <summary>Binds a middleware function to its configuration.</summary>
-        public static MiddlewareEntry Of(string name, Middleware middleware, IReadOnlyList<KeyValuePair<string, Json>> config) =>
-            new MiddlewareEntry(name, (request, next, ctx) => middleware(request, next, ctx.WithConfig(config)));
+        /// <summary>
+        /// Binds a middleware function to its configuration. Credentials are config fields the SDK user may give as a
+        /// provider function: before every request the middleware handles they are resolved to text and added to the
+        /// config, so the middleware only ever sees the text.
+        /// </summary>
+        public static MiddlewareEntry Of(string name, Middleware middleware, IReadOnlyList<KeyValuePair<string, Json>> config, IReadOnlyList<KeyValuePair<string, Credential?>>? credentials = null)
+        {
+            if (credentials == null || credentials.Count == 0)
+            {
+                return new MiddlewareEntry(name, (request, next, ctx) => middleware(request, next, ctx.WithConfig(config)));
+            }
+
+            return new MiddlewareEntry(name, async (request, next, ctx) =>
+            {
+                var resolved = new List<KeyValuePair<string, Json>>(config);
+                foreach (var credential in credentials)
+                {
+                    var text = credential.Value == null ? Json.Null : Json.Str(await credential.Value.Resolve(name, credential.Key, ctx.CancellationToken).ConfigureAwait(false));
+                    resolved.Add(new KeyValuePair<string, Json>(credential.Key, text));
+                }
+
+                return await middleware(request, next, ctx.WithConfig(resolved)).ConfigureAwait(false);
+            });
+        }
+    }
+
+    /// <summary>
+    /// A secret config value given as text or as a function that returns it (a token read from a vault, say). The
+    /// function runs before every request the middleware handles. Never shows its value in ToString.
+    /// </summary>
+    public sealed class Credential
+    {
+        private readonly string? _text;
+        private readonly Func<CancellationToken, Task<string>>? _provider;
+
+        /// <summary>A fixed value.</summary>
+        public Credential(string text)
+        {
+            _text = text ?? throw new ArgumentNullException(nameof(text));
+        }
+
+        /// <summary>A value fetched before every request.</summary>
+        public Credential(Func<CancellationToken, Task<string>> provider)
+        {
+            _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+        }
+
+        public static implicit operator Credential(string text) => new Credential(text);
+
+        /// <summary>True for a fixed empty value (an option left unset).</summary>
+        public bool IsEmpty => _provider == null && string.IsNullOrEmpty(_text);
+
+        /// <summary>The text now. A provider that throws or returns null fails the call with an error that names the middleware and field, never the value.</summary>
+        public async Task<string> Resolve(string middleware, string field, CancellationToken cancellationToken)
+        {
+            if (_provider == null)
+            {
+                return _text ?? "";
+            }
+
+            string? text;
+            try
+            {
+                text = await _provider(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                throw new SdkException("credential " + field + " of middleware " + middleware + " failed: " + error.Message, error);
+            }
+
+            return text ?? throw new SdkException("credential " + field + " of middleware " + middleware + " failed: the provider returned null");
+        }
+
+        public override string ToString() => Redaction.Redacted;
     }
 
     /// <summary>What a request body or result is.</summary>
@@ -71,8 +149,9 @@ namespace Sdkloom.Runtime
     /// <summary>What generated code knows about one operation.</summary>
     public sealed class OperationSpec
     {
-        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null, string? contentType = null, string? accept = null)
+        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null, string? contentType = null, string? accept = null, IReadOnlyList<string>? skip = null)
         {
+            Skip = skip ?? Array.Empty<string>();
             Since = since;
             ContentType = contentType;
             Accept = accept;
@@ -99,6 +178,9 @@ namespace Sdkloom.Runtime
 
         public IReadOnlyList<string> Uses { get; }
 
+        /// <summary>SDK-wide middleware this operation does not run.</summary>
+        public IReadOnlyList<string> Skip { get; }
+
         /// <summary>The first API version that has the operation; null for every version.</summary>
         public string? Since { get; }
 
@@ -112,13 +194,17 @@ namespace Sdkloom.Runtime
     /// <summary>One call's parameters; null query and header values are left out.</summary>
     public sealed class CallArgs
     {
-        public CallArgs(IReadOnlyList<KeyValuePair<string, Json>> path, IReadOnlyList<KeyValuePair<string, Json>> query, IReadOnlyList<KeyValuePair<string, Json>> headers, byte[]? body)
+        public CallArgs(IReadOnlyList<KeyValuePair<string, Json>> path, IReadOnlyList<KeyValuePair<string, Json>> query, IReadOnlyList<KeyValuePair<string, Json>> headers, byte[]? body, System.IO.Stream? bodyStream = null)
         {
             Path = path;
             Query = query;
             Headers = headers;
             Body = body;
+            BodyStream = bodyStream;
         }
+
+        /// <summary>A stream body, sent as it is read; null for a bytes body or none.</summary>
+        public System.IO.Stream? BodyStream { get; }
 
         public IReadOnlyList<KeyValuePair<string, Json>> Path { get; }
 
@@ -140,13 +226,22 @@ namespace Sdkloom.Runtime
 
         /// <summary>Called instead of the URL the path and query make (the next page a Link header named); see Links.Resolve.</summary>
         public string? Url { get; set; }
+
+        /// <summary>Replaces the client's retry policy for this call; null uses the client's.</summary>
+        public RetryPolicy? Retry { get; set; }
+
+        /// <summary>Sent in the retry policy's IdempotencyHeader on every attempt, which also lets a POST or PATCH be repeated.</summary>
+        public string? IdempotencyKey { get; set; }
     }
 
     /// <summary>Everything a client shares between calls. Thread-safe.</summary>
-    public sealed class ClientRuntime
+    public sealed class ClientRuntime : IDisposable
     {
-        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null, ITracer? tracer = null)
+        public ClientRuntime(string baseUrl, ITransport transport, IClock clock, IReadOnlyList<MiddlewareEntry> middleware, IReadOnlyDictionary<string, MiddlewareEntry> registry, IReadOnlyList<MiddlewareEntry> userMiddleware, IReadOnlyList<EventListener> listeners, long? timeoutMs, SdkInfo sdk, ApiVersion? apiVersion = null, IReadOnlyList<string>? allowedPaginationOrigins = null, ITracer? tracer = null, RetryPolicy? retry = null, int maxRedirects = Redirects.DefaultMaxRedirects, bool ownsTransport = false)
         {
+            Retry = retry ?? new RetryPolicy();
+            MaxRedirects = maxRedirects;
+            _ownsTransport = ownsTransport;
             Tracer = tracer;
             ApiVersion = apiVersion;
             BaseUrl = baseUrl;
@@ -162,9 +257,26 @@ namespace Sdkloom.Runtime
             AllowedPaginationOrigins = allowedPaginationOrigins ?? Array.Empty<string>();
         }
 
+        private readonly bool _ownsTransport;
+
         public string BaseUrl { get; }
 
         public ITransport Transport { get; }
+
+        /// <summary>The client's retry policy; a call's CallOptions.Retry replaces it.</summary>
+        public RetryPolicy Retry { get; }
+
+        /// <summary>How many redirects one attempt follows; 0 follows none.</summary>
+        public int MaxRedirects { get; }
+
+        /// <summary>Releases the transport when the client made it; a transport you passed in is yours to dispose.</summary>
+        public void Dispose()
+        {
+            if (_ownsTransport && Transport is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+        }
 
         public IClock Clock { get; }
 
@@ -241,7 +353,7 @@ namespace Sdkloom.Runtime
     /// <summary>Sends operations; generated clients call it.</summary>
     public static class Call
     {
-        private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options)
+        private static HttpRequest BuildRequest(ClientRuntime runtime, OperationSpec spec, CallArgs args, CallOptions options, RetryPolicy policy)
         {
             var baseUrl = options.BaseUrl ?? runtime.BaseUrl;
             var url = options.Url == null ? Url.Build(baseUrl, spec.Path, args.Path, args.Query) : Links.Resolve(baseUrl, options.Url);
@@ -251,12 +363,12 @@ namespace Sdkloom.Runtime
             {
                 request = request.WithHeader(runtime.ApiVersion.Header, runtime.ApiVersion.Value);
             }
-            if (spec.Body.HasValue && args.Body != null)
+            if (spec.Body.HasValue && (args.Body != null || args.BodyStream != null))
             {
                 var contentType = spec.Body == BodyKind.Form
                     ? FormBody.Type
                     : spec.Body == BodyKind.Multipart
-                        ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body)
+                        ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body ?? Array.Empty<byte>())
                         : spec.ContentType ?? (spec.Body == BodyKind.Json ? "application/json" : "application/octet-stream");
                 request = request.WithHeader("content-type", contentType);
             }
@@ -271,7 +383,12 @@ namespace Sdkloom.Runtime
                 request = request.WithHeader(header.Key, header.Value);
             }
 
-            return request.WithBody(args.Body);
+            if (options.IdempotencyKey != null)
+            {
+                request = request.WithHeader(policy.IdempotencyHeader, options.IdempotencyKey);
+            }
+
+            return args.BodyStream != null ? request.WithBodyStream(args.BodyStream) : request.WithBody(args.Body);
         }
 
         /// <summary>
@@ -306,23 +423,29 @@ namespace Sdkloom.Runtime
         {
             var settings = options ?? new CallOptions();
             runtime.ApiVersion?.Check(spec.Name, spec.Since);
-            var request = BuildRequest(runtime, spec, args, settings);
-            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events);
+            var policy = settings.Retry ?? runtime.Retry;
+            var request = BuildRequest(runtime, spec, args, settings, policy);
+            var timeoutMs = settings.TimeoutMs ?? runtime.TimeoutMs;
+            var sendOptions = new SendOptions(timeoutMs, cancellationToken, spec.Result == BodyKind.Events || spec.Result == BodyKind.Stream);
             Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);
+            Task<HttpResponse> Attempt(HttpRequest current) => Redirects.Follow(runtime.MaxRedirects, current, Transmit);
             var operation = new OperationInfo(spec.Name, spec.Method, spec.Path);
             var observer = Observe.Begin(runtime.Listeners, runtime.Clock, runtime.Tracer, operation, request);
-            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), operation, runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
-            var handlers = runtime.Middleware.Select(entry => entry.Run).ToList();
+            var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), operation, runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken, timeoutMs);
+            var handlers = runtime.Middleware.Where(entry => !spec.Skip.Contains(entry.Name)).Select(entry => entry.Run).ToList();
             foreach (var name in spec.Uses)
             {
                 handlers.Add(runtime.Registry.TryGetValue(name, out var found) ? found.Run : throw new SdkException("unknown middleware " + name));
             }
 
             handlers.AddRange(runtime.UserMiddleware.Select(entry => entry.Run));
+            // After the middleware and around the transport: each attempt is counted by the observer and follows its own redirects.
+            var counted = observer.Wrap(Attempt);
+            Task<HttpResponse> Last(HttpRequest current) => Retries.Run(policy, runtime.Clock, cancellationToken, current, counted);
             HttpResponse response;
             try
             {
-                response = await RunChain(handlers, 0, observer.Request, ctx, observer.Wrap(Transmit)).ConfigureAwait(false);
+                response = await RunChain(handlers, 0, observer.Request, ctx, Last).ConfigureAwait(false);
             }
             catch (Exception error)
             {

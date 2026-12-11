@@ -25,8 +25,9 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Typed errors per status | `errors: { 404: "NotFound", 422: { name: "Invalid", type: Problem } }` |
 | Deprecated / beta methods | `deprecated: "Use refundPayment."`, `stability: "beta"` |
 | Per-operation middleware | `use: [myMiddleware]` on the operation |
-| Download returning bytes | `returns: t.bytes()` |
-| Streaming upload | `body: t.stream()` |
+| Download returning bytes (small, held in memory) | `returns: t.bytes()` |
+| Streaming download (large, read as it arrives) | `returns: t.stream()` |
+| Streaming upload (sent chunked as it is read) | `body: t.stream()` |
 | Multipart upload | `body: t.multipart()`, or `t.multipart({ file: part.file(), note: part.field({ optional: true }) })` to have the SDK check the parts; callers build a `MultipartForm` |
 | Form-urlencoded body (OAuth2 token endpoints) | `form: TokenRequest` |
 | Custom request or response media type | `contentType: "application/merge-patch+json"`, `accept: "text/csv"` (a non-JSON `accept` with `returns: t.string()` reads text) |
@@ -48,13 +49,18 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Class / interface / dataclass / record / struct | `model("Payment", { … }, { doc })` |
 | string, int, float, bool | `t.string()`, `t.int()`, `t.number()`, `t.bool()` |
 | Money as a decimal string | `t.decimal()` (never `t.number()` for money) |
-| Timestamps | `t.datetime()` (RFC 3339 text) |
+| Timestamps | `t.datetime()` (RFC 3339 text, checked when read) |
+| Dates, UUIDs | `t.date()` (RFC 3339 `2026-01-01`), `t.uuid()`; strings in every SDK, checked when read |
+| Binary data inside JSON (base64) | `t.bytes()` in a model field, list or map: the language's bytes type, base64 on the wire |
+| Arbitrary JSON (`any`, `object`, `JsonNode`) | `t.unknown()`: any JSON value, kept and sent back as received |
+| Model that contains itself (tree, linked list), or two that refer to each other | `t.lazy(() => Node)`, e.g. `const Node: ModelType<NodeShape> = model("Node", { children: t.list(t.lazy(() => Node)) })`; a cycle needs an optional, nullable, list or map field (or a union with another way out) |
 | Enum | `t.enum(["pending", "succeeded"])`; unknown values from the server are kept, not errors |
 | Field named `replyTo` in code, `reply_to` on the wire | `replyTo: t.optional(t.string({ wire: "reply_to" }))`; for a model, union or list: `t.wire("reply_to", t.optional(Model))` |
 | Field that may be missing | `t.optional(…)` |
 | Field that may be `null` | `t.nullable(…)`; both: `t.optional(t.nullable(…))` |
 | List / dictionary | `t.list(…)`, `t.map(…)` (string keys) |
-| Field that is a string or a list of strings (any variants of different JSON kinds) | `t.oneOf(t.string(), t.list(t.string()))`; optional name: `t.oneOf(a, b, { name: "To" })`; only as a model field |
+| Field that is a string or a list of strings (any variants of different JSON kinds) | `t.oneOf(t.string(), t.list(t.string()))`; optional name: `t.oneOf(a, b, { name: "To" })`; a model field, or an operation body or result; a value no variant matches is kept as an unknown variant |
+| Union without a discriminator field (two objects told apart by their fields) | `t.oneOf(User, Team)`: an object is the first model whose required fields it has; put the model with more required fields first |
 | Polymorphic type with a `type` field | `union("PaymentMethod", "type", { card: Card, bank_transfer: BankTransfer })` |
 | Inheritance (`Base` + subclasses) | copy the base fields into each model, or a union if there is a discriminator |
 | Unknown fields from newer servers | nothing to do: every SDK ignores them; `sdkloom contract` lists them |
@@ -67,6 +73,12 @@ Each row: what you find in the existing SDK, and what to write in the definition
 |---|---|
 | Bearer / API key / basic auth | `sdkloom recipe add bearer` (`apiKeyHeader`, `basic`) |
 | OAuth 2.0 client credentials | `sdkloom recipe add oauthClientCredentials` |
+| OAuth 2.0 refresh token grant (with rotation) | `sdkloom recipe add oauthRefreshToken` |
+| Dynamic credentials, token provider callback (Vault, AWS STS, workload identity) | a `t.credential()` config field: text or a function, called before every request |
+| Public endpoint (OpenAPI `security: []`) | `auth: []` on the operation; authentication middleware are declared with `auth: true` |
+| Alternative auth schemes (OR) | `auth: [[apiKeyHeader], [oauthClientCredentials]]` on the operation |
+| Leave one SDK-wide middleware out of an operation | `skip: [retry]` on the operation |
+| mTLS / private CA | TypeScript `tls: { ca, cert, key }`, Python `ssl_context`, Java `sslContext`, Go `TLSConfig`, C# `ClientCertificates`/`TrustedRoots`; Rust: a TLS transport |
 | HMAC request signing | `sdkloom recipe add hmacSign` |
 | Retries with backoff | `sdkloom recipe add retry` |
 | Automatic idempotency keys | `sdkloom recipe add idempotencyKey` |
@@ -83,9 +95,8 @@ Each row: what you find in the existing SDK, and what to write in the definition
 ## Not available yet (log these, then see gaps.md)
 
 - Cookie parameters.
-- Recursive models (a model containing itself).
-- Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields):
-  `t.oneOf` only tells string, number, bool, list and object apart.
+- Unions without a discriminator whose variants share a JSON kind other than object (two strings told apart by their
+  format): `t.oneOf` tells string, number, bool and list apart, and objects by their required fields.
 - XML request bodies (they go through `t.bytes()` with a `contentType`).
 - Extra methods on generated models.
 - Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).

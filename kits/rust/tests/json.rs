@@ -2,7 +2,7 @@
 // @requirement SDKL-JSON-002
 // @requirement SDKL-JSON-003
 // @requirement SDKL-JSON-004
-use sdkruntime::runtime::models::{as_decimal, as_enum, as_integer, as_list, as_string, extra, json_kind, nullable, one_of_mismatch, optional, required, Decimal, ToJson};
+use sdkruntime::runtime::models::{as_bytes, as_date, as_datetime, as_decimal, as_unknown, as_unknown_not_null, as_uuid, base64_encode, has_fields, as_enum, as_integer, as_list, as_string, extra, json_kind, nullable, one_of_mismatch, optional, required, Decimal, ToJson};
 use sdkruntime::runtime::Json;
 
 fn parse(text: &str) -> Json {
@@ -97,4 +97,67 @@ fn json_kind_names_what_json_calls_a_value_and_one_of_mismatch_lists_the_accepte
     let error = one_of_mismatch("$.to", &["string", "array"], &parse("5"));
     assert_eq!(error.path, "$.to");
     assert_eq!(error.message, "expected a value of one of these JSON kinds: string, array, got number 5");
+}
+
+fn text(value: &str) -> Json {
+    Json::str(value)
+}
+
+#[test]
+fn dates_and_date_times_are_checked_and_kept_as_received() {
+    for good in ["2026-01-01T00:00:00Z", "2024-02-29t23:59:60.123456+23:59", "2000-02-29T00:00:00-00:30"] {
+        assert_eq!(as_datetime(&text(good), "$").unwrap(), good);
+    }
+    for bad in ["", "2026-01-01", "2026-01-01 00:00:00Z", "2026-13-01T00:00:00Z", "2023-02-29T00:00:00Z", "1900-02-29T00:00:00Z", "2026-04-31T00:00:00Z", "2026-01-01T24:00:00Z", "2026-01-01T00:60:00Z", "2026-01-01T00:00:61Z", "2026-01-01T00:00:00", "2026-01-01T00:00:00.Z", "2026-01-01T00:00:00+24:00", "2026-01-01T00:00:00+01:60", "2026-01-01T00:00:00+0100", "2026-01-01T00:00:00Zx"] {
+        assert!(as_datetime(&text(bad), "$.at").is_err(), "{} must be refused", bad);
+    }
+    assert_eq!(as_datetime(&text("x"), "$.at").unwrap_err().message, r#"expected an RFC 3339 date-time, got string "x""#);
+    assert!(as_datetime(&Json::int(1), "$").is_err());
+    assert_eq!(as_date(&text("2000-02-29"), "$").unwrap(), "2000-02-29");
+    for bad in ["2023-02-29", "2026-00-10", "2026-01-32", "2026-1-01", "2026-01-01T00:00:00Z"] {
+        assert!(as_date(&text(bad), "$").is_err(), "{} must be refused", bad);
+    }
+}
+
+#[test]
+fn uuids_are_hex_and_dash_in_either_case() {
+    for good in ["00000000-0000-4000-8000-000000000000", "AAAAAAAA-bbbb-Cccc-8000-00000000000F"] {
+        assert_eq!(as_uuid(&text(good), "$").unwrap(), good);
+    }
+    for bad in ["", "00000000000040008000000000000000", "00000000-0000-4000-8000-00000000000", "00000000-0000-4000-8000-00000000000g", "{00000000-0000-4000-8000-000000000000}"] {
+        assert!(as_uuid(&text(bad), "$").is_err(), "{} must be refused", bad);
+    }
+}
+
+#[test]
+fn bytes_are_base64_with_optional_padding_on_read() {
+    assert_eq!(base64_encode(&[]), "");
+    assert_eq!(base64_encode(b"a"), "YQ==");
+    assert_eq!(base64_encode(b"ab"), "YWI=");
+    assert_eq!(base64_encode(&[0xfb, 0xff]), "+/8=");
+    for (encoded, expected) in [("", vec![]), ("YQ==", b"a".to_vec()), ("YQ", b"a".to_vec()), ("YWI", b"ab".to_vec()), ("YWJj", b"abc".to_vec()), ("+/8", vec![0xfb, 0xff])] {
+        assert_eq!(as_bytes(&text(encoded), "$").unwrap(), expected, "{}", encoded);
+    }
+    for bad in ["-_8", "YQ=", "YQ===", "====", "Y", "YQQQQ", "YQ ==", "YQ\n", "Y=Q="] {
+        let error = as_bytes(&text(bad), "$.blob").unwrap_err();
+        assert!(error.message.starts_with("expected base64 bytes"), "{} gave {}", bad, error.message);
+    }
+    assert_eq!(vec![1u8, 2, 3].to_json(), text("AQID"));
+}
+
+#[test]
+fn unknown_keeps_any_value_and_fields_refuse_null() {
+    let value = parse(r#"{"a":[1,null,{"b":1.50}]}"#);
+    assert_eq!(as_unknown(&value, "$").unwrap(), value);
+    assert_eq!(as_unknown(&Json::Null, "$").unwrap(), Json::Null);
+    assert!(as_unknown_not_null(&Json::Null, "$.data").is_err());
+    assert_eq!(as_unknown_not_null(&value, "$").unwrap().to_json_string(), r#"{"a":[1,null,{"b":1.50}]}"#);
+}
+
+#[test]
+fn object_variants_are_told_apart_by_required_fields() {
+    let object = parse(r#"{"field":"a","equals":null}"#);
+    assert!(has_fields(&object, &["field", "equals"]));
+    assert!(!has_fields(&object, &["op"]));
+    assert!(has_fields(&object, &[]));
 }

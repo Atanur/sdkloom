@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"regexp"
 	"strings"
@@ -12,7 +13,7 @@ import (
 )
 
 // @block       testing.mock_transport
-// @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
+// @summary     A transport for tests: answers requests from routes registered by method and path template, records every call (a stream body collected, so tests can read it) and fails requests no route answers.
 // @versions    >=1.18
 // @source      [1] https://pkg.go.dev/encoding/json
 // @quote       [1] "UseNumber causes the Decoder to unmarshal a number into an interface value as a Number instead of as a float64."
@@ -87,6 +88,18 @@ func pathOf(raw string) string {
 
 // Send implements Transport.
 func (t *MockTransport) Send(_ context.Context, request Request, _ SendOptions) (Response, error) {
+	if request.Stream != nil {
+		// A test reads what was sent: the mock collects a stream body, once, like a server would.
+		stream, err := ClaimStream(request.Stream)
+		if err != nil {
+			return Response{}, err
+		}
+		data, err := io.ReadAll(stream)
+		if err != nil {
+			return Response{}, err
+		}
+		request = request.WithBody(data)
+	}
 	t.mutex.Lock()
 	t.calls = append(t.calls, request)
 	// Routes added later take priority, and a route with answers beats one without.
@@ -356,6 +369,17 @@ func (c *FakeClock) Now() int64 {
 // Sleep implements Clock: time moves on at once.
 func (c *FakeClock) Sleep(ms int64) {
 	c.Advance(ms)
+}
+
+// SleepContext implements ContextClock: time moves on at once unless the context is already done.
+func (c *FakeClock) SleepContext(ctx context.Context, ms int64) error {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	c.Advance(ms)
+	return nil
 }
 
 // Advance moves the clock on.

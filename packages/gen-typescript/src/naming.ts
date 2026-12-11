@@ -55,13 +55,13 @@ export function docComment(writer: CodeWriter, lines: readonly string[]): void {
   writer.line(" */");
 }
 
-/** Which of `names` appear in code (comments are ignored), in the given order. */
+/** Which of `names` appear in code (comments, property names and quoted strings are ignored), in the given order. */
 export function usedNames(text: string, names: readonly string[]): string[] {
   const code = text
     .split("\n")
     .filter((line) => !COMMENT_LINE.test(line))
     .join("\n");
-  return names.filter((name) => new RegExp(`(^|[^A-Za-z0-9_$.])${name.replace(/\$/g, "\\$")}(?![A-Za-z0-9_$])`).test(code));
+  return names.filter((name) => new RegExp(`(^|[^A-Za-z0-9_$."'])${name.replace(/\$/g, "\\$")}(?![A-Za-z0-9_$"'])(?!\\??:)`).test(code));
 }
 
 /** `import { a, type B } from "path";` for the names that are used; nothing when none are. */

@@ -53,6 +53,9 @@ const JAVA_TYPE: Readonly<Record<PrimitiveName, string>> = {
   string: "String",
   secret: "String",
   datetime: "String",
+  date: "String",
+  uuid: "String",
+  unknown: "Object",
   decimal: "BigDecimal",
   int: "Long",
   int64: "Long",
@@ -66,7 +69,11 @@ const JAVA_TYPE: Readonly<Record<PrimitiveName, string>> = {
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: "Decode.STRING",
   secret: "Decode.STRING",
-  datetime: "Decode.STRING",
+  datetime: "Decode.DATETIME",
+  date: "Decode.DATE",
+  uuid: "Decode.UUID",
+  unknown: "Decode.ANY",
+  bytes: "Decode.BYTES",
   decimal: "Decode.DECIMAL",
   int: "Decode.INTEGER",
   int64: "Decode.INTEGER",
@@ -78,6 +85,10 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: str("string"),
   secret: str("secret"),
   datetime: str("2026-01-01T00:00:00Z"),
+  date: str("2026-01-01"),
+  uuid: str("00000000-0000-4000-8000-000000000000"),
+  unknown: "Collections.emptyMap()",
+  bytes: "new byte[0]",
   decimal: 'new BigDecimal("1.00")',
   int: "1L",
   int64: "1L",
@@ -151,6 +162,7 @@ export function encoder(ir: Ir, node: TypeNode, expr: string, depth = 0): string
   const item = `item${depth}`;
   switch (node.kind) {
     case "primitive":
+      if (node.name === "bytes") return `Decode.base64(${expr})`;
       return node.name === "decimal" ? `${expr}.toPlainString()` : expr;
     case "list": {
       const inner = encoder(ir, node.item, item, depth + 1);

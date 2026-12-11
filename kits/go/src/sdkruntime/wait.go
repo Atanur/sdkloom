@@ -7,7 +7,7 @@ import (
 )
 
 // @block       lro.wait
-// @summary     Waits for a long-running operation: polls until the result says the work is done, sleeping on the client's clock between polls, stops when the context is done, and returns *WaitTimeoutError when the next poll would come after the deadline.
+// @summary     Waits for a long-running operation: polls until the result says the work is done, sleeping on the client's clock between polls (a wait the context ends), stops when the context is done, and returns *WaitTimeoutError when the next poll would come after the deadline.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.3.3
 // @quote       [1] "The 202 (Accepted) status code indicates that the request has been accepted for processing, but the processing has not been completed."
@@ -36,7 +36,9 @@ func WaitUntil[R any](ctx context.Context, first R, poll func(R) (R, error), don
 		if ctx != nil && ctx.Err() != nil {
 			return current, ctx.Err()
 		}
-		clock.Sleep(intervalMs)
+		if err := SleepOn(ctx, clock, intervalMs); err != nil {
+			return current, err
+		}
 		next, err := poll(current)
 		if err != nil {
 			return current, err

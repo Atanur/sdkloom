@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       testing.mock_transport
-    // @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
+    // @summary     A transport for tests: answers requests from routes registered by method and path template, records every call (a streamed body is read into Body, so tests can check it) and fails requests no route answers.
     // @versions    >=3
     // @source      [1] https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/statements/lock
     // @quote       [1] "The lock statement acquires the mutual-exclusion lock for a given object, executes a statement block, and then releases the lock."
@@ -46,8 +46,10 @@ namespace Sdkloom.Runtime
             }
         }
 
-        public Task<HttpResponse> Send(HttpRequest request, SendOptions options)
+        public Task<HttpResponse> Send(HttpRequest sent, SendOptions options)
         {
+            // A test reads what was sent: a streamed body is read whole here, the only place the kit does that.
+            var request = sent.BodyStream == null ? sent : sent.WithBody(BodyStreams.ReadAll(sent.BodyStream));
             var path = PathOf(request.Url);
             lock (_gate)
             {
@@ -344,7 +346,7 @@ namespace Sdkloom.Runtime
     // @requirement SDKL-MOCK-002
 
     /// <summary>Moves only when slept or advanced. Thread-safe.</summary>
-    public sealed class FakeClock : IClock
+    public sealed class FakeClock : IClock, IWallClock
     {
         private long _now;
 
@@ -353,10 +355,16 @@ namespace Sdkloom.Runtime
             _now = start;
         }
 
+        /// <summary>The wall time at Now() == 0, for a Retry-After given as an HTTP-date; the Unix epoch unless set.</summary>
+        public DateTimeOffset UtcStart { get; set; } = DateTimeOffset.FromUnixTimeSeconds(0);
+
         public long Now() => Interlocked.Read(ref _now);
+
+        public DateTimeOffset UtcNow() => UtcStart.AddMilliseconds(Now());
 
         public Task Sleep(long ms, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Advance(ms);
             return Task.CompletedTask;
         }

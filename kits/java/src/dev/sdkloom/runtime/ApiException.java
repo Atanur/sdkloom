@@ -2,7 +2,7 @@
 package dev.sdkloom.runtime;
 
 // @block       errors.api_error
-// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 429 and 5xx as retryable.
+// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 408, 429 and 5xx as retryable.
 // @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -12,8 +12,10 @@ package dev.sdkloom.runtime;
 // @tests       tests/dev/sdkloom/runtime/ClientTest.java
 // @requirement SDKL-ERR-001
 // @requirement SDKL-ERR-002
+// @requirement SDKL-ERR-004
 public class ApiException extends RuntimeException {
     private static final long serialVersionUID = 1L;
+    private static final int REQUEST_TIMEOUT = 408;
     private static final int TOO_MANY_REQUESTS = 429;
     private static final int FIRST_SERVER_ERROR = 500;
 
@@ -62,9 +64,14 @@ public class ApiException extends RuntimeException {
         return Observe.requestIdOf(response);
     }
 
-    /** True for 429 and 5xx: sending the same request again may succeed. */
+    /** True for 408, 429 and 5xx: sending the same request again may succeed. */
     public boolean retryable() {
-        return status == TOO_MANY_REQUESTS || status >= FIRST_SERVER_ERROR;
+        return retryableStatus(status);
+    }
+
+    /** Whether a response with this status is worth repeating: 408, 429 and 500 to 599. */
+    public static boolean retryableStatus(int status) {
+        return status == REQUEST_TIMEOUT || status == TOO_MANY_REQUESTS || (status >= FIRST_SERVER_ERROR && status <= 599);
     }
 }
 // @end

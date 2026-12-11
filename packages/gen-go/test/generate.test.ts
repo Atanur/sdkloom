@@ -8,6 +8,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { extract } from "@sdkloom/core";
 import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
+import { typesIr } from "../../gen-typescript/test/types-fixture.ts";
 import { definition } from "../../gen-typescript/test/fixture.ts";
 import { defaultPackage, generateGo, type GoInput } from "../src/index.ts";
 
@@ -137,7 +138,7 @@ func main() {
 	check(strings.HasSuffix(call.URL, "/orders/o%201?expand=a"), call.URL)
 	check(*call.Header("authorization") == "Bearer test", "auth")
 
-	mock.Transport.Route("GET", "/orders/{id}", nil).ReplyJSON(200, map[string]any{"id": "2", "amount": "1", "currency": "EUR", "tags": []any{}, "created-at": "x", "brandNew": 1, "method": map[string]any{"type": "crypto", "wallet": "w"}})
+	mock.Transport.Route("GET", "/orders/{id}", nil).ReplyJSON(200, map[string]any{"id": "2", "amount": "1", "currency": "EUR", "tags": []any{}, "created-at": "2026-01-01T00:00:00Z", "brandNew": 1, "method": map[string]any{"type": "crypto", "wallet": "w"}})
 	forward, err := client.GetOrder(ctx, "2", payments.GetOrderParams{})
 	check(err == nil && forward.Currency == "EUR" && forward.ExtraFields["brandNew"] != nil, fmt.Sprint("forward ", forward, err))
 	unknown, ok := forward.Method.(payments.UnknownPaymentMethod)
@@ -232,3 +233,206 @@ test("the edge fixture generates code that compiles", () => {
   const built = goRun("go", dir, ["build", "./..."]);
   assert.equal(built.status, 0, built.output);
 });
+
+function typesFiles(): ReadonlyMap<string, string> {
+  return generateGo({ ...input(), ir: typesIr(), middlewareSources: new Map() }).files;
+}
+
+test("the types fixture generates code that compiles", () => {
+  for (const tool of GO_TOOLS) {
+    const dir = join(root, tool === "go" ? "types" : "types118");
+    write(dir, typesFiles());
+    const built = goRun(tool, dir, ["vet", "./..."]);
+    assert.equal(built.status, 0, built.output);
+  }
+});
+
+test("the types fixture: pointers for recursive models, validators, base64, unknown, object variants and the Unknown variant", () => {
+  const files = typesFiles();
+  const models = files.get("models.go") ?? "";
+  const mock = files.get("paymentsmock/mock.go") ?? "";
+
+  // a model field that closes a cycle through models is held by pointer (a union or oneOf already is one)
+  assert.match(models, /Next sdkruntime\.Opt\[\*Tree\]/);
+  assert.match(models, /Parent sdkruntime\.Opt\[\*Tree\]/);
+  assert.match(models, /Children \[\]Tree/);
+  assert.match(models, /Parent sdkruntime\.Opt\[\*Folder\]/);
+  assert.match(models, /Folder \*Folder/);
+  assert.match(models, /Left Expr `/);
+  assert.match(models, /sdkruntime\.Optional\(object, "next", path, sdkruntime\.ToPointer\(DecodeTree\)\)/);
+  // the new primitives
+  assert.match(models, /On string/);
+  assert.match(models, /Blob \[\]byte/);
+  assert.match(models, /Data any/);
+  assert.match(models, /sdkruntime\.Required\(object, "on", path, sdkruntime\.AsDate\)/);
+  assert.match(models, /sdkruntime\.Required\(object, "at", path, sdkruntime\.AsDateTime\)/);
+  assert.match(models, /sdkruntime\.Required\(object, "id", path, sdkruntime\.AsUUID\)/);
+  assert.match(models, /sdkruntime\.Required\(object, "data", path, sdkruntime\.NotNull\(sdkruntime\.AsUnknown\)\)/);
+  assert.match(models, /sdkruntime\.Required\(object, "items", path, sdkruntime\.AsList\(sdkruntime\.AsUnknown\)\)/);
+  assert.match(models, /sdkruntime\.Required\(object, "blob", path, sdkruntime\.AsBytes\)/);
+  assert.match(models, /sdkruntime\.EncodeBytes\(m\.Blob\)/);
+  assert.match(models, /sdkruntime\.Optional\(object, "maybe", path, sdkruntime\.Nullable\(sdkruntime\.AsUnknown\)\)/);
+  // a oneOf: object variants by required keys, the Unknown field, no mismatch error for an unknown kind
+  assert.match(models, /if sdkruntime\.HasKeys\(object, "field", "equals"\) \{/);
+  assert.match(models, /if sdkruntime\.HasKeys\(object, "op", "clauses"\) \{/);
+  assert.match(models, /Unknown any/);
+  assert.match(models, /return Clause\{Unknown: value\}, nil/);
+  assert.match(models, /if value\.Unknown != nil \{\n\t\treturn value\.Unknown/);
+  // a oneOf as a body and a result, and of lists
+  const client = files.get("client.go") ?? "";
+  assert.match(client, /EncodeClause\(body\)/);
+  assert.match(client, /sdkruntime\.AsList\(DecodeClause\)/);
+  assert.match(client, /DecodePrincipal/);
+  // examples do not recurse
+  assert.match(mock, /func \(examples\) Clause\(\) payments\.Clause \{\n\tvalue := Examples\.Condition\(\)/);
+  assert.match(mock, /func \(examples\) Expr\(\) payments\.Expr \{\n\treturn Examples\.Literal\(\)/);
+  assert.match(mock, /Data: map\[string\]any\{\}/);
+  assert.match(mock, /Blob: \[\]byte\{\}/);
+});
+
+test("a oneOf variant named Unknown is refused", () => {
+  const ir = typesIr();
+  const types = ir.types.map((named) => (named.name === "Principal" && named.type.kind === "oneOf" ? { ...named, type: { ...named.type, variants: [{ kind: "ref" as const, name: "Unknown" }, ...named.type.variants] } } : named));
+  const withUnknown = { ...ir, types: [...types, { name: "Unknown", type: { kind: "object" as const, fields: [] } }] };
+  assert.throws(() => generateGo({ ...input(), ir: withUnknown, middlewareSources: new Map() }), /variant is named Unknown/);
+});
+
+const TYPES_PROGRAM = `package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"strings"
+
+	"example.com/acme/payments"
+	"example.com/acme/payments/paymentsmock"
+)
+
+func check(ok bool, what string) {
+	if !ok {
+		panic(what)
+	}
+}
+
+func normal(text string) any {
+	var value any
+	if err := json.Unmarshal([]byte(text), &value); err != nil {
+		panic(err)
+	}
+	return value
+}
+
+// roundTrip reads text into target, writes it back and compares the two as JSON.
+func roundTrip(text string, target any) {
+	if err := json.Unmarshal([]byte(text), target); err != nil {
+		panic(fmt.Sprint(text, err))
+	}
+	again, err := json.Marshal(target)
+	check(err == nil && reflect.DeepEqual(normal(string(again)), normal(text)), fmt.Sprint("round trip ", text, " -> ", string(again), err))
+}
+
+func rejects(text string, target any, want string) {
+	err := json.Unmarshal([]byte(text), target)
+	check(err != nil && strings.Contains(err.Error(), want), fmt.Sprint(text, " should fail with ", want, ": ", err))
+}
+
+const sample = \`{"on":"2026-02-28","at":"2026-01-01T00:00:00.5+01:00","id":"ABCDEF01-2345-6789-abcd-ef0123456789","data":{"x":[1,null,{"deep":"y"}],"z":2.50},
+"maybe":null,"items":[null,1,"a",{"k":true}],"extra":{"a":null,"b":[]},"blob":"AQID","blobs":["","/+8="],"due":"2024-02-29","owner":null,"history":["2026-01-01T00:00:00Z"],"brandNew":{"n":1}}\`
+
+func main() {
+	ctx := context.Background()
+
+	var tree payments.Tree
+	roundTrip(\`{"label":"a","children":[{"label":"b","children":[],"parent":null,"x":1}],"parent":null,"next":{"label":"c","children":[]}}\`, &tree)
+	next, ok := tree.Next.Get()
+	check(ok && next.Label == "c" && len(tree.Children) == 1, "tree")
+	var folder payments.Folder
+	roundTrip(\`{"name":"f","files":[{"name":"a","folder":null},{"name":"b","folder":{"name":"g","files":[]}}],"parent":{"name":"p","files":[]}}\`, &folder)
+	check(folder.Files[1].Folder != nil && folder.Files[1].Folder.Name == "g", "mutual recursion")
+
+	var value payments.Sample
+	roundTrip(sample, &value)
+	check(string(value.Blob) == "\\x01\\x02\\x03" && value.Data != nil && value.Items[0] == nil && len(value.Items) == 4, "sample")
+	rejectNull := strings.Replace(sample, \`"data":{\`, \`"data":null,"was":{\`, 1)
+	rejects(rejectNull, &value, "$.data")
+	var unpadded payments.Sample
+	check(json.Unmarshal([]byte(strings.Replace(sample, \`"AQID"\`, \`"AQI"\`, 1)), &unpadded) == nil && string(unpadded.Blob) == "\\x01\\x02", "unpadded base64 is accepted")
+	again, _ := json.Marshal(unpadded)
+	check(strings.Contains(string(again), \`"blob":"AQI="\`), "base64 is written with padding")
+	rejects(strings.Replace(sample, "2026-02-28", "2026-02-30", 1), &value, "expected an RFC 3339 date")
+	rejects(strings.Replace(sample, "2026-01-01T00:00:00.5+01:00", "2026-01-01 00:00:00", 1), &value, "expected an RFC 3339 date-time")
+	rejects(strings.Replace(sample, "ABCDEF01-2345", "ABCDEG01-2345", 1), &value, "expected a UUID")
+	rejects(strings.Replace(sample, \`"AQID"\`, \`"AQ-_"\`, 1), &value, "$.blob: expected base64 bytes")
+	rejects(strings.Replace(sample, \`"AQID"\`, \`"AQ ID"\`, 1), &value, "expected base64 bytes")
+
+	var clause payments.Clause
+	roundTrip(\`{"field":"a","equals":"b"}\`, &clause)
+	check(clause.Condition != nil && clause.Group == nil && clause.Unknown == nil, "condition variant")
+	roundTrip(\`{"op":"and","clauses":[{"field":"a","equals":"b"},{"op":"or","clauses":[]},{"neither":1,"x":[null]}]}\`, &clause)
+	check(clause.Group != nil && clause.Group.Clauses[2].Unknown != nil, "group with an unknown clause")
+	rejects(\`{"field":"a","equals":null}\`, &clause, "$.equals")
+	roundTrip(\`7\`, &clause)
+	check(clause.Unknown != nil, "a number no variant takes is unknown")
+	roundTrip(\`["x"]\`, &clause)
+	check(json.Unmarshal([]byte("null"), &clause) != nil, "null is not a oneOf value")
+	rejects(\`{"field":1,"equals":"b"}\`, &clause, "$.field")
+
+	var principal payments.Principal
+	roundTrip(\`"x"\`, &principal)
+	check(principal.String != nil, "string variant")
+	roundTrip(\`{"id":"00000000-0000-4000-8000-000000000000","email":"e"}\`, &principal)
+	check(principal.User != nil, "user variant")
+	roundTrip(\`{"id":"00000000-0000-4000-8000-000000000000","members":[]}\`, &principal)
+	check(principal.Team != nil, "team variant")
+	roundTrip(\`{"id":"00000000-0000-4000-8000-000000000000"}\`, &principal)
+	check(principal.Unknown != nil, "an object with the required fields of no variant is unknown")
+
+	client, mock := paymentsmock.New(payments.Options{})
+	mock.Transport.Route("GET", "/me", nil).ReplyJSON(200, normal(\`{"id":"00000000-0000-4000-8000-000000000000","members":["00000000-0000-4000-8000-000000000001"]}\`))
+	who, err := client.Whoami(ctx)
+	check(err == nil && who.Team != nil, fmt.Sprint("oneOf result ", err))
+	mock.Search.Returns(payments.Clause{Condition: &payments.Condition{Field: "a", Equals: "b"}})
+	found, err := client.Search(ctx, payments.Clause{Group: &payments.Group{Op: "and", Clauses: []payments.Clause{{Unknown: normal(\`{"k":[1]}\`)}}}})
+	check(err == nil && found.Condition != nil, fmt.Sprint("oneOf body ", err))
+	check(reflect.DeepEqual(normal(string(mock.Search.Calls()[0].Body)), normal(\`{"op":"and","clauses":[{"k":[1]}]}\`)), string(mock.Search.Calls()[0].Body))
+	mock.SearchMany.Returns([]payments.Clause{paymentsmock.Examples.Clause()})
+	many, err := client.SearchMany(ctx, []payments.Clause{paymentsmock.Examples.Clause()})
+	check(err == nil && len(many) == 1 && many[0].Condition != nil, "list of oneOf")
+
+	mock.Transport.Route("POST", "/expr", nil).ReplyJSON(200, normal(\`{"op":"sum","left":{"op":"lit","value":1},"right":{"op":"sum","left":{"op":"lit","value":2},"right":{"op":"lit","value":3}}}\`))
+	expr, err := client.Evaluate(ctx, paymentsmock.Examples.Expr())
+	sum, isSum := expr.(payments.Sum)
+	check(err == nil && isSum && sum.Right.(payments.Sum).Left.(payments.Literal).Value == 2, fmt.Sprint("recursive union ", err))
+
+	mock.GetRaw.Returns(map[string]any{"a": []any{nil, 1.5}})
+	raw, err := client.GetRaw(ctx)
+	rawJSON, _ := json.Marshal(raw)
+	check(err == nil && string(rawJSON) == \`{"a":[null,1.5]}\`, fmt.Sprint("unknown result ", raw, err))
+	rawRoute := mock.Transport.Route("POST", "/raw", nil).ReplyJSON(200, normal(\`[null,{"a":1},"s"]\`))
+	list, err := client.PutRaw(ctx, normal(\`{"q":[null]}\`))
+	check(err == nil && len(list) == 3 && list[0] == nil, fmt.Sprint("unknown body and list result ", err))
+	check(string(rawRoute.Calls()[0].Body) == \`{"q":[null]}\`, "unknown body is sent unchanged")
+
+	mock.GetTree.Returns(paymentsmock.Examples.Tree())
+	_, err = client.GetTree(ctx, "00000000-0000-4000-8000-000000000000", payments.GetTreeParams{Since: payments.Some("2026-01-02"), At: payments.Some("2026-01-02T03:04:05Z")})
+	check(err == nil && strings.Contains(mock.GetTree.Calls()[0].URL, "/trees/00000000-0000-4000-8000-000000000000?"), mock.GetTree.Calls()[0].URL)
+	mock.PutSample.Returns(paymentsmock.Examples.Sample())
+	_, err = client.PutSample(ctx, "00000000-0000-4000-8000-000000000000", paymentsmock.Examples.Sample(), payments.PutSampleParams{})
+	check(err == nil, fmt.Sprint(err))
+	fmt.Println("ok")
+}
+`;
+
+for (const tool of GO_TOOLS) {
+  test(`the types fixture round-trips through the generated SDK (${tool === "go" ? "latest Go" : "Go 1.18"})`, () => {
+    const dir = join(root, tool === "go" ? "types-run" : "types-run118");
+    write(join(dir, "sdk"), typesFiles());
+    write(join(dir, "app"), new Map([["go.mod", "module app\n\ngo 1.18\n\nrequire example.com/acme/payments v0.0.0\n\nreplace example.com/acme/payments => ../sdk\n"], ["main.go", TYPES_PROGRAM]]));
+
+    const run = goRun(tool, join(dir, "app"), ["run", "."]);
+    assert.equal(run.status, 0, run.output);
+    assert.equal(run.output.trim(), "ok");
+  });
+}

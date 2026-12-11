@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 // @block       context.create
-// @summary     The capabilities a middleware gets through ctx: a clock, thread-safe per-client state with expiry, and events whose listeners can never break a call.
+// @summary     The capabilities a middleware gets through ctx: a clock, thread-safe per-client state with expiry and atomic set-if-absent and delete-if, credentials that may be providers, and events whose listeners can never break a call.
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/time/struct.Instant.html
 // @quote       [1] "A measurement of a monotonically nondecreasing clock."
@@ -16,9 +16,12 @@ use std::time::{Duration, Instant};
 // @quote       [2] "A mutual exclusion primitive useful for protecting shared data"
 // @source      [3] https://doc.rust-lang.org/std/panic/fn.catch_unwind.html
 // @quote       [3] "Invokes a closure, capturing the cause of an unwinding panic if one occurs."
-// @retrieved   2026-12-05
+// @source      [4] https://doc.rust-lang.org/std/time/struct.SystemTime.html
+// @quote       [4] "A measurement of the system clock, useful for talking to external entities like the file system or other processes."
+// @retrieved   2026-12-11
 // @tests       tests/client.rs
 // @requirement SDKL-PIPE-002
+// @requirement SDKL-CALL-001
 
 /// Time in milliseconds and a way to wait; tests use FakeClock.
 pub trait Clock: Send + Sync {
@@ -26,14 +29,17 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, ms: i64);
 }
 
-/// Milliseconds on the monotonic clock.
+/// Milliseconds since the Unix epoch, counted on the monotonic clock from the moment the clock was made, so that it
+/// never goes back and can be compared with an HTTP-date (Retry-After).
 pub struct SystemClock {
     start: Instant,
+    epoch_ms: i64,
 }
 
 impl SystemClock {
     pub fn new() -> SystemClock {
-        SystemClock { start: Instant::now() }
+        let epoch_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_millis() as i64).unwrap_or(0);
+        SystemClock { start: Instant::now(), epoch_ms }
     }
 }
 
@@ -45,7 +51,7 @@ impl Default for SystemClock {
 
 impl Clock for SystemClock {
     fn now(&self) -> i64 {
-        self.start.elapsed().as_millis() as i64
+        self.epoch_ms + self.start.elapsed().as_millis() as i64
     }
 
     fn sleep(&self, ms: i64) {
@@ -68,16 +74,25 @@ impl State {
         self.entries.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// The value, or null when it is absent or expired.
-    pub fn get(&self, key: &str) -> Json {
-        let mut entries = self.lock();
+    /// Removes the entry when it has expired; true when a live entry is left.
+    fn live(&self, entries: &mut HashMap<String, (Json, Option<i64>)>, key: &str) -> bool {
         match entries.get(key) {
             Some((_, Some(expires))) if self.clock.now() >= *expires => {
                 entries.remove(key);
-                Json::Null
+                false
             }
-            Some((value, _)) => value.clone(),
-            None => Json::Null,
+            Some(_) => true,
+            None => false,
+        }
+    }
+
+    /// The value, or null when it is absent or expired.
+    pub fn get(&self, key: &str) -> Json {
+        let mut entries = self.lock();
+        if self.live(&mut entries, key) {
+            entries.get(key).map(|(value, _)| value.clone()).unwrap_or(Json::Null)
+        } else {
+            Json::Null
         }
     }
 
@@ -86,8 +101,85 @@ impl State {
         self.lock().insert(key.to_string(), (value, expires));
     }
 
+    /// Stores the value only when the key is absent or expired, atomically; true when it stored it.
+    pub fn set_if_absent(&self, key: &str, value: Json, ttl_ms: Option<i64>) -> bool {
+        let mut entries = self.lock();
+        if self.live(&mut entries, key) {
+            return false;
+        }
+        let expires = ttl_ms.map(|ttl| self.clock.now() + ttl);
+        entries.insert(key.to_string(), (value, expires));
+        true
+    }
+
     pub fn delete(&self, key: &str) {
         self.lock().remove(key);
+    }
+
+    /// Removes the value only when it is still the text `expected`, atomically.
+    pub fn delete_if(&self, key: &str, expected: &str) {
+        let mut entries = self.lock();
+        if self.live(&mut entries, key) && matches!(entries.get(key), Some((Json::String(text), _)) if text == expected) {
+            entries.remove(key);
+        }
+    }
+}
+
+type CredentialFn = Arc<dyn Fn() -> Result<String, String> + Send + Sync>;
+
+/// A secret a middleware reads from its config that the SDK user gives as text or as a provider function. The client
+/// calls the provider before every request the middleware handles, so the middleware always reads the current text.
+/// Its Debug output never shows the value.
+#[derive(Clone)]
+pub struct Credential {
+    text: Option<String>,
+    provider: Option<CredentialFn>,
+}
+
+impl Credential {
+    /// A credential read by calling `provider` before every request; its error text fails the call.
+    pub fn provider(provider: impl Fn() -> Result<String, String> + Send + Sync + 'static) -> Credential {
+        Credential { text: None, provider: Some(Arc::new(provider)) }
+    }
+
+    /// True for a fixed empty text (the unset default); a provider is never empty.
+    pub fn is_empty(&self) -> bool {
+        self.provider.is_none() && self.text.as_deref().unwrap_or("").is_empty()
+    }
+
+    /// The current text; a provider that fails or panics gives its message.
+    pub fn resolve(&self) -> Result<String, String> {
+        match &self.provider {
+            None => Ok(self.text.clone().unwrap_or_default()),
+            Some(provider) => match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| provider())) {
+                Ok(result) => result,
+                Err(cause) => Err(panic_text(cause.as_ref())),
+            },
+        }
+    }
+}
+
+impl Default for Credential {
+    fn default() -> Credential {
+        Credential { text: Some(String::new()), provider: None }
+    }
+}
+
+impl From<&str> for Credential {
+    fn from(text: &str) -> Credential {
+        Credential { text: Some(text.to_string()), provider: None }
+    }
+}
+
+impl From<String> for Credential {
+    fn from(text: String) -> Credential {
+        Credential { text: Some(text), provider: None }
+    }
+}
+
+impl std::fmt::Debug for Credential {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[REDACTED]")
     }
 }
 
@@ -153,6 +245,8 @@ pub struct Context {
     pub sdk: SdkInfo,
     pub listeners: Vec<EventListener>,
     pub send: SendFn,
+    /// The call's timeout in milliseconds (its CallOptions, else the client's); None when there is none.
+    pub timeout_ms: Option<i64>,
 }
 
 impl Context {

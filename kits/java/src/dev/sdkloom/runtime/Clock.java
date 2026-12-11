@@ -11,10 +11,17 @@ package dev.sdkloom.runtime;
 // @retrieved   2026-12-05
 // @tests       tests/dev/sdkloom/runtime/ClientTest.java
 // @requirement SDKL-PIPE-002
+// @requirement SDKL-LIFE-002
 public interface Clock {
     long now();
 
+    /** Waits ms milliseconds; an interrupted wait fails with a TransportException whose reason is "cancelled", the thread's interrupt flag set again. */
     void sleep(long ms);
+
+    /** Wall-clock time in milliseconds since 1970-01-01T00:00:00Z, to compare with an HTTP-date such as a Retry-After. A FakeClock reads its own time as this. */
+    default long epochMs() {
+        return System.currentTimeMillis();
+    }
 
     /** A monotonic clock backed by System.nanoTime. */
     static Clock system() {
@@ -30,7 +37,7 @@ public interface Clock {
                     Thread.sleep(ms);
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
-                    throw new TransportException("network", error);
+                    throw TransportException.cancelled(error);
                 }
             }
         };

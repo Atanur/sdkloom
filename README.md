@@ -120,7 +120,7 @@ sdkloom build --check  # fails if anything was edited by hand or is out of date
 sdkloom --cwd apis/billing build --config billing.config.ts   # --cwd: another directory; --config: another config file; -v / --version
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
-sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
+sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, oauthRefreshToken, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
                        # credentials: --config-file (or "-" for stdin) or the SDKLOOM_CONFIG variable; --config <json> shows up in shell history and `ps`
                        # tokens, cookies and personal data are redacted too, so the scenario is safe to commit;
@@ -241,6 +241,38 @@ that has an unknown setting, is refused before anything runs. Because versions a
 `sdkloom version` compare an SDK with the git tag `<sdk>/v<version>` (for example `pets/v1.2.0`), then `v<version>`,
 then HEAD; the whole portfolio can live in one repository.
 
+`sdkloom workspace check` (in the workspace root) validates the portfolio as a whole without building anything to
+disk: every SDK's kind (`api`, `logic-only` or `models-only`), version, operations, logic functions and package names,
+and the problems only visible across SDKs, such as a directory without a project, a definition that does not load, or
+two SDKs publishing the same package name in one language. `--json` prints the same document for scripts.
+
+### Logic-only packages
+
+Not every package talks to an API. Shared pricing rules, formatting or validation can ship as a package of pure
+functions and models in every language, written once and transpiled like logic in an API SDK. `sdkloom init
+--logic-only` starts one: a definition with `operations: {}`, two `logic()` functions, a model listed in `types` (models
+no operation uses are exported when listed there) and a scenario that checks a function's result in every language.
+Such a definition needs no `servers`; the generated packages still contain the (unused) client type, pointed at
+`https://logic-only.invalid`, a reserved name that never resolves. `docs coverage`, `workspace check` and the agent
+guidance report the package as `logic-only`.
+
+### Documentation and coding agents
+
+`sdkloom docs coverage` shows how well the generated packages document themselves, per language: the share of
+operations, models, model fields, errors, logic functions and webhooks with a doc comment (generators carry the same
+docs into every language), whether each README has install guidance and a compiled first-call example, which
+operations and logic functions the README examples show, and whether agent guidance is generated. `--json` prints it
+for scripts and `--min 80` fails below 80% documented.
+
+With `docs: { agents: true }` in `sdkloom.config.ts`, every package also gets `AGENTS.md` (install command, first-call
+pointers, the API in that language's names with one-line docs, errors and the rules a coding agent should follow) and
+`llms.txt` (a summary with links). Both are generated from the definition, recorded in `sdkloom.lock.json` and checked
+by `build --check`, so they never drift from the code. sdkloom's own author workflows are skills in
+[skills/](skills): starting from OpenAPI, adding an operation, preparing a release, and migrating an existing SDK.
+`sdkloom mcp` serves the stable, read-mostly commands (`build --check`, `docs coverage`, `release check`, `doctor`,
+`diff`, `workspace check`, …) as Model Context Protocol tools over stdio, from the machine-readable list `sdkloom
+contracts --json` prints; nothing it exposes publishes or calls a real API.
+
 ### Release gate
 
 By default a missing runtime, a skipped test or a test the transpiler could not translate leaves the run green. To make
@@ -273,6 +305,50 @@ Every entry has one status: `passed`, `failed`, `not installed` (the version is 
 `unsupported` (the policy requires something the project or kit does not have, or the transpiler rejected a test's syntax
 with an `SL-` diagnostic) or `skipped` (it could have run but has no result). This repository's own gate is
 `npm run verify`: the kit tests run with `--strict`, and each example carries its policy in `examples/<name>/sdkloom.gate.json`.
+
+### Release readiness, CI and recovery
+
+`sdkloom release check` says whether the current version can be released, without building a package or contacting a
+registry, and exits 1 on a blocker. Every check has a stable id (`--json` prints them for scripts) and a fix:
+
+| Check | Blocks when |
+|---|---|
+| `version.semver` | the version is not `MAJOR.MINOR.PATCH` |
+| `metadata.*` | `publish.license` is missing, or any of license, repository, homepage and authors when a Maven target exists |
+| `build.reproducible` | the generated files differ from a fresh build |
+| `publish.partial` | some registries accepted this version and others did not (see below) |
+
+It warns about a missing `CHANGELOG.md` entry, release-gate policy, registry token (`NPM_TOKEN`, `PYPI_TOKEN`,
+`MAVEN_CENTRAL_TOKEN`, `CARGO_REGISTRY_TOKEN`, `NUGET_API_KEY`) or `SDKLOOM_GPG_KEY`, and lists the evidence: each
+package's name, version and locked output hash, the SBOM `publish` writes, and what each registry already accepted.
+`sdkloom verify` prints the same blockers as advice (its own steps decide), and `verify --json` includes the report.
+
+**Provenance is reported, never implied.** For each target the report says what the registry can verify and what this
+release will actually carry: `attested` (the CI job attested the `dist/` artifacts with its OIDC identity), `signed`
+(Maven artifacts signed with `SDKLOOM_GPG_KEY`), `checksum-log` (Go: the module hash is logged in sum.golang.org) or
+`none`. sdkloom uploads through each registry's HTTP API and does not attach npm provenance or PEP 740 attestations
+itself; a local run has no CI identity, so it reports `none` and says why.
+
+`sdkloom ci github [--provenance]` writes `.github/workflows/sdkloom-release.yml`: on a `v*` tag (`<sdk>/v*` in a
+workspace) it sets up the configured languages' toolchains, runs `verify`, `release check`, `publish --dry-run` and
+`publish --yes` with the pinned sdkloom version, reads registry tokens from repository secrets by name, and keeps
+`dist/publish-state.json` as a build artifact. `--provenance` adds `id-token: write` and attests `dist/*/*` with
+`actions/attest-build-provenance`. The file is yours: sdkloom is only the command the job runs, `--check` compares it
+with what sdkloom would write, and an edited file is never replaced without `--force`.
+
+**When a release fails half-way.** A published version is immutable on every registry, so a release that some
+registries accepted is finished, never restarted under a new version:
+
+1. `sdkloom release check` reports `publish.partial` with the registries that accepted the version, those that failed
+   (with the registry's answer) or were never tried, and the command that uploads exactly those:
+   `sdkloom publish --yes --target python` (`--sdk <name>` in a workspace).
+2. Fix the cause (a token, a missing metadata field, a name the registry refused) and run that command. `publish` reads
+   `dist/publish-state.json` and skips every target already on its registry, so running it again is always safe.
+3. Run `release check` again: when every registry has the version, the blocker is gone. Push the tag last if it is not
+   pushed yet (Go modules are published by the tag).
+
+Keep `dist/publish-state.json` (the generated workflow uploads it): without it, `publish` cannot tell an accepted upload
+from one that never happened, and the registry's refusal of a duplicate version is the only guard.
 
 Older versions are never dropped; they are separate packages the author opts into, with the same API and version:
 
@@ -386,6 +462,15 @@ separate servers or separate SDK definitions.
 
 A path placeholder `{+key}` takes a value with slashes (`"2026/12/receipt.pdf"`), each segment encoded on its own.
 
+Large uploads and downloads use `t.stream()`: a `body: t.stream()` is sent as it is read, with chunked transfer
+encoding, and a `returns: t.stream()` result is the response body as it arrives, so neither is held in memory whole.
+The caller passes and gets the language's own stream: `AsyncIterable<Uint8Array>` in TypeScript, an iterable of `bytes`
+in Python (an iterator, or an async iterator from the async client), `InputStream` in Java, `io.Reader` in Go, `Read` in
+Rust and `Stream` in C#. Read a stream result to the end, or close it, to free the connection. An error response is
+still read whole. A stream that can be read only once (a generator, an `InputStream`) cannot be sent again, so a retry
+of it fails with an error instead of sending an empty body. `t.bytes()` is a value held in memory (`Uint8Array`,
+`bytes`, `byte[]`, `[]byte`, `Vec<u8>`), meant for small payloads.
+
 An operation declared with `events: Model` streams server-sent events: the response is read as it arrives and each
 event (`event`, `id`, `data`) comes out of an iterator as soon as it is complete: an async generator in TypeScript, a
 generator in Python, an `EventStream` (Iterable, Closeable) in Java, `Next`/`Event`/`Err` in Go, an `Iterator` of
@@ -404,7 +489,11 @@ fails with `WebhookSignatureError`. To rotate a webhook secret without downtime,
 (a list in TypeScript, Python, Rust, Java and C#; `secret, previous...` in Go): the webhook is accepted when any of them signed it.
 Asymmetric signatures (Ed25519, RSA, ECDSA) are not supported yet: RSA and ECDSA are in the standard libraries of Go, Java
 and C# only (Ed25519 only in Go and newer Java), Python, Rust and the synchronous TypeScript kit have none, and every SDK
-must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
+must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`. It fetches one token at a time however many calls
+run at once; `oauthRefreshToken` does the same for the refresh token grant. A `t.credential()` config field (the `bearer`
+recipe's token, say) takes the secret as text or as a function the SDK calls before every request: a token provider backed by
+Vault, AWS STS or a workload identity. An operation's `auth` says which authentication it accepts (OpenAPI `security`):
+`auth: []` for a public endpoint, `auth: [[apiKey], [oauth]]` for either.
 
 Business rules the SDK should offer on their own (a fee, a label, a check) are `logic()` functions:
 `logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int() }, (input) => …)` in the
@@ -464,8 +553,10 @@ responses become named errors (the first 2xx, or a `2XX` range, is the result), 
 listed with the recipe to add. In 3.1, top-level `webhooks` have their payload types imported as models and each one
 listed in a comment.
 
-**Lossy** (a warning that `--strict` fails on): recursive schemas (the reference becomes a map of strings), cookie
-parameters, TRACE operations, a `oneOf` without a discriminator whose options share a JSON kind, non-string enum
+**Lossy** (a warning that `--strict` fails on): recursive schemas with no way out (required, non-null references all
+the way round: the reference that closes the cycle becomes a map of strings; other recursion becomes `t.lazy()`), cookie
+parameters, TRACE operations, a `oneOf` without a discriminator whose options share a JSON kind (objects are fine when
+their required fields tell them apart), non-string enum
 members, a schema of several types, `null` where sdkloom allows none (list items, map values, request bodies,
 events, error bodies and parameters are read as non-null), parameters sdkloom cannot send as one value or a repeated
 list (a `oneOf`, a nested list or a free-form object, or an array in the `form` style without `explode`, or in the

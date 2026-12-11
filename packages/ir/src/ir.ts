@@ -2,12 +2,33 @@
 // It is the single source of truth between the TypeScript definition and every generator.
 //
 // Semantics generators must honour:
-// - Forward compatibility: an enum value or object field the IR does not know is preserved, never an error.
+// - Forward compatibility: an enum value, object field, union tag or oneOf value the IR does not know is preserved,
+//   never an error.
+// - Types may refer to themselves, directly or through other types (a tree node); see recursiveField.
 // - `optional` (the field may be absent) and `nullable` (the field may be null) are independent.
 // - `stream` appears only as an operation body or result.
 
-/** `multipart` is a multipart/form-data body (RFC 7578) of text fields and files, only allowed as an operation body. */
-export type PrimitiveName = "string" | "int" | "int64" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "multipart" | "secret";
+/**
+ * `multipart` is a multipart/form-data body (RFC 7578) of text fields and files, only allowed as an operation body.
+ * `datetime` (RFC 3339 date-time), `date` (RFC 3339 full-date) and `uuid` (RFC 9562) travel as JSON strings that SDKs
+ * check when they decode them. `bytes` is a raw body or result, and base64 (RFC 4648 section 4) inside JSON. `unknown`
+ * is any JSON value, kept as it was received.
+ */
+export type PrimitiveName =
+  | "string"
+  | "int"
+  | "int64"
+  | "number"
+  | "bool"
+  | "decimal"
+  | "datetime"
+  | "date"
+  | "uuid"
+  | "bytes"
+  | "stream"
+  | "multipart"
+  | "secret"
+  | "unknown";
 
 export interface PrimitiveType {
   readonly kind: "primitive";
@@ -39,6 +60,12 @@ export interface Field {
   readonly nullable: boolean;
   readonly doc?: string;
   readonly deprecated?: string;
+  /**
+   * Only on a secret field of a middleware's config (t.credential): the SDK user may give the value as text or as a
+   * function that returns it (synchronously or not). SDKs call the function before every request the middleware handles
+   * and hand the middleware the text, so a middleware never sees the difference.
+   */
+  readonly credential?: true;
 }
 
 export interface ObjectType {
@@ -61,8 +88,12 @@ export interface UnionType {
 
 /**
  * A value that is one of several types told apart by their JSON kind, such as a string or a list of strings. Like
- * object and union it is a named type, used through a ref, and only as the type of a model field (or of the items of a
- * list or map field). The variants have different JSON kinds (see variantKind) and are at least two.
+ * object and union it is a named type, used through a ref, as the type of a model field (or of the items of a list or
+ * map field), or as an operation body or result. The variants are at least two and have different JSON kinds (see
+ * variantKind), except that several may be objects (models and unions, no map): an object is the first of them whose
+ * required fields it has (see objectVariants). A value no variant matches (another JSON kind, or an object without the
+ * required fields of any object variant) decodes to an unknown variant that keeps the JSON as received and is sent back
+ * unchanged. JSON null is not a value of a oneOf: a nullable field says so.
  */
 export interface OneOfType {
   readonly kind: "oneOf";
@@ -183,6 +214,20 @@ export interface Operation {
   readonly stability: Stability;
   /** Middleware names applied to this operation, in order. */
   readonly use: readonly string[];
+  /**
+   * Names of SDK-wide middleware (of Ir.use) this operation does not run: a public endpoint leaves out the
+   * authentication middleware (OpenAPI `security: []`), and an operation that accepts only some schemes leaves out the
+   * others. Empty or absent: every SDK-wide middleware runs.
+   */
+  readonly skip?: readonly string[];
+  /**
+   * The authentication this operation accepts, as in OpenAPI `security`: a list of alternatives, any one of which is
+   * enough (OR), each the names of middleware that authenticate together (AND). `[]` is a public endpoint. It documents
+   * the operation and is checked against `use` and `skip`: every middleware it names runs for the operation, and an
+   * authentication middleware that it does not name is in `skip`. Middleware of alternatives that are not configured
+   * pass the request on unchanged (the recipes do), so the configured alternative authenticates the call.
+   */
+  readonly auth?: readonly (readonly string[])[];
   /** The operation returns one page of a list; generated SDKs also offer an iterator over every item. */
   readonly paginate?: Pagination;
   /**
@@ -224,6 +269,8 @@ export interface Middleware {
   readonly name: string;
   readonly config: readonly Field[];
   readonly doc?: string;
+  /** The middleware authenticates requests; an operation's `auth` that does not name it skips it. */
+  readonly auth?: true;
 }
 
 /** The HMAC hash functions a webhook may be signed with. */

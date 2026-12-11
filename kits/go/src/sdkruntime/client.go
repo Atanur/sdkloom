@@ -9,7 +9,7 @@ import (
 )
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error. A stream body is passed on unread and a stream result is asked for as a stream, so neither is collected in memory.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -17,9 +17,15 @@ import (
 // @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
 // @retrieved   2026-12-05
 // @tests       tests/client_test.go
+// @tests       tests/stream_test.go
+// @tests       tests/retry_test.go
+// @tests       tests/redirect_test.go
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-HTTP-016
+// @requirement SDKL-CALL-001
+// @requirement SDKL-LIFE-001
 
 // Next sends a request on to the rest of the chain.
 type Next func(request Request) (Response, error)
@@ -33,10 +39,66 @@ type MiddlewareEntry struct {
 	Run  Middleware
 }
 
-// Entry binds a middleware to its configuration.
+// Credential gives a secret as text when a call needs it, e.g. a token that is refreshed or read from a vault. It is
+// called before every request the middleware it configures handles.
+type Credential func(ctx context.Context) (string, error)
+
+// StaticCredential is a Credential that always gives text.
+func StaticCredential(text string) Credential {
+	return func(context.Context) (string, error) { return text, nil }
+}
+
+// CredentialError is a Credential that failed; it names the middleware and the field, never the value.
+type CredentialError struct {
+	Middleware string
+	Field      string
+	Err        error
+}
+
+func (e *CredentialError) Error() string {
+	return "credential " + e.Field + " of middleware " + e.Middleware + " failed: " + e.Err.Error()
+}
+
+func (e *CredentialError) Unwrap() error { return e.Err }
+
+// resolveCredentials gives the config with every Credential replaced by its text; a nil Credential is empty text.
+func resolveCredentials(goContext context.Context, name string, config map[string]any) (map[string]any, error) {
+	var resolved map[string]any
+	for field, value := range config {
+		credential, ok := value.(Credential)
+		if !ok {
+			continue
+		}
+		text := ""
+		if credential != nil {
+			var err error
+			if text, err = credential(goContext); err != nil {
+				return nil, &CredentialError{Middleware: name, Field: field, Err: err}
+			}
+		}
+		if resolved == nil {
+			resolved = make(map[string]any, len(config))
+			for key, original := range config {
+				resolved[key] = original
+			}
+		}
+		resolved[field] = text
+	}
+	if resolved == nil {
+		return config, nil
+	}
+	return resolved, nil
+}
+
+// Entry binds a middleware to its configuration. A config value that is a Credential is called before every request
+// and the middleware gets its text.
 func Entry(name string, middleware Middleware, config map[string]any) MiddlewareEntry {
 	return MiddlewareEntry{Name: name, Run: func(request Request, next Next, ctx Context) (Response, error) {
-		return middleware(request, next, ctx.WithConfig(config))
+		resolved, err := resolveCredentials(ctx.Go, name, config)
+		if err != nil {
+			return Response{}, err
+		}
+		return middleware(request, next, ctx.WithConfig(resolved))
 	}}
 }
 
@@ -65,6 +127,8 @@ type OperationSpec struct {
 	Result string
 	Errors map[int]ErrorFactory
 	Use    []string
+	// Skip names SDK-wide middleware this operation does not run.
+	Skip []string
 	// Since is the first API version that has the operation; "" for every version.
 	Since string
 	// ContentType replaces the default Content-Type of a JSON, bytes or stream body (application/merge-patch+json).
@@ -88,7 +152,11 @@ type Args struct {
 type CallOptions struct {
 	TimeoutMs Opt[int64]
 	Headers   []Header
-	BaseURL   string
+	// Retry replaces the client's retry policy for this call; nil keeps the client's.
+	Retry *RetryPolicy
+	// IdempotencyKey is sent in the policy's idempotency header on every attempt.
+	IdempotencyKey string
+	BaseURL        string
 	// URL is called instead of the URL the path and query make (the next page a Link header named); see ResolveURL.
 	URL string
 }
@@ -99,6 +167,17 @@ type CallOption func(*CallOptions)
 // WithTimeout limits one call to ms milliseconds.
 func WithTimeout(ms int64) CallOption {
 	return func(options *CallOptions) { options.TimeoutMs = Some(ms) }
+}
+
+// WithRetry replaces the client's retry policy for one call.
+func WithRetry(policy RetryPolicy) CallOption {
+	return func(options *CallOptions) { options.Retry = &policy }
+}
+
+// WithIdempotencyKey sends key in the retry policy's idempotency header (Idempotency-Key by default) on every attempt,
+// which also lets a POST or PATCH be retried.
+func WithIdempotencyKey(key string) CallOption {
+	return func(options *CallOptions) { options.IdempotencyKey = key }
 }
 
 // WithHeader adds a header to one call.
@@ -127,6 +206,10 @@ type Runtime struct {
 	UserMiddleware []MiddlewareEntry
 	Listeners      []EventListener
 	TimeoutMs      Opt[int64]
+	// Retry is the client's retry policy; the zero value retries nothing.
+	Retry RetryPolicy
+	// MaxRedirects is how many redirects one attempt follows; DefaultMaxRedirects when unset, 0 turns following off.
+	MaxRedirects Opt[int]
 	// AllowedPaginationOrigins lists extra origins (scheme://host[:port]) a Link pagination URL may leave BaseURL for.
 	AllowedPaginationOrigins []string
 	SDK            SdkInfo
@@ -174,10 +257,19 @@ func orDefault(value, fallback string) string {
 	return fallback
 }
 
-func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
+// encodeBody returns the body in memory, or for a stream body the reader it is sent from as it is read.
+func encodeBody(spec OperationSpec, value any) ([]byte, io.Reader, string, error) {
 	if spec.Body == "" || value == nil {
-		return nil, "", nil
+		return nil, nil, "", nil
 	}
+	if reader, ok := value.(io.Reader); ok && spec.Body == KindStream {
+		return nil, OnceReader(reader), orDefault(spec.ContentType, "application/octet-stream"), nil
+	}
+	data, contentType, err := encodeBytes(spec, value)
+	return data, nil, contentType, err
+}
+
+func encodeBytes(spec OperationSpec, value any) ([]byte, string, error) {
 	switch spec.Body {
 	case KindJSON:
 		encoded, err := EncodeJSON(value)
@@ -199,10 +291,6 @@ func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
 		boundary := MultipartBoundary()
 		return form.Encode(boundary), "multipart/form-data; boundary=" + boundary, nil
 	default:
-		if reader, ok := value.(io.Reader); ok {
-			data, err := io.ReadAll(reader)
-			return data, orDefault(spec.ContentType, "application/octet-stream"), err
-		}
 		data, _ := value.([]byte)
 		return data, orDefault(spec.ContentType, "application/octet-stream"), nil
 	}
@@ -211,7 +299,7 @@ func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
 // NoContent reports a response with nothing to read: a 204 or 205, or an empty body. A result that is optional is
 // absent then; a required one is a decode error and a text result is the empty string.
 func NoContent(response Response) bool {
-	return response.Status == 204 || response.Status == 205 || len(response.Body) == 0
+	return response.Status == 204 || response.Status == 205 || (response.Stream == nil && len(response.Body) == 0)
 }
 
 // NoBodyError is the DecodeError of a required JSON result whose response has no body.
@@ -232,7 +320,7 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 		}
 		url = built
 	}
-	body, contentType, err := encodeBody(spec, args.Body)
+	body, stream, contentType, err := encodeBody(spec, args.Body)
 	if err != nil {
 		return Request{}, err
 	}
@@ -261,6 +349,7 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 	if body != nil {
 		request.Body = body
 	}
+	request.Stream = stream
 	return request, nil
 }
 
@@ -288,6 +377,20 @@ func runPipeline(handlers []func(Request, Next) (Response, error), request Reque
 	return step(0)(request)
 }
 
+func (r *Runtime) retryPlanFor(options CallOptions) retryPlan {
+	if options.Retry != nil {
+		return options.Retry.plan()
+	}
+	return r.Retry.plan()
+}
+
+// closeStream closes the body of a streamed response that is not handed to the caller (a failed call).
+func closeStream(response Response) {
+	if response.Stream != nil {
+		_ = response.Stream.Close()
+	}
+}
+
 // Call sends one operation through the middleware chain and returns the 2xx response, or the error for any other.
 func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args Args, opts ...CallOption) (Response, error) {
 	if goContext == nil {
@@ -308,8 +411,16 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 	if options.TimeoutMs.Set {
 		timeout = options.TimeoutMs
 	}
+	plan := runtime.retryPlanFor(options)
+	if options.IdempotencyKey != "" {
+		request = request.WithHeader(plan.header, options.IdempotencyKey)
+	}
+	// One attempt follows redirects; the retry loop sits around it and the observer counts attempts between them.
+	maxRedirects := runtime.MaxRedirects.Or(DefaultMaxRedirects)
 	send := func(current Request) (Response, error) {
-		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents})
+		return FollowRedirects(maxRedirects, func(hop Request) (Response, error) {
+			return runtime.Transport.Send(goContext, hop, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents || spec.Result == KindStream})
+		}, current)
 	}
 	state := runtime.State
 	if state == nil {
@@ -323,10 +434,16 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		Clock:     runtime.Clock,
 		State:     state,
 		SDK:       runtime.SDK,
+		TimeoutMs: timeout,
 		emit:      emit,
 		send:      send,
 	}
-	entries := append([]MiddlewareEntry{}, runtime.Middleware...)
+	entries := make([]MiddlewareEntry, 0, len(runtime.Middleware))
+	for _, entry := range runtime.Middleware {
+		if indexOf(spec.Skip, entry.Name) < 0 {
+			entries = append(entries, entry)
+		}
+	}
 	for _, name := range spec.Use {
 		entry, ok := runtime.Registry[name]
 		if !ok {
@@ -340,12 +457,18 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		run := entry.Run
 		handlers[i] = func(current Request, next Next) (Response, error) { return run(current, next, base) }
 	}
-	response, err := runPipeline(handlers, observer.request, observer.wrap(send))
+	attempt := observer.wrap(send)
+	last := func(current Request) (Response, error) {
+		return sendWithRetries(goContext, runtime.Clock, plan, current, attempt)
+	}
+	response, err := runPipeline(handlers, observer.request, last)
 	if err != nil {
+		closeStream(response)
 		observer.fail(err)
 		return Response{}, err
 	}
 	if response.Status < 200 || response.Status > 299 {
+		closeStream(response)
 		failure := errorFor(spec, response)
 		observer.fail(failure)
 		return response, failure

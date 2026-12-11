@@ -7,6 +7,7 @@ export const apiKeyHeader = middleware(
   "apiKeyHeader",
   {
     doc: "Sends the API key in a header.",
+    auth: true,
     config: {
       apiKey: t.secret({ doc: "API key." }),
       apiKeyHeader: t.optional(t.string({ doc: 'Header name. Defaults to "x-api-key".' })),

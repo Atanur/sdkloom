@@ -1,0 +1,54 @@
+{
+  "id": "0078-retry-a-408-is-retried",
+  "name": "408 Request Timeout is retryable",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-RETRY-001",
+    "SDKL-ERR-004"
+  ],
+  "config": {
+    "retry": {
+      "maxRetries": 2,
+      "initialDelayMs": 1,
+      "jitter": false
+    }
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    },
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": [
+    {
+      "status": 408
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

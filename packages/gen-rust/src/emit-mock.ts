@@ -2,7 +2,7 @@
 // small valid values.
 
 import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
-import { configFields, mockResultType, resultKind, textEvents } from "./emit-client.ts";
+import { configFields, hasCredentials, mockResultType, resultKind, textEvents } from "./emit-client.ts";
 import { boxed, decoder, doc, example, fieldDecoder, pascal, rust, rustType, snake, str, typeName } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
@@ -29,6 +29,7 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
   if (asynchronous) writer.line('#[cfg(feature = "async")]').line("use crate::async_client::AsyncClient;");
   writer.line("use crate::client::{Client, Options};").line("use crate::models::*;").line("use crate::runtime::models::*;");
   writer.line("use crate::runtime::{Clock, DecodeFn, Decimal, Error, EventListener, FakeClock, Json, MockTransport, OperationMock, RecordedEvent, ToJson, Transport};");
+  if (hasCredentials(ir)) writer.line("use crate::runtime::Credential;");
   writer.line("use std::collections::BTreeMap;").line("use std::sync::{Arc, Mutex};").line();
 
   doc(writer, ["One typed mock per operation, plus the transport, the fake clock and the events middleware emitted."]);
@@ -50,7 +51,7 @@ export function emitMock(ir: Ir, header: string, asynchronous = false): string {
     configFields(ir)
       .filter((item) => !item.optional)
       .forEach((item) => {
-        const value = placeholder(item.type);
+        const value = item.credential === true ? 'Credential::from("test")' : placeholder(item.type);
         if (value !== undefined) fn.line(`if options.${snake(item.name)}.is_empty() {`).indent((branch) => branch.line(`options.${snake(item.name)} = ${value};`)).line("}");
       });
     fn.line("let (log, user) = (events.clone(), options.on_event.take());");

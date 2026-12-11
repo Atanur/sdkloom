@@ -67,11 +67,16 @@ func headersText(headers []Header) string {
 }
 
 // Request is an HTTP request. Its With methods return changed copies; the original never changes.
+//
+// Body holds a body that is in memory; Stream, when set, is a body of unknown length that the transport sends as it
+// reads it (a stream operation's body), never collecting it. A stream is read once: a request whose stream was already
+// sent (a retry) fails with ErrStreamConsumed instead of sending an empty body.
 type Request struct {
 	Method  string
 	URL     string
 	Headers []Header
 	Body    []byte
+	Stream  io.Reader
 }
 
 // NewRequest returns a request without headers or body.
@@ -122,20 +127,32 @@ func (r Request) WithURL(url string) Request {
 	return r
 }
 
-// WithBody returns a copy with another body.
+// WithBody returns a copy with another body; it replaces a stream.
 func (r Request) WithBody(body []byte) Request {
 	r.Body = append([]byte(nil), body...)
+	r.Stream = nil
 	return r
 }
 
-// Text returns the body as text, "" without one.
+// WithStream returns a copy whose body is sent as it is read from stream, at most once; it replaces Body.
+func (r Request) WithStream(stream io.Reader) Request {
+	r.Body = nil
+	r.Stream = OnceReader(stream)
+	return r
+}
+
+// Text returns the body as text, "" without one or for a stream (reading it would consume it).
 func (r Request) Text() string {
 	return string(r.Body)
 }
 
 // String shows the method, URL and headers (credentials redacted) and the size of the body, never its bytes.
 func (r Request) String() string {
-	return "Request{Method: " + r.Method + ", URL: " + r.URL + ", Headers: " + headersText(r.Headers) + ", Body: " + strconv.Itoa(len(r.Body)) + " bytes}"
+	size := strconv.Itoa(len(r.Body)) + " bytes"
+	if r.Stream != nil {
+		size = "stream"
+	}
+	return "Request{Method: " + r.Method + ", URL: " + r.URL + ", Headers: " + headersText(r.Headers) + ", Body: " + size + "}"
 }
 
 // GoString is String for %#v.
@@ -154,8 +171,8 @@ func (r Request) GoString() string {
 // @tests       tests/http_test.go
 // @requirement SDKL-HTTP-003
 
-// Response is a received HTTP response; Body holds all of it, except for a streamed response (an event stream), whose
-// Body is empty and whose bytes are read from Stream as they arrive. Close Stream when done.
+// Response is a received HTTP response; Body holds all of it, except for a streamed response (an event stream or a
+// stream result), whose Body is empty and whose bytes are read from Stream as they arrive. Close Stream when done.
 type Response struct {
 	Status  int
 	Headers []Header

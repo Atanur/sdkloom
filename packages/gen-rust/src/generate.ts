@@ -5,7 +5,7 @@ import type { Ir } from "@sdkloom/ir";
 import { parseBlocks, type Block } from "@sdkloom/kit";
 import { rustName, rustType as checkedRustType, inputType, transpileLogic, transpileMiddleware, TranspileError } from "@sdkloom/transpile";
 import { emitAsyncClient } from "./emit-async.ts";
-import { emitClientFile } from "./emit-client.ts";
+import { emitClientFile, hasCredentials } from "./emit-client.ts";
 import { emitWebhooks } from "./emit-webhooks.ts";
 import { emitMock } from "./emit-mock.ts";
 import { emitReadme } from "./emit-readme.ts";
@@ -194,8 +194,9 @@ function emitLib(input: RustInput, header: string): string {
     .line()
     .line("pub use client::*;")
     .line("pub use models::*;")
-    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventListener, EventStream, Json, log_listener, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, SendOptions, ServerSentEvent, Span, SpanResult, ToJson, Tracer, Transport};")
-    .line("pub use runtime::BodyStream;")
+    .line("pub use runtime::{ApiError, CallOptions, Decimal, Error, EventListener, EventStream, Json, log_listener, MiddlewareEntry, MultipartForm, Pager, RawResult, Request, Response, RetryPolicy, SendOptions, ServerSentEvent, Span, SpanResult, ToJson, Tracer, Transport};")
+    .line("pub use runtime::BodyStream;");
+  if (hasCredentials(input.ir)) writer.line("pub use runtime::Credential;");
   if (asynchronous) writer.line('#[cfg(feature = "async")]').line("pub use async_client::AsyncClient;");
   // What the generated tests and adapters need besides the API itself: the JSON decoders and the clock and error types they read.
   writer

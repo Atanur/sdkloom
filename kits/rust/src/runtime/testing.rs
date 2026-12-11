@@ -9,12 +9,13 @@ use super::transport::{SendOptions, Transport};
 use std::sync::{Arc, Mutex};
 
 // @block       testing.mock_transport
-// @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
+// @summary     A transport for tests: answers requests from routes registered by method and path template, records every call (a stream body read whole, so calls show its bytes) and fails requests no route answers.
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/sync/struct.Mutex.html
 // @quote       [1] "A mutual exclusion primitive useful for protecting shared data"
 // @retrieved   2026-12-05
 // @tests       tests/testing.rs
+// @tests       tests/streaming.rs
 // @requirement SDKL-MOCK-001
 
 enum Answer {
@@ -90,6 +91,9 @@ impl MockTransport {
 
 impl Transport for MockTransport {
     fn send(&self, request: &Request, _options: &SendOptions) -> Result<Response, Error> {
+        // A stream body is read whole here, so calls() shows its bytes.
+        let collected = request.collected()?;
+        let request = &collected;
         self.calls.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(request.clone());
         let mut routes = self.routes.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let path = path_of(&request.url);

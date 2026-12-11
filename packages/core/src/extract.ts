@@ -20,6 +20,13 @@ import type { ErrorSpec, OperationDef, OperationSpec } from "./operations.ts";
 import type { SdkDef } from "./sdk.ts";
 import { metaOf, type Def, type Fields, type Meta, type ModelDef, type MultipartPartDef, type OneOfDef, type UnionDef } from "./types.ts";
 
+/**
+ * The server a logic-only package (no operations or webhooks) gets when its definition names none. The .invalid
+ * top-level domain is reserved (RFC 2606, section 2) and never resolves, so a client of such a package cannot reach
+ * anything by accident.
+ */
+export const LOGIC_ONLY_SERVER = { name: "none", url: "https://logic-only.invalid" } as const;
+
 export class ExtractError extends Error {
   readonly issues: readonly string[];
 
@@ -46,8 +53,20 @@ interface Unwrapped {
   readonly wire?: string;
 }
 
-function unwrap(def: Def): Unwrapped {
+/** The type a t.lazy() stands for; a lazy that stands for another lazy is followed too. */
+function resolve(def: Def): Def {
   let current = def;
+  for (let depth = 0; current.kind === "lazy"; depth += 1) {
+    if (depth > MAX_LAZY_DEPTH) fail("t.lazy() refers only to itself");
+    current = current.get();
+  }
+  return current;
+}
+
+const MAX_LAZY_DEPTH = 64;
+
+function unwrap(def: Def): Unwrapped {
+  let current = resolve(def);
   let optional = false;
   let nullable = false;
   let wire: string | undefined;
@@ -56,7 +75,7 @@ function unwrap(def: Def): Unwrapped {
     else if (current.kind === "nullable") nullable = true;
     else if (wire !== undefined && wire !== current.wire) fail(`a field cannot have two wire names (${wire} and ${current.wire})`);
     else wire = current.wire;
-    current = current.inner;
+    current = resolve(current.inner);
   }
   const own = current.kind === "primitive" || current.kind === "enum" || current.kind === "list" || current.kind === "map" ? current.wire : undefined;
   if (wire !== undefined && own !== undefined && wire !== own) fail(`a field cannot have two wire names (${own} and ${wire})`);
@@ -96,7 +115,8 @@ export function extract(definition: SdkDef): Extraction {
   const types = new Map<string, NamedType>();
   const middlewares = new Map<string, MiddlewareDef>();
 
-  const toNode = (def: Def, path: string): TypeNode => {
+  const toNode = (given: Def, path: string): TypeNode => {
+    const def = resolve(given);
     switch (def.kind) {
       case "primitive":
         return { kind: "primitive", name: def.name };
@@ -116,6 +136,8 @@ export function extract(definition: SdkDef): Extraction {
         return fail(`${path}: optional and nullable are only allowed on fields and parameters`);
       case "wire":
         return fail(`${path}: a wire name is only allowed on model fields`);
+      case "lazy":
+        return fail(`${path}: t.lazy() did not give a type`);
     }
   };
 
@@ -130,7 +152,7 @@ export function extract(definition: SdkDef): Extraction {
   /** A oneOf is a named type; the same variants (and doc) under the same name are one type. */
   const registerOneOf = (def: OneOfDef, path: string): TypeNode => {
     const variants = def.variants.map((variant, index) => {
-      if (variant !== unwrap(variant).def) fail(`${path}: a oneOf variant cannot be optional, nullable or have a wire name`);
+      if (resolve(variant) !== unwrap(variant).def) fail(`${path}: a oneOf variant cannot be optional, nullable or have a wire name`);
       return toNode(variant, `${path}|${index}`);
     });
     const name = def.name ?? oneOfName(variants);
@@ -170,6 +192,27 @@ export function extract(definition: SdkDef): Extraction {
       middlewares.set(entry.name, entry);
       return entry.name;
     });
+
+  /**
+   * `use`, `skip` and `auth` of an operation. Its `auth` alternatives skip every SDK-wide authentication middleware they
+   * do not name and add the ones they name that are not SDK-wide to `use`.
+   */
+  const operationAuth = (operation: string, spec: OperationSpec): { use: string[]; skip?: string[]; auth?: string[][] } => {
+    const own = useMiddleware(spec.use);
+    const skipped = useMiddleware(spec.skip);
+    for (const name of skipped) if (!sdkWide().includes(name)) fail(`operation ${operation}: skip names ${name}, which is not SDK-wide middleware`);
+    if (spec.auth === undefined) return { use: own, ...(skipped.length === 0 ? {} : { skip: skipped }) };
+    const auth = spec.auth.map((alternative) => useMiddleware(alternative));
+    const named = new Set(auth.flat());
+    const authSkip = sdkWide().filter((name) => middlewares.get(name)?.auth === true && !named.has(name));
+    const conflict = skipped.find((name) => named.has(name));
+    if (conflict !== undefined) fail(`operation ${operation}: ${conflict} is both skipped and named in auth`);
+    const skip = [...new Set([...skipped, ...authSkip])];
+    const added = [...named].filter((name) => !sdkWide().includes(name) && !own.includes(name));
+    return { use: [...own, ...added], ...(skip.length === 0 ? {} : { skip }), auth };
+  };
+  let sdkWideNames: string[] | undefined;
+  const sdkWide = (): string[] => sdkWideNames ?? fail("SDK-wide middleware are read before they are known");
 
   const toParams = (operation: string, spec: OperationSpec): Param[] =>
     PARAM_SOURCES.flatMap(([location, key]) =>
@@ -238,7 +281,7 @@ export function extract(definition: SdkDef): Extraction {
       ...(spec.responseHeaders === undefined || Object.keys(spec.responseHeaders).length === 0 ? {} : { responseHeaders: toResponseHeaders(name, spec.responseHeaders) }),
       errors: Object.entries(spec.errors ?? {}).map(([status, error]) => toError(status, error, `${base}.errors.${status}`)),
       stability: spec.stability ?? "stable",
-      use: useMiddleware(spec.use),
+      ...operationAuth(name, spec),
       ...(spec.paginate === undefined ? {} : { paginate: spec.paginate }),
       ...(spec.events === undefined ? {} : { events: toNode(spec.events.def, `${base}.events`) }),
       ...(spec.wait === undefined ? {} : { wait: spec.wait }),
@@ -250,11 +293,21 @@ export function extract(definition: SdkDef): Extraction {
 
   const toMiddleware = (entry: MiddlewareDef): Middleware => ({
     name: entry.name,
-    config: Object.entries(entry.config).map(([key, type]) => toField(key, type.def, `middlewares.${entry.name}.${key}`)),
+    config: Object.entries(entry.config).map(([key, type]) => {
+      const field = toField(key, type.def, `middlewares.${entry.name}.${key}`);
+      const inner = unwrap(type.def).def;
+      return inner.kind === "primitive" && inner.credential === true ? { ...field, credential: true as const } : field;
+    }),
     ...(entry.doc === undefined ? {} : { doc: entry.doc }),
+    ...(entry.auth === true ? { auth: true as const } : {}),
   });
 
   const use = useMiddleware(definition.use);
+  sdkWideNames = use;
+  (definition.types ?? []).forEach((type, index) => {
+    if (type.def.kind !== "model" && type.def.kind !== "union") fail(`types[${index}]: only models and unions can be listed in types`);
+    else register(type.def);
+  });
   const operations = Object.entries(definition.operations).map(toOperation);
   const middlewareIr = [...middlewares.values()].map(toMiddleware).sort(byName);
 
@@ -272,12 +325,15 @@ export function extract(definition: SdkDef): Extraction {
     ...(entry.doc === undefined ? {} : { doc: entry.doc }),
   }));
 
+  // Generators always emit a server table; a logic-only package that names no server gets one that cannot be reached.
+  const servers = definition.servers ?? (operations.length === 0 && webhooks.length === 0 ? { [LOGIC_ONLY_SERVER.name]: LOGIC_ONLY_SERVER.url } : {});
+
   const ir: Ir = {
     irVersion: 0,
     name: definition.name,
     ...(definition.doc === undefined ? {} : { doc: definition.doc }),
-    servers: Object.entries(definition.servers).map(([name, url]) => ({ name, url })),
-    defaultServer: definition.defaultServer ?? Object.keys(definition.servers)[0] ?? "",
+    servers: Object.entries(servers).map(([name, url]) => ({ name, url })),
+    defaultServer: definition.defaultServer ?? Object.keys(servers)[0] ?? "",
     use,
     middlewares: middlewareIr,
     types: [...types.values()].sort(byName),

@@ -18,6 +18,8 @@ function placeholder(field: Field): string {
   if (type.name === "int" || type.name === "number") return "0";
   if (type.name === "int64") return "0n";
   if (type.name === "bool") return "false";
+  if (type.name === "date") return quote("2026-01-01");
+  if (type.name === "uuid") return quote("00000000-0000-4000-8000-000000000000");
   if (type.name === "string" || type.name === "secret" || type.name === "decimal" || type.name === "datetime") return quote("test");
   throw new Error(`config field ${field.name}: mockClient() cannot invent a ${type.name} value`);
 }

@@ -86,7 +86,7 @@ test("README covers installation, authentication, configuration, operations, pag
 
 test("README signatures are the ones of the generated client", () => {
   const client = shop.files.get("Client.cs") ?? "";
-  const signature = "Task<Item> GetItemAsync(string itemId, GetItemParams parameters, CancellationToken cancellationToken = default)";
+  const signature = "Task<Item> GetItemAsync(string itemId, GetItemParams parameters, CallOptions? options = null, CancellationToken cancellationToken = default)";
   assert.ok(client.includes(`public async ${signature} =>`));
   assert.ok(readme.includes(`\`${signature}\``));
   const all = "IAsyncEnumerable<Item> ListItemsAllAsync(ListItemsParams? parameters = null, CancellationToken cancellationToken = default)";

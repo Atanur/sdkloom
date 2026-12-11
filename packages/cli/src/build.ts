@@ -9,6 +9,7 @@ import { IGNORE_FILE, isIgnored, parseIgnore } from "./ignore.ts";
 import { listFiles, containedPath, toPosix } from "./io.ts";
 import { API_FILE, LOCK_FILE, type TargetBuild } from "./kits.ts";
 import { LANGUAGE_MODULES } from "./languages/index.ts";
+import { withAgentGuide } from "./package-guide.ts";
 import { ProjectError, type Project } from "./project.ts";
 
 export {
@@ -39,7 +40,9 @@ export function buildInMemory(project: Project): BuildResult {
     throw new ProjectError(`no target configured; add ${LANGUAGE_MODULES.map((module) => `targets.${module.language}`).join(", ")} to sdkloom.config.ts`);
   }
   const { ir, middlewareSources, logicSources } = extract(project.definition);
-  const targets = configured.flatMap((module) => module.build({ project, ir, middlewareSources, logicSources }));
+  const built = configured.flatMap((module) => module.build({ project, ir, middlewareSources, logicSources }));
+  // docs.agents adds AGENTS.md and llms.txt to every package; generators are not involved.
+  const targets = project.config.docs?.agents === true ? built.map((target) => withAgentGuide(ir, target, project.config.version)) : built;
   return {
     ir,
     targets,

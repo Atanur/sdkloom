@@ -93,6 +93,10 @@ declare module "node:fs" {
     isDirectory(): boolean;
   }
   export function existsSync(path: string): boolean;
+  export interface FSWatcher {
+    close(): void;
+  }
+  export function watch(path: string, options: { readonly recursive?: boolean }, listener: (event: string, filename: string | null) => void): FSWatcher;
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function readFileSync(fd: number, encoding: "utf8"): string;
   export function readFileSync(path: string): Uint8Array;
@@ -184,11 +188,13 @@ declare module "node:http" {
     readonly headers: Readonly<Record<string, string | string[] | undefined>>;
     on(event: "data", listener: (chunk: Uint8Array) => void): this;
     on(event: "end", listener: () => void): this;
+    readonly socket: { destroy(): void };
   }
   export interface ServerResponse {
     writeHead(status: number, headers?: Readonly<Record<string, string>>): this;
     write(chunk: string | Uint8Array): boolean;
     end(body?: string | Uint8Array): void;
+    once(event: "drain", listener: () => void): this;
   }
   export interface Server {
     listen(port: number, host: string, callback: () => void): this;
@@ -203,9 +209,20 @@ declare module "node:http" {
 interface FetchInit {
   readonly method?: string;
   readonly headers?: [string, string][];
-  readonly body?: Uint8Array;
+  readonly body?: Uint8Array | ReadableStream;
+  /** Required with a ReadableStream body: the request is sent while the response may already arrive. */
+  readonly duplex?: "half";
   readonly signal?: AbortSignal;
   readonly redirect?: "error" | "follow" | "manual";
+}
+interface ReadableStreamDefaultController {
+  enqueue(chunk: Uint8Array): void;
+  close(): void;
+  error(reason?: unknown): void;
+}
+interface UnderlyingSource {
+  pull?(controller: ReadableStreamDefaultController): void | Promise<void>;
+  cancel?(reason?: unknown): void | Promise<void>;
 }
 interface ReadableStreamReadResult {
   readonly done: boolean;
@@ -219,6 +236,10 @@ interface ReadableStream {
   getReader(): ReadableStreamDefaultReader;
   cancel(reason?: unknown): Promise<void>;
 }
+declare var ReadableStream: {
+  prototype: ReadableStream;
+  new (source: UnderlyingSource): ReadableStream;
+};
 interface FetchResponse {
   readonly status: number;
   readonly ok: boolean;
@@ -277,11 +298,14 @@ declare const process: {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly execPath: string;
+  /** Standard input as a stream of chunks (a Readable is async iterable). */
+  readonly stdin: AsyncIterable<Uint8Array | string>;
   readonly versions: { readonly node: string };
   readonly getuid?: () => number;
   readonly getgid?: () => number;
   emitWarning: (...args: unknown[]) => void;
   cwd(): string;
+  once(event: "SIGINT", listener: () => void): void;
 };
 
 declare const console: {
@@ -291,10 +315,12 @@ declare const console: {
 };
 
 declare class URL {
-  constructor(input: string);
+  constructor(input: string, base?: string);
   static canParse(input: string): boolean;
+  readonly href: string;
   readonly protocol: string;
   readonly hostname: string;
+  readonly port: string;
   readonly pathname: string;
   readonly origin: string;
   readonly search: string;

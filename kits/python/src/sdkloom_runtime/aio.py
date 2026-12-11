@@ -2,14 +2,16 @@
 
 import asyncio
 import contextvars
+import threading
 from typing import Any, AsyncGenerator
 
-from .client import call_operation
+from .client import call_operation, chain_entries
+from .credentials import CredentialError, credential_text, is_awaitable, provider_failed
 from .context import SystemClock
 from .wait import WaitTimeoutError
 
 # @block       aio.executor
-# @summary     Runs the blocking client from asyncio without blocking the event loop: each call, and each step of an event stream, runs on an executor thread (the loop's default executor) with a copy of the caller's context variables, so middleware and the transport behave exactly as in the blocking client. Cancelling the awaiting task does not stop work already started. Event streams are read one item per await and the underlying iterator is closed when the consumer stops.
+# @summary     Runs the blocking client from asyncio without blocking the event loop: each call, and each step of an event stream, runs on an executor thread (the loop's default executor) with a copy of the caller's context variables, so middleware and the transport behave exactly as in the blocking client. Cancelling the awaiting task stops the wait at once and tells the call to stop: a request already on the wire may finish in the background, but a retry's wait ends, no further attempt or redirect is sent, and nothing is left waiting on the thread. Event streams, and the chunks of a stream result, are read one item per await (nothing is collected in memory) and the underlying iterator is closed when the consumer stops.
 # @versions    >=3.8
 # @source      [1] https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.loop.run_in_executor
 # @quote       [1] "Arrange for func to be called in the specified executor passing args as positional arguments."
@@ -20,6 +22,7 @@ from .wait import WaitTimeoutError
 # @retrieved   2026-12-06
 # @tests       tests/test_aio.py
 # @requirement SDKL-ASYNC-001
+# @requirement SDKL-LIFE-002
 _DONE = object()
 
 
@@ -55,8 +58,38 @@ async def iterate_blocking(iterator):
 
 
 async def call_async(runtime, spec, args, options=None):
-    """call_operation on an executor thread: the same middleware, transport and errors as the blocking call."""
-    return await run_blocking(call_operation, runtime, spec, args, options)
+    """call_operation on an executor thread: the same middleware, transport and errors as the blocking call. A credential
+    given as a function is called on an executor thread too and, when it returns an awaitable, awaited on the event loop.
+    When the awaiting task is cancelled the call is told to stop (a cancelled TransportError on its thread, which nobody awaits)."""
+    resolved = await _resolve_credentials(runtime, spec)
+    cancel = threading.Event()
+    try:
+        return await run_blocking(call_operation, runtime, spec, args, options, resolved, cancel)
+    except asyncio.CancelledError:
+        cancel.set()
+        raise
+
+
+async def _resolve_credentials(runtime, spec):
+    # type: (Any, Any) -> Any
+    """The credential texts (or the CredentialError that resolving one raised, raised later inside the call) of the
+    middleware this operation runs; None when it has no credential."""
+    resolved = {}
+    for item in chain_entries(runtime, spec):
+        for field in item.credentials:
+            source = item.config.get(field)
+            if not callable(source):
+                continue
+            try:
+                value = await run_blocking(source)
+                if is_awaitable(value):
+                    value = await value
+                resolved[(item.name, field)] = credential_text(item.name, field, value)
+            except CredentialError as error:
+                resolved[(item.name, field)] = error
+            except Exception as error:  # noqa: BLE001 - reported as a CredentialError
+                resolved[(item.name, field)] = provider_failed(item.name, field, error)
+    return resolved or None
 # @end
 
 

@@ -7,7 +7,12 @@ import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldDecoder, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "on_events", "tracer", "clock", "proxy"];
+export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "on_events", "tracer", "clock", "proxy", "retry", "max_redirects"];
+
+/** Whether any middleware config field is a credential (text or provider function). */
+export function hasCredentials(ir: Ir): boolean {
+  return ir.middlewares.some((middleware) => middleware.config.some((item) => item.credential === true));
+}
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -33,18 +38,22 @@ export function resultKind(operation: Operation): "json" | "bytes" | "stream" | 
   return textResult(operation) ? "text" : (kindOf(operation.returns) as "json" | "bytes" | "stream");
 }
 
-/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes and streams, String for text, else the decoded type; Option of it when it may be absent. */
+/** The type of a stream body argument: any reader, read as the request is sent (moved, so the async client can send it from a thread). */
+export const STREAM_ARGUMENT = "impl std::io::Read + Send + 'static";
+
+/** The Rust type an operation returns: () for nothing, Vec<u8> for bytes, a BodyStream read as it arrives for a stream, String for text, else the decoded type; Option of it when it may be absent. */
 export function resultType(operation: Operation): string {
   if (operation.events !== undefined) return `EventStream<${rustType(operation.events)}>`;
   const kind = resultKind(operation);
   if (kind === undefined) return "()";
-  const type = kind === "text" ? "String" : kind !== "json" ? "Vec<u8>" : fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
+  const type = kind === "text" ? "String" : kind === "stream" ? "BodyStream" : kind !== "json" ? "Vec<u8>" : fieldType({ type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true });
   return operation.returnsOptional === true ? `Option<${type}>` : type;
 }
 
-/** The type of a value the mock takes: the result itself, even when it may be absent (that is returns_nothing()). */
+/** The type of a value the mock takes: the result itself, even when it may be absent (that is returns_nothing()); a stream result is answered with its bytes. */
 export function mockResultType(operation: Operation): string {
-  const type = resultType(operation);
+  const stream = operation.events === undefined && resultKind(operation) === "stream";
+  const type = stream ? (operation.returnsOptional === true ? "Option<Vec<u8>>" : "Vec<u8>") : resultType(operation);
   return operation.returnsOptional === true ? type.slice("Option<".length, -1) : type;
 }
 
@@ -77,7 +86,7 @@ export function argumentsOf(operation: Operation): Argument[] {
   const path = operation.params.filter((param) => param.in === "path");
   return [
     ...path.map((param) => ({ name: pathParamName(param.name), type: argument(param.type) })),
-    ...(operation.body === undefined ? [] : [{ name: "body", type: kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : "&[u8]" }]),
+    ...(operation.body === undefined ? [] : [{ name: "body", type: kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? `&${rustType(operation.body)}` : kindOf(operation.body) === "stream" ? STREAM_ARGUMENT : "&[u8]" }]),
     ...(named(operation).length === 0 ? [] : [{ name: "params", type: `&${paramsType(operation)}` }]),
   ];
 }
@@ -85,6 +94,14 @@ export function argumentsOf(operation: Operation): Argument[] {
 export function signature(operation: Operation): { declaration: string; call: string } {
   const all = argumentsOf(operation);
   return { declaration: ["&self", ...all.map((item) => `${item.name}: ${item.type}`)].join(", "), call: all.map((item) => item.name).join(", ") };
+}
+
+function skipName(operation: Operation): string {
+  return `SKIP_${constant(operation.name)}`;
+}
+
+function hasSkip(operation: Operation): boolean {
+  return operation.skip !== undefined && operation.skip.length > 0;
 }
 
 function specName(operation: Operation): string {
@@ -134,6 +151,8 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
     spec.line(`accept: ${operation.accept === undefined ? "None" : `Some(${str(operation.accept)})`},`);
   });
   writer.line("};").line();
+  // Only an operation that skips SDK-wide middleware names it; the others keep the same text as before.
+  if (hasSkip(operation)) writer.line(`static ${skipName(operation)}: &[&str] = &[${(operation.skip ?? []).map(str).join(", ")}];`).line();
 }
 
 function operationDoc(operation: Operation): string[] {
@@ -158,13 +177,14 @@ function args(operation: Operation): string[] {
   const parts = (operation.multipart ?? []).map((part) => `PartSpec { name: ${str(part.name)}, file: ${part.file}, optional: ${part.optional}, content_type: ${part.contentType === undefined ? "None" : `Some(${str(part.contentType)})`} }`);
   const multipart = parts.length > 0 ? `body.check_parts(&[${parts.join(", ")}])?.to_body()` : "body.to_body()";
   const json = operation.form === true ? "encode_form(&body.to_json())?" : "body.to_json().to_json_string().into_bytes()";
-  const body = kind === undefined ? "None" : kind === "json" ? `Some(${json})` : kind === "multipart" ? `Some(${multipart})` : "Some(body.to_vec())";
+  const body = kind === undefined || kind === "stream" ? "None" : kind === "json" ? `Some(${json})` : kind === "multipart" ? `Some(${multipart})` : "Some(body.to_vec())";
   return [
     "Args {",
     `    path: vec![${path.map((param) => `(${str(paramWireName(param))}, ${pathParamName(param.name)}.to_json())`).join(", ")}],`,
     `    query: vec![${query.map((param) => `(${str(paramWireName(param))}, ${value(param)})`).join(", ")}],`,
     `    headers: vec![${headers.map((param) => `(${str(paramWireName(param))}, ${value(param)})`).join(", ")}],`,
     `    body: ${body},`,
+    `    stream: ${kind === "stream" ? "Some(StreamBody::new(body))" : "None"},`,
     "}",
   ];
 }
@@ -178,7 +198,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     fn.line(`let args = ${lines[0]}`);
     lines.slice(1, -1).forEach((line) => fn.line(line));
     fn.line("};");
-    fn.line(`let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
+    fn.line(hasSkip(operation) ? `let response = call_skipping(&self.runtime, &${specName(operation)}, ${skipName(operation)}, args, options)?;` : `let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
     const kind = resultKind(operation);
     const optional = operation.returnsOptional === true;
     const wrap = (value: string): string => (optional ? `Some(${value})` : value);
@@ -196,6 +216,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     else if (kind === "text") fn.line("if no_content(&response) {").indent((branch) => branch.line("return Ok(RawResult { data: String::new(), response });")).line("}");
     else if (kind === "json" && operation.returnsNullable !== true) fn.line("if no_content(&response) {").indent((branch) => branch.line("return Err(no_body_error(&response));")).line("}");
     if (kind === "text") fn.line(`let data = ${wrap("response.text()")};`).line("Ok(RawResult { data, response })");
+    else if (kind === "stream") fn.line(`let data = ${wrap("response.body_reader()")};`).line("Ok(RawResult { data, response })");
     else if (kind !== "json") fn.line(`let data = ${wrap("response.body.clone()")};`).line("Ok(RawResult { data, response })");
     else {
       fn.line("let value = response.json()?;");
@@ -240,6 +261,17 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
   if (operation.deprecated !== undefined) writer.line(`#[deprecated(note = ${str(operation.deprecated)})]`);
   writer.line(`pub fn ${snake(operation.name)}(${declaration}) -> Result<${resultType(operation)}, Error> {`).indent((fn) => {
     fn.line(`self.raw().${snake(operation.name)}(${["&CallOptions::default()", ...(call === "" ? [] : [call])].join(", ")}).map(|result| result.data)`);
+  });
+  writer.line("}").line();
+}
+
+/** <name>_with: the same call with per-call options (timeout, headers, retry policy, idempotency key). */
+function emitMethodWith(writer: CodeWriter, operation: Operation): void {
+  const { declaration, call } = signature(operation);
+  doc(writer, [`${snake(operation.name)} with per-call options: a timeout, extra headers, a retry policy that replaces the client's, an idempotency key.`, "", `See \`${snake(operation.name)}\`.`]);
+  if (operation.deprecated !== undefined) writer.line(`#[deprecated(note = ${str(operation.deprecated)})]`);
+  writer.line(`pub fn ${snake(operation.name)}_with(${declaration}, options: &CallOptions) -> Result<${resultType(operation)}, Error> {`).indent((fn) => {
+    fn.line(`self.raw().${snake(operation.name)}(${["options", ...(call === "" ? [] : [call])].join(", ")}).map(|result| result.data)`);
   });
   writer.line("}").line();
 }
@@ -357,6 +389,13 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
 function configEntry(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  const credentials = middleware.config.filter((item) => item.credential === true);
+  if (credentials.length > 0) {
+    // Credential fields are resolved before each request; the others are bound once.
+    const plain = middleware.config.filter((item) => item.credential !== true).map((item) => `(${str(item.name)}.to_string(), options.${snake(item.name)}.to_json())`);
+    const bound = credentials.map((item) => `(${str(item.name)}.to_string(), ${item.optional ? `options.${snake(item.name)}.clone()` : `Some(options.${snake(item.name)}.clone())`})`);
+    return `entry_with_credentials(${str(name)}, middleware::${rustName(name)}, vec![${plain.join(", ")}], vec![${bound.join(", ")}])`;
+  }
   const config = middleware.config.map((item) => `(${str(item.name)}.to_string(), options.${snake(item.name)}.to_json())`);
   return `entry(${str(name)}, middleware::${rustName(name)}, vec![${config.join(", ")}])`;
 }
@@ -366,7 +405,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
   writer.line("#[derive(Clone, Default)]").line("pub struct Options {").indent((body) => {
     configFields(ir).forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
-      body.line(`pub ${snake(item.name)}: ${fieldType({ type: item.type, optional: item.optional, nullable: false })},`);
+      body.line(`pub ${snake(item.name)}: ${fieldType({ type: item.type, optional: item.optional, nullable: false, credential: item.credential })},`);
     });
     doc(body, ["A key of SERVERS; DEFAULT_SERVER when None."]);
     body.line("pub server: Option<String>,");
@@ -390,6 +429,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub clock: Option<Arc<dyn Clock>>,");
     doc(body, ["\"http://host:port\" of an HTTP proxy (default transport only)."]);
     body.line("pub proxy: Option<String>,");
+    doc(body, ["Repeats retryable failures (a 408, 429 or 5xx response, a network or timeout error); no retries when None. A call's `CallOptions::retry` replaces it."]);
+    body.line("pub retry: Option<RetryPolicy>,");
+    doc(body, ["Redirects followed per attempt (301, 302, 303, 307, 308); 5 when None, 0 follows none."]);
+    body.line("pub max_redirects: Option<u32>,");
     const versions = ir.apiVersions;
     if (versions !== undefined) {
       if (configFields(ir).some((item) => snake(item.name) === "api_version")) throw new Error("a middleware config field apiVersion collides with the api_version client option of apiVersions");
@@ -405,6 +448,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     'f.field("base_url", &self.base_url);',
     'f.field("timeout_ms", &self.timeout_ms);',
     'f.field("proxy", &self.proxy);',
+    'f.field("retry", &self.retry);',
+    'f.field("max_redirects", &self.max_redirects);',
     ...(ir.apiVersions === undefined ? [] : ['f.field("api_version", &self.api_version);']),
   ]);
 
@@ -425,7 +470,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fn.line("};");
       fn.line("let transport: Arc<dyn Transport> = match &options.transport {").indent((arms) => {
         arms.line("Some(transport) => transport.clone(),");
-        arms.line("None => Arc::new(StdTransport { proxy: options.proxy.clone() }),");
+        arms.line("None => Arc::new(StdTransport::with_proxy(options.proxy.clone())),");
       });
       fn.line("};");
       fn.line("let clock: Arc<dyn Clock> = options.clock.clone().unwrap_or_else(|| Arc::new(SystemClock::new()));");
@@ -440,6 +485,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         fields.line("listeners: options.on_event.clone().into_iter().chain(options.on_events.iter().cloned()).collect(),");
         fields.line("tracer: options.tracer.clone(),");
         fields.line("timeout_ms: Some(options.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),");
+        fields.line("retry: options.retry.clone().unwrap_or_default(),");
+        fields.line("max_redirects: options.max_redirects.unwrap_or(DEFAULT_MAX_REDIRECTS),");
         fields.line("allowed_pagination_origins: options.allowed_pagination_origins.clone(),");
         fields.line(`sdk: SdkInfo { name: ${str(sdk.name)}.to_string(), version: ${str(sdk.version)}.to_string(), language: "rust".to_string() },`);
         const versions = ir.apiVersions;
@@ -457,6 +504,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub fn raw(&self) -> RawClient<'_> {").indent((fn) => fn.line("RawClient { runtime: &self.runtime }")).line("}").line();
     ir.operations.forEach((operation) => {
       emitMethod(body, operation);
+      emitMethodWith(body, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
       if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
     });
@@ -470,16 +518,33 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
 /** Method names a Client already has. */
 const TAKEN = ["new", "raw", "clone"];
 
+/** The names a Client method of an operation takes: the operation, its call-options variant, its pager and its waiting variant. */
+function methodNames(operation: Operation): string[] {
+  const name = snake(operation.name);
+  return [name, `${name}_with`, ...(operation.paginate === undefined ? [] : [`${name}_all`]), ...(operation.wait === undefined ? [] : [`${name}_and_wait`])];
+}
+
 export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }): string {
   ir.operations.forEach((operation) => {
     if (TAKEN.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${snake(operation.name)} method; rename the operation`);
   });
+  const owners = new Map<string, string>();
+  ir.operations.forEach((operation) =>
+    methodNames(operation).forEach((method) => {
+      const other = owners.get(method);
+      if (other !== undefined && other !== operation.name) throw new Error(`operations ${other} and ${operation.name} would both make a client method ${method}; rename one`);
+      owners.set(method, operation.name);
+    }),
+  );
   const writer = rust().line(header).line("#![allow(unused_imports)]").line();
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, BodyStream, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, RetryPolicy, Runtime, SdkInfo, State, StdTransport, StreamBody, SystemClock, ToJson, Tracer, Transport};");
+  if (hasCredentials(ir)) writer.line("use crate::runtime::{entry_with_credentials, Credential};");
+  if (ir.operations.some(hasSkip)) writer.line("use crate::runtime::call_skipping;");
   writer.line("use crate::runtime::client::{no_body_error, no_content};");
+  writer.line("use crate::runtime::redirect::DEFAULT_MAX_REDIRECTS;");
   writer.line("use crate::runtime::form::encode_form;");
   writer.line("use crate::runtime::headers;");
   writer.line("use crate::runtime::pagination::{next_link, resolve_page_url};");

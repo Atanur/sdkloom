@@ -1,0 +1,43 @@
+{
+  "id": "0076-redirects-are-not-followed-with-max-redirects-zero",
+  "name": "maxRedirects 0 turns following off: the 302 is an ApiError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-014"
+  ],
+  "config": {
+    "maxRedirects": 0
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": [
+    {
+      "status": 302,
+      "headers": {
+        "location": "/items/i2"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i2",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "error": "ApiError"
+  }
+}

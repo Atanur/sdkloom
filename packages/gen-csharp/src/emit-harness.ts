@@ -38,6 +38,9 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       });
       body.line("}");
       call.push("body");
+    } else if (kind === "stream") {
+      body.line('var body = new System.IO.MemoryStream(Js.Utf8(Arg(args, "body", Decode.String)));');
+      call.push("body");
     } else if (kind !== undefined) {
       body.line('var body = Js.Utf8(Arg(args, "body", Decode.String));');
       call.push("body");
@@ -80,6 +83,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       body.line("return Json.Array(events);");
     } else if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
     else if (result === "text") body.line(`var text = ${invoke};`).line("return text == null ? Json.Null : Json.Str(text);");
+    else if (result === "stream") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(BodyStreams.ReadAll(${invoke})));`);
     else if (result !== "json") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(${invoke}));`);
     else if (operation.returnsOptional === true) {
       // An optional result is null (or a nullable value) when the response had no content.
@@ -91,6 +95,47 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
 }
 
 const SERVER = `
+/// <summary>A chunked request body (a stream body): hex size lines, each chunk followed by CRLF, until a size of 0.</summary>
+private static byte[] ReadChunked(System.IO.Stream stream)
+{
+    string Line()
+    {
+        var text = new StringBuilder();
+        for (var next = stream.ReadByte(); next >= 0 && next != 10; next = stream.ReadByte())
+        {
+            if (next != 13)
+            {
+                text.Append((char)next);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    var body = new System.IO.MemoryStream();
+    for (var size = Convert.ToInt32(Line().Split(';')[0].Trim(), 16); size > 0; size = Convert.ToInt32(Line().Split(';')[0].Trim(), 16))
+    {
+        var chunk = new byte[size];
+        var got = 0;
+        while (got < size)
+        {
+            var n = stream.Read(chunk, got, size - got);
+            if (n <= 0)
+            {
+                throw new System.IO.EndOfStreamException();
+            }
+
+            got += n;
+        }
+
+        body.Write(chunk, 0, size);
+        Line();
+    }
+
+    Line();
+    return body.ToArray();
+}
+
 /// <summary>Answers requests in order (the last answer repeats) and records every request.</summary>
 private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Serve(Json answers)
 {
@@ -133,6 +178,7 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                 var start = lines[0].Split(' ');
                 var headers = new List<KeyValuePair<string, Json>>();
                 var length = 0;
+                var requestChunked = false;
                 foreach (var line in lines.Skip(1).Where(line => line.Length > 0))
                 {
                     var colon = line.IndexOf(':');
@@ -143,12 +189,17 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                         length = int.Parse(value);
                     }
 
+                    if (name == "transfer-encoding" && value.ToLowerInvariant().Contains("chunked"))
+                    {
+                        requestChunked = true;
+                    }
+
                     headers.Add(new KeyValuePair<string, Json>(name, value));
                 }
 
-                var body = new byte[length];
+                var body = requestChunked ? ReadChunked(stream) : new byte[length];
                 var read = 0;
-                while (read < length)
+                while (!requestChunked && read < length)
                 {
                     read += await stream.ReadAsync(body, read, length - read);
                 }
@@ -167,7 +218,24 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                 var status = respond.Get("status")?.AsLong() ?? 200;
                 var payload = respond.Get("text")?.AsString() ?? respond.Get("json")?.ToJsonString() ?? "";
                 var bytes = Encoding.UTF8.GetBytes(payload);
-                var text = new StringBuilder("HTTP/1.1 " + status + " X\\r\\ncontent-length: " + bytes.Length + "\\r\\nconnection: close\\r\\n");
+                var delayMs = respond.Get("delayMs")?.AsLong() ?? 0;
+                var chunked = respond.Get("chunked")?.AsBool() == true;
+                var truncate = respond.Get("truncate")?.AsBool() == true;
+                if (delayMs > 0)
+                {
+                    try
+                    {
+                        await Task.Delay((int)delayMs, stop.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+
+                // truncate: announce 16 bytes more than are sent, then close the connection.
+                var announced = bytes.Length + (truncate ? 16 : 0);
+                var text = new StringBuilder("HTTP/1.1 " + status + " X\\r\\n" + (chunked ? "transfer-encoding: chunked" : "content-length: " + announced) + "\\r\\nconnection: close\\r\\n");
                 if (respond.Get("json") != null)
                 {
                     text.Append("content-type: application/json\\r\\n");
@@ -179,8 +247,33 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                 }
 
                 text.Append("\\r\\n");
-                var answer = Encoding.ASCII.GetBytes(text.ToString()).Concat(bytes).ToArray();
-                await stream.WriteAsync(answer, 0, answer.Length);
+                var head2 = Encoding.ASCII.GetBytes(text.ToString());
+                var content = bytes;
+                if (chunked)
+                {
+                    // Two chunks and the terminating zero chunk.
+                    var cut = bytes.Length / 2;
+                    var parts = new List<byte>();
+                    foreach (var piece in new[] { bytes.Take(cut).ToArray(), bytes.Skip(cut).ToArray() }.Where(chunk => chunk.Length > 0))
+                    {
+                        parts.AddRange(Encoding.ASCII.GetBytes(piece.Length.ToString("x") + "\\r\\n"));
+                        parts.AddRange(piece);
+                        parts.AddRange(Encoding.ASCII.GetBytes("\\r\\n"));
+                    }
+
+                    parts.AddRange(Encoding.ASCII.GetBytes("0\\r\\n\\r\\n"));
+                    content = parts.ToArray();
+                }
+
+                var answer = head2.Concat(content).ToArray();
+                try
+                {
+                    await stream.WriteAsync(answer, 0, answer.Length);
+                }
+                catch (IOException)
+                {
+                    // The client gave up (a timeout case): nothing more to say.
+                }
             }
         }
     });
@@ -190,7 +283,7 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
 
 export function emitHarness(ir: Ir, namespace: string): string {
   const writer = csharp().line("// Generated by sdkloom for `sdkloom test`; not part of the SDK.").line("#pragma warning disable CS0618").line();
-  ["System", "System.Collections.Generic", "System.Linq", "System.Net", "System.Net.Sockets", "System.Text", "System.Threading", "System.Threading.Tasks", namespace, `${namespace}.Runtime`].forEach((name) =>
+  ["System", "System.Collections.Generic", "System.IO", "System.Linq", "System.Net", "System.Net.Sockets", "System.Text", "System.Threading", "System.Threading.Tasks", namespace, `${namespace}.Runtime`].forEach((name) =>
     writer.line(`using ${name};`),
   );
   writer.line().line("namespace SdkloomHarness").line("{").indent((ns) => {
@@ -211,6 +304,21 @@ export function emitHarness(ir: Ir, namespace: string): string {
           fn.line(`if (config.Get(${str(item.name)}) != null)`).line("{").indent((branch) => branch.line(`options.${pascal(item.name)} = Arg(config, ${str(item.name)}, ${decoder(ir, item.type, "config")});`)).line("}");
         });
         if (ir.apiVersions !== undefined) fn.line('options.ApiVersion = config.Get("apiVersion")?.AsString() ?? options.ApiVersion;');
+        // The resilience settings of a case: retry (camelCase policy fields), maxRedirects and timeoutMs (default 5000).
+        fn.line('var retry = config.Get("retry");');
+        fn.line("if (retry != null)").line("{").indent((branch) => {
+          branch.line("var policy = new RetryPolicy();");
+          branch.line('policy.MaxRetries = (int)(retry.Get("maxRetries")?.AsLong() ?? policy.MaxRetries);');
+          branch.line('policy.InitialDelayMs = retry.Get("initialDelayMs")?.AsLong() ?? policy.InitialDelayMs;');
+          branch.line('policy.MaxDelayMs = retry.Get("maxDelayMs")?.AsLong() ?? policy.MaxDelayMs;');
+          branch.line('policy.Jitter = retry.Get("jitter")?.AsBool() ?? policy.Jitter;');
+          branch.line('policy.RetryNonIdempotent = retry.Get("retryNonIdempotent")?.AsBool() ?? policy.RetryNonIdempotent;');
+          branch.line('policy.IdempotencyHeader = retry.Get("idempotencyHeader")?.AsString() ?? policy.IdempotencyHeader;');
+          branch.line('policy.AutoIdempotencyKey = retry.Get("autoIdempotencyKey")?.AsBool() ?? policy.AutoIdempotencyKey;');
+          branch.line("options.Retry = policy;");
+        }).line("}");
+        fn.line('options.MaxRedirects = (int)(config.Get("maxRedirects")?.AsLong() ?? options.MaxRedirects);');
+        fn.line('options.TimeoutMs = config.Get("timeoutMs")?.AsLong() ?? 5000;');
         fn.line("return options;");
       });
       body.line("}").line();
@@ -227,9 +335,9 @@ export function emitHarness(ir: Ir, namespace: string): string {
       body.line("private static Json RoundTrip(string name, Json value)").line("{").indent((fn) => {
         fn.line("switch (name)").line("{").indent((arms) => {
           ir.types.forEach((named) => {
-            if (named.type.kind === "object") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
-            if (named.type.kind === "oneOf") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.FromJson(value, "$").ToJson();`));
-            if (named.type.kind === "union") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${typeName(named.name)}.ToJson(${typeName(named.name)}.FromJson(value, "$"));`));
+            if (named.type.kind === "object") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${namespace}.${typeName(named.name)}.FromJson(value, "$").ToJson();`));
+            if (named.type.kind === "oneOf") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${namespace}.${typeName(named.name)}.FromJson(value, "$").ToJson();`));
+            if (named.type.kind === "union") arms.line(`case ${str(named.name)}:`).indent((arm) => arm.line(`return ${namespace}.${typeName(named.name)}.ToJson(${namespace}.${typeName(named.name)}.FromJson(value, "$"));`));
           });
           arms.line("default:").indent((arm) => arm.line('throw new SdkException("MissingDecoder: " + name);'));
         });
@@ -306,8 +414,9 @@ export function emitHarness(ir: Ir, namespace: string): string {
         fn.line("Json outcome;");
         fn.line("try").line("{").indent((inner) => {
           inner.line('var options = Configure(plan.Get("config") ?? Json.Object());');
-          inner.line("options.BaseUrl = url;").line("options.TimeoutMs = 5000;");
-          inner.line('var value = await Invoke(new Client(options), plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object(), plan.Get("all")?.AsBool() == true, plan.Get("wait")?.AsBool() == true);');
+          inner.line("options.BaseUrl = url;");
+          inner.line("using var client = new Client(options);");
+          inner.line('var value = await Invoke(client, plan.Get("op")?.AsString() ?? "", plan.Get("args") ?? Json.Object(), plan.Get("all")?.AsBool() == true, plan.Get("wait")?.AsBool() == true);');
           inner.line('outcome = Json.Object(("ok", true), ("value", value));');
         });
         fn.line("}").line("catch (Exception error)").line("{").indent((inner) => inner.line("outcome = Failure(error);")).line("}");

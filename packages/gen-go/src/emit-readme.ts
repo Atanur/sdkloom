@@ -16,6 +16,11 @@ function literal(value: ExampleLiteral): string {
   return String(value.value);
 }
 
+/** A credential option takes a function; the examples give it as text through StaticCredential. */
+function credentialValue(credential: boolean, text: string, pkg: string): string {
+  return credential ? `${pkg}.StaticCredential(${text})` : text;
+}
+
 /** The arguments: ctx, path parameters, then a params struct when the operation has query or header parameters. */
 function callArgs(pkg: string, call: ExampleCall): string {
   const path = call.args.filter((arg) => arg.in === "path").map((arg) => literal(arg.literal));
@@ -35,7 +40,7 @@ function newClient(pkg: string, plan: ReadmePlan): string[] {
       ? [`\tclient, err := ${pkg}.NewClient(${pkg}.Options{})`]
       : [
           `\tclient, err := ${pkg}.NewClient(${pkg}.Options{`,
-          ...plan.config.map((entry) => `\t\t${exported(entry.field.name)}: ${entry.env === undefined ? literal(entry.literal as ExampleLiteral) : `os.Getenv(${str(entry.env)})`},`),
+          ...plan.config.map((entry) => `\t\t${exported(entry.field.name)}: ${credentialValue(entry.field.credential === true, entry.env === undefined ? literal(entry.literal as ExampleLiteral) : `os.Getenv(${str(entry.env)})`, pkg)},`),
           "\t})",
         ];
   return [...options, "\tif err != nil {", "\t\tlog.Fatal(err)", "\t}"];
@@ -75,6 +80,8 @@ function builtInOptions(ir: Ir, pkg: string): string[][] {
     ["BaseURL", "`string`", "Replaces the server URL, e.g. for a proxy or a test server."],
     ["Transport", `\`${pkg}.Transport\``, "Sends requests. Defaults to net/http."],
     ["TimeoutMs", "`Opt[int64]`", `Per-call timeout in milliseconds, set with \`${pkg}.Some(int64(5000))\`. Defaults to 60000.`],
+    ["Retry", `\`${pkg}.RetryPolicy\``, `Retries a 408, 429 or 5xx response or a network or timeout failure; off unless \`MaxRetries\` is set. A call's \`${pkg}.WithRetry(...)\` replaces it; \`${pkg}.WithIdempotencyKey(...)\` sets a call's idempotency key.`],
+    ["MaxRedirects", "`Opt[int]`", `Redirects one attempt follows, set with \`${pkg}.Some(0)\`. Defaults to 5; 0 turns following off.`],
     ["AllowedPaginationOrigins", "`[]string`", "Extra origins a `Link` pagination URL may point to."],
     ["Middleware", `\`[]${pkg}.MiddlewareEntry\``, "Your own middleware, run after the SDK's."],
     ["OnEvent", `\`${pkg}.EventListener\``, "Receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],
@@ -120,7 +127,7 @@ function emitQuickStart(writer: CodeWriter, input: GoInput, plan: ReadmePlan): v
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan, pkg: string): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [exported(field.name), `\`${fieldType({ type: field.type, optional: field.optional, nullable: false }).replaceAll(`${RUNTIME}.`, "")}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [exported(field.name), `\`${fieldType({ type: field.type, optional: field.optional, nullable: false, credential: field.credential }).replaceAll(`${RUNTIME}.`, "")}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   const builtIn = builtInOptions(ir, pkg).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line("`NewClient(Options{...})` takes these options; the zero value of an option means its default:").line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));
@@ -132,6 +139,9 @@ function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan, pkg: st
   const required = plan.options.some((field) => !field.optional);
   writer.line(`Credentials are client options, set when the client is created. ${required ? "Read them from the environment instead of writing them in source code; the examples use:" : "None is required."}`).line();
   plan.config.filter((entry) => entry.env !== undefined).forEach((entry) => writer.line(`- \`${exported(entry.field.name)}\`: the \`${entry.env}\` environment variable`));
+  if (plan.config.some((entry) => entry.field.credential === true)) {
+    writer.line("A credential option (marked `Credential` above) takes a function that returns the secret; it is called before every request, so a token can be refreshed. Use `StaticCredential(text)` for a fixed value. An error from the function fails the call with a `*CredentialError` that names the middleware and the option, never the secret.").line();
+  }
   writer.line();
 }
 

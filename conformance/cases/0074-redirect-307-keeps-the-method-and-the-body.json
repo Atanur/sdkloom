@@ -1,0 +1,58 @@
+{
+  "id": "0074-redirect-307-keeps-the-method-and-the-body",
+  "name": "a 307 is followed with the same method and body",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-014"
+  ],
+  "config": {},
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": "Widget"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/items",
+      "json": {
+        "name": "Widget"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v2/items",
+      "json": {
+        "name": "Widget"
+      }
+    }
+  ],
+  "respond": [
+    {
+      "status": 307,
+      "headers": {
+        "location": "/v2/items"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i9",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "i9",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

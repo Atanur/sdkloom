@@ -1,7 +1,8 @@
 // <pkg>mock/mock.go: New() gives a client answered by typed mocks, a fake clock and recorded events; Examples gives
 // small valid values.
 
-import { variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
+import { isRecursive, variantLabel, type Ir, type ObjectType, type Operation, type TypeNode } from "@sdkloom/ir";
+import { shape } from "./emit-models.ts";
 import { configFields, resultKind, resultType, textEvents } from "./emit-client.ts";
 import { decoder, doc, encoderFunc, example, exported, go, goType, resultDecoder, resultEncoderFunc, RUNTIME, runtimeImport, str } from "./names.ts";
 
@@ -14,9 +15,13 @@ function placeholder(type: TypeNode): string | undefined {
   return undefined;
 }
 
-/** What Returns takes: the result, or for an event stream the events to send. */
+/** What Returns takes: the result, or for an event stream the events to send. A stream result is answered with bytes, as the transport receives them. */
 function mockType(operation: Operation, prefix: string): string {
-  return operation.events === undefined ? resultType(operation, prefix) : `[]${RUNTIME}.ServerSentEvent[${goType(operation.events, prefix)}]`;
+  return operation.events === undefined ? resultMockType(operation, prefix) : `[]${RUNTIME}.ServerSentEvent[${goType(operation.events, prefix)}]`;
+}
+
+function resultMockType(operation: Operation, prefix: string): string {
+  return resultKind(operation) === "stream" && operation.returnsOptional !== true ? "[]byte" : resultType(operation, prefix);
 }
 
 export function emitMock(ir: Ir, header: string, pkg: string, module: string): string {
@@ -51,7 +56,8 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
     fn.line(`mock := &Mock{Transport: transport, Clock: ${RUNTIME}.NewFakeClock(0)}`);
     required.forEach((item) => {
       const value = placeholder(item.type);
-      if (value !== undefined) fn.line(`if options.${exported(item.name)} == "" {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${value}`)).line("}");
+      if (item.credential === true) fn.line(`if options.${exported(item.name)} == nil {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${RUNTIME}.StaticCredential("test")`)).line("}");
+      else if (value !== undefined) fn.line(`if options.${exported(item.name)} == "" {`).indent((branch) => branch.line(`options.${exported(item.name)} = ${value}`)).line("}");
     });
     fn.line("listener := options.OnEvent");
     fn.line("options.OnEvent = func(name string, fields map[string]any) {").indent((inner) => {
@@ -67,7 +73,7 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
     fn.line(`client, err := ${pkg}.NewClient(options)`);
     fn.line("if err != nil {").indent((branch) => branch.line("panic(err)")).line("}");
     ir.operations.forEach((operation) => {
-      const type = resultType(operation, prefix);
+      const type = resultMockType(operation, prefix);
       if (operation.events !== undefined) {
         const route = `transport.Route(${str(operation.method)}, ${str(operation.path)}, nil)`;
         const text = textEvents(operation.events);
@@ -105,12 +111,15 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
       writer.line(`func (examples) ${name}() ${prefix}${name} {`).indent((fn) => {
         const fields = node.fields
           .filter((item) => !item.optional && !item.nullable)
-          .map((item) => `${exported(item.name)}: ${example(item.type, `types.${named.name}.${item.name}`, prefix, "Examples")}`);
+          .map((item) => {
+            const value = example(item.type, `types.${named.name}.${item.name}`, prefix, "Examples");
+            return `${exported(item.name)}: ${shape(ir, named.name, item).indirect === true ? `${RUNTIME}.Ptr(${value})` : value}`;
+          });
         fn.line(`return ${prefix}${name}{${fields.join(", ")}}`);
       });
       writer.line("}").line();
     } else if (named.type.kind === "oneOf") {
-      const first = named.type.variants[0];
+      const first = named.type.variants.find((variant) => variant.kind !== "ref" || !isRecursive(ir, variant.name)) ?? named.type.variants[0];
       if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
       const value = example(first, `types.${named.name}`, prefix, "Examples");
       doc(writer, [`${name} returns a ${name} holding its first variant.`]);
@@ -120,7 +129,7 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
       });
       writer.line("}").line();
     } else if (named.type.kind === "union") {
-      const first = named.type.variants[0];
+      const first = named.type.variants.find((variant) => !isRecursive(ir, variant.type)) ?? named.type.variants[0];
       if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);
       doc(writer, [`${name} returns its first variant, a ${exported(first.type)}.`]);
       writer.line(`func (examples) ${name}() ${prefix}${name} {`).indent((fn) => fn.line(`return Examples.${exported(first.type)}()`)).line("}").line();

@@ -59,12 +59,17 @@ key).
 |---|---|
 | `req` (a request) | `method`, `url`, `header(name)`, `withHeader(name, value)`, `withoutHeader(name)`, `withUrl(url)`, `withBody(text)` (sent as UTF-8), `text()` (the body as UTF-8 text, "" without one) |
 | a response | `status`, `header(name)`, `await text()`, `await json()` |
-| `ctx` | `config.<field>`, `operation.name`, `operation.method`, `operation.path`, `sdk.name`, `sdk.version`, `sdk.language`, `clock.now()`, `await clock.sleep(ms)`, `state.get(key)`, `state.set(key, value)`, `state.set(key, value, { ttlMs })`, `state.delete(key)`, `emit(name, { … })`, `request(method, url)`, `await send(request)` |
+| `ctx` | `config.<field>`, `operation.name`, `operation.method`, `operation.path`, `sdk.name`, `sdk.version`, `sdk.language`, `clock.now()`, `await clock.sleep(ms)`, `state.get(key)`, `state.set(key, value)`, `state.set(key, value, { ttlMs })`, `state.setIfAbsent(key, value, { ttlMs }?)` (a boolean), `state.delete(key)`, `state.deleteIf(key, text)`, `emit(name, { … })`, `request(method, url)`, `await send(request)` |
 | `next` | `await next(request)` |
 | JSON from `json()` or `state.get()` | `value.field` (absent fields read as `undefined`) |
 | a string | `length`, `split(text)`, `startsWith(text)`, `endsWith(text)`, `includes(text)`, `indexOf(text)`, `slice(start, end?)`, `toLowerCase()`, `toUpperCase()`, `trim()`, `replace(text, text)`, `replaceAll(text, text)` (SL-T014, SL-T015) |
 | an array | `length`, `join(text)`, `toSorted()`, `toSorted((a, b) => a - b)`, `toSorted((a, b) => b - a)` (SL-T016) |
 | a caught error | `error.message` |
+
+`state.setIfAbsent` and `state.deleteIf` are atomic in every language, so concurrent calls can coordinate:
+`setIfAbsent` stores the value only when the key is absent or expired and says whether it did (a lease: the call that
+gets `true` fetches the token, the others `await ctx.clock.sleep(…)` and read it), and `deleteIf` removes the value only
+while it is still the given text (a call forgets the token it sent, never one another call stored after it).
 
 **SL-T012** `await` is written exactly where it is needed: on `next(…)`, `ctx.send(…)`, `ctx.clock.sleep(…)`,
 `response.text()` and `response.json()`, and nowhere else. A `return` (or an arrow function's expression body) may hand
@@ -122,6 +127,7 @@ source; the string and array rows are covered by the samples in `packages/transp
 |---|---|---|
 | `if`/`for`/`while`/`try`, arithmetic, `Math.*`, template strings | SL-T002 to SL-T009 | retry and backoff, timing, counters |
 | `ctx.state`, `ctx.clock`, `ctx.emit`, `ctx.request`/`ctx.send` | SL-T011 | token caches, OAuth client credentials, telemetry |
+| `ctx.state.setIfAbsent`/`deleteIf` | SL-T011 | single-flight token refresh (one call fetches, the others wait), a 401 that never evicts a fresher token |
 | `JSON.parse`, `btoa`, `encodeURIComponent`, `hmacSha256Hex`/`Base64`, `randomUUID` | SL-T010 | body signing, form bodies, Basic auth, idempotency keys |
 | `split`, `join`, `slice`, `indexOf`, `startsWith`/`endsWith`/`includes`, `trim` | SL-T014 to SL-T016 | parsing a URL or a token, a path, a header list, a `Bearer …` prefix |
 | `toLowerCase`/`toUpperCase`, `replace`/`replaceAll` | SL-T014, SL-T015 | header-name and path normalisation |

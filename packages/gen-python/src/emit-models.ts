@@ -1,11 +1,11 @@
 // <module>/models.py and <module>/errors.py.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, kindOfVariant, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, objectVariants, variantLabel, wireName, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { decoder, docstring, encoder, oneOfEncodes, pyType, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
 
-const HELPERS = ["UNSET", "as_boolean", "as_decimal", "as_enum", "as_integer", "as_list", "as_map", "as_number", "as_object", "as_string", "field", "json_kind", "one_of_mismatch", "ordered_dict", "with_tag"];
+const HELPERS = ["UNSET", "as_boolean", "as_bytes", "as_date", "as_datetime", "as_decimal", "as_enum", "as_integer", "as_list", "as_map", "as_number", "as_object", "as_string", "as_unknown", "as_unknown_field", "as_uuid", "encode_bytes", "field", "json_kind", "one_of_mismatch", "ordered_dict", "with_tag"];
 
 export const python = (): CodeWriter => createCodeWriter({ indent: "    " });
 
@@ -37,6 +37,11 @@ function emitFields(body: CodeWriter, style: PythonStyle, ordered: readonly Obje
   body.line();
 }
 
+/** A field's decoder: a plain unknown field refuses null (a nullable one never gets there), as every other field does. */
+function fieldDecoder(ir: Ir, type: ObjectType["fields"][number]["type"], path: string): string {
+  return type.kind === "primitive" && type.name === "unknown" ? "as_unknown_field" : decoder(ir, type, path);
+}
+
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType, style: PythonStyle): void {
   node.fields.forEach((item) => {
     if (RESERVED.has(snake(item.name))) throw new Error(`types.${named.name}.${item.name}: the Python name ${snake(item.name)} is reserved for model methods; rename the field`);
@@ -52,7 +57,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
       fn.line("obj = as_object(value, path)");
       fn.line("return cls(").indent((args) => {
         node.fields.forEach((item) =>
-          args.line(`${snake(item.name)}=field(obj, ${str(wireName(item))}, path, ${decoder(ir, item.type, `types.${named.name}.${item.name}`)}, optional=${item.optional ? "True" : "False"}, nullable=${item.nullable ? "True" : "False"}),`),
+          args.line(`${snake(item.name)}=field(obj, ${str(wireName(item))}, path, ${fieldDecoder(ir, item.type, `types.${named.name}.${item.name}`)}, optional=${item.optional ? "True" : "False"}, nullable=${item.nullable ? "True" : "False"}),`),
         );
         args.line(
           style.py27
@@ -124,24 +129,65 @@ function py27Class(node: OneOfType["variants"][number], kind: string): string {
   return node.kind === "ref" ? node.name : "dict";
 }
 
+/** The classes an isinstance check accepts for a variant that is a model, or a union with its unknown variant. */
+function objectClasses(ir: Ir, variant: OneOfType["variants"][number]): string | undefined {
+  if (variant.kind !== "ref") return undefined;
+  const found = ir.types.find((entry) => entry.name === variant.name)?.type;
+  if (found?.kind === "object") return variant.name;
+  if (found?.kind === "union") return `${found.variants.map((entry) => entry.type).join(", ")}, Unknown${variant.name}`;
+  return undefined;
+}
+
+/** The Unknown class of a oneOf: the raw JSON of a value no variant matches, written back unchanged. */
+function emitUnknownOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType, style: PythonStyle): string {
+  const unknown = `Unknown${named.name}`;
+  if (node.variants.some((variant) => variantLabel(variant) === "Unknown") || ir.types.some((entry) => entry.name === unknown)) {
+    throw new Error(`types.${named.name}: the name Unknown is taken by the variant a oneOf keeps for values it does not know; rename the variant or the type ${unknown}`);
+  }
+  if (!style.py27) writer.line("@dataclass(frozen=True)");
+  writer.line(classLine(style, unknown, style.py27 ? "Record" : undefined)).indent((body) => {
+    docstring(body, [`A ${named.name} value this SDK version does not know yet; raw keeps the JSON.`]);
+    if (style.py27) body.line(`_fields = (${str("raw")},)`).line();
+    else body.line("raw: Any").line();
+    body.line(def(style, "to_json", [["self"]], "Any")).indent((method) => method.line("return self.raw"));
+  });
+  writer.line().line();
+  return unknown;
+}
+
 /** X = Union[...] (a tuple of classes on 2.7), decode_x which reads a value by its JSON kind, and encode_x when a variant needs it. */
 function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType, style: PythonStyle): void {
   const fn = snake(named.name);
+  const unknown = emitUnknownOneOf(writer, ir, named, node, style);
   const kinds = node.variants.map((variant) => ({ variant, kind: kindOfVariant(ir, variant) }));
   writer.line(
     style.py27
-      ? `${named.name} = (${kinds.map(({ variant, kind }) => py27Class(variant, kind)).join(", ")},)`
-      : `${named.name} = Union[${node.variants.map(pyType).join(", ")}]`,
+      ? `${named.name} = (${[...kinds.map(({ variant, kind }) => py27Class(variant, kind)), unknown].join(", ")},)`
+      : `${named.name} = Union[${[...node.variants.map(pyType), unknown].join(", ")}]`,
   );
   docstring(writer, [named.doc ?? `${named.name}: ${kinds.map((entry) => entry.kind).join(" or ")}`]);
   writer.line().line();
+  const variants = objectVariants(ir, node);
   writer.line(def(style, `decode_${fn}`, [["value", "Any"], ["path", "str", '"$"']], "Any")).indent((body) => {
     body.line("kind = json_kind(value)");
-    kinds.forEach(({ variant, kind }) => {
-      const read = decoder(ir, variant, `types.${named.name}`);
-      body.line(`if kind == ${str(kind)}:`).indent((branch) => branch.line(`return ${read.startsWith("lambda") ? `(${read})` : read}(value, path)`));
-    });
-    body.line(`raise one_of_mismatch(path, (${kinds.map((entry) => str(entry.kind)).join(", ")},), value)`);
+    const read = (variant: OneOfType["variants"][number]): string => {
+      const code = decoder(ir, variant, `types.${named.name}`);
+      return `${code.startsWith("lambda") ? `(${code})` : code}(value, path)`;
+    };
+    kinds
+      .filter(({ kind }) => kind !== "object")
+      .forEach(({ variant, kind }) => body.line(`if kind == ${str(kind)}:`).indent((branch) => branch.line(`return ${read(variant)}`)));
+    if (variants.length > 0) {
+      body.line('if kind == "object":').indent((branch) => {
+        variants.forEach(({ variant, required }) => {
+          const check = required.length === 0 ? "True" : required.map((key) => `${str(key)} in value`).join(" and ");
+          branch.line(`if ${check}:`).indent((hit) => hit.line(`return ${read(variant)}`));
+        });
+        branch.line(`return ${unknown}(value)`);
+      });
+    }
+    body.line('if kind == "null":').indent((branch) => branch.line(`raise one_of_mismatch(path, (${kinds.map((entry) => str(entry.kind)).join(", ")},), value)`));
+    body.line(`return ${unknown}(value)`);
   });
   writer.line().line();
   if (!oneOfEncodes(ir, named.name)) return;
@@ -149,9 +195,18 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
     docstring(body, [`The JSON form of a ${named.name}: unions inside it get their tags.`]);
     body.line("kind = json_kind(value)");
     kinds.forEach(({ variant, kind }) => {
+      if (kind === "object") return;
       const encoded = encoder(ir, variant, "value");
       if (encoded !== "value") body.line(`if kind == ${str(kind)}:`).indent((branch) => branch.line(`return ${encoded}`));
     });
+    // Object variants: a union's value gets its tag; a model (or the unknown value) is written by its to_json.
+    kinds
+      .filter(({ kind }) => kind === "object")
+      .forEach(({ variant }) => {
+        const encoded = encoder(ir, variant, "value");
+        const classes = objectClasses(ir, variant);
+        if (encoded !== "value" && classes !== undefined) body.line(`if isinstance(value, (${classes},)):`).indent((branch) => branch.line(`return ${encoded}`));
+      });
     body.line("return value");
   });
   writer.line().line();

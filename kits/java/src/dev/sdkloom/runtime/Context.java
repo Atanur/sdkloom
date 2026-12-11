@@ -3,6 +3,7 @@ package dev.sdkloom.runtime;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.OptionalLong;
 
 // @block       context.create
 // @summary     What a middleware gets as ctx: its config, the operation, a clock, per-client state, events and a way to send extra requests.
@@ -14,6 +15,7 @@ import java.util.Map;
 // @retrieved   2026-12-05
 // @tests       tests/dev/sdkloom/runtime/ClientTest.java
 // @requirement SDKL-PIPE-002
+// @requirement SDKL-CALL-001
 public final class Context {
     private final Map<String, Object> config;
     private final OperationInfo operation;
@@ -22,8 +24,9 @@ public final class Context {
     private final Emitter emitter;
     private final Next send;
     private final SdkInfo sdk;
+    private final OptionalLong timeoutMs;
 
-    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send, SdkInfo sdk) {
+    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send, SdkInfo sdk, OptionalLong timeoutMs) {
         this.config = config == null ? Collections.<String, Object>emptyMap() : config;
         this.operation = operation;
         this.clock = clock;
@@ -31,6 +34,16 @@ public final class Context {
         this.emitter = emitter;
         this.send = send;
         this.sdk = sdk;
+        this.timeoutMs = timeoutMs == null ? OptionalLong.empty() : timeoutMs;
+    }
+
+    public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send, SdkInfo sdk) {
+        this(config, operation, clock, state, emitter, send, sdk, OptionalLong.empty());
+    }
+
+    /** The timeout of each attempt of this call (the call's, else the client's), empty when there is none. */
+    public OptionalLong timeoutMs() {
+        return timeoutMs;
     }
 
     public Context(Map<String, Object> config, OperationInfo operation, Clock clock, State state, Emitter emitter, Next send) {
@@ -73,7 +86,7 @@ public final class Context {
     }
 
     public Context withConfig(Map<String, Object> newConfig) {
-        return new Context(newConfig, operation, clock, state, emitter, send, sdk);
+        return new Context(newConfig, operation, clock, state, emitter, send, sdk, timeoutMs);
     }
 
     /** The operation, not the configuration: it holds secrets such as API keys. */

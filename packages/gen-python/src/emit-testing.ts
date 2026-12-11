@@ -3,7 +3,7 @@
 import { textResult, type Field, type Ir } from "@sdkloom/ir";
 import { asyncClientName, clientName, configFields, textEvents } from "./emit-client.ts";
 import { python } from "./emit-models.ts";
-import { decoder, docstring, encoder, example, resultDecoder, resultEncoder, snake, str } from "./names.ts";
+import { decoder, docstring, encoder, example, exampleVariant, resultDecoder, resultEncoder, snake, str } from "./names.ts";
 import { assign, classLine, def, PY3, preamble, typingImport, type PythonStyle } from "./style.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
@@ -13,7 +13,10 @@ function placeholder(item: Field): string {
   if (type.kind === "enum") return str(type.values[0] ?? "");
   if (type.kind === "primitive" && (type.name === "int" || type.name === "int64" || type.name === "number")) return "0";
   if (type.kind === "primitive" && type.name === "bool") return "False";
-  if (type.kind === "primitive" && ["string", "secret", "decimal", "datetime"].includes(type.name)) return str("test");
+  if (type.kind === "primitive" && ["string", "secret", "decimal"].includes(type.name)) return str("test");
+  if (type.kind === "primitive" && type.name === "datetime") return str("2026-01-01T00:00:00Z");
+  if (type.kind === "primitive" && type.name === "date") return str("2026-01-01");
+  if (type.kind === "primitive" && type.name === "uuid") return str("00000000-0000-4000-8000-000000000000");
   throw new Error(`config field ${item.name}: mock_client() cannot invent a value`);
 }
 
@@ -24,7 +27,7 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, as
   writer.line("from decimal import Decimal  # noqa: F401");
   typingImport(writer, style, "Any, List, Tuple").line();
   if (style.py27) writer.line("from ._runtime.compat import replace");
-  writer.line("from ._runtime.models import as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
+  writer.line("from ._runtime.models import as_boolean, as_bytes, as_date, as_datetime, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string, as_unknown, as_uuid  # noqa: F401");
   writer.line("from ._runtime.testing import FakeClock, MockTransport, OperationMock");
   writer.line(`from .client import ${client}${asynchronous ? `, ${asyncClientName(ir)}` : ""}`);
   writer.line("from .models import *  # noqa: F401,F403").line().line();
@@ -95,11 +98,11 @@ export function emitTesting(ir: Ir, header: string, style: PythonStyle = PY3, as
           .map((item) => `${snake(item.name)}=${item.nullable ? "None" : example(item.type, `types.${named.name}.${item.name}`)}`);
         body.line(def(style, named.name, [["self"], ["**overrides", "Any"]], "Any")).indent((fn) => fn.line(`return replace(${named.name}(${required.join(", ")}), **overrides)`));
       } else if (type.kind === "oneOf") {
-        const first = type.variants[0];
+        const first = exampleVariant(ir, type.variants);
         if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
         body.line(def(style, named.name, [["self"]], "Any")).indent((fn) => fn.line(`return ${example(first, `types.${named.name}`)}`));
       } else if (type.kind === "union") {
-        const first = type.variants[0];
+        const first = exampleVariant(ir, type.variants);
         if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);
         body.line(def(style, named.name, [["self"]], "Any")).indent((fn) => fn.line(`return self.${first.type}()`));
       }

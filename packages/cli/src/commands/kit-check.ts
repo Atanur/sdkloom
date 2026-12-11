@@ -24,6 +24,9 @@ const LANGUAGES: Readonly<Record<string, LanguageSyntax>> = {
   swift: { commentPrefix: "//", extensions: [".swift"] },
 };
 
+/** The languages `kit check` can read (comment syntax and file extensions); a new language adds itself above. */
+export const KIT_LANGUAGES: readonly string[] = Object.keys(LANGUAGES);
+
 const MANIFEST_FIELDS = ["name", "language", "version", "supports"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {

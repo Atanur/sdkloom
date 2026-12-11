@@ -156,7 +156,36 @@ public final class ScenarioHarness {
             if (extra != null) {
                 asMap(extra).forEach((name, value) -> exchange.getResponseHeaders().add(name, String.valueOf(value)));
             }
-            exchange.sendResponseHeaders(((BigDecimal) respond.get("status")).intValue(), payload.length == 0 ? -1 : payload.length);
+            if (respond.get("delayMs") != null) {
+                // The answer comes late: a call whose timeout is shorter ends with a timeout.
+                try {
+                    Thread.sleep(((BigDecimal) respond.get("delayMs")).longValue());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            int status = ((BigDecimal) respond.get("status")).intValue();
+            if (Boolean.TRUE.equals(respond.get("truncate"))) {
+                // Content-Length is 16 bytes more than the body, then the connection closes.
+                exchange.sendResponseHeaders(status, payload.length + 16L);
+                OutputStream out = exchange.getResponseBody();
+                out.write(payload);
+                out.flush();
+                exchange.close();
+                return;
+            }
+            if (Boolean.TRUE.equals(respond.get("chunked"))) {
+                // A length of 0 makes the server use chunked transfer coding; the body goes out in two chunks.
+                exchange.sendResponseHeaders(status, 0);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    int half = payload.length / 2;
+                    out.write(payload, 0, half);
+                    out.flush();
+                    out.write(payload, half, payload.length - half);
+                }
+                return;
+            }
+            exchange.sendResponseHeaders(status, payload.length == 0 ? -1 : payload.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(payload);
             }
@@ -253,7 +282,10 @@ public final class ScenarioHarness {
             values.add(builder.getClass().getMethod("build").invoke(builder));
         }
         for (Method method : client.getClass().getMethods()) {
-            if (method.getName().equals(scenario.get("method")) && method.getParameterCount() == values.size()) {
+            Class<?>[] declared = method.getParameterTypes();
+            // The overloads taking CallOptions are for callers with per-call options; a scenario sends none.
+            boolean withOptions = declared.length > 0 && declared[declared.length - 1].getSimpleName().equals("CallOptions");
+            if (method.getName().equals(scenario.get("method")) && method.getParameterCount() == values.size() && !withOptions) {
                 Object[] arguments = new Object[values.size()];
                 for (int i = 0; i < arguments.length; i++) {
                     arguments[i] = convert(values.get(i), method.getParameterTypes()[i]);
@@ -267,6 +299,20 @@ public final class ScenarioHarness {
     private static Object convert(Object value, Class<?> type) throws Exception {
         if (value == null || type.isInstance(value)) {
             return value;
+        }
+        if (type == Integer.class || type == int.class) {
+            return ((BigDecimal) value).intValueExact();
+        }
+        if (type == Boolean.class || type == boolean.class) {
+            return value;
+        }
+        if (type.getSimpleName().equals("RetryPolicy")) {
+            // config.retry: the policy's fields by name (maxRetries, initialDelayMs, maxDelayMs, jitter, retryNonIdempotent, idempotencyHeader, autoIdempotencyKey).
+            Object policy = type.getMethod("builder").invoke(null);
+            for (Map.Entry<String, Object> field : asMap(value).entrySet()) {
+                set(policy, field.getKey(), field.getValue());
+            }
+            return policy.getClass().getMethod("build").invoke(policy);
         }
         if (type == Long.class || type == long.class) {
             return ((BigDecimal) value).longValueExact();

@@ -1,7 +1,6 @@
 // sdkloom Java kit: calling one operation.
 package dev.sdkloom.runtime;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,9 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.concurrent.ThreadLocalRandom;
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version, the call's headers and idempotency key) and body, runs the middleware chain, then sends it through the retry loop and the redirect follower and turns the response into a result or an error; close() releases the transport the client built. A stream body is passed to the transport unread and a stream result is the response body as it arrives; neither is collected in memory.
 // @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -25,6 +26,11 @@ import java.util.Optional;
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-RETRY-001
+// @requirement SDKL-HTTP-014
+// @requirement SDKL-HTTP-016
+// @requirement SDKL-CALL-001
+// @requirement SDKL-LIFE-001
 public final class ClientRuntime {
     private static final String JSON = "application/json";
     private static final String EVENTS = "text/event-stream";
@@ -43,6 +49,9 @@ public final class ClientRuntime {
     private final SdkInfo sdk;
     private final ApiVersion apiVersion;
     private final Observe.Tracer tracer;
+    private final RetryPolicy retry;
+    private final int maxRedirects;
+    private final boolean ownsTransport;
 
     /** The API version a client is pinned to (value), the header that carries it and every version, oldest first. */
     public static final class ApiVersion {
@@ -91,6 +100,22 @@ public final class ClientRuntime {
     /** As above, with a tracer that gets a span per call and whose traceparent is sent; null for none. */
     public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
             List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion, List<String> allowedPaginationOrigins, Observe.Tracer tracer) {
+        this(baseUrl, transport, clock, middleware, registry, userMiddleware, listeners, timeoutMs, sdk, apiVersion, allowedPaginationOrigins, tracer, RetryPolicy.defaults(), Redirects.DEFAULT_MAX, false);
+    }
+
+    /**
+     * As above, with the client's retry policy (null for none), the most redirects followed per attempt (0 for none) and whether the
+     * client built the transport, which close() then closes.
+     */
+    public ClientRuntime(String baseUrl, Transport transport, Clock clock, List<MiddlewareEntry> middleware, Map<String, MiddlewareEntry> registry,
+            List<MiddlewareEntry> userMiddleware, List<EventListener> listeners, Long timeoutMs, SdkInfo sdk, ApiVersion apiVersion, List<String> allowedPaginationOrigins, Observe.Tracer tracer,
+            RetryPolicy retry, int maxRedirects, boolean ownsTransport) {
+        if (maxRedirects < 0) {
+            throw new ArgumentException("maxRedirects must not be negative");
+        }
+        this.retry = retry == null ? RetryPolicy.defaults() : retry;
+        this.maxRedirects = maxRedirects;
+        this.ownsTransport = ownsTransport;
         this.tracer = tracer;
         this.apiVersion = apiVersion;
         this.sdk = sdk;
@@ -147,9 +172,14 @@ public final class ClientRuntime {
         }
         Object bodyValue = args.get("body");
         byte[] body = null;
+        InputStream stream = null;
         String contentType = null;
         if (spec.body != null && present(bodyValue)) {
-            if ("multipart".equals(spec.body)) {
+            if ("stream".equals(spec.body) && bodyValue instanceof InputStream) {
+                // Sent as it is read: never collected into memory.
+                stream = (InputStream) bodyValue;
+                contentType = spec.contentType != null ? spec.contentType : BYTES;
+            } else if ("multipart".equals(spec.body)) {
                 String boundary = MultipartForm.boundary();
                 MultipartForm form = (MultipartForm) bodyValue;
                 body = (spec.parts == null ? form : form.check(spec.parts)).encode(boundary);
@@ -164,7 +194,8 @@ public final class ClientRuntime {
         }
         String accept = spec.accept != null ? spec.accept : "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
         String target = url == null ? Urls.build(baseUrl, spec.path, pathParams, query) : Links.resolve(baseUrl, url);
-        HttpRequest request = new HttpRequest(spec.method, target, Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
+        List<Map.Entry<String, String>> none = Collections.<Map.Entry<String, String>>emptyList();
+        HttpRequest request = (stream != null ? HttpRequest.streaming(spec.method, target, none, stream) : new HttpRequest(spec.method, target, none, body)).withHeader("accept", accept);
         if (apiVersion != null) {
             request = request.withHeader(apiVersion.header, apiVersion.value);
         }
@@ -183,6 +214,13 @@ public final class ClientRuntime {
         }
         if ("events".equals(spec.result)) {
             return new EventStream<>(response.bodyStream(), spec.decode);
+        }
+        if ("stream".equals(spec.result)) {
+            // The body as it arrives; checking it for emptiness would mean reading it.
+            if (spec.optional) {
+                return response.status() == 204 || response.status() == 205 ? Optional.empty() : Optional.of(response.bodyStream());
+            }
+            return response.bodyStream();
         }
         // No content follows a 204 or 205, and a HEAD answer has none: nothing reaches a JSON parser.
         boolean empty = response.status() == 204 || response.status() == 205 || response.body().length == 0;
@@ -219,9 +257,6 @@ public final class ClientRuntime {
         if ("bytes".equals(spec.result)) {
             return response.body();
         }
-        if ("stream".equals(spec.result)) {
-            return new ByteArrayInputStream(response.body());
-        }
         return null;
     }
 
@@ -236,6 +271,13 @@ public final class ClientRuntime {
         return factory == null ? new ApiException(response.status(), body, response) : factory.create(response.status(), body, response);
     }
 
+    /** Releases the transport when the client built it; a transport that was passed in is its owner's to close. */
+    public void close() {
+        if (ownsTransport) {
+            transport.close();
+        }
+    }
+
     /** The clock the client sleeps on, e.g. between polls of a long-running operation. */
     public Clock clock() {
         return clock;
@@ -247,19 +289,45 @@ public final class ClientRuntime {
     }
 
     /** Calls an operation at url instead of the URL its path and query make (the next page a Link header named). */
-    @SuppressWarnings("unchecked")
     public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args, String url) {
+        return call(spec, args, url, null);
+    }
+
+    /** The request with the call's headers and its idempotency key (sent in the policy's header) set. */
+    private static HttpRequest withCallOptions(HttpRequest request, CallOptions call, RetryPolicy policy) {
+        HttpRequest result = request;
+        for (Map.Entry<String, String> header : call.headers()) {
+            result = result.withHeader(header.getKey(), header.getValue());
+        }
+        return call.idempotencyKey() == null ? result : result.withHeader(policy.idempotencyHeader(), call.idempotencyKey());
+    }
+
+    /** As above, with the options of this call: timeout, headers, retry policy, idempotency key and cancellation (null for none). */
+    @SuppressWarnings("unchecked")
+    public <T> RawResult<T> call(OperationSpec spec, Map<String, Object> args, String url, CallOptions callOptions) {
+        CallOptions call = callOptions == null ? CallOptions.none() : callOptions;
         if (apiVersion != null) {
             apiVersion.check(spec.name, spec.since);
         }
-        HttpRequest request = buildRequest(spec, args, url);
-        SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result));
+        RetryPolicy policy = call.retry() == null ? retry : call.retry();
+        HttpRequest request = withCallOptions(buildRequest(spec, args, url), call, policy);
+        Long timeout = call.timeoutMs() != null ? call.timeoutMs() : timeoutMs;
+        SendOptions options = new SendOptions(timeout, "events".equals(spec.result) || "stream".equals(spec.result));
         Next send = (current) -> transport.send(current, options);
+        // One attempt follows its redirects; the observer counts attempts, the retry loop repeats them.
+        Next attempt = (current) -> Redirects.follow(current, send, maxRedirects);
         OperationInfo operation = new OperationInfo(spec.name, spec.method, spec.path);
-        Context base = new Context(null, operation, clock, state, emitter, send, sdk);
+        Context base = new Context(null, operation, clock, state, emitter, send, sdk, timeout == null ? OptionalLong.empty() : OptionalLong.of(timeout));
         Observe.CallObserver observer = Observe.observe(emitter, clock, tracer, operation, request);
+        Next counted = observer.wrap(attempt);
+        Next last = (current) -> Retries.run(policy, current, counted, clock, call.cancellation(), () -> ThreadLocalRandom.current().nextDouble());
 
-        List<MiddlewareEntry> entries = new ArrayList<>(middleware);
+        List<MiddlewareEntry> entries = new ArrayList<>();
+        for (MiddlewareEntry entry : middleware) {
+            if (!spec.skip.contains(entry.name())) {
+                entries.add(entry);
+            }
+        }
         for (String name : spec.use) {
             MiddlewareEntry entry = registry.get(name);
             if (entry == null) {
@@ -271,7 +339,7 @@ public final class ClientRuntime {
 
         HttpResponse response;
         try {
-            response = Pipeline.run(entries, base, observer.request(), observer.wrap(send));
+            response = Pipeline.run(entries, base, observer.request(), last);
         } catch (RuntimeException error) {
             observer.fail(error);
             throw error;

@@ -5,7 +5,7 @@
 // @requirement SDKL-JSON-006
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asArray, asBoolean, asDecimal, asEnum, asInt64, asInteger, asMap, asNumber, asObject, asString, encodeArray, jsonKind, oneOfMismatch, encodeJson, encodeMap, field } from "../src/models.ts";
+import { asArray, asBoolean, asBytes, asDate, asDateTime, asPresent, asUnknown, asUuid, encodeBytes, hasKeys, UnknownValue, asDecimal, asEnum, asInt64, asInteger, asMap, asNumber, asObject, asString, encodeArray, jsonKind, oneOfMismatch, encodeJson, encodeMap, field } from "../src/models.ts";
 
 test("asObject keeps fields it does not know", () => {
   assert.deepEqual(asObject({ a: 1, extra: "x" }, "$"), { a: 1, extra: "x" });
@@ -124,4 +124,43 @@ test("encodeArray and encodeMap encode every item and keep the map's keys", () =
 test("jsonKind names what JSON calls a value and oneOfMismatch lists the kinds a oneOf accepts", () => {
   assert.deepEqual([null, [], {}, "a", 1, true, Number.NaN].map(jsonKind), ["null", "array", "object", "string", "number", "boolean", "other"]);
   assert.match(oneOfMismatch("$.to", ["string", "array"], 5).message, /^\$\.to: expected a value of one of these JSON kinds: string, array, got number 5$/);
+});
+
+test("asDateTime and asDate accept RFC 3339 values as received and check month, day, leap years, time and offset ranges", () => {
+  for (const ok of ["2026-01-01T00:00:00Z", "2026-01-01t00:00:00z", "2016-12-31T23:59:60.123+23:59", "2024-02-29T12:00:00-08:00"]) assert.equal(asDateTime(ok, "$.at"), ok);
+  for (const bad of ["2026-01-01", "2026-01-01 00:00:00Z", "2026-13-01T00:00:00Z", "2023-02-29T00:00:00Z", "1900-02-29T00:00:00Z", "2026-04-31T00:00:00Z", "2026-01-01T24:00:00Z", "2026-01-01T00:60:00Z", "2026-01-01T00:00:61Z", "2026-01-01T00:00:00", "2026-01-01T00:00:00+24:00", "2026-01-01T00:00:00+01:60", "2026-01-01T00:00:00.Z"]) {
+    assert.throws(() => asDateTime(bad, "$.at"), /\$\.at: expected an RFC 3339 date-time/, bad);
+  }
+  assert.throws(() => asDateTime(5, "$.at"), /expected an RFC 3339 date-time, got number 5/);
+  assert.equal(asDate("2000-02-29", "$.on"), "2000-02-29");
+  for (const bad of ["2023-02-29", "2026-00-10", "2026-01-32", "2026-1-1", "2026-01-01T00:00:00Z"]) assert.throws(() => asDate(bad, "$.on"), /\$\.on: expected an RFC 3339 date/, bad);
+});
+
+test("asUuid accepts the 8-4-4-4-12 hex form in either case and keeps it as received", () => {
+  assert.equal(asUuid("123E4567-e89b-42d3-A456-426614174000", "$.id"), "123E4567-e89b-42d3-A456-426614174000");
+  for (const bad of ["123e4567e89b42d3a456426614174000", "123e4567-e89b-42d3-a456-42661417400", "{123e4567-e89b-42d3-a456-426614174000}", "123e4567-e89b-42d3-a456-42661417400g", 1]) {
+    assert.throws(() => asUuid(bad, "$.id"), /\$\.id: expected a UUID/);
+  }
+});
+
+test("asBytes reads standard base64 with or without padding and refuses everything else; encodeBytes always pads", () => {
+  assert.deepEqual([...asBytes("", "$")], []);
+  assert.deepEqual([...asBytes("AQID", "$")], [1, 2, 3]);
+  assert.deepEqual([...asBytes("AQI=", "$")], [1, 2]);
+  assert.deepEqual([...asBytes("AQI", "$")], [1, 2]);
+  assert.deepEqual([...asBytes("+/8=", "$")], [251, 255]);
+  for (const bad of ["-_8=", "AQ I=", "A", "AQI==", "AQ=", "AQ=A", "=AQI", "AQID\n", 5]) assert.throws(() => asBytes(bad, "$.blob"), /\$\.blob: expected base64 bytes/, String(bad));
+  assert.equal(encodeBytes(new Uint8Array([1, 2])), "AQI=");
+  assert.equal(encodeBytes(new Uint8Array()), "");
+  assert.equal(encodeBytes(new Uint8Array(100000).fill(255)).length, 133336);
+  assert.equal(new TextDecoder().decode(encodeJson({ blob: new Uint8Array([1, 2, 3]), list: [new Uint8Array([1])] })), '{"blob":"AQID","list":["AQ=="]}');
+});
+
+test("asUnknown keeps any value, asPresent refuses null, UnknownValue is written back as the raw value and hasKeys accepts null values", () => {
+  assert.equal(asUnknown(null, "$"), null);
+  assert.throws(() => asPresent(null, "$.data"), /\$\.data: expected a value other than null, got null/);
+  assert.deepEqual(asPresent({ a: null }, "$.data"), { a: null });
+  assert.equal(new TextDecoder().decode(encodeJson({ x: new UnknownValue({ future: [1, null] }), y: [new UnknownValue("s")] })), '{"x":{"future":[1,null]},"y":["s"]}');
+  assert.equal(hasKeys({ a: null, b: 1 }, ["a", "b"]), true);
+  assert.equal(hasKeys({ a: 1 }, ["a", "b"]), false);
 });

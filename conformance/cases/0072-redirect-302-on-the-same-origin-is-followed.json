@@ -1,0 +1,56 @@
+{
+  "id": "0072-redirect-302-on-the-same-origin-is-followed",
+  "name": "a 302 to a path on the same origin is followed and keeps the headers middleware added",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-014"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1",
+      "headers": {
+        "x-stamp": "sdk:getItem"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/items/i2",
+      "headers": {
+        "x-stamp": "sdk:getItem"
+      }
+    }
+  ],
+  "respond": [
+    {
+      "status": 302,
+      "headers": {
+        "location": "/items/i2"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i2",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "i2",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

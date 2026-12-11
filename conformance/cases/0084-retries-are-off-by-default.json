@@ -1,0 +1,38 @@
+{
+  "id": "0084-retries-are-off-by-default",
+  "name": "without a retry policy a 503 is an ApiError after one request",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-RETRY-001"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": [
+    {
+      "status": 503
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "error": "ApiError"
+  }
+}

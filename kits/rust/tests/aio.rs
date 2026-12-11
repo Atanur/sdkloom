@@ -1,5 +1,8 @@
 // @requirement SDKL-ASYNC-001
-use sdkruntime::runtime::aio::{AsyncStream, Blocking};
+// @requirement SDKL-LIFE-002
+use sdkruntime::runtime::aio::{AsyncStream, Blocking, Pool};
+use sdkruntime::runtime::retry::{send_with_retry, RetryPolicy};
+use sdkruntime::runtime::{Clock, Error, Request, Response};
 use std::future::Future;
 use std::pin::{pin, Pin};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -155,3 +158,205 @@ fn a_panic_in_the_producer_is_raised_when_the_next_item_is_awaited() {
     assert_eq!(result.unwrap_err().downcast_ref::<&str>(), Some(&"the stream exploded"));
 }
 
+
+fn poll_once<F: Future + Unpin>(future: &mut F) -> Poll<F::Output> {
+    let waker = Waker::from(parker());
+    Pin::new(future).poll(&mut Context::from_waker(&waker))
+}
+
+fn wait_until(what: &str, condition: impl Fn() -> bool) {
+    for _ in 0..500 {
+        if condition() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("timed out waiting for {}", what);
+}
+
+#[test]
+fn many_calls_share_a_bounded_pool_instead_of_one_thread_each() {
+    let pool = Pool::new(2);
+    let running = Arc::new(AtomicUsize::new(0));
+    let most = Arc::new(AtomicUsize::new(0));
+    let threads = Arc::new(Mutex::new(std::collections::HashSet::new()));
+    let mut calls: Vec<Blocking<usize>> = (0..8)
+        .map(|index| {
+            let (running, most, threads) = (running.clone(), most.clone(), threads.clone());
+            Blocking::on(&pool, move || {
+                let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+                most.fetch_max(now, Ordering::SeqCst);
+                threads.lock().unwrap().insert(thread::current().id());
+                thread::sleep(Duration::from_millis(30));
+                running.fetch_sub(1, Ordering::SeqCst);
+                index
+            })
+        })
+        .collect();
+    // Start every call before awaiting any.
+    calls.iter_mut().for_each(|call| assert_eq!(poll_once(call), Poll::Pending));
+
+    let results: Vec<usize> = calls.into_iter().map(block_on).collect();
+
+    assert_eq!(results, (0..8).collect::<Vec<_>>());
+    assert!(most.load(Ordering::SeqCst) <= 2, "{} at once", most.load(Ordering::SeqCst));
+    assert!(threads.lock().unwrap().len() <= 2);
+    assert!(pool.workers() <= 2);
+    assert_eq!(pool.max_workers(), 2);
+}
+
+#[test]
+fn the_shared_pool_has_eight_workers() {
+    assert_eq!(Pool::global().max_workers(), 8);
+}
+
+#[test]
+fn threads_start_lazily_and_only_as_needed() {
+    let pool = Pool::new(8);
+    assert_eq!(pool.workers(), 0);
+
+    block_on(Blocking::on(&pool, || ()));
+    block_on(Blocking::on(&pool, || ()));
+
+    assert!(pool.workers() <= 2);
+    assert!(pool.workers() >= 1);
+}
+
+#[test]
+fn dropping_a_future_before_its_work_started_cancels_the_work() {
+    let pool = Pool::new(1);
+    let gate = Arc::new(AtomicBool::new(false));
+    let release = gate.clone();
+    let mut blocker = Blocking::on(&pool, move || {
+        while !release.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(5));
+        }
+    });
+    assert_eq!(poll_once(&mut blocker), Poll::Pending);
+    let ran = Arc::new(AtomicBool::new(false));
+    let flag = ran.clone();
+    let mut queued = Blocking::on(&pool, move || flag.store(true, Ordering::SeqCst));
+    assert_eq!(poll_once(&mut queued), Poll::Pending);
+
+    drop(queued);
+    gate.store(true, Ordering::SeqCst);
+    block_on(blocker);
+    // A job that does run, queued after the cancelled one, proves the worker went past it.
+    block_on(Blocking::on(&pool, || ()));
+
+    assert!(!ran.load(Ordering::SeqCst));
+}
+
+#[test]
+fn dropping_a_future_whose_work_is_running_discards_the_result_without_interrupting_it() {
+    let pool = Pool::new(1);
+    let started = Arc::new(AtomicBool::new(false));
+    let finished = Arc::new(AtomicBool::new(false));
+    let (begin, end) = (started.clone(), finished.clone());
+    let mut running = Blocking::on(&pool, move || {
+        begin.store(true, Ordering::SeqCst);
+        thread::sleep(Duration::from_millis(80));
+        end.store(true, Ordering::SeqCst);
+        42
+    });
+    assert_eq!(poll_once(&mut running), Poll::Pending);
+    wait_until("the work to start", || started.load(Ordering::SeqCst));
+
+    drop(running);
+
+    wait_until("the work to finish", || finished.load(Ordering::SeqCst));
+    assert_eq!(block_on(Blocking::on(&pool, || "still serving")), "still serving");
+}
+
+#[test]
+fn dropping_a_future_ends_a_retry_wait_in_its_work_as_a_cancellation() {
+    struct RealClock;
+    impl Clock for RealClock {
+        fn now(&self) -> i64 {
+            0
+        }
+        fn sleep(&self, ms: i64) {
+            thread::sleep(Duration::from_millis(ms as u64));
+        }
+    }
+    let pool = Pool::new(1);
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let outcome: Arc<Mutex<Option<Result<Response, Error>>>> = Arc::new(Mutex::new(None));
+    let (count, result) = (attempts.clone(), outcome.clone());
+    let mut call = Blocking::on(&pool, move || {
+        let attempt = |_request: Request| -> Result<Response, Error> {
+            count.fetch_add(1, Ordering::SeqCst);
+            Ok(Response::new(503, vec![], vec![]))
+        };
+        // Without cancellation this would wait 20 s before its second attempt.
+        let policy = RetryPolicy { max_retries: 3, initial_delay_ms: 20_000, jitter: false, ..RetryPolicy::default() };
+        *result.lock().unwrap() = Some(send_with_retry(&policy, &RealClock, Request::new("GET", "https://api.test/x"), &attempt));
+    });
+    assert_eq!(poll_once(&mut call), Poll::Pending);
+    wait_until("the first attempt", || attempts.load(Ordering::SeqCst) == 1);
+
+    drop(call);
+
+    wait_until("the wait to end", || outcome.lock().unwrap().is_some());
+    match outcome.lock().unwrap().take() {
+        Some(Err(Error::Transport(failure))) => assert_eq!(failure.reason, "cancelled"),
+        other => panic!("expected a cancellation, got {:?}", other),
+    }
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn streams_use_the_pool_and_free_their_worker_when_they_end_or_are_dropped() {
+    let pool = Pool::new(1);
+    let mut first = AsyncStream::on(&pool, |sink| {
+        for item in 1..=2 {
+            if !sink.send(item) {
+                return;
+            }
+        }
+    });
+    assert_eq!((next(&mut first), next(&mut first), next(&mut first)), (Some(1), Some(2), None));
+    let mut second = AsyncStream::on(&pool, |sink| {
+        let mut item = 0;
+        while sink.send(item) {
+            item += 1;
+        }
+    });
+    assert_eq!(next(&mut second), Some(0));
+    drop(second);
+    // The only worker is free again for the next stream.
+    let mut third = AsyncStream::on(&pool, |sink| {
+        sink.send("third");
+    });
+    assert_eq!(next(&mut third), Some("third"));
+    assert!(pool.workers() <= 1);
+}
+
+#[test]
+fn a_stream_dropped_before_its_first_item_never_starts() {
+    let pool = Pool::new(1);
+    let gate = Arc::new(AtomicBool::new(false));
+    let release = gate.clone();
+    let mut blocker = Blocking::on(&pool, move || {
+        while !release.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(5));
+        }
+    });
+    assert_eq!(poll_once(&mut blocker), Poll::Pending);
+    let ran = Arc::new(AtomicBool::new(false));
+    let flag = ran.clone();
+    let mut stream = AsyncStream::on(&pool, move |sink| {
+        flag.store(true, Ordering::SeqCst);
+        sink.send(1);
+    });
+    let mut pending = Box::pin(stream.next());
+    assert_eq!(pending.as_mut().poll(&mut Context::from_waker(&Waker::from(parker()))), Poll::Pending);
+    drop(pending);
+
+    drop(stream);
+    gate.store(true, Ordering::SeqCst);
+    block_on(blocker);
+    block_on(Blocking::on(&pool, || ()));
+
+    assert!(!ran.load(Ordering::SeqCst));
+}

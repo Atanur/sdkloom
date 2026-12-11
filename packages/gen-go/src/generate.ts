@@ -146,7 +146,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
 /** Runtime types an application names (to implement a Transport, write middleware, match errors); the kit itself is internal. */
 const FACADE_TYPES = [
   "APIError", "ArgumentError", "CallOption", "Clock", "Context", "DecodeError", "Decimal", "EventListener", "HTTPTransport", "Header", "Middleware", "MiddlewareEntry", "MultipartForm", "MultipartPart", "Next",
-  "OperationInfo", "Request", "Response", "SdkInfo", "SendOptions", "Span", "SpanResult", "Tracer", "Traceparent", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
+  "OperationInfo", "Request", "Response", "RetryPolicy", "SdkInfo", "SendOptions", "Span", "SpanResult", "Tracer", "Traceparent", "Transport", "TransportError", "TransportFunc", "WaitTimeoutError", "WebhookSignatureError",
 ];
 
 /** Runtime functions an application calls; the generic ones are wrapped, as Go before 1.24 cannot alias a generic type. */
@@ -154,6 +154,8 @@ const FACADE_FUNCTIONS: readonly (readonly [name: string, declaration: string, b
   ["Some", "[T any](value T) sdkruntime.Opt[T]", "sdkruntime.Some(value)"],
   ["Ptr", "[T any](value T) *T", "sdkruntime.Ptr(value)"],
   ["WithTimeout", "(ms int64) sdkruntime.CallOption", "sdkruntime.WithTimeout(ms)"],
+  ["WithRetry", "(policy sdkruntime.RetryPolicy) sdkruntime.CallOption", "sdkruntime.WithRetry(policy)"],
+  ["WithIdempotencyKey", "(key string) sdkruntime.CallOption", "sdkruntime.WithIdempotencyKey(key)"],
   ["WithHeader", "(name, value string) sdkruntime.CallOption", "sdkruntime.WithHeader(name, value)"],
   ["WithBaseURL", "(url string) sdkruntime.CallOption", "sdkruntime.WithBaseURL(url)"],
   ["WithURL", "(url string) sdkruntime.CallOption", "sdkruntime.WithURL(url)"],
@@ -165,6 +167,10 @@ const FACADE_FUNCTIONS: readonly (readonly [name: string, declaration: string, b
   ["FormatTraceparent", "(traceID, spanID string, sampled bool) (string, error)", "sdkruntime.FormatTraceparent(traceID, spanID, sampled)"],
   ["ParseTraceparent", "(value string) (sdkruntime.Traceparent, bool)", "sdkruntime.ParseTraceparent(value)"],
 ];
+
+/** Facade names that exist only when a middleware has a credential option (so other SDKs are unchanged). */
+const CREDENTIAL_TYPES = ["Credential", "CredentialError"];
+const CREDENTIAL_FUNCTIONS: typeof FACADE_FUNCTIONS = [["StaticCredential", "(text string) sdkruntime.Credential", "sdkruntime.StaticCredential(text)"]];
 
 /** Names the SDK package declares at the top level in the given files. */
 function declaredNames(files: readonly string[]): Set<string> {
@@ -178,12 +184,12 @@ function declaredNames(files: readonly string[]): Set<string> {
  * import it; these aliases and wrappers keep every type and helper of the API usable. A name the SDK already declares
  * (a model called Request, say) keeps its meaning and is not re-exported.
  */
-function emitFacade(header: string, pkg: string, module: string, taken: ReadonlySet<string>): string {
+function emitFacade(header: string, pkg: string, module: string, taken: ReadonlySet<string>, credentials: boolean): string {
   const writer = go().line(header).line(`package ${pkg}`).line().line(`import ${str(runtimeImport(module))}`).line();
-  const types = FACADE_TYPES.filter((name) => !taken.has(name));
+  const types = [...FACADE_TYPES, ...(credentials ? CREDENTIAL_TYPES : [])].filter((name) => !taken.has(name));
   doc(writer, ["Types of the SDK's runtime that an application names. The runtime package itself is internal to the module.", "", "Generic runtime types (Opt, Pager, Result, EventStream) are returned and accepted as they are: use Some to make an Opt, and let type inference name the rest."]);
   writer.line("type (").indent((block) => types.forEach((name) => block.line(`${name} = ${RUNTIME}.${name}`))).line(")").line();
-  for (const [name, declaration, body] of FACADE_FUNCTIONS.filter(([name]) => !taken.has(name))) {
+  for (const [name, declaration, body] of [...FACADE_FUNCTIONS, ...(credentials ? CREDENTIAL_FUNCTIONS : [])].filter(([name]) => !taken.has(name))) {
     doc(writer, [`${name} is ${RUNTIME}.${name}.`]);
     writer.line(`func ${name}${declaration} {`).indent((fn) => fn.line(`return ${body}`)).line("}").line();
   }
@@ -231,7 +237,7 @@ export function generateGo(input: GoInput): GoOutput {
   if ((ir.webhooks ?? []).length > 0) add("webhooks.go", emitWebhooks(ir, header, input.packageName, input.module), (ir.webhooks ?? []).map((hook) => `ir:webhooks.${hook.name}`));
   add("client.go", emitClientFile(ir, header, input.packageName, input.module, { name: input.module, version: input.version }), ["ir:servers", ...operations]);
   const taken = declaredNames([...files.filter(([path]) => !path.includes("/")).map(([, text]) => text)]);
-  add("runtime.go", emitFacade(header, input.packageName, input.module, taken), ["config"]);
+  add("runtime.go", emitFacade(header, input.packageName, input.module, taken, ir.middlewares.some((entry) => entry.config.some((item) => item.credential === true))), ["config"]);
   add(`${input.packageName}mock/mock.go`, emitMock(ir, header, input.packageName, input.module), [...types, ...operations]);
   add("go.mod", `module ${input.module}\n\ngo ${input.kit.supports.replace(/^>=\s*/, "")}\n`, ["config"]);
   add("README.md", emitReadme(input), ["config", "ir"]);

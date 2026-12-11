@@ -194,6 +194,175 @@ pub fn extra(object: &Json, known: &[&str]) -> Vec<(String, Json)> {
 
 // @end
 
+// @block       models.types
+// @summary     Decoders for dates, date-times, UUIDs (checked, kept as the received string), base64 bytes inside JSON (padding optional on read, always written) and unknown values (any JSON, kept as received); has_fields tells a oneOf's object variants apart by their required fields.
+// @versions    >=1.70
+// @source      [1] https://www.rfc-editor.org/rfc/rfc3339#section-5.6
+// @quote       [1] "full-date       = date-fullyear "-" date-month "-" date-mday"
+// @source      [2] https://www.rfc-editor.org/rfc/rfc4648#section-4
+// @quote       [2] "The Base 64 encoding is designed to represent arbitrary sequences of octets in a form that allows the use of both upper- and lowercase letters but that need not be human readable."
+// @retrieved   2026-12-11
+// @tests       tests/json.rs
+// @requirement SDKL-JSON-001
+// @requirement SDKL-JSON-002
+
+fn digits(text: &[u8], from: usize, count: usize) -> Option<u32> {
+    let part = text.get(from..from + count)?;
+    part.iter().try_fold(0u32, |sum, byte| if byte.is_ascii_digit() { Some(sum * 10 + u32::from(byte - b'0')) } else { None })
+}
+
+fn days_in_month(year: u32, month: u32) -> u32 {
+    match month {
+        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+/// YYYY-MM-DD with a real month and a day that month has.
+fn is_full_date(text: &[u8]) -> bool {
+    if text.len() != 10 || text[4] != b'-' || text[7] != b'-' {
+        return false;
+    }
+    match (digits(text, 0, 4), digits(text, 5, 2), digits(text, 8, 2)) {
+        (Some(year), Some(month), Some(day)) => (1..=12).contains(&month) && day >= 1 && day <= days_in_month(year, month),
+        _ => false,
+    }
+}
+
+/// full-date, T or t, hh:mm:ss, an optional fraction, then Z or a numeric offset.
+fn is_date_time(text: &[u8]) -> bool {
+    if text.len() < 20 || !is_full_date(&text[..10]) || !matches!(text[10], b'T' | b't') || text[13] != b':' || text[16] != b':' {
+        return false;
+    }
+    let clock = (digits(text, 11, 2), digits(text, 14, 2), digits(text, 17, 2));
+    if !matches!(clock, (Some(hour), Some(minute), Some(second)) if hour <= 23 && minute <= 59 && second <= 60) {
+        return false;
+    }
+    let mut at = 19;
+    if text[at] == b'.' {
+        let start = at + 1;
+        at = start;
+        while at < text.len() && text[at].is_ascii_digit() {
+            at += 1;
+        }
+        if at == start {
+            return false;
+        }
+    }
+    match &text[at..] {
+        [b'Z' | b'z'] => true,
+        [b'+' | b'-', ..] if text.len() == at + 6 && text[at + 3] == b':' => matches!((digits(text, at + 1, 2), digits(text, at + 4, 2)), (Some(hour), Some(minute)) if hour <= 23 && minute <= 59),
+        _ => false,
+    }
+}
+
+fn is_uuid(text: &[u8]) -> bool {
+    text.len() == 36 && text.iter().enumerate().all(|(index, byte)| if matches!(index, 8 | 13 | 18 | 23) { *byte == b'-' } else { byte.is_ascii_hexdigit() })
+}
+
+fn checked_string(value: &Json, path: &str, expected: &str, valid: fn(&[u8]) -> bool) -> Result<String, DecodeError> {
+    match value.as_str() {
+        Some(text) if valid(text.as_bytes()) => Ok(text.to_string()),
+        _ => Err(mismatch(path, expected, value)),
+    }
+}
+
+/// An RFC 3339 date-time, kept exactly as received.
+pub fn as_datetime(value: &Json, path: &str) -> Result<String, DecodeError> {
+    checked_string(value, path, "an RFC 3339 date-time", is_date_time)
+}
+
+/// An RFC 3339 full-date (YYYY-MM-DD), kept exactly as received.
+pub fn as_date(value: &Json, path: &str) -> Result<String, DecodeError> {
+    checked_string(value, path, "an RFC 3339 date", is_full_date)
+}
+
+/// A UUID in its 8-4-4-4-12 hex form, any case, kept exactly as received.
+pub fn as_uuid(value: &Json, path: &str) -> Result<String, DecodeError> {
+    checked_string(value, path, "a UUID", is_uuid)
+}
+
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// Standard base64 with padding.
+pub fn base64_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    for chunk in bytes.chunks(3) {
+        let group = (u32::from(chunk[0]) << 16) | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8) | u32::from(*chunk.get(2).unwrap_or(&0));
+        for step in 0..4 {
+            if step <= chunk.len() {
+                out.push(char::from(BASE64[((group >> (18 - 6 * step)) & 63) as usize]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// Standard-alphabet base64; the padding may be left out. None for anything else.
+pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let mut data = text.as_bytes();
+    if data.len() % 4 == 0 {
+        for _ in 0..2 {
+            if let Some((b'=', rest)) = data.split_last() {
+                data = rest;
+            }
+        }
+    }
+    if data.len() % 4 == 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(data.len() / 4 * 3 + 2);
+    let mut buffer = 0u32;
+    let mut bits = 0;
+    for byte in data {
+        let sextet = BASE64.iter().position(|candidate| candidate == byte)? as u32;
+        buffer = (buffer << 6) | sextet;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buffer >> bits) as u8);
+            buffer &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// Bytes inside JSON: a base64 string.
+pub fn as_bytes(value: &Json, path: &str) -> Result<Vec<u8>, DecodeError> {
+    value.as_str().and_then(base64_decode).ok_or_else(|| mismatch(path, "base64 bytes", value))
+}
+
+/// Any JSON value, null included, kept as received.
+pub fn as_unknown(value: &Json, _path: &str) -> Result<Json, DecodeError> {
+    Ok(value.clone())
+}
+
+/// Any JSON value but null: what a model field of type unknown that cannot be null reads.
+pub fn as_unknown_not_null(value: &Json, path: &str) -> Result<Json, DecodeError> {
+    if value.is_null() {
+        Err(mismatch(path, "a value other than null", value))
+    } else {
+        Ok(value.clone())
+    }
+}
+
+/// Whether a JSON object has every one of the named fields (a null value counts); a oneOf reads an object as the first variant this holds for.
+pub fn has_fields(value: &Json, names: &[&str]) -> bool {
+    names.iter().all(|name| value.get(name).is_some())
+}
+
+impl ToJson for Vec<u8> {
+    fn to_json(&self) -> Json {
+        Json::String(base64_encode(self))
+    }
+}
+
+// @end
+
 // @block       models.encode
 // @summary     The JSON form of typed values: models implement ToJson, decimals become strings, None is null, numbers are written like JavaScript.
 // @versions    >=1.70

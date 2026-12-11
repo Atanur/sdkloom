@@ -12,13 +12,16 @@ import {
   listAt,
   type Report,
 } from "./checks.ts";
-import type { HttpMethod, ParamLocation, Stability } from "./ir.ts";
+import type { HttpMethod, NamedType, ParamLocation, Stability } from "./ir.ts";
+import { infiniteTypes } from "./recursion.ts";
+import { checkMiddlewareAuth, checkOperationAuth, type AuthContext } from "./validate-auth.ts";
 import { checkOperationHttp } from "./validate-http.ts";
 import { checkFields, checkTypeNode, type TypeContext } from "./validate-types.ts";
 
 interface OperationContext extends TypeContext {
   /** Names of declared middleware. */
   readonly middlewares: ReadonlySet<string>;
+  readonly auth: AuthContext;
 }
 
 const METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -52,6 +55,12 @@ function checkServers(value: unknown, report: Report): ReadonlySet<string> {
   return names;
 }
 
+/** Named type → its type node, for checks that look inside a referenced type. */
+function typeNodes(value: unknown): ReadonlyMap<string, unknown> {
+  if (!Array.isArray(value)) return new Map();
+  return new Map(value.filter(isRecord).filter((named) => typeof named["name"] === "string").map((named) => [named["name"] as string, named["type"]]));
+}
+
 /** Collects named types (name → kind) and reports bad or duplicate names. */
 function collectTypes(value: unknown, report: Report): Map<string, unknown> {
   const kinds = new Map<string, unknown>();
@@ -80,6 +89,16 @@ function checkTypes(value: unknown, context: TypeContext): void {
     checkTypeNode(namedType["type"], `${path}.type`, context);
     checkOptionalText(namedType, "doc", path, context.report);
     checkOptionalText(namedType, "deprecated", path, context.report);
+  });
+}
+
+/** A type that refers to itself must leave a way out (an optional, nullable, list or map field), or no value could be written. */
+function checkFiniteTypes(value: unknown, report: Report): void {
+  if (!Array.isArray(value)) return;
+  const types = value as readonly NamedType[];
+  infiniteTypes(types).forEach((name) => {
+    const index = types.findIndex((named) => named.name === name);
+    report(`types[${index}]`, `${name} refers to itself through required fields only, so no finite value has this type; make one of them optional, nullable or a list`);
   });
 }
 
@@ -113,6 +132,9 @@ function checkParams(operation: Record<string, unknown>, path: string, context: 
     }
 
     checkTypeNode(param["type"], `${paramPath}.type`, context);
+    if (isRecord(param["type"]) && param["type"]["kind"] === "primitive" && ["unknown", "bytes"].includes(String(param["type"]["name"]))) {
+      context.report(`${paramPath}.type`, `a parameter cannot be ${String(param["type"]["name"])}`);
+    }
     checkBoolean(param, "optional", paramPath, context.report);
     checkOptionalText(param, "doc", paramPath, context.report);
     if (location === "path" && isNonEmptyString(name)) {
@@ -194,8 +216,8 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   const route = operation["path"];
   if (typeof route !== "string" || !route.startsWith("/")) context.report(`${path}.path`, "must start with /");
   checkParams(operation, path, context);
-  if ("body" in operation) checkTypeNode(operation["body"], `${path}.body`, context, { allowStream: true, allowMultipart: true });
-  if ("returns" in operation) checkTypeNode(operation["returns"], `${path}.returns`, context, { allowStream: true });
+  if ("body" in operation) checkTypeNode(operation["body"], `${path}.body`, context, { allowStream: true, allowMultipart: true, allowOneOf: true });
+  if ("returns" in operation) checkTypeNode(operation["returns"], `${path}.returns`, context, { allowStream: true, allowOneOf: true });
   if ("returnsNullable" in operation) checkNullableResult(operation, path, context.report);
   if ("events" in operation) {
     checkTypeNode(operation["events"], `${path}.events`, context);
@@ -205,6 +227,7 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   checkErrors(operation["errors"], `${path}.errors`, context);
   checkOneOf(operation["stability"], STABILITIES, `${path}.stability`, context.report);
   checkUse(operation["use"], `${path}.use`, context.middlewares, context.report);
+  checkOperationAuth(operation, path, context.middlewares, context.auth, context.report);
   checkOptionalText(operation, "doc", path, context.report);
   checkOptionalText(operation, "deprecated", path, context.report);
 }
@@ -595,10 +618,17 @@ export function validateIr(value: unknown): string[] {
   const servers = checkServers(value["servers"], report);
   const defaultServer = value["defaultServer"];
   if (typeof defaultServer !== "string" || !servers.has(defaultServer)) report("defaultServer", `unknown server ${String(defaultServer)}`);
-  const typeContext: TypeContext = { report, kinds: collectTypes(value["types"], report) };
-  const context: OperationContext = { ...typeContext, middlewares: checkMiddlewares(value["middlewares"], typeContext) };
+  const typeContext: TypeContext = { report, kinds: collectTypes(value["types"], report), types: typeNodes(value["types"]) };
+  const context: OperationContext = {
+    ...typeContext,
+    middlewares: checkMiddlewares(value["middlewares"], typeContext),
+    auth: checkMiddlewareAuth(value["middlewares"], value["use"], report),
+  };
   checkUse(value["use"], "use", context.middlewares, report);
+  const before = issues.length;
   checkTypes(value["types"], context);
+  // Only types that are otherwise valid can be followed through their references.
+  if (issues.length === before) checkFiniteTypes(value["types"], report);
   checkOperations(value["operations"], context, value["types"]);
   checkWebhooks(value["webhooks"], context);
   checkLogic(value["logic"], context, value);

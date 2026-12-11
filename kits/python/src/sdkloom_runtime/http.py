@@ -8,18 +8,22 @@ from .compat import Record, json_loads, quote, quote_plus, replace, text_type, t
 from .lang import js_str
 
 try:  # type names for annotations in generated code and type checkers; Python 2.7 has no typing module
-    from typing import Any, Iterator, Mapping, Optional, Sequence, Tuple, Union  # noqa: F401
+    from typing import Any, Iterable, Iterator, Mapping, Optional, Sequence, Tuple, Union  # noqa: F401
 except ImportError:  # pragma: no cover
     pass
 
 # @block       http.request
-# @summary     An immutable HTTP request whose header names are matched case-insensitively.
+# @summary     An immutable HTTP request whose header names are matched case-insensitively. Its body is bytes or a StreamBody: chunks read once, as the transport sends them, never collected in memory; reading a StreamBody a second time (a retry) raises instead of sending an empty body.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
 # @quote       [1] "Field names are case-insensitive"
-# @retrieved   2026-12-05
+# @source      [2] https://docs.python.org/3/glossary.html#term-iterator
+# @quote       [2] "At this point, the iterator object is exhausted and any further calls to its __next__() method just raise StopIteration again."
+# @retrieved   2026-12-11
 # @tests       tests/test_http.py
+# @tests       tests/test_transport.py
 # @requirement SDKL-HTTP-001
+# @requirement SDKL-HTTP-014
 def find_header(headers, name):
     # type: (Tuple[Tuple[str, str], ...], str) -> Optional[str]
     key = name.lower()
@@ -35,8 +39,34 @@ def _without_header(headers, name):
     return tuple(item for item in headers if item[0].lower() != key)
 
 
+class StreamConsumedError(RuntimeError):
+    """A streamed request body was read a second time: its chunks were already sent and cannot be sent again."""
+
+
+class StreamBody(object):
+    """A request body sent chunk by chunk as it is read from an iterable of bytes (a generator, a file opened in binary
+    mode, ...). It is read once: the transport sends each chunk as it comes, so the body is never held in memory, and a
+    second read (a retry of a request whose body was already sent) raises StreamConsumedError."""
+
+    def __init__(self, chunks):
+        # type: (Iterable[bytes]) -> None
+        self._chunks = chunks
+        self._read = False
+
+    def __iter__(self):
+        # type: () -> Iterator[bytes]
+        if self._read:
+            raise StreamConsumedError("a streamed request body can be sent once; it was already read (a retry cannot send it again)")
+        self._read = True
+        return iter(self._chunks)
+
+    def __repr__(self):
+        # type: () -> str
+        return "StreamBody(...)"
+
+
 class HttpRequest(Record):
-    """method, url, headers (a tuple of (name, value) pairs) and body (bytes or None)."""
+    """method, url, headers (a tuple of (name, value) pairs) and body (bytes, a StreamBody or None)."""
 
     _fields = ("method", "url", "headers", "body")
     _defaults = {"headers": (), "body": None}
@@ -59,18 +89,22 @@ class HttpRequest(Record):
         return replace(self, url=url)
 
     def with_body(self, body):
-        # type: (Optional[bytes]) -> HttpRequest
+        # type: (Union[bytes, StreamBody, None]) -> HttpRequest
         return replace(self, body=body)
 
     def text(self):
         # type: () -> str
-        """The body as UTF-8 text, "" without one."""
+        """The body as UTF-8 text, "" without one; a streamed body cannot be read without consuming it, so it raises."""
+        if self.body is None:
+            return ""
+        if isinstance(self.body, StreamBody):
+            raise StreamConsumedError("the request body is a stream; it cannot be read as text")
         return self.body.decode("utf-8") if self.body else ""
 
 # @end
 
 # @block       http.response
-# @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it.
+# @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it (an event stream or a stream result), without holding it in memory.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/json.html#json.loads
 # @quote       [1] "deserialize s (a str, bytes or bytearray instance containing a JSON document) to a Python object"
@@ -80,8 +114,8 @@ class HttpRequest(Record):
 class HttpResponse(Record):
     """status, headers (a tuple of (name, value) pairs) and body (bytes).
 
-    A streamed response (an event stream) has an empty body and its bytes in stream, an iterator of chunks that is read
-    once, as they arrive.
+    A streamed response (an event stream or a stream result) has an empty body and its bytes in stream, an iterator of
+    chunks that is read once, as they arrive.
     """
 
     _fields = ("status", "headers", "body", "stream")

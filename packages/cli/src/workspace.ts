@@ -40,7 +40,7 @@ export interface Workspace {
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const TEXT_SETTINGS = ["source", "tests", "scenarios", "gate"] as const;
-const SETTINGS = [...TEXT_SETTINGS, "targets", "publish"];
+const SETTINGS = [...TEXT_SETTINGS, "targets", "publish", "docs"];
 
 function checkSettings(value: unknown, where: string, file: string, extra: readonly string[]): Settings {
   if (!isRecord(value)) throw new WorkspaceError(`${file}: ${where} must be an object`);
@@ -52,6 +52,7 @@ function checkSettings(value: unknown, where: string, file: string, extra: reado
     if (value[key] !== undefined && (typeof value[key] !== "string" || value[key] === "")) throw new WorkspaceError(`${file}: ${where}.${key} must be a non-empty string`);
   }
   if (value["publish"] !== undefined && !isRecord(value["publish"])) throw new WorkspaceError(`${file}: ${where}.publish must be an object`);
+  if (value["docs"] !== undefined && !isRecord(value["docs"])) throw new WorkspaceError(`${file}: ${where}.docs must be an object`);
   const targets = value["targets"];
   if (targets !== undefined) {
     if (!isRecord(targets)) throw new WorkspaceError(`${file}: ${where}.targets must be an object`);

@@ -116,6 +116,21 @@ test("validates the response status", () => {
   );
 });
 
+test("an answer may be delayed, chunked or truncated, with checked values", () => {
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.respond = [{ status: 200, delayMs: 300 }, { status: 200, chunked: true }, { status: 200, truncate: true }];
+    }),
+    [],
+  );
+  assert.deepEqual(
+    caseIssues((value) => {
+      value.respond = [{ status: 200, delayMs: -1 }, { status: 200, chunked: "yes" }, { status: 200, chunked: true, truncate: true }];
+    }),
+    ["respond[0].delayMs: must be a whole number of milliseconds, 0 or more", "respond[1].chunked: must be a boolean", "respond[2]: is either chunked or truncated, not both"],
+  );
+});
+
 const NEEDS_A_LAYER = "expect: must have an error, or a result in wire and/or decoded (equals is the older name of wire), not both";
 
 test("requires an error or a result layer in expect, not both", () => {

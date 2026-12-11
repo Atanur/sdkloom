@@ -1,5 +1,5 @@
-export { defineConfig, type SdkloomConfig, type CSharpTarget, type GoTarget, type JavaTarget, type JavaVariant, type PublishMetadata, type PythonTarget, type PythonVariant, type RustTarget, type Targets, type TypeScriptTarget } from "./config.ts";
-export { extract, ExtractError, type Extraction } from "./extract.ts";
+export { defineConfig, type SdkloomConfig, type CSharpTarget, type DocsOptions, type GoTarget, type JavaTarget, type JavaVariant, type PublishMetadata, type PythonTarget, type PythonVariant, type RustTarget, type Targets, type TypeScriptTarget } from "./config.ts";
+export { extract, ExtractError, LOGIC_ONLY_SERVER, type Extraction } from "./extract.ts";
 export {
   middleware,
   type Clock,

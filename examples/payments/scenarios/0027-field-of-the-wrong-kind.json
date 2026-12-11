@@ -1,6 +1,6 @@
 {
   "id": "0027-field-of-the-wrong-kind",
-  "name": "createCustomer fails with DecodeError when cc is neither a string nor a list",
+  "name": "createCustomer keeps an unknown cc variant for forward compatibility",
   "level": "MUST",
   "requirements": [
     "PAYMENTS-ONE-OF"
@@ -34,6 +34,10 @@
     }
   },
   "expect": {
-    "error": "DecodeError"
+    "wire": {
+      "email": "ada@example.com",
+      "cc": 5,
+      "id": "cus_12"
+    }
   }
 }

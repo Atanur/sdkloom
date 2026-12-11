@@ -24,7 +24,7 @@ const RESERVED = new Set([
   "any", "bool", "byte", "cap", "close", "complex", "copy", "delete", "error", "false", "float32", "float64", "int", "int32", "int64", "len", "make",
   "new", "nil", "panic", "print", "println", "recover", "string", "true", "uint", "uint8", "iota", "append", "rune", "uintptr",
   "t", "ctx", "client", "mock", "ok", "check", "errOf", "rejected", "decode", "parse", "plain", "obj", "arr", "spread", "jsonEqual", "at", "mapOf",
-  "orElse", "thrown", "assertIs", "assertJSON", "assertBytes", "assertMatch", "assertTrue", "apiErr", "wire", "recoverTo", "show",
+  "orElse", "thrown", "assertIs", "assertJSON", "assertBytes", "readAll", "io", "assertMatch", "assertTrue", "apiErr", "wire", "recoverTo", "show",
   "bytes", "context", "errors", "fmt", "json", "big", "reflect", "regexp", "testing", "strings", "sdkruntime",
 ]);
 
@@ -304,6 +304,15 @@ func assertBytes(t *testing.T, actual, expected []byte, negate bool) {
 	}
 }
 
+// readAll reads a stream result whole, for assertions.
+func readAll(reader io.Reader) []byte {
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		panic(err)
+	}
+	return data
+}
+
 func assertMatch(t *testing.T, value, pattern string, ignoreCase bool) {
 	t.Helper()
 	if ignoreCase {
@@ -407,6 +416,7 @@ export function goDialect(target: GoTarget): Dialect {
     decodeAs: (type, json) => `decode(${decoderOf(type)}, ${json})`,
     optional: (code) => `sdkruntime.Some(${code})`,
     bytesBody: (code, stream) => (stream ? `bytes.NewReader(${code})` : code),
+    streamResult: (code) => `readAll(${code})`,
     bytes: (values) => `[]byte{${values.join(", ")}}`,
     utf8: (text) => `[]byte(${text})`,
     text: (bytes) => `string(${bytes})`,
@@ -486,6 +496,7 @@ export function goDialect(target: GoTarget): Dialect {
         '\t"encoding/json"',
         '\t"errors"',
         '\t"fmt"',
+        '\t"io"',
         '\t"math/big"',
         '\t"reflect"',
         '\t"regexp"',

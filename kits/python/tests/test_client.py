@@ -9,6 +9,7 @@
 # @requirement SDKL-HTTP-010
 # @requirement SDKL-HTTP-012
 # @requirement SDKL-HTTP-013
+# @requirement SDKL-HTTP-014
 from __future__ import absolute_import, division, unicode_literals
 
 import json
@@ -22,7 +23,7 @@ from sdkloom_runtime.client import CallOptions, ClientRuntime, OperationSpec, Pa
 from sdkloom_runtime.context import SdkInfo, SystemClock, State  # noqa: E402
 from sdkloom_runtime.errors import ApiError  # noqa: E402
 from sdkloom_runtime.headers import HeaderSpec  # noqa: E402
-from sdkloom_runtime.http import ArgumentError, HttpResponse  # noqa: E402
+from sdkloom_runtime.http import ArgumentError, HttpResponse, StreamBody, StreamConsumedError  # noqa: E402
 from sdkloom_runtime.multipart import MultipartForm, MultipartPart, PartSpec  # noqa: E402
 from sdkloom_runtime.models import DecodeError, as_object, as_string  # noqa: E402
 
@@ -211,7 +212,7 @@ class CallTests(unittest.TestCase):
         self.assertEqual(seen[1][0].header("x-extra"), "1")
         self.assertEqual(seen[1][0].url, "https://other.test/orders/1")
 
-    def test_returns_bytes_and_streams_and_collects_stream_bodies(self):
+    def test_returns_bytes_and_streams_and_passes_stream_bodies_through(self):
         seen = []
 
         def transport(request, options):
@@ -223,8 +224,25 @@ class CallTests(unittest.TestCase):
 
         self.assertEqual(call_operation(runtime(transport), download, {}).data, b"\x09\x08")
         self.assertEqual(list(call_operation(runtime(transport), stream, {"body": iter([b"\x01", b"\x02"])}).data), [b"\x09\x08"])
-        self.assertEqual(seen[1].body, b"\x01\x02")
+        # The stream body reaches the transport as a StreamBody, read once as it is sent: never collected first.
+        self.assertIsInstance(seen[1].body, StreamBody)
+        self.assertEqual(b"".join(seen[1].body), b"\x01\x02")
+        self.assertRaises(StreamConsumedError, lambda: list(seen[1].body))
+        self.assertRaises(StreamConsumedError, seen[1].text)
         self.assertEqual(seen[1].header("content-type"), "application/octet-stream")
+
+    def test_a_stream_result_asks_the_transport_for_a_stream_and_never_reads_the_body_whole(self):
+        options = []
+
+        def transport(request, send_options):
+            options.append(send_options)
+            return HttpResponse(200, (), b"", stream=iter([b"one", b"two"]))
+
+        spec = OperationSpec(name="stream", method="GET", path="/s", result="stream")
+        data = call_operation(runtime(transport), spec, {}).data
+
+        self.assertTrue(options[0].stream)
+        self.assertEqual(list(data), [b"one", b"two"])
 
 
 class ContextTests(unittest.TestCase):

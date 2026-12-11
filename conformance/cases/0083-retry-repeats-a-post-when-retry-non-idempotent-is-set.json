@@ -1,0 +1,62 @@
+{
+  "id": "0083-retry-repeats-a-post-when-retry-non-idempotent-is-set",
+  "name": "retryNonIdempotent lets a POST be retried",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-RETRY-003"
+  ],
+  "config": {
+    "retry": {
+      "maxRetries": 2,
+      "initialDelayMs": 1,
+      "jitter": false,
+      "retryNonIdempotent": true
+    }
+  },
+  "call": {
+    "op": "createItem",
+    "args": {
+      "body": {
+        "name": "Widget"
+      }
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "POST",
+      "path": "/items",
+      "json": {
+        "name": "Widget"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/items",
+      "json": {
+        "name": "Widget"
+      }
+    }
+  ],
+  "respond": [
+    {
+      "status": 503
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i9",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "i9",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

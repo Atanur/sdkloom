@@ -12,9 +12,12 @@ import { bearer } from "../recipes/bearer.ts";
 import { hmacSign } from "../recipes/hmacSign.ts";
 import { idempotencyKey } from "../recipes/idempotencyKey.ts";
 import { oauthClientCredentials } from "../recipes/oauthClientCredentials.ts";
+import { oauthRefreshToken } from "../recipes/oauthRefreshToken.ts";
 import { retry } from "../recipes/retry.ts";
 import { timing } from "../recipes/timing.ts";
 import { userAgent } from "../recipes/userAgent.ts";
+import { createState, type Clock } from "../../../kits/typescript/src/context.ts";
+import { HttpRequest, HttpResponse } from "../../../kits/typescript/src/http.ts";
 
 const RECIPES = join(import.meta.dirname, "..", "recipes");
 
@@ -118,7 +121,7 @@ test("recipe list shows every recipe; recipe add copies one into sdk/recipes and
 
     const unknown = await sdkloom("recipe", "add", "nope");
     assert.equal(unknown.code, 1);
-    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, hmacSign, idempotencyKey, oauthClientCredentials, retry, timing, userAgent/);
+    assert.match(unknown.err.join("\n"), /unknown recipe nope; available: apiKeyHeader, apiVersionHeader, basic, bearer, circuitBreaker, hmacSign, idempotencyKey, oauthClientCredentials, oauthRefreshToken, rateLimit, requestId, retry, timing, userAgent/);
     assert.equal(existsSync(join(root, "sdk", "recipes", "nope.ts")), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -151,7 +154,7 @@ test("oauthClientCredentials fetches a token with Basic client authentication, r
   assert.equal(revoked.response?.status, 200);
 
   const refused = await testMiddleware(oauthClientCredentials, { config: { ...config, scope: undefined }, answers: [{ status: 200 }], sendAnswers: [{ status: 400, json: { error: "invalid_client" } }] });
-  assert.match(String(refused.error), /token endpoint answered 400: \{"error":"invalid_client"\}/);
+  assert.equal(String(refused.error), "Error: oauthClientCredentials: the token endpoint answered 400");
   assert.equal((refused.sent[0] as { body?: string } | undefined)?.body, "grant_type=client_credentials");
 });
 
@@ -180,4 +183,95 @@ test("hmacSign signs timestamp, method, URL and body with HMAC-SHA256", async ()
   assert.equal(sent?.header("x-timestamp"), "1764928800");
   assert.equal(sent?.header("x-signature"), hmacSha256Hex("s3cret", '1764928800\nPOST\nhttps://api.test/payments\n{"amount":"10.00"}'));
   assert.match(sent?.header("x-signature") ?? "", /^[0-9a-f]{64}$/);
+});
+
+test("oauthClientCredentials never puts the token endpoint's body into its error and survives a bad expires_in", async () => {
+  const config = { clientId: "app", clientSecret: "s3cret", tokenUrl: "https://auth.test/token" };
+  const refused = await testMiddleware(oauthClientCredentials, { config, answers: [{ status: 200 }], sendAnswers: [{ status: 401, json: { error: "invalid_client", client_secret: "s3cret" } }] });
+  assert.doesNotMatch(String(refused.error), /s3cret|invalid_client/);
+
+  const missing = await testMiddleware(oauthClientCredentials, { config, answers: [{ status: 200 }], sendAnswers: [{ status: 200, json: { token_type: "Bearer" } }] });
+  assert.match(String(missing.error), /the token response has no access_token/);
+
+  for (const expiresIn of ["soon", -5, 1e12, "120"]) {
+    const first = await testMiddleware(oauthClientCredentials, { config, answers: [{ status: 200 }], sendAnswers: [{ status: 200, json: { access_token: "t1", expires_in: expiresIn } }] });
+    assert.equal(first.error, undefined, String(expiresIn));
+    const later = await testMiddleware(oauthClientCredentials, { config, after: first, advanceMs: 60_000, answers: [{ status: 200 }], sendAnswers: [{ status: 200, json: { access_token: "t2" } }] });
+    // "120" lives 90 s; the others fall back to an hour.
+    assert.equal(later.requests[0]?.header("authorization"), "Bearer t1", String(expiresIn));
+    const expired = await testMiddleware(oauthClientCredentials, { config, after: later, advanceMs: 3_600_000, answers: [{ status: 200 }], sendAnswers: [{ status: 200, json: { access_token: "t3" } }] });
+    assert.equal(expired.requests[0]?.header("authorization"), "Bearer t3", String(expiresIn));
+  }
+});
+
+test("oauthClientCredentials: concurrent calls fetch one token, and a 401 never evicts a fresher token", async () => {
+  let now = 0;
+  const clock: Clock = { now: () => now, sleep: async (ms) => { now += ms; await new Promise<void>((resolve) => setTimeout(() => resolve(), 1)); } };
+  const state = createState(clock);
+  let issued = 0;
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const seen: string[] = [];
+  const ctx = {
+    config: { clientId: "app", clientSecret: "s", tokenUrl: "https://auth.test/token" },
+    operation: { name: "op", method: "GET", path: "/op" },
+    sdk: { name: "", version: "", language: "typescript" },
+    clock,
+    state,
+    emit: () => undefined,
+    request: (method: string, url: string) => new HttpRequest(method, url),
+    send: async () => {
+      issued += 1;
+      const name = `t${issued}`;
+      await gate;
+      return new HttpResponse(200, [], new TextEncoder().encode(JSON.stringify({ access_token: name, expires_in: 3600 })));
+    },
+  };
+  // The API refuses t1 once (revoked), then accepts everything.
+  let refusedOnce = false;
+  const next = async (request: HttpRequest) => {
+    const auth = request.header("authorization") ?? "";
+    seen.push(auth);
+    if (auth === "Bearer t1" && !refusedOnce) {
+      refusedOnce = true;
+      return new HttpResponse(401, [], new Uint8Array());
+    }
+    return new HttpResponse(200, [], new Uint8Array());
+  };
+  const call = () => (oauthClientCredentials.fn as unknown as (r: HttpRequest, n: typeof next, c: typeof ctx) => Promise<HttpResponse>)(new HttpRequest("GET", "https://api.test/op"), next, ctx);
+
+  const calls = [call(), call(), call(), call()];
+  await new Promise<void>((resolve) => setTimeout(() => resolve(), 5));
+  release();
+  const statuses = (await Promise.all(calls)).map((response) => response.status);
+
+  assert.deepEqual(statuses, [200, 200, 200, 200]);
+  assert.equal(issued, 2, "one token for the cold start, one after the 401");
+  assert.equal(state.get("oauthClientCredentials.token"), "t2");
+  assert.equal(state.get("oauthClientCredentials.lease"), undefined);
+  assert.deepEqual(seen.filter((auth) => auth === "Bearer t2").length >= 1, true);
+});
+
+test("oauthRefreshToken trades the refresh token, keeps a rotated one and authenticates a public client with client_id", async () => {
+  const config = { clientId: "app", refreshToken: "r1", tokenUrl: "https://auth.test/token" };
+  const first = await testMiddleware(oauthRefreshToken, {
+    config,
+    answers: [{ status: 200 }],
+    sendAnswers: [{ status: 200, json: { access_token: "a1", refresh_token: "r2", expires_in: 60 } }],
+  });
+  assert.equal((first.sent[0] as { body?: string } | undefined)?.body, "grant_type=refresh_token&refresh_token=r1&client_id=app");
+  assert.equal(first.sent[0]?.header("authorization"), undefined);
+  assert.equal(first.requests[0]?.header("authorization"), "Bearer a1");
+
+  const rotated = await testMiddleware(oauthRefreshToken, { config, after: first, advanceMs: 31_000, answers: [{ status: 200 }], sendAnswers: [{ status: 200, json: { access_token: "a2" } }] });
+  assert.equal((rotated.sent[0] as { body?: string } | undefined)?.body, "grant_type=refresh_token&refresh_token=r2&client_id=app");
+  assert.equal(rotated.requests[0]?.header("authorization"), "Bearer a2");
+
+  const confidential = await testMiddleware(oauthRefreshToken, {
+    config: { ...config, clientSecret: "s" },
+    answers: [{ status: 200 }],
+    sendAnswers: [{ status: 400, json: { error: "invalid_grant", refresh_token: "r1" } }],
+  });
+  assert.equal(confidential.sent[0]?.header("authorization"), `Basic ${btoa("app:s")}`);
+  assert.equal(String(confidential.error), "Error: oauthRefreshToken: the token endpoint answered 400");
 });

@@ -44,7 +44,10 @@ function builtInOptions(ir: Ir): string[][] {
     ["server", `\`${servers}\``, "no", `Named server. Defaults to ${quote(ir.defaultServer)}.`],
     ["baseUrl", "`string`", "no", "Replaces the server URL, e.g. for a proxy or a local mock."],
     ["transport", "`Transport`", "no", "Sends requests. Defaults to `fetch()`."],
+    ["tls", "`TlsOptions`", "no", "Node.js only: trusted CA certificates (`ca`) and a client certificate and key (`cert`, `key`) for mutual TLS, as PEM text."],
     ["timeoutMs", "`number`", "no", "Per-request timeout in milliseconds. Defaults to 60000."],
+    ["retry", "`RetryPolicy`", "no", "Built-in retries of 408, 429, 5xx, network errors and timeouts (POST and PATCH only with an idempotency key). Off by default."],
+    ["maxRedirects", "`number`", "no", "Redirects followed per attempt; credentials are never sent to another origin. Defaults to 5; 0 turns following off."],
     ["allowedPaginationOrigins", "`readonly string[]`", "no", "Extra origins a `Link` pagination URL may point to."],
     ["middleware", "`readonly MiddlewareEntry[]`", "no", "Your own middleware, run after the SDK's and before the transport."],
     ["onEvent", "`EventListener \\| readonly EventListener[]`", "no", "One listener or a list; receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],
@@ -90,7 +93,7 @@ function emitQuickStart(writer: CodeWriter, ir: Ir, plan: ReadmePlan, info: Pack
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = plan.options.map((field) => [field.name, `\`${fieldType(field)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = plan.options.map((field) => [field.name, `\`${field.credential === true ? "string | (() => string | Promise<string>)" : fieldType(field)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   writer.line(`\`new ${clientName(ir)}(options)\` takes these options:`).line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtInOptions(ir)]).forEach((line) => writer.line(line));
   writer.line().line("### Authentication").line();

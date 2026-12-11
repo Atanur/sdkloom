@@ -1,9 +1,11 @@
 // sdkloom Rust kit: calling one operation.
 
-use super::context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State};
+use super::context::{Clock, Context, Credential, EventListener, OperationInfo, SdkInfo, State};
 use super::errors::{Error, ErrorFactory};
 use super::observe::{observe_call, Tracer};
-use super::http::{build_url, redact_headers, scalar, Request, Response};
+use super::http::{build_url, redact_headers, scalar, Request, Response, StreamBody};
+use super::redirect::follow_redirects;
+use super::retry::{send_with_retry, RetryPolicy};
 use super::json::Json;
 use super::transport::{SendOptions, Transport};
 use std::collections::HashMap;
@@ -11,7 +13,7 @@ use std::fmt;
 use std::sync::Arc;
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version and the call's idempotency key) and body, runs the middleware chain, then sends the request through the retry policy (each attempt follows redirects and is one attempt for the observer) and turns a non-2xx response into the declared error. A stream body is handed to the transport unread and a stream result is asked for as a stream, so neither is collected in memory. Middleware sees the call's timeout as ctx.timeout_ms.
 // @versions    >=1.70
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -19,9 +21,12 @@ use std::sync::Arc;
 // @quote       [2] "A thread-safe reference-counting pointer."
 // @retrieved   2026-12-05
 // @tests       tests/client.rs
+// @tests       tests/streaming.rs
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-HTTP-016
+// @requirement SDKL-CALL-001
 
 /// Sends a request on to the rest of the chain.
 pub type Next<'a> = &'a dyn Fn(Request) -> Result<Response, Error>;
@@ -39,6 +44,27 @@ pub struct MiddlewareEntry {
 /// Binds a middleware function to its configuration.
 pub fn entry(name: &str, middleware: fn(Request, Next, &Context) -> Result<Response, Error>, config: Vec<(String, Json)>) -> MiddlewareEntry {
     MiddlewareEntry { name: name.to_string(), run: Arc::new(move |request, next, ctx| middleware(request, next, &ctx.with_config(config.clone()))) }
+}
+
+/// Like entry, for a middleware with credential config fields: each request resolves them first (a field that is None is
+/// null) and hands the middleware their plain text. A provider that fails fails the call with an error naming the
+/// middleware and the field, never the value.
+pub fn entry_with_credentials(name: &str, middleware: fn(Request, Next, &Context) -> Result<Response, Error>, config: Vec<(String, Json)>, credentials: Vec<(String, Option<Credential>)>) -> MiddlewareEntry {
+    let owner = name.to_string();
+    MiddlewareEntry {
+        name: name.to_string(),
+        run: Arc::new(move |request, next, ctx| {
+            let mut resolved = config.clone();
+            for (field, credential) in &credentials {
+                let value = match credential {
+                    None => Json::Null,
+                    Some(credential) => Json::String(credential.resolve().map_err(|message| Error::thrown(format!("middleware {}: credential {} failed: {}", owner, field, message)))?),
+                };
+                resolved.push((field.clone(), value));
+            }
+            middleware(request, next, &ctx.with_config(resolved))
+        }),
+    }
 }
 
 /// What a request body or result is.
@@ -81,6 +107,8 @@ pub struct Args<'a> {
     pub query: Vec<(&'a str, Json)>,
     pub headers: Vec<(&'a str, Json)>,
     pub body: Option<Vec<u8>>,
+    /// A stream body, read as it is sent (Kind::Stream); body is None then.
+    pub stream: Option<StreamBody>,
 }
 
 /// Changes one call.
@@ -91,6 +119,10 @@ pub struct CallOptions {
     pub base_url: Option<String>,
     /// Called instead of the URL the path and query make (the next page a Link header named); see resolve_url.
     pub url: Option<String>,
+    /// Replaces the client's retry policy for this call.
+    pub retry: Option<RetryPolicy>,
+    /// Sent in the retry policy's idempotency header on every attempt of this call.
+    pub idempotency_key: Option<String>,
 }
 
 impl fmt::Debug for CallOptions {
@@ -100,6 +132,8 @@ impl fmt::Debug for CallOptions {
             .field("headers", &redact_headers(&self.headers))
             .field("base_url", &self.base_url)
             .field("url", &self.url)
+            .field("retry", &self.retry)
+            .field("idempotency_key", &self.idempotency_key)
             .finish()
     }
 }
@@ -116,6 +150,10 @@ pub struct Runtime {
     pub user_middleware: Vec<MiddlewareEntry>,
     pub listeners: Vec<EventListener>,
     pub timeout_ms: Option<i64>,
+    /// How retryable failures are repeated; RetryPolicy::default() does not retry.
+    pub retry: RetryPolicy,
+    /// Redirects followed per attempt; 0 follows none (DEFAULT_MAX_REDIRECTS is 5).
+    pub max_redirects: u32,
     /// Extra origins (scheme://host[:port]) a Link pagination URL may leave base_url for; same-origin is always allowed.
     pub allowed_pagination_origins: Vec<String>,
     pub sdk: SdkInfo,
@@ -153,10 +191,10 @@ pub struct RawResult<T> {
     pub response: Response,
 }
 
-/// A response with nothing to read: a 204 or 205, or an empty body. A result that is optional is absent then; a
+/// A response with nothing to read: a 204 or 205, or an empty body that was not streamed. A result that is optional is absent then; a
 /// required one is a decode error (see no_body_error) and a text result is the empty string.
 pub fn no_content(response: &Response) -> bool {
-    response.status == 204 || response.status == 205 || response.body.is_empty()
+    response.status == 204 || response.status == 205 || (response.stream.is_none() && response.body.is_empty())
 }
 
 /// The DecodeError of a required JSON result whose response has no body.
@@ -164,7 +202,7 @@ pub fn no_body_error(response: &Response) -> Error {
     Error::Decode(super::errors::DecodeError::new("$", &format!("expected a JSON body, got none (status {})", response.status)))
 }
 
-fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Request, Error> {
+fn build_request(runtime: &Runtime, policy: &RetryPolicy, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Request, Error> {
     let base = options.base_url.as_deref().unwrap_or(&runtime.base_url);
     let url = match &options.url {
         Some(url) => super::pagination::resolve_url(base, url),
@@ -180,7 +218,7 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
         request = request.with_header(&version.header, &version.value);
     }
     if let Some(kind) = spec.body {
-        if args.body.is_some() {
+        if args.body.is_some() || args.stream.is_some() {
             let content_type = match kind {
                 Kind::Json => spec.content_type.unwrap_or("application/json").to_string(),
                 Kind::Form => super::form::FORM_TYPE.to_string(),
@@ -198,7 +236,10 @@ fn build_request(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &
     for (name, value) in &options.headers {
         request = request.with_header(name, value);
     }
-    Ok(request.with_body(args.body))
+    if let Some(key) = &options.idempotency_key {
+        request = request.with_header(&policy.idempotency_header, key);
+    }
+    Ok(Request { body: args.body, stream: args.stream, ..request })
 }
 
 fn error_for(spec: &OperationSpec, response: Response) -> Error {
@@ -218,15 +259,24 @@ fn run_chain(handlers: &[Middleware], index: usize, request: Request, ctx: &Cont
 
 /// Sends one operation through the middleware chain; returns the 2xx response, or the error for any other.
 pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Response, Error> {
+    call_skipping(runtime, spec, &[], args, options)
+}
+
+/// Like call, for an operation that does not run the SDK-wide middleware named in `skip` (op-level and user
+/// middleware are unaffected).
+pub fn call_skipping(runtime: &Runtime, spec: &OperationSpec, skip: &[&str], args: Args, options: &CallOptions) -> Result<Response, Error> {
     if let Some(version) = &runtime.api_version {
         version.check(spec.name, spec.since)?;
     }
-    let request = build_request(runtime, spec, args, options)?;
+    let policy = options.retry.as_ref().unwrap_or(&runtime.retry);
+    let request = build_request(runtime, policy, spec, args, options)?;
     let operation = OperationInfo { name: spec.name.to_string(), method: spec.method.to_string(), path: spec.path.to_string() };
     let observer = observe_call(&runtime.listeners, runtime.clock.as_ref(), runtime.tracer.as_ref(), &operation, request);
-    let send_options = SendOptions { timeout_ms: options.timeout_ms.or(runtime.timeout_ms), stream: matches!(spec.result, Some(Kind::Events)) };
+    let timeout_ms = options.timeout_ms.or(runtime.timeout_ms);
+    let send_options = SendOptions { timeout_ms, stream: matches!(spec.result, Some(Kind::Events) | Some(Kind::Stream)) };
     let transport = runtime.transport.clone();
-    let send = move |current: Request| transport.send(&current, &send_options);
+    let max_redirects = runtime.max_redirects;
+    let send = move |current: Request| follow_redirects(&|hop: Request| transport.send(&hop, &send_options), current, max_redirects);
     let ctx = Context {
         config: Vec::new(),
         operation: operation.clone(),
@@ -235,14 +285,15 @@ pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallO
         sdk: runtime.sdk.clone(),
         listeners: runtime.listeners.clone(),
         send: Arc::new(send.clone()),
+        timeout_ms,
     };
-    let mut handlers: Vec<Middleware> = runtime.middleware.iter().map(|entry| entry.run.clone()).collect();
+    let mut handlers: Vec<Middleware> = runtime.middleware.iter().filter(|entry| !skip.contains(&entry.name.as_str())).map(|entry| entry.run.clone()).collect();
     for name in spec.uses {
         let found = runtime.registry.get(*name).ok_or_else(|| Error::thrown(format!("unknown middleware {}", name)))?;
         handlers.push(found.run.clone());
     }
     handlers.extend(runtime.user_middleware.iter().map(|entry| entry.run.clone()));
-    let attempt = |current: Request| observer.attempt(&send, current);
+    let attempt = |current: Request| send_with_retry(policy, runtime.clock.as_ref(), current, &|again: Request| observer.attempt(&send, again));
     let response = match run_chain(&handlers, 0, observer.request(), &ctx, &attempt) {
         Ok(response) => response,
         Err(error) => {

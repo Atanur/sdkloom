@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Io } from "../io.ts";
+import { starter, starterNames } from "../starters.ts";
 
 const RECIPES_DIR = join(import.meta.dirname, "..", "..", "recipes");
 const TARGET_DIR = join("sdk", "recipes");
@@ -20,11 +21,39 @@ function summary(name: string): string {
   return /doc: "([^"]+)"/.exec(text)?.[1] ?? "";
 }
 
-export function recipeList(io: Io): number {
+/** Bumped when the shape of `recipe list --json` changes incompatibly. */
+export const RECIPE_LIST_SCHEMA_VERSION = 1;
+
+/** The `recipe list --json` document: every recipe, and the starter templates with the recipes each copies. */
+export function recipeCatalog(): Record<string, unknown> {
+  const starters = starterNames().flatMap((name) => {
+    const info = starter(name);
+    return info === undefined ? [] : [{ name: info.name, summary: info.summary, recipes: info.recipes, add: `sdkloom init --template ${info.name}` }];
+  });
+  return {
+    schemaVersion: RECIPE_LIST_SCHEMA_VERSION,
+    command: "recipe list",
+    recipes: recipeNames().map((name) => ({
+      name,
+      summary: summary(name),
+      add: `sdkloom recipe add ${name}`,
+      usedBy: starters.filter((entry) => entry.recipes.includes(name)).map((entry) => entry.name),
+    })),
+    starters,
+  };
+}
+
+export function recipeList(io: Io, json = false): number {
+  if (json) {
+    io.out(JSON.stringify(recipeCatalog(), null, 2));
+    return 0;
+  }
   const names = recipeNames();
   const width = Math.max(...names.map((name) => name.length)) + 2;
   io.out("Recipes (add one with: sdkloom recipe add <name>):");
   names.forEach((name) => io.out(`  ${name.padEnd(width)}${summary(name)}`));
+  io.out("Starter templates (start a project with: sdkloom init --template <name>):");
+  starterNames().forEach((name) => io.out(`  ${name.padEnd(width)}${starter(name)?.summary ?? ""}`));
   return 0;
 }
 

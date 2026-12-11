@@ -2,7 +2,7 @@
 package dev.sdkloom.runtime;
 
 // @block       transport.options
-// @summary     Per-request transport options: the timeout in milliseconds, or null for none, and whether to hand a successful body over as it arrives (event streams).
+// @summary     Per-request transport options: the timeout in milliseconds, or null for none, and whether to hand a successful body over as it arrives (event streams and stream results).
 // @versions    >=8
 // @source      [1] https://docs.oracle.com/en/java/javase/11/docs/api/java.net.http/java/net/http/HttpClient.html
 // @quote       [1] "An HttpClient can be used to send requests and retrieve their responses."

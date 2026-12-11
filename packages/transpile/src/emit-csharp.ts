@@ -210,7 +210,7 @@ class CSharpEmitter {
   private isUnit(expr: Expr): boolean {
     const inner = expr.kind === "await" ? expr.value : expr;
     if (inner.kind !== "call") return false;
-    return ["ctx.clock.sleep", "ctx.state.set", "ctx.state.delete", "ctx.emit"].includes(this.checked.builtins.get(inner) ?? "");
+    return ["ctx.clock.sleep", "ctx.state.set", "ctx.state.delete", "ctx.state.deleteIf", "ctx.emit"].includes(this.checked.builtins.get(inner) ?? "");
   }
 
   private ifStatement(statement: Extract<Stmt, { kind: "if" }>, depth: number): void {
@@ -437,8 +437,16 @@ class CSharpEmitter {
         const value = expr.args[1] === undefined ? "Json.Null" : this.json(expr.args[1]);
         return `${ctx}.State.Set(${args[0] ?? ""}, ${value}${ttl === undefined ? "" : `, ${this.int(ttl)}`})`;
       }
+      case "ctx.state.setIfAbsent": {
+        const options = expr.args[2];
+        const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
+        const value = expr.args[1] === undefined ? "Json.Null" : this.json(expr.args[1]);
+        return `${ctx}.State.SetIfAbsent(${args[0] ?? ""}, ${value}${ttl === undefined ? "" : `, ${this.int(ttl)}`})`;
+      }
       case "ctx.state.delete":
         return `${ctx}.State.Delete(${args[0] ?? ""})`;
+      case "ctx.state.deleteIf":
+        return `${ctx}.State.DeleteIf(${args[0] ?? ""}, ${args[1] ?? ""})`;
       case "ctx.emit": {
         const fields = expr.args[1];
         const value = fields === undefined ? "Json.Object()" : this.type(fields).base === "json" ? `Js.ToObject(${args[1] ?? ""})` : (args[1] ?? "");

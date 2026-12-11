@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { extract } from "@sdkloom/core";
 import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
 import { definition } from "../../gen-typescript/test/fixture.ts";
+import { typesIr } from "../../gen-typescript/test/types-fixture.ts";
 import { emitHarness, generateRust, kitFor, libraryName, type RustInput } from "../src/index.ts";
 
 const KIT_DIR = join(import.meta.dirname, "..", "..", "..", "kits", "rust");
@@ -107,7 +108,7 @@ fn main() {
     assert!(call.url.ends_with("/orders/o%201?expand=a"), "{}", call.url);
     assert_eq!(call.header("authorization").as_deref(), Some("Bearer test"));
 
-    let forward = Json::parse(r#"{"id":"2","amount":"1","currency":"EUR","tags":[],"created-at":"x","brandNew":1,"method":{"type":"crypto","wallet":"w"}}"#).unwrap();
+    let forward = Json::parse(r#"{"id":"2","amount":"1","currency":"EUR","tags":[],"created-at":"2026-01-01T00:00:00Z","brandNew":1,"method":{"type":"crypto","wallet":"w"}}"#).unwrap();
     mock.transport.route("GET", "/orders/{id}", None).reply_json(200, &forward);
     let got = client.get_order("2", &GetOrderParams::default()).unwrap();
     assert_eq!(got.currency, "EUR");
@@ -168,7 +169,7 @@ fn main() {
 const PLAN = {
   mode: "scenarios",
   cases: [
-    { id: "get", op: "getOrder", args: { id: "o 1", expand: ["a"] }, config: { apiKey: "k" }, answers: [{ status: 200, json: { id: "o1", amount: "1", currency: "EUR", tags: [], "created-at": "x", method: { type: "card", last4: "1" } } }] },
+    { id: "get", op: "getOrder", args: { id: "o 1", expand: ["a"] }, config: { apiKey: "k" }, answers: [{ status: 200, json: { id: "o1", amount: "1", currency: "EUR", tags: [], "created-at": "2026-01-01T00:00:00Z", method: { type: "card", last4: "1" } } }] },
     { id: "invalid", op: "createOrder", args: { body: { amount: "1", currency: "TRY" } }, answers: [{ status: 422, json: { message: "bad" } }] },
   ],
 };
@@ -201,7 +202,11 @@ for (const toolchain of TOOLCHAINS) {
 
 if (TOOLCHAINS.length > 0) {
   test("the edge fixture generates code and a harness that compile without warnings", () => {
-    const base = edgeIr();
+    const edge = edgeIr();
+    // SDKL-HTTP-014: a stream body taken as any reader and a stream result handed over as a BodyStream.
+    const stream = { kind: "primitive" as const, name: "stream" as const };
+    const mirror = { name: "mirror", method: "POST" as const, path: "/mirror", params: [], body: stream, returns: stream, errors: [], stability: "stable" as const, use: [] };
+    const base = { ...edge, operations: [...edge.operations, mirror] };
     // Mutual recursion (A.b is boxed, so is its example) and text Rust cannot write as JSON writes it.
     const ir = {
       ...base,
@@ -220,6 +225,101 @@ if (TOOLCHAINS.length > 0) {
     ]));
     const built = cargo("stable", join(dir, "harness"), ["build"]);
     assert.equal(built.status, 0, built.output);
+    const client = generateRust({ ...input(), ir, middlewareSources: new Map() }).files.get("src/client.rs") ?? "";
+    assert.match(client, /pub fn mirror\(&self, body: impl std::io::Read \+ Send \+ 'static\) -> Result<BodyStream, Error>/);
+    assert.match(client, /stream: Some\(StreamBody::new\(body\)\)/);
+    const plan = { mode: "scenarios", cases: [{ id: "mirror", op: "mirror", args: { body: "up" }, answers: [{ status: 200, text: "down" }] }] };
+    const run = cargo("stable", join(dir, "harness"), ["run"], JSON.stringify(plan));
+    assert.equal(run.status, 0, run.output);
+    const [mirrored] = JSON.parse(run.stdout) as { outcome: { value?: string }; received: { body: string; headers: Record<string, string> } }[];
+    assert.equal(mirrored?.outcome.value, "down");
+    assert.equal(mirrored?.received.body, "up");
+    assert.equal(mirrored?.received.headers["transfer-encoding"], "chunked");
+  });
+}
+
+test("the types fixture boxes recursive fields, decodes with the kit's validators and keeps unknown values", () => {
+  const files = generateRust({ ...input(), ir: typesIr(), middlewareSources: new Map() }).files;
+  const models = files.get("src/models.rs") ?? "";
+  // Recursion: a held-in-place cycle is boxed, lists and maps are not.
+  assert.match(models, /pub next: Option<std::boxed::Box<Tree>>,/);
+  assert.match(models, /pub parent: Option<Option<std::boxed::Box<Tree>>>,/);
+  assert.match(models, /pub children: Vec<Tree>,/);
+  assert.match(models, /pub left: std::boxed::Box<Expr>,/);
+  assert.match(models, /pub folder: Option<Folder>,/);
+  // New primitives.
+  assert.match(models, /pub on: String,/);
+  assert.match(models, /pub data: Json,/);
+  assert.match(models, /pub blob: Vec<u8>,/);
+  assert.match(models, /"on", path, as_date/);
+  assert.match(models, /"id", path, as_uuid/);
+  assert.match(models, /"at", path, as_datetime/);
+  assert.match(models, /"blob", path, as_bytes/);
+  assert.match(models, /"data", path, as_unknown_not_null/);
+  // oneOf: Unknown variant, object variants told apart by required fields.
+  assert.match(models, /Unknown\(Json\),/);
+  assert.match(models, /has_fields\(value, &\["field", "equals"\]\)/);
+  assert.match(models, /has_fields\(value, &\["op", "clauses"\]\)/);
+  assert.match(models, /Principal::Unknown\(raw\) => raw.clone\(\)/);
+  assert.doesNotMatch(models, /one_of_mismatch\(path, &\["string", "object"\], value\)\),\n\s*_ =>\s*Err/);
+  // oneOf as body and result.
+  const client = files.get("src/client.rs") ?? "";
+  assert.match(client, /pub fn search\(&self, body: &Clause\)/);
+  assert.match(client, /pub fn search_many\(&self, body: &Vec<Clause>\)/);
+  assert.match(client, /Result<Principal, Error>/);
+});
+
+test("a oneOf variant called Unknown is refused", () => {
+  const ir = typesIr();
+  const bad = { ...ir, types: [...ir.types, { name: "Unknown", type: { kind: "object" as const, fields: [{ name: "a", type: { kind: "primitive" as const, name: "string" as const }, optional: false, nullable: false }] } }, { name: "Odd", type: { kind: "oneOf" as const, variants: [{ kind: "ref" as const, name: "Unknown" }, { kind: "primitive" as const, name: "string" as const }] } }] };
+  assert.throws(() => generateRust({ ...input(), ir: bad, middlewareSources: new Map() }), /Unknown/);
+});
+
+if (TOOLCHAINS.length > 0) {
+  test("the types fixture compiles without warnings and round-trips through the harness", () => {
+    const ir = typesIr();
+    const dir = join(root, "types");
+    write(join(dir, "sdk"), generateRust({ ...input(), ir, middlewareSources: new Map() }).files);
+    write(join(dir, "harness"), new Map([
+      ["Cargo.toml", '[package]\nname = "harness"\nversion = "0.0.0"\nedition = "2021"\n\n[dependencies]\nacme-payments = { path = "../sdk" }\n'],
+      ["src/main.rs", emitHarness(ir, "acme_payments")],
+    ]));
+    const tree = { label: "root", children: [{ label: "a", children: [], parent: null, next: { label: "n", children: [] } }], parent: null, next: { label: "b", children: [], next: { label: "c", children: [] } } };
+    const sample = { on: "2024-02-29", at: "2026-01-01T00:00:00.5+01:00", id: "AAAAAAAA-0000-4000-8000-00000000000a", data: { k: [1, null] }, maybe: null, items: [null, 1, "x"], extra: { a: { z: 1 } }, blob: "AQID", blobs: ["", "YQ=="], due: "2026-12-31", owner: null, history: [] };
+    const cases = [
+      { id: "tree", type: "Tree", value: tree },
+      { id: "folder", type: "Folder", value: { name: "f", files: [{ name: "x", folder: { name: "g", files: [] } }] } },
+      { id: "expr", type: "Expr", value: { op: "sum", left: { op: "lit", value: 1 }, right: { op: "sum", left: { op: "lit", value: 2 }, right: { op: "lit", value: 3 } } } },
+      { id: "sample", type: "Sample", value: sample },
+      { id: "unpadded", type: "Sample", value: { ...sample, blob: "YQ" } },
+      { id: "condition", type: "Clause", value: { field: "a", equals: "b" } },
+      { id: "group", type: "Clause", value: { op: "and", clauses: [{ field: "a", equals: "b" }] } },
+      { id: "unknown-object", type: "Clause", value: { other: 1 } },
+      { id: "unknown-kind", type: "Clause", value: 5 },
+      { id: "principal-string", type: "Principal", value: "root" },
+      { id: "principal-user", type: "Principal", value: { id: "00000000-0000-4000-8000-000000000000", email: "e" } },
+      { id: "principal-unknown", type: "Principal", value: [1, { a: null }] },
+      { id: "bad-date", type: "Sample", value: { ...sample, on: "2023-02-29" } },
+      { id: "bad-time", type: "Sample", value: { ...sample, at: "2026-01-01T24:00:00Z" } },
+      { id: "bad-uuid", type: "Sample", value: { ...sample, id: "not-a-uuid" } },
+      { id: "bad-base64", type: "Sample", value: { ...sample, blob: "a-b_" } },
+      { id: "bad-base64-length", type: "Sample", value: { ...sample, blob: "YQQQQ" } },
+      { id: "null-unknown", type: "Sample", value: { ...sample, data: null } },
+      { id: "null-principal", type: "Principal", value: null },
+    ];
+    const run = cargo("1.70", join(dir, "harness"), ["run"], JSON.stringify({ mode: "roundtrip", cases }));
+    assert.equal(run.status, 0, run.output);
+    const outcomes = new Map((JSON.parse(run.stdout) as { id: string; outcome: { ok: boolean; value?: unknown; message?: string } }[]).map((entry) => [entry.id, entry.outcome]));
+    const same = (id: string, expected: unknown): void => {
+      const outcome = outcomes.get(id);
+      assert.equal(outcome?.ok, true, `${id}: ${outcome?.message ?? ""}`);
+      assert.deepEqual(outcome?.value, expected, id);
+    };
+    ["tree", "folder", "expr", "sample", "condition", "group", "unknown-object", "unknown-kind", "principal-string", "principal-user", "principal-unknown"].forEach((id) => same(id, cases.find((entry) => entry.id === id)?.value));
+    same("unpadded", { ...sample, blob: "YQ==" });
+    for (const id of ["bad-date", "bad-time", "bad-uuid", "bad-base64", "bad-base64-length", "null-unknown", "null-principal"]) assert.equal(outcomes.get(id)?.ok, false, id);
+    assert.match(outcomes.get("bad-date")?.message ?? "", /\$\.on: expected an RFC 3339 date, got string "2023-02-29"/);
+    assert.match(outcomes.get("bad-base64")?.message ?? "", /\$\.blob: expected base64 bytes/);
   });
 }
 
@@ -242,7 +342,9 @@ test("async: true adds the async client, its runtime blocks and an async mock, a
   assert.match(files.get("src/lib.rs") ?? "", /pub use async_client::AsyncClient;/);
   assert.match(files.get("src/mock.rs") ?? "", /pub fn async_mock_client\(/);
   assert.match(client, /pub fn get_order\(&self, id: &str, params: &GetOrderParams\) -> Blocking<Result<Order, Error>>/);
-  assert.match(client, /thread of its own/);
+  assert.match(client, /bounded pool shared by every `AsyncClient` \(8 threads/);
+  assert.match(client, /pub fn get_order_with\(&self, id: &str, params: &GetOrderParams, options: &CallOptions\) -> Blocking<Result<Order, Error>>/);
+  assert.match(client, /use crate::runtime::\{AsyncStream, Blocking, BodyStream, CallOptions,/);
   assert.match(files.get("Cargo.toml") ?? "", /\[dependencies\]\n$/);
   assert.deepEqual([...generateRust({ ...input(), async: true }).files], [...generateRust({ ...input(), async: true }).files]);
 });
@@ -264,7 +366,7 @@ test("the runtime module is private to the crate; its public types are re-export
 
   assert.match(lib, /pub\(crate\) mod runtime;/);
   assert.doesNotMatch(lib, /pub mod runtime;/);
-  assert.match(lib, /pub use runtime::\{ApiError, CallOptions,[^}]*SendOptions[^}]*Transport\};\npub use runtime::BodyStream;/);
+  assert.match(lib, /pub use runtime::\{ApiError, CallOptions,[^}]*RetryPolicy[^}]*SendOptions[^}]*Transport\};\npub use runtime::BodyStream;/);
   assert.match(lib, /#\[doc\(hidden\)\]\npub mod support \{\n\s+pub use crate::runtime::models::\*;\n\s+pub use crate::runtime::\{Clock, DecodeError\};/);
   assert.match(files.get("src/models.rs") ?? "", /#\[derive\(Clone, Debug, PartialEq\)\]\n#\[non_exhaustive\]\npub enum PaymentMethod /);
 });
@@ -325,7 +427,9 @@ for (const toolchain of TOOLCHAINS) {
 
 if (TOOLCHAINS.length > 0) {
   test("the edge fixture's async client (pagination, wait, events) and async harness compile without warnings", () => {
-    const ir = edgeIr();
+    const edge = edgeIr();
+    const stream = { kind: "primitive" as const, name: "stream" as const };
+    const ir = { ...edge, operations: [...edge.operations, { name: "mirror", method: "POST" as const, path: "/mirror", params: [], body: stream, returns: stream, errors: [], stability: "stable" as const, use: [] }] };
     const dir = join(root, "edge-async");
     write(join(dir, "sdk"), generateRust({ ...input(), ir, middlewareSources: new Map(), async: true }).files);
     write(join(dir, "harness"), new Map([
@@ -336,3 +440,26 @@ if (TOOLCHAINS.length > 0) {
     assert.equal(built.status, 0, built.output);
   });
 }
+
+test("every operation also has a _with variant taking CallOptions, and the client options include retry and max_redirects", () => {
+  const client = generateRust(input()).files.get("src/client.rs") ?? "";
+
+  assert.match(client, /pub fn get_order_with\(&self, id: &str, params: &GetOrderParams, options: &CallOptions\) -> Result<Order, Error> \{\n\s+self\.raw\(\)\.get_order\(options, id, params\)\.map\(\|result\| result\.data\)/);
+  assert.match(client, /pub fn get_order\(&self, id: &str, params: &GetOrderParams\) -> Result<Order, Error> \{/);
+  assert.match(client, /pub retry: Option<RetryPolicy>,/);
+  assert.match(client, /pub max_redirects: Option<u32>,/);
+  assert.match(client, /retry: options\.retry\.clone\(\)\.unwrap_or_default\(\),\n\s+max_redirects: options\.max_redirects\.unwrap_or\(DEFAULT_MAX_REDIRECTS\),/);
+  assert.match(client, /Arc::new\(StdTransport::with_proxy\(options\.proxy\.clone\(\)\)\)/);
+});
+
+test("the harness maps retry, maxRedirects and timeoutMs from the plan's config and serves delayMs, chunked and truncate", () => {
+  const harness = emitHarness(input().ir, "acme_payments");
+
+  assert.match(harness, /config\.get\("retry"\)/);
+  assert.match(harness, /config\.get\("maxRedirects"\)/);
+  assert.match(harness, /config\.get\("timeoutMs"\)\.and_then\(Json::as_i64\)\.unwrap_or\(5000\)/);
+  assert.match(harness, /respond\.get\("delayMs"\)/);
+  assert.match(harness, /flag\("chunked"\)/);
+  assert.match(harness, /payload\.len\(\) \+ 16/);
+  assert.match(harness, /connection: close/);
+});

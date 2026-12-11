@@ -78,6 +78,8 @@ export interface Dialect {
   optional(code: string): string;
   /** Bytes given where the operation takes a body: a stream is a reader in some languages. */
   bytesBody(code: string, stream: boolean): string;
+  /** A stream result (a reader the dialect hands over as the body arrives) read whole into bytes; identity when omitted. */
+  streamResult?(code: string): string;
   bytes(values: readonly number[]): string;
   utf8(text: string): string;
   text(bytes: string): string;
@@ -498,7 +500,8 @@ class Engine {
     const code = this.d.invoke(call, mode);
     if (mode === "call") return { code, tv: { k: "literal" } };
     const bytes = op.returns?.kind === "primitive" && (op.returns.name === "bytes" || op.returns.name === "stream");
-    return { code, tv: callee.tv.raw ? { k: "raw", op } : op.returns === undefined ? { k: "null" } : bytes ? { k: "bytes" } : { k: "value", type: op.returns } };
+    const streamed = !callee.tv.raw && op.returns?.kind === "primitive" && op.returns.name === "stream" && this.d.streamResult !== undefined;
+    return { code: streamed ? (this.d.streamResult?.(code) ?? code) : code, tv: callee.tv.raw ? { k: "raw", op } : op.returns === undefined ? { k: "null" } : bytes ? { k: "bytes" } : { k: "value", type: op.returns } };
   }
 
   private call(expr: Extract<TExpr, { kind: "call" }>): Out {

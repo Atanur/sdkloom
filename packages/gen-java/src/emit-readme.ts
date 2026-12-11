@@ -75,6 +75,12 @@ function overloads(operation: Operation): boolean[] {
   return named.length > 0 && !named.some((param) => !param.optional) ? [false, true] : [named.length > 0];
 }
 
+/** Whether an operation sends or returns a stream (InputStream). */
+function streams(operation: Operation): boolean {
+  const isStream = (node: Operation["body"]): boolean => node !== undefined && node.kind === "primitive" && node.name === "stream";
+  return isStream(operation.body) || isStream(operation.returns);
+}
+
 function operationRows(operation: Operation): string[][] {
   const result = operation.events === undefined ? (resultTypeOf(operation) ?? "void") : `EventStream<${javaType(operation.events, "events")}>`;
   const description = operation.deprecated === undefined ? (operation.doc ?? "") : `Deprecated: ${operation.deprecated}`;
@@ -87,6 +93,8 @@ function builtInOptions(ir: Ir): string[][] {
     ["baseUrl", "`String`", "Replaces the server URL, e.g. for a proxy or a local mock."],
     ["transport", "`Transport`", "Sends requests. Defaults to java.net.http."],
     ["timeoutMs", "`Long`", "Per-request timeout in milliseconds; `null` for none. Defaults to 60000."],
+    ["retry", "`RetryPolicy`", "Retries 408, 429, 5xx and network or timeout failures with backoff and `Retry-After`; off by default (`maxRetries` 0). A `POST` or `PATCH` is retried only with an idempotency key (`CallOptions.idempotencyKey`, or `autoIdempotencyKey`) or `retryNonIdempotent`."],
+    ["maxRedirects", "`int`", "The most redirects the client follows per attempt; 0 turns following off. Defaults to 5."],
     ["middleware", "`MiddlewareEntry`", "Adds your own middleware, run after the SDK's. Can be called repeatedly."],
     ["onEvent", "`EventListener`", "Adds a listener for `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware. Can be called repeatedly."],
     ["onEvents", "`List<EventListener>`", "Adds several listeners at once."],
@@ -120,7 +128,7 @@ function emitQuickStart(writer: CodeWriter, input: JavaInput, plan: ReadmePlan):
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [camel(field.name), `\`${javaType(field.type, field.name)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [camel(field.name), `\`${field.credential === true ? "String` or `Credential" : javaType(field.type, field.name)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line(`\`${clientName(ir)}.builder()\` has a setter for each option; \`build()\` creates the client:`).line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));
@@ -156,6 +164,7 @@ function emitErrors(writer: CodeWriter, ir: Ir, input: JavaInput, plan: ReadmePl
   writer.line("## Error handling").line();
   const declared = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => error.name)))].sort();
   writer.line("A response outside 2xx throws `ApiException` (`status()`, `body()`, `requestId()`, `retryable()`); a request that gets no response throws `TransportException`. Both are unchecked.");
+  writer.line("`TransportException.reason()` is `network`, `timeout` or `cancelled`; a cancelled call (`Cancellation.cancel()` or an interrupted thread) is never retried. Every operation also takes a `CallOptions` as its last argument (timeout, headers, retry policy, idempotency key, `Cancellation`), and the client is `AutoCloseable`: `close()` releases the connections of the transport it built.");
   if (declared.length > 0) writer.line(`Declared errors are subclasses of \`ApiException\`: ${declared.map((name) => `\`${exceptionName(name)}\``).join(", ")}.`);
   writer.line();
   const failing = plan.failing;
@@ -187,7 +196,9 @@ export function emitReadme(input: JavaInput): string {
   if (ir.operations.length === 0) writer.line("The API definition has no operations yet.").line();
   else {
     markdownTable(["Method", "HTTP", "Description"], ir.operations.flatMap(operationRows)).forEach((line) => writer.line(line));
-    writer.line().line(`These are methods of \`${clientName(ir)}\`. \`client.raw()\` has the same operations returning \`RawResult\`, so the HTTP status and headers are available. The query and header parameters of an operation are one \`<Operation>Params\` object, made with \`<Operation>Params.builder()\`.`).line();
+    writer.line().line(`These are methods of \`${clientName(ir)}\`. \`client.raw()\` has the same operations returning \`RawResult\`, so the HTTP status and headers are available. The query and header parameters of an operation are one \`<Operation>Params\` object, made with \`<Operation>Params.builder()\`.`).line();    if (ir.operations.some(streams)) {
+      writer.line("An `InputStream` body is sent as it is read, with chunked transfer coding, and an `InputStream` result is the response body as it arrives: neither is held in memory, so large uploads and downloads stay small. Read a result to the end, or close it, to release the connection. A streamed body can be sent once, so a retry of it fails instead of resending it. A `byte[]` body or result is held in memory whole.").line();
+    }
   }
   emitPagination(writer, ir, input, plan);
   emitErrors(writer, ir, input, plan);
