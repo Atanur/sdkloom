@@ -66,6 +66,51 @@ const SAMPLES: readonly Sample[] = [
     sendAnswers: [{ status: 200, headers: [["content-type", "application/json"]], body: '{"access_token":"tok-1","expires_in":3600}' }],
   },
   {
+    // Single-flight token refresh (issue #24): a lease taken with setIfAbsent, released with deleteIf, a 401 that only
+    // forgets the token it sent, an awaited send inside try, and expires_in text that is not a number (NaN fails both
+    // comparisons, so the default lifetime is used).
+    name: "stateLease",
+    fn: async (req, next, ctx) => {
+      const first = ctx.state.setIfAbsent("lease", "a", { ttlMs: 500 });
+      const second = ctx.state.setIfAbsent("lease", "b");
+      ctx.state.deleteIf("lease", "b");
+      const kept = String(ctx.state.get("lease") ?? "none");
+      ctx.state.deleteIf("lease", "a");
+      const freed = ctx.state.setIfAbsent("lease", "c");
+      ctx.state.deleteIf("lease", "c");
+      let token = ctx.state.get("token");
+      let failure = "";
+      if (token === undefined) {
+        try {
+          const answer = await ctx.send(ctx.request("POST", "https://auth.example.com/token"));
+          if (answer.status !== 200) throw new Error(`token endpoint answered ${answer.status}`);
+          const granted = await answer.json();
+          let lifetimeSeconds = Number(String(granted.expires_in ?? 3600));
+          if (!(lifetimeSeconds >= 1 && lifetimeSeconds <= 31536000)) lifetimeSeconds = 3600;
+          ctx.state.set("token", granted.access_token, { ttlMs: Math.max(1000, Math.floor(lifetimeSeconds * 1000)) });
+          ctx.emit("lifetime", { lifetimeSeconds });
+        } catch (error) {
+          failure = (error as Error).message;
+        }
+        token = ctx.state.get("token");
+      }
+      ctx.emit("lease", { first, second, kept, freed, failure });
+      const sent = String(token ?? "");
+      const response = await next(req.withHeader("authorization", `Bearer ${sent}`));
+      if (response.status === 401) ctx.state.deleteIf("token", sent);
+      return response;
+    },
+    config: [],
+    values: {},
+    runs: 2,
+    advanceBetweenRuns: 1000,
+    answers: [{ status: 401 }, { status: 200 }],
+    sendAnswers: [
+      { status: 200, headers: [["content-type", "application/json"]], body: '{"access_token":"tok-1","expires_in":"soon"}' },
+      { status: 500, body: "secret body" },
+    ],
+  },
+  {
     name: "bearer",
     fn: async (req, next, ctx) => next(req.withHeader("authorization", `Bearer ${ctx.config.apiKey}`)),
     config: [field("apiKey", "secret")],

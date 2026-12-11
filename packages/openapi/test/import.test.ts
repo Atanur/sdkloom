@@ -412,3 +412,36 @@ test("a form body with nested fields cannot be form-encoded: it stays raw bytes 
   assert.deepEqual(ir.operations[0]?.body, { kind: "primitive", name: "bytes" });
   assert.deepEqual(diagnostics.map((diagnostic) => diagnostic.code), ["body-raw-bytes"]);
 });
+
+test("per-operation security: security: [] makes an operation public, alternatives become an auth comment", async () => {
+  const ok = { "200": { description: "ok" } };
+  const doc = document(
+    {
+      "/health": { get: { operationId: "health", security: [], responses: ok } },
+      "/orders": { get: { operationId: "listOrders", responses: ok } },
+      "/either": { get: { operationId: "either", security: [{ key: [] }, { oauth: ["read"] }], responses: ok } },
+      "/maybe": { get: { operationId: "maybe", security: [{}, { key: [] }], responses: ok } },
+      "/same": { get: { operationId: "same", security: [{ key: [] }], responses: ok } },
+      "/odd": { get: { operationId: "odd", security: [{ mystery: [] }], responses: ok } },
+    },
+    {},
+    { security: [{ key: [] }] },
+  );
+  (doc as { components: Record<string, unknown> }).components["securitySchemes"] = {
+    key: { type: "apiKey", in: "header", name: "X-API-Key" },
+    oauth: { type: "oauth2", flows: { clientCredentials: { tokenUrl: "https://auth.test/token", scopes: {} } } },
+    mystery: { type: "mutualTLS" },
+  };
+  const { source, warnings } = importOpenApi(doc);
+  const ir = await load(source);
+  const byName = new Map(ir.operations.map((operation) => [operation.name, operation]));
+
+  assert.match(source, /health: get\("\/health", \{ auth: \[\] \}\),/);
+  assert.deepEqual(byName.get("health")?.auth, []);
+  assert.equal(byName.get("listOrders")?.auth, undefined);
+  assert.match(source, /\/\/ either: any one of these authenticates; once the recipes are in use, add auth: \[\[apiKeyHeader\], \[oauthClientCredentials\]\]\.\n\s+either: get/);
+  assert.match(source, /\/\/ maybe: authentication is optional; once the recipes are in use, add auth: \[\[\], \[apiKeyHeader\]\]\./);
+  assert.doesNotMatch(source, /\/\/ same:/);
+  assert.match(source, /\/\/ odd: this authenticates; once the recipes are in use, add auth: \[\[mystery\]\]\./);
+  assert.ok(warnings.some((warning) => /odd: security scheme mystery has no recipe/.test(warning)));
+});
