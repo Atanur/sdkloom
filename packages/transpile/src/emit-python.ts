@@ -282,8 +282,15 @@ class PythonEmitter {
         const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
         return `${ctx}.state.set(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ttl_ms=${this.expr(ttl)}`})`;
       }
+      case "ctx.state.setIfAbsent": {
+        const options = expr.args[2];
+        const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
+        return `${ctx}.state.set_if_absent(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ttl_ms=${this.expr(ttl)}`})`;
+      }
       case "ctx.state.delete":
         return `${ctx}.state.delete(${args.join(", ")})`;
+      case "ctx.state.deleteIf":
+        return `${ctx}.state.delete_if(${args.join(", ")})`;
       case "ctx.emit":
         return `${ctx}.emit(${args.join(", ")})`;
       case "ctx.request":

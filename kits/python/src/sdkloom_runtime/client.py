@@ -3,7 +3,8 @@ from __future__ import absolute_import, division, unicode_literals
 
 import re
 
-from .compat import TYPE_CHECKING, Record, factory
+from .compat import TYPE_CHECKING, Record, factory, replace
+from .credentials import resolve_credential
 from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, create_emitter
 from .errors import ApiError
 from .form import encode_form
@@ -54,15 +55,25 @@ _NO_CONTENT = (204, 205)
 
 
 class MiddlewareEntry(Record):
-    """name and run(request, call_next, ctx) of one middleware with its configuration bound."""
+    """name and run(request, call_next, ctx) of one middleware with its configuration bound; config is that
+    configuration and credentials the names of its fields that may be a function returning the text."""
 
-    _fields = ("name", "run")
+    _fields = ("name", "run", "config", "credentials")
+    _defaults = {"config": None, "credentials": ()}
+    _secret = ("config",)
 
 
-def entry(name, middleware, config):
-    # type: (str, Middleware, Any) -> MiddlewareEntry
-    """Binds a middleware to its configuration."""
-    return MiddlewareEntry(name, lambda request, call_next, base: middleware(request, call_next, base.with_config(config)))
+def entry(name, middleware, config, credentials=()):
+    # type: (str, Middleware, Any, Sequence[str]) -> MiddlewareEntry
+    """Binds a middleware to its configuration. The fields named in credentials may be text or a function that returns
+    the text; the function is called before every request the middleware handles."""
+    # A call hands over the configuration with its credentials resolved as ctx.config; without one the bound one is used.
+    return MiddlewareEntry(
+        name,
+        lambda request, call_next, base: middleware(request, call_next, base.with_config(config if base.config is None else base.config)),
+        config,
+        tuple(credentials),
+    )
 
 
 class ParamSpec(Record):
@@ -70,13 +81,13 @@ class ParamSpec(Record):
 
 
 class OperationSpec(Record):
-    """What generated code knows about one operation: name, method, path, params, body kind ("json", "form", "bytes", "stream", "multipart") and result kind ("text" and "events" too, the latter with decode_event for its data), decoder, error factories and middleware.
+    """What generated code knows about one operation: name, method, path, params, body kind ("json", "form", "bytes", "stream", "multipart") and result kind ("text" and "events" too, the latter with decode_event for its data), decoder, error factories and middleware (skip: names of the SDK-wide middleware this operation does not run).
 
     content_type and accept replace the default Content-Type and Accept; optional lets a 204 or an empty body give None; parts
     are the PartSpecs of a typed multipart body; headers the HeaderSpecs of the response headers handed over with the result.
     """
 
-    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event", "since", "content_type", "accept", "optional", "parts", "headers")
+    _fields = ("name", "method", "path", "params", "body", "result", "decode", "errors", "use", "decode_event", "since", "content_type", "accept", "optional", "parts", "headers", "skip")
     _defaults = {
         "params": (),
         "body": None,
@@ -91,6 +102,7 @@ class OperationSpec(Record):
         "optional": False,
         "parts": None,
         "headers": None,
+        "skip": (),
     }
 
 
@@ -263,8 +275,30 @@ def _lookup(registry, name):
     return registry[name]
 
 
-def call_operation(runtime, spec, args, options=None):
-    # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions]) -> RawResult
+def chain_entries(runtime, spec):
+    # type: (ClientRuntime, OperationSpec) -> list
+    """The middleware one operation runs, in order: the SDK-wide ones except those it skips, its own, then the user's."""
+    wide = [item for item in runtime.middleware if item.name not in spec.skip]
+    return wide + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
+
+
+def _credential_config(item, resolved):
+    # type: (MiddlewareEntry, Optional[Mapping[Tuple[str, str], Any]]) -> Optional[Mapping[str, Any]]
+    """The configuration of a middleware with its credentials as text, or None when it has none; a failure that was
+    recorded while resolving ahead (the async client) is raised here, inside the call."""
+    if not item.credentials:
+        return None
+    config = dict(item.config)
+    for field in item.credentials:
+        known = (resolved or {}).get((item.name, field))
+        if isinstance(known, Exception):
+            raise known
+        config[field] = known if known is not None else resolve_credential(item.name, field, config.get(field))
+    return config
+
+
+def call_operation(runtime, spec, args, options=None, resolved=None):
+    # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions], Optional[Mapping[Tuple[str, str], Any]]) -> RawResult
     options = options or CallOptions()
     check_api_version(runtime.api_version, spec.name, spec.since)
     request = _build_request(runtime, spec, args, options)
@@ -285,10 +319,10 @@ def call_operation(runtime, spec, args, options=None):
         send=send,
         sdk=runtime.sdk,
     )
-    entries = list(runtime.middleware) + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
-    handlers = [_bind(item, base) for item in entries]
+    entries = chain_entries(runtime, spec)
 
     try:
+        handlers = [_bind(item, replace(base, config=_credential_config(item, resolved))) for item in entries]
         response = run_pipeline(handlers, observer.request, observer.wrap(send))
     except Exception as error:
         observer.fail(error)

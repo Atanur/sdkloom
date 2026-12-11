@@ -10,7 +10,8 @@ import unittest
 import support  # noqa: F401 - puts the kit on the path
 
 from sdkloom_runtime.aio import call_async, iterate_blocking, paginate_async, run_blocking, wait_until_async
-from sdkloom_runtime.client import ClientRuntime, OperationSpec, ParamSpec
+from sdkloom_runtime.client import ClientRuntime, OperationSpec, ParamSpec, entry
+from sdkloom_runtime.credentials import CredentialError
 from sdkloom_runtime.context import SdkInfo, State, SystemClock
 from sdkloom_runtime.http import HttpResponse
 from sdkloom_runtime.testing import FakeClock
@@ -206,6 +207,64 @@ class CallAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.data, {"url": "https://api.test/things/a%20b"})
         self.assertNotEqual(threads, [threading.get_ident()])
         self.assertEqual(len(threads), 1)
+
+
+def _bearer(request, call_next, ctx):
+    return call_next(request.with_header("authorization", "Bearer " + ctx.config["token"]))
+
+
+class CredentialTests(unittest.IsolatedAsyncioTestCase):
+    def _runtime(self, token, seen):
+        def transport(request, options):
+            seen.append(request)
+            return HttpResponse(204, (), b"")
+
+        clock = FakeClock(0)
+        return ClientRuntime(base_url="https://api.test", transport=transport, clock=clock, state=State(clock), middleware=(entry("bearer", _bearer, {"token": token}, ("token",)),))
+
+    async def test_a_coroutine_provider_is_awaited_on_the_event_loop(self):
+        seen = []
+        loop_thread = threading.get_ident()
+        awaited_on = []
+
+        async def provider():
+            awaited_on.append(threading.get_ident())
+            return "fresh"
+
+        await call_async(self._runtime(provider, seen), OperationSpec(name="op", method="GET", path="/p"), {})
+
+        self.assertEqual(seen[0].header("authorization"), "Bearer fresh")
+        self.assertEqual(awaited_on, [loop_thread])
+
+    async def test_a_plain_function_provider_runs_off_the_event_loop(self):
+        seen = []
+        threads = []
+
+        def provider():
+            threads.append(threading.get_ident())
+            return "plain"
+
+        await call_async(self._runtime(provider, seen), OperationSpec(name="op", method="GET", path="/p"), {})
+
+        self.assertEqual(seen[0].header("authorization"), "Bearer plain")
+        self.assertNotEqual(threads, [threading.get_ident()])
+
+    async def test_a_failing_provider_fails_the_call_without_naming_the_secret(self):
+        async def provider():
+            raise ValueError("s3cret-value")
+
+        with self.assertRaises(CredentialError) as caught:
+            await call_async(self._runtime(provider, []), OperationSpec(name="op", method="GET", path="/p"), {})
+
+        self.assertIn("token of middleware bearer", str(caught.exception))
+        self.assertNotIn("s3cret-value", str(caught.exception))
+
+    async def test_text_needs_no_provider(self):
+        seen = []
+
+        await call_async(self._runtime("abc", seen), OperationSpec(name="op", method="GET", path="/p"), {})
+
+        self.assertEqual(seen[0].header("authorization"), "Bearer abc")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { asyncClientName, clientName, configFields, parameters, returnsType } from "./emit-client.ts";
+import { asyncClientName, clientName, configFields, configType, parameters, returnsType } from "./emit-client.ts";
 import { errorClass, python } from "./emit-models.ts";
 import type { PythonInput } from "./generate.ts";
 import { pyType, snake, str } from "./names.ts";
@@ -95,7 +95,7 @@ function emitQuickStart(writer: CodeWriter, ir: Ir, plan: ReadmePlan, input: Pyt
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [snake(field.name), `\`${pyType(field.type)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [snake(field.name), `\`${configType(field)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line(`\`${clientName(ir)}(...)\` takes keyword arguments:`).line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));
@@ -108,6 +108,10 @@ function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line(`Credentials are client options, set when the client is created. ${required ? "Read them from the environment instead of writing them in source code; the examples use:" : "None is required."}`).line();
   plan.config.filter((entry) => entry.env !== undefined).forEach((entry) => writer.line(`- \`${snake(entry.field.name)}\`: the \`${entry.env}\` environment variable`));
   writer.line();
+  const credentials = configFields(ir).filter((field) => field.credential === true).map((field) => `\`${snake(field.name)}\``);
+  if (credentials.length > 0) {
+    writer.line(`${credentials.join(", ")} can also be a function that returns the text, for a token that changes: it is called before every request that uses it, so the client always sends the current one (the async client also accepts an \`async def\` function). If the function raises, the call fails with a \`CredentialError\` that names the field, never its value.`).line();
+  }
 }
 
 function emitPagination(writer: CodeWriter, ir: Ir, plan: ReadmePlan, input: PythonInput): void {
