@@ -9,11 +9,12 @@ import { DecodeError, encodeJson, type Decoder } from "./models.ts";
 import { checkParts, encodeMultipart, type MultipartForm, type PartSpec } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
 import { observeCall, type Tracer } from "./observe.ts";
+import { DEFAULT_MAX_REDIRECTS, followRedirects, sendWithRetries, type RetryPolicy } from "./resilience.ts";
 import { decodeEvents, parseEvents } from "./sse.ts";
 import type { SendOptions, Transport } from "./transport.ts";
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it (retrying and following redirects as the client and call options say) and turns the response into a result or an error.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -24,6 +25,7 @@ import type { SendOptions, Transport } from "./transport.ts";
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-CALL-001
 export type Middleware<C> = (request: HttpRequest, next: Next, ctx: Context<C>) => Promise<HttpResponse>;
 
 export interface MiddlewareEntry {
@@ -105,6 +107,10 @@ export interface ClientRuntime {
   readonly sdk?: SdkInfo;
   /** The API version this client is pinned to, the header that carries it and every version, oldest first. */
   readonly apiVersion?: ApiVersion;
+  /** The built-in retry policy; absent or maxRetries 0: no retries. */
+  readonly retry?: RetryPolicy;
+  /** Redirects followed per attempt; 5 when absent, 0 turns following off. */
+  readonly maxRedirects?: number;
 }
 
 export interface ApiVersion {
@@ -126,9 +132,16 @@ export function checkApiVersion(version: ApiVersion | undefined, operation: stri
 const UNKNOWN_SDK: SdkInfo = { name: "", version: "", language: "typescript" };
 
 export interface CallOptions {
+  /** This call's timeout for each attempt, in milliseconds, instead of the client's. */
   readonly timeoutMs?: number;
+  /** Cancels the call: the request in flight and any wait before a retry. */
   readonly signal?: AbortSignal;
+  /** Extra headers for this call; they replace headers of the same name. */
   readonly headers?: Readonly<Record<string, string>>;
+  /** This call's retry policy, instead of the client's. */
+  readonly retry?: RetryPolicy;
+  /** Sent in the retry policy's idempotency header (Idempotency-Key) on every attempt; lets a POST or PATCH be retried. */
+  readonly idempotencyKey?: string;
   readonly baseUrl?: string;
   /**
    * Calls this URL instead of the one built from the path and query (the next page a Link header named); a path that
@@ -268,8 +281,18 @@ export async function callOperation<R, H = Readonly<Record<string, never>>>(runt
     ...(spec.result === "events" ? { stream: true } : {}),
   };
   const send: Next = (current) => runtime.transport(current, sendOptions);
+  const maxRedirects = runtime.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  const redirecting: Next = (current) => followRedirects(current, send, maxRedirects);
   const emit = createEmitter(runtime.listeners);
   const observer = observeCall(emit, runtime.clock, runtime.tracer, { name: spec.name, method: spec.method, path: spec.path }, request);
+  const attempt = observer.wrap(redirecting);
+  const last: Next = (current) =>
+    sendWithRetries(current, attempt, {
+      policy: options.retry ?? runtime.retry,
+      clock: runtime.clock,
+      ...(options.idempotencyKey === undefined ? {} : { idempotencyKey: options.idempotencyKey }),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    });
   const base: ContextBase = {
     operation: { name: spec.name, method: spec.method, path: spec.path },
     sdk: runtime.sdk ?? UNKNOWN_SDK,
@@ -278,13 +301,15 @@ export async function callOperation<R, H = Readonly<Record<string, never>>>(runt
     emit,
     request: (method, url) => new HttpRequest(method, url),
     send,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
   };
   const entries = [...runtime.middleware, ...spec.use.map((name) => lookup(runtime.registry, name)), ...runtime.userMiddleware];
   const handlers: Handler[] = entries.map((item) => (current, next) => item.run(current, next, base));
 
   let response: HttpResponse;
   try {
-    response = await runPipeline(handlers, observer.request, observer.wrap(send));
+    response = await runPipeline(handlers, observer.request, last);
   } catch (error: unknown) {
     observer.fail(error);
     throw error;

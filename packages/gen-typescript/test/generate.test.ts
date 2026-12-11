@@ -35,6 +35,7 @@ test("generates the expected files", () => {
       "src/runtime/observe.ts",
       "src/runtime/pagination.ts",
       "src/runtime/pipeline.ts",
+      "src/runtime/resilience.ts",
       "src/runtime/sse.ts",
       "src/runtime/testing.ts",
       "src/runtime/transport.ts",
@@ -83,6 +84,9 @@ test("the client documents operations and exposes raw results", () => {
   assert.match(client, /Stability: beta/);
   assert.match(client, /readonly raw: PaymentsRaw;/);
   assert.match(client, /readonly apiKey: string;/);
+  assert.match(client, /readonly retry\?: RetryPolicy;/);
+  assert.match(client, /readonly maxRedirects\?: number;/);
+  assert.match(client, /async close\(\): Promise<void> \{/);
 });
 
 test("middleware written inside nested calls is re-indented to start at column zero", () => {
@@ -119,7 +123,7 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 27);
+  assert.equal(first.blocks.length, 29);
 });
 
 test("rejects bytes inside JSON models", () => {

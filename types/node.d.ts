@@ -291,10 +291,12 @@ declare const console: {
 };
 
 declare class URL {
-  constructor(input: string);
+  constructor(input: string, base?: string);
   static canParse(input: string): boolean;
+  readonly href: string;
   readonly protocol: string;
   readonly hostname: string;
+  readonly port: string;
   readonly pathname: string;
   readonly origin: string;
   readonly search: string;

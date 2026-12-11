@@ -19,11 +19,14 @@ export interface SendOptions {
   readonly stream?: boolean;
 }
 
-export type Transport = (request: HttpRequest, options: SendOptions) => Promise<HttpResponse>;
+export type Transport = ((request: HttpRequest, options: SendOptions) => Promise<HttpResponse>) & {
+  /** Releases what the transport holds (pooled connections); a client's close() calls it. */
+  readonly close?: () => void | Promise<void>;
+};
 // @end
 
 // @block       transport.fetch
-// @summary     The default transport, built on the global fetch() with timeouts and cancellation. Bodies are buffered in memory, except a successful response's body when the caller asks for a stream.
+// @summary     The default transport, built on the global fetch() with timeouts and cancellation; it never follows redirects (the client does, see client.redirect) and hands a 3xx back as it is. Bodies are buffered in memory, except a successful response's body when the caller asks for a stream.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch
 // @quote       [1] "The fetch() method of the Window interface starts the process of fetching a resource from the network, returning a promise that is fulfilled once the response is available."
@@ -33,7 +36,9 @@ export type Transport = (request: HttpRequest, options: SendOptions) => Promise<
 // @quote       [3] "The setTimeout() method of the Window interface sets a timer which executes a function or specified piece of code once the timer expires."
 // @source      [4] https://developer.mozilla.org/en-US/docs/Web/API/Response/arrayBuffer
 // @quote       [4] "The arrayBuffer() method of the Response interface takes a Response stream and reads it to completion."
-// @retrieved   2026-12-05
+// @source      [5] https://developer.mozilla.org/en-US/docs/Web/API/RequestInit
+// @quote       [5] "Automatically follow redirects."
+// @retrieved   2026-12-11
 // @tests       tests/transport.test.ts
 // @requirement SDKL-HTTP-004
 export function fetchTransport(): Transport {
@@ -65,6 +70,7 @@ export function fetchTransport(): Transport {
         method: request.method,
         headers: request.headers.map(([name, value]): [string, string] => [name, value]),
         ...(body === undefined ? {} : { body }),
+        redirect: "manual",
         signal: controller.signal,
       });
       const reader = options.stream === true && response.ok ? response.body?.getReader() : undefined;

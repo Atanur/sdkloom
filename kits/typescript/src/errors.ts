@@ -3,7 +3,7 @@
 import type { HttpResponse } from "./http.ts";
 
 // @block       errors.api_error
-// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 429 and 5xx as retryable.
+// @summary     The error for a non-2xx response; carries status, decoded body and request id (x-request-id, request-id or x-amzn-requestid, also in its message), and marks 408, 429 and 5xx as retryable.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -13,6 +13,8 @@ import type { HttpResponse } from "./http.ts";
 // @tests       tests/client.test.ts
 // @requirement SDKL-ERR-001
 // @requirement SDKL-ERR-002
+// @requirement SDKL-ERR-004
+const REQUEST_TIMEOUT = 408;
 const TOO_MANY_REQUESTS = 429;
 const REQUEST_ID_HEADERS = ["x-request-id", "request-id", "x-amzn-requestid"] as const;
 
@@ -43,9 +45,9 @@ export class ApiError extends Error {
     this.requestId = requestId;
   }
 
-  /** True for 429 and 5xx: sending the same request again may succeed. */
+  /** True for 408, 429 and 5xx: sending the same request again may succeed. */
   get retryable(): boolean {
-    return this.status === TOO_MANY_REQUESTS || this.status >= FIRST_SERVER_ERROR;
+    return this.status === REQUEST_TIMEOUT || this.status === TOO_MANY_REQUESTS || this.status >= FIRST_SERVER_ERROR;
   }
 }
 
@@ -53,7 +55,7 @@ export type ErrorFactory = (status: number, body: unknown, response: HttpRespons
 // @end
 
 // @block       errors.transport_error
-// @summary     The error for a request that got no HTTP response: a network failure, a timeout or a cancellation.
+// @summary     The error for a request that got no HTTP response: a network failure, a timeout or a cancellation; the first two are retryable, a cancellation never is.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch
 // @quote       [1] "The fetch() method of the Window interface starts the process of fetching a resource from the network, returning a promise that is fulfilled once the response is available."
@@ -62,6 +64,7 @@ export type ErrorFactory = (status: number, body: unknown, response: HttpRespons
 // @retrieved   2026-12-05
 // @tests       tests/transport.test.ts
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-ERR-004
 export type TransportFailure = "network" | "timeout" | "aborted";
 
 export class TransportError extends Error {
@@ -71,6 +74,11 @@ export class TransportError extends Error {
     super(`request failed: ${reason}`, { cause });
     this.name = "TransportError";
     this.reason = reason;
+  }
+
+  /** True for a network failure or a timeout: sending the same request again may succeed. A cancellation is final. */
+  get retryable(): boolean {
+    return this.reason !== "aborted";
   }
 }
 // @end
