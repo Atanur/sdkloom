@@ -1,6 +1,7 @@
 // @requirement SDKL-HTTP-001
 // @requirement SDKL-HTTP-002
 // @requirement SDKL-HTTP-003
+// @requirement SDKL-HTTP-014
 package dev.sdkloom.runtime;
 
 import static dev.sdkloom.runtime.TestData.entry;
@@ -10,6 +11,8 @@ import static dev.sdkloom.runtime.Assert.assertEquals;
 import static dev.sdkloom.runtime.Assert.assertNull;
 import static dev.sdkloom.runtime.Assert.assertThrows;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.Arrays;
@@ -36,6 +39,22 @@ public class HttpTest {
         assertEquals("https://b.test/", changed.url());
         assertNull(changed.header("x"));
         assertEquals(new byte[] {1}, changed.body());
+    }
+
+    @Test
+    public void aStreamBodyIsTakenOnceAndNeverReadBehindTheCallersBack() {
+        InputStream source = new ByteArrayInputStream(new byte[] {1, 2});
+        HttpRequest request = HttpRequest.streaming("POST", "https://a.test/x", listOf(), source).withHeader("x", "1");
+        HttpRequest copy = request.withUrl("https://b.test/");
+
+        assertEquals(true, copy.streamed());
+        assertThrows(IllegalStateException.class, request::body);
+        assertThrows(IllegalStateException.class, request::text);
+        assertEquals(source, request.bodyStream());
+        IllegalStateException resent = assertThrows(IllegalStateException.class, copy::bodyStream);
+        assertEquals(true, resent.getMessage().contains("can be sent once"));
+        assertEquals(false, new HttpRequest("GET", "https://a.test/x").streamed());
+        assertNull(new HttpRequest("GET", "https://a.test/x").bodyStream());
     }
 
     @Test
