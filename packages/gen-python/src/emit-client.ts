@@ -20,7 +20,7 @@ function asyncDef(style: PythonStyle, name: string, params: readonly Param[], re
   return `async ${def(style, name, params, returns)}`;
 }
 
-const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "tracer", "clock", "proxy", "ssl_context"];
+const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "retry", "max_redirects", "allowed_pagination_origins", "middleware", "on_event", "tracer", "clock", "proxy", "ssl_context"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -153,6 +153,8 @@ function clientSettings(ir: Ir): Param[] {
     ["base_url", "Optional[str]", "None"],
     ["transport", "Optional[Transport]", "None"],
     ["timeout_ms", "int", "DEFAULT_TIMEOUT_MS"],
+    ["retry", "Optional[RetryPolicy]", "None"],
+    ["max_redirects", "int", "DEFAULT_MAX_REDIRECTS"],
     ["allowed_pagination_origins", "Sequence[str]", "()"],
     ["middleware", "Sequence[MiddlewareEntry]", "()"],
     ["on_event", "Union[EventListener, Sequence[EventListener], None]", "None"],
@@ -167,8 +169,9 @@ function clientSettings(ir: Ir): Param[] {
 const ASYNC_NOTE = [
   "Runs the blocking client on worker threads (asyncio's default executor): the standard library has no asynchronous",
   "HTTP, so each call, and each step of an event stream, holds one thread while it waits for the network. Middleware,",
-  "transport and errors are those of the blocking client. Cancelling an awaiting task does not stop a call that has",
-  "started. Safe to share between tasks and threads.",
+  "transport and errors are those of the blocking client. Cancelling an awaiting task stops the wait at once; a request",
+  "already sent may finish in the background, but no retry, redirect or wait goes on. Safe to share between tasks and",
+  "threads. Close it with `await client.aclose()` or `async with`.",
 ];
 
 function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
@@ -188,9 +191,16 @@ function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
     docstring(body, [ir.doc ?? ir.name, "", `The async client: the operations of ${clientName(ir)} as coroutines, async generators and async iterators.`, "", ...ASYNC_NOTE]);
     body.line(def(style, "__init__", settings, "None")).indent((fn) => {
       fn.line(`client = ${clientName(ir)}(${forwarded.join(", ")})`);
+      fn.line("self._client = client");
       fn.line("self.raw = _AsyncRaw(client.raw._runtime)");
       fn.line("self._clock = client._clock");
     });
+    body.line().line(asyncDef(style, "aclose", [["self"]], "None")).indent((fn) => {
+      docstring(fn, ["Releases the connections the default transport keeps; a transport you passed in is yours to close."]);
+      fn.line("self._client.close()");
+    });
+    body.line().line(asyncDef(style, "__aenter__", [["self"]], asyncClientName(ir))).indent((fn) => fn.line("return self"));
+    body.line().line(asyncDef(style, "__aexit__", [["self"], ["*exc_info", "Any"]], "None")).indent((fn) => fn.line("await self.aclose()"));
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const name = snake(operation.name);
@@ -241,6 +251,8 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
         args.line("listeners=(on_event,) if callable(on_event) else tuple(on_event or ()),");
         args.line("tracer=tracer,");
         args.line("timeout_ms=timeout_ms,");
+        args.line("retry=retry,");
+        args.line("max_redirects=max_redirects,");
         args.line("allowed_pagination_origins=tuple(allowed_pagination_origins),");
         args.line(`sdk=SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "python"),`);
         const versions = ir.apiVersions;
@@ -249,7 +261,15 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
       fn.line(")");
       fn.line("self.raw = _Raw(runtime)");
       fn.line("self._clock = clock");
+      fn.line("self._owns_transport = transport is None");
     });
+    body.line().line(def(style, "close", [["self"]], "None")).indent((fn) => {
+      docstring(fn, ["Releases the connections the default transport keeps open; a transport you passed in is yours to close."]);
+      fn.line("close = getattr(self.raw._runtime.transport, \"close\", None)");
+      fn.line("if self._owns_transport and close is not None:").indent((branch) => branch.line("close()"));
+    });
+    body.line().line(def(style, "__enter__", [["self"]], clientName(ir))).indent((fn) => fn.line("return self"));
+    body.line().line(def(style, "__exit__", [["self"], ["*exc_info", "Any"]], "None")).indent((fn) => fn.line("self.close()"));
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const returns = operation.events === undefined ? returnsType(operation) : "Iterator[ServerSentEvent]";
@@ -356,7 +376,7 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
 }
 
 /** Client and mock attributes besides the operations; an operation with one of these names would shadow them. */
-const TAKEN = ["raw", "transport", "clock", "events"];
+const TAKEN = ["raw", "transport", "clock", "events", "close", "aclose"];
 
 export function emitClient(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }, style: PythonStyle = PY3, asynchronous = false): string {
   ir.operations.forEach((operation) => {
@@ -379,6 +399,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.client import ApiVersion, CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.observe import Tracer");
+  writer.line("from ._runtime.resilience import DEFAULT_MAX_REDIRECTS, RetryPolicy");
   writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
   writer.line("from ._runtime.compat import replace  # noqa: F401");
   writer.line("from ._runtime.pagination import next_link, paginate, resolve_page_url  # noqa: F401");

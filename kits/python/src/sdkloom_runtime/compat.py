@@ -29,9 +29,9 @@ if PY2:  # pragma: no cover - exercised by the Python 2.7 variant
     string_types = (str, unicode)  # noqa: F821
     integer_types = (int, long)  # noqa: F821
     import urllib2 as _request
-    from httplib import HTTPException  # noqa: F401
+    from httplib import HTTPConnection, HTTPException, HTTPSConnection  # noqa: F401
     from urllib import quote as _quote, quote_plus as _quote_plus
-    from urlparse import urlsplit  # noqa: F401
+    from urlparse import urljoin, urlsplit  # noqa: F401
 
     HTTPError = _request.HTTPError
     URLError = _request.URLError
@@ -59,9 +59,9 @@ else:
     string_types = (str,)
     integer_types = (int,)
     import urllib.request as _request
-    from http.client import HTTPException  # noqa: F401
+    from http.client import HTTPConnection, HTTPException, HTTPSConnection  # noqa: F401
     from urllib.error import HTTPError, URLError  # noqa: F401
-    from urllib.parse import quote, quote_plus, urlsplit  # noqa: F401
+    from urllib.parse import quote, quote_plus, urljoin, urlsplit  # noqa: F401
 
     def to_text(value):
         # type: (Any) -> Any

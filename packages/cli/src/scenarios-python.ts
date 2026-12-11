@@ -35,12 +35,14 @@ function bodyDecoder(ir: Ir, node: TypeNode): readonly string[] | null {
 function planCase(ir: Ir, scenario: Scenario, operation: Operation, asynchronous: boolean): Record<string, unknown> {
   const args = scenario.call.args;
   const named = operation.params.filter((param) => param.in !== "path" && param.name in args);
+  // timeoutMs is the client's timeout (the harness default otherwise), not a middleware setting; retry and maxRedirects are client options.
+  const { timeoutMs, ...settings } = scenario.config ?? {};
   return {
     id: scenario.id,
     client: `${asynchronous ? "Async" : ""}${ir.name}Client`,
     ...(asynchronous ? { async: true } : {}),
-    timeout_ms: SCENARIO_TIMEOUT_MS,
-    config: Object.fromEntries(Object.entries(scenario.config ?? {}).map(([key, value]) => [snake(key), value])),
+    timeout_ms: typeof timeoutMs === "number" ? timeoutMs : SCENARIO_TIMEOUT_MS,
+    config: Object.fromEntries(Object.entries(settings).map(([key, value]) => [snake(key), value])),
     method: snake(operation.name),
     positional: operation.params.filter((param) => param.in === "path").map((param) => args[param.name]),
     keywords: Object.fromEntries(named.map((param) => [snake(param.name), args[param.name]])),

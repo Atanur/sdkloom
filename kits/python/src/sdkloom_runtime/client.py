@@ -13,6 +13,7 @@ from .models import UNSET, DecodeError, encode_json
 from .multipart import check_parts, encode_multipart
 from .observe import observe_call
 from .pipeline import run_pipeline
+from .resilience import DEFAULT_MAX_REDIRECTS, RetryPolicy, follow_redirects, send_with_retries
 from .sse import decode_events, parse_events
 from .transport import SendOptions
 
@@ -29,7 +30,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       client.call
-# @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
+# @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it (following redirects and retrying as the client's or the call's policy says, each attempt reported to the observer) and turns the response into a result or an error.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 # @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -40,6 +41,9 @@ except ImportError:  # pragma: no cover
 # @requirement SDKL-ERR-001
 # @requirement SDKL-PIPE-001
 # @requirement SDKL-OBS-001
+# @requirement SDKL-CALL-001
+# @requirement SDKL-HTTP-014
+# @requirement SDKL-RETRY-001
 if TYPE_CHECKING:
     Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
 else:
@@ -97,7 +101,7 @@ class OperationSpec(Record):
 class ClientRuntime(Record):
     """Everything a client shares between calls."""
 
-    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "allowed_pagination_origins", "sdk", "api_version", "tracer")
+    _fields = ("base_url", "transport", "clock", "state", "middleware", "registry", "user_middleware", "listeners", "timeout_ms", "allowed_pagination_origins", "sdk", "api_version", "tracer", "retry", "max_redirects")
     _defaults = {
         "clock": factory(SystemClock),
         "state": None,
@@ -110,6 +114,8 @@ class ClientRuntime(Record):
         "sdk": UNKNOWN_SDK,
         "api_version": None,
         "tracer": None,
+        "retry": None,
+        "max_redirects": DEFAULT_MAX_REDIRECTS,
     }
 
 
@@ -131,11 +137,12 @@ def check_api_version(version, operation, since):
 
 
 class CallOptions(Record):
-    """Per-call settings: timeout_ms, extra headers, base_url, and url to call instead of the one built from the path and
-    query (the next page a Link header named; resolved against the base URL like resolve_url)."""
+    """Per-call settings: timeout_ms, extra headers, base_url, url to call instead of the one built from the path and
+    query (the next page a Link header named; resolved against the base URL like resolve_url), retry (a RetryPolicy that
+    replaces the client's for this call) and idempotency_key (sent in the policy's idempotency header on every attempt)."""
 
-    _fields = ("timeout_ms", "headers", "base_url", "url")
-    _defaults = {"timeout_ms": None, "headers": None, "base_url": None, "url": None}
+    _fields = ("timeout_ms", "headers", "base_url", "url", "retry", "idempotency_key")
+    _defaults = {"timeout_ms": None, "headers": None, "base_url": None, "url": None, "retry": None, "idempotency_key": None}
     _header_fields = ("headers",)
 
 
@@ -263,16 +270,23 @@ def _lookup(registry, name):
     return registry[name]
 
 
-def call_operation(runtime, spec, args, options=None):
-    # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions]) -> RawResult
+def call_operation(runtime, spec, args, options=None, cancel=None):
+    # type: (ClientRuntime, OperationSpec, Mapping[str, Any], Optional[CallOptions], Optional[Any]) -> RawResult
+    """Sends the operation. cancel is an optional threading.Event: once set, the call stops waiting between attempts and fails as cancelled."""
     options = options or CallOptions()
     check_api_version(runtime.api_version, spec.name, spec.since)
     request = _build_request(runtime, spec, args, options)
     send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms, stream=spec.result == "events")
 
-    def send(current):
+    def send_once(current):
         # type: (HttpRequest) -> HttpResponse
         return runtime.transport(current, send_options)
+
+    def send(current):
+        # type: (HttpRequest) -> HttpResponse
+        return follow_redirects(send_once, current, runtime.max_redirects, cancel)
+
+    policy = options.retry if options.retry is not None else (runtime.retry or RetryPolicy())
 
     emit = create_emitter(runtime.listeners)
     observer = observe_call(emit, runtime.clock, runtime.tracer, OperationInfo(spec.name, spec.method, spec.path), request)
@@ -284,12 +298,19 @@ def call_operation(runtime, spec, args, options=None):
         emit=emit,
         send=send,
         sdk=runtime.sdk,
+        timeout_ms=options.timeout_ms,
     )
     entries = list(runtime.middleware) + [_lookup(runtime.registry, name) for name in spec.use] + list(runtime.user_middleware)
     handlers = [_bind(item, base) for item in entries]
 
+    attempt = observer.wrap(send)
+
+    def last(current):
+        # type: (HttpRequest) -> HttpResponse
+        return send_with_retries(attempt, current, policy, runtime.clock, options.idempotency_key, cancel)
+
     try:
-        response = run_pipeline(handlers, observer.request, observer.wrap(send))
+        response = run_pipeline(handlers, observer.request, last)
     except Exception as error:
         observer.fail(error)
         raise
