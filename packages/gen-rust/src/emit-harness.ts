@@ -213,7 +213,7 @@ export function emitHarness(ir: Ir, lib: string, options: HarnessOptions = {}): 
     fn.line(`let mut options = ${lib}::Options::default();`);
     configFields(ir).forEach((item) => {
       const read = `arg(config, ${str(item.name)}, ${fieldDecoder(ir, { type: item.type, nullable: false }, "config")})?`;
-      fn.line(`if config.get(${str(item.name)}).is_some() {`).indent((branch) => branch.line(`options.${snake(item.name)} = ${item.optional ? `Some(${read})` : read};`)).line("}");
+      fn.line(`if config.get(${str(item.name)}).is_some() {`).indent((branch) => branch.line(`options.${snake(item.name)} = ${item.credential === true ? (item.optional ? `Some(${lib}::Credential::from(${read}))` : `${lib}::Credential::from(${read})`) : item.optional ? `Some(${read})` : read};`)).line("}");
     });
     if (ir.apiVersions !== undefined) fn.line('if let Some(version) = config.get("apiVersion").and_then(Json::as_str) {').indent((branch) => branch.line("options.api_version = Some(version.to_string());")).line("}");
     fn.line("Ok(options)");

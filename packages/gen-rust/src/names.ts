@@ -129,8 +129,8 @@ export function rustType(node: TypeNode): string {
 }
 
 /** A field's type: nullable and optional are each an Option. */
-export function fieldType(item: Pick<Field, "type" | "optional" | "nullable">): string {
-  const base = rustType(item.type);
+export function fieldType(item: Pick<Field, "type" | "optional" | "nullable"> & { readonly credential?: true | undefined }): string {
+  const base = item.credential === true ? "Credential" : rustType(item.type);
   const nullable = item.nullable ? `Option<${base}>` : base;
   return item.optional ? `Option<${nullable}>` : nullable;
 }

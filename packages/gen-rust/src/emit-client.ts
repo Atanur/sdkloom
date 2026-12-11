@@ -9,6 +9,11 @@ import { constant, decoder, doc, fieldDecoder, fieldType, pascal, pathParamName,
 /** Options every client has besides middleware configuration. */
 export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "on_events", "tracer", "clock", "proxy"];
 
+/** Whether any middleware config field is a credential (text or provider function). */
+export function hasCredentials(ir: Ir): boolean {
+  return ir.middlewares.some((middleware) => middleware.config.some((item) => item.credential === true));
+}
+
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
   for (const middleware of ir.middlewares) {
@@ -87,6 +92,14 @@ export function signature(operation: Operation): { declaration: string; call: st
   return { declaration: ["&self", ...all.map((item) => `${item.name}: ${item.type}`)].join(", "), call: all.map((item) => item.name).join(", ") };
 }
 
+function skipName(operation: Operation): string {
+  return `SKIP_${constant(operation.name)}`;
+}
+
+function hasSkip(operation: Operation): boolean {
+  return operation.skip !== undefined && operation.skip.length > 0;
+}
+
 function specName(operation: Operation): string {
   return `SPEC_${constant(operation.name)}`;
 }
@@ -134,6 +147,8 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
     spec.line(`accept: ${operation.accept === undefined ? "None" : `Some(${str(operation.accept)})`},`);
   });
   writer.line("};").line();
+  // Only an operation that skips SDK-wide middleware names it; the others keep the same text as before.
+  if (hasSkip(operation)) writer.line(`static ${skipName(operation)}: &[&str] = &[${(operation.skip ?? []).map(str).join(", ")}];`).line();
 }
 
 function operationDoc(operation: Operation): string[] {
@@ -178,7 +193,7 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     fn.line(`let args = ${lines[0]}`);
     lines.slice(1, -1).forEach((line) => fn.line(line));
     fn.line("};");
-    fn.line(`let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
+    fn.line(hasSkip(operation) ? `let response = call_skipping(&self.runtime, &${specName(operation)}, ${skipName(operation)}, args, options)?;` : `let response = call(&self.runtime, &${specName(operation)}, args, options)?;`);
     const kind = resultKind(operation);
     const optional = operation.returnsOptional === true;
     const wrap = (value: string): string => (optional ? `Some(${value})` : value);
@@ -357,6 +372,13 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
 function configEntry(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
+  const credentials = middleware.config.filter((item) => item.credential === true);
+  if (credentials.length > 0) {
+    // Credential fields are resolved before each request; the others are bound once.
+    const plain = middleware.config.filter((item) => item.credential !== true).map((item) => `(${str(item.name)}.to_string(), options.${snake(item.name)}.to_json())`);
+    const bound = credentials.map((item) => `(${str(item.name)}.to_string(), ${item.optional ? `options.${snake(item.name)}.clone()` : `Some(options.${snake(item.name)}.clone())`})`);
+    return `entry_with_credentials(${str(name)}, middleware::${rustName(name)}, vec![${plain.join(", ")}], vec![${bound.join(", ")}])`;
+  }
   const config = middleware.config.map((item) => `(${str(item.name)}.to_string(), options.${snake(item.name)}.to_json())`);
   return `entry(${str(name)}, middleware::${rustName(name)}, vec![${config.join(", ")}])`;
 }
@@ -366,7 +388,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
   writer.line("#[derive(Clone, Default)]").line("pub struct Options {").indent((body) => {
     configFields(ir).forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
-      body.line(`pub ${snake(item.name)}: ${fieldType({ type: item.type, optional: item.optional, nullable: false })},`);
+      body.line(`pub ${snake(item.name)}: ${fieldType({ type: item.type, optional: item.optional, nullable: false, credential: item.credential })},`);
     });
     doc(body, ["A key of SERVERS; DEFAULT_SERVER when None."]);
     body.line("pub server: Option<String>,");
@@ -479,6 +501,8 @@ export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: str
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
   writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
+  if (hasCredentials(ir)) writer.line("use crate::runtime::{entry_with_credentials, Credential};");
+  if (ir.operations.some(hasSkip)) writer.line("use crate::runtime::call_skipping;");
   writer.line("use crate::runtime::client::{no_body_error, no_content};");
   writer.line("use crate::runtime::form::encode_form;");
   writer.line("use crate::runtime::headers;");

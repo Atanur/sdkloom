@@ -21,8 +21,8 @@ pub mod wait;
 pub mod webhooks;
 
 pub use aio::{AsyncStream, Blocking}; // opt-in: async
-pub use client::{call, entry, ApiVersion, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
-pub use context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State, SystemClock};
+pub use client::{call, call_skipping, entry, entry_with_credentials, ApiVersion, Args, CallOptions, Kind, Middleware, MiddlewareEntry, Next, OperationSpec, RawResult, Runtime};
+pub use context::{Clock, Context, Credential, EventListener, OperationInfo, SdkInfo, State, SystemClock};
 pub use errors::{ApiError, DecodeError, Error, ErrorFactory, TransportError};
 pub use http::{is_sensitive_header, redact_headers, BodyStream, Redacted, Request, Response};
 pub use json::Json;

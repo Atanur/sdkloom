@@ -197,7 +197,7 @@ class RustEmitter {
   private isUnit(expr: Expr): boolean {
     const inner = expr.kind === "await" ? expr.value : expr;
     if (inner.kind !== "call") return false;
-    return ["ctx.clock.sleep", "ctx.state.set", "ctx.state.delete", "ctx.emit"].includes(this.checked.builtins.get(inner) ?? "");
+    return ["ctx.clock.sleep", "ctx.state.set", "ctx.state.delete", "ctx.state.deleteIf", "ctx.emit"].includes(this.checked.builtins.get(inner) ?? "");
   }
 
   private ifStatement(statement: Extract<Stmt, { kind: "if" }>, depth: number): void {
@@ -453,6 +453,13 @@ class RustEmitter {
         const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
         return `${ctx}.state.set(&${args[0] ?? ""}, Json::from(${args[1] ?? "Json::Null"}), ${ttl === undefined ? "None" : `Some(${int(ttl)})`})`;
       }
+      case "ctx.state.setIfAbsent": {
+        const options = expr.args[2];
+        const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
+        return `${ctx}.state.set_if_absent(&${args[0] ?? ""}, Json::from(${args[1] ?? "Json::Null"}), ${ttl === undefined ? "None" : `Some(${int(ttl)})`})`;
+      }
+      case "ctx.state.deleteIf":
+        return `${ctx}.state.delete_if(&${args[0] ?? ""}, &${args[1] ?? ""})`;
       case "ctx.state.delete":
         return `${ctx}.state.delete(&${args[0] ?? ""})`;
       case "ctx.emit": {

@@ -1,6 +1,6 @@
 // sdkloom Rust kit: calling one operation.
 
-use super::context::{Clock, Context, EventListener, OperationInfo, SdkInfo, State};
+use super::context::{Clock, Context, Credential, EventListener, OperationInfo, SdkInfo, State};
 use super::errors::{Error, ErrorFactory};
 use super::observe::{observe_call, Tracer};
 use super::http::{build_url, redact_headers, scalar, Request, Response};
@@ -39,6 +39,27 @@ pub struct MiddlewareEntry {
 /// Binds a middleware function to its configuration.
 pub fn entry(name: &str, middleware: fn(Request, Next, &Context) -> Result<Response, Error>, config: Vec<(String, Json)>) -> MiddlewareEntry {
     MiddlewareEntry { name: name.to_string(), run: Arc::new(move |request, next, ctx| middleware(request, next, &ctx.with_config(config.clone()))) }
+}
+
+/// Like entry, for a middleware with credential config fields: each request resolves them first (a field that is None is
+/// null) and hands the middleware their plain text. A provider that fails fails the call with an error naming the
+/// middleware and the field, never the value.
+pub fn entry_with_credentials(name: &str, middleware: fn(Request, Next, &Context) -> Result<Response, Error>, config: Vec<(String, Json)>, credentials: Vec<(String, Option<Credential>)>) -> MiddlewareEntry {
+    let owner = name.to_string();
+    MiddlewareEntry {
+        name: name.to_string(),
+        run: Arc::new(move |request, next, ctx| {
+            let mut resolved = config.clone();
+            for (field, credential) in &credentials {
+                let value = match credential {
+                    None => Json::Null,
+                    Some(credential) => Json::String(credential.resolve().map_err(|message| Error::thrown(format!("middleware {}: credential {} failed: {}", owner, field, message)))?),
+                };
+                resolved.push((field.clone(), value));
+            }
+            middleware(request, next, &ctx.with_config(resolved))
+        }),
+    }
 }
 
 /// What a request body or result is.
@@ -218,6 +239,12 @@ fn run_chain(handlers: &[Middleware], index: usize, request: Request, ctx: &Cont
 
 /// Sends one operation through the middleware chain; returns the 2xx response, or the error for any other.
 pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallOptions) -> Result<Response, Error> {
+    call_skipping(runtime, spec, &[], args, options)
+}
+
+/// Like call, for an operation that does not run the SDK-wide middleware named in `skip` (op-level and user
+/// middleware are unaffected).
+pub fn call_skipping(runtime: &Runtime, spec: &OperationSpec, skip: &[&str], args: Args, options: &CallOptions) -> Result<Response, Error> {
     if let Some(version) = &runtime.api_version {
         version.check(spec.name, spec.since)?;
     }
@@ -236,7 +263,7 @@ pub fn call(runtime: &Runtime, spec: &OperationSpec, args: Args, options: &CallO
         listeners: runtime.listeners.clone(),
         send: Arc::new(send.clone()),
     };
-    let mut handlers: Vec<Middleware> = runtime.middleware.iter().map(|entry| entry.run.clone()).collect();
+    let mut handlers: Vec<Middleware> = runtime.middleware.iter().filter(|entry| !skip.contains(&entry.name.as_str())).map(|entry| entry.run.clone()).collect();
     for name in spec.uses {
         let found = runtime.registry.get(*name).ok_or_else(|| Error::thrown(format!("unknown middleware {}", name)))?;
         handlers.push(found.run.clone());
