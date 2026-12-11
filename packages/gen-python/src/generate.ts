@@ -162,7 +162,7 @@ function emitLogic(ir: Ir, sources: ReadonlyMap<string, string>, header: string,
 
 function emitInit(ir: Ir, header: string, asynchronous: boolean): string {
   const errors = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => errorClass(error.name))))].sort();
-  const models = ir.types.flatMap((named) => (named.type.kind === "union" ? [`Unknown${named.name}`, named.name] : [named.name]));
+  const models = ir.types.flatMap((named) => (named.type.kind === "union" || named.type.kind === "oneOf" ? [`Unknown${named.name}`, named.name] : [named.name]));
   const hooks = (ir.webhooks ?? []).map(webhookFunction);
   const logic = (ir.logic ?? []).map((entry) => pythonName(entry.name));
   const names = [clientName(ir), ...(asynchronous ? [asyncClientName(ir)] : []), "SERVERS", ...logic, ...errors, ...models, "ApiError", "TransportError", "DecodeError", "UNSET", "CallOptions", "MiddlewareEntry", "RawResult", "entry", "HttpRequest", "HttpResponse", "ServerSentEvent", "WaitTimeoutError", "MultipartForm", "Tracer", "Span", "SpanResult", "log_listener", "new_traceparent", "format_traceparent", "parse_traceparent", ...(hooks.length === 0 ? [] : [...hooks, "WebhookSignatureError"])];

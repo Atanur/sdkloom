@@ -1,7 +1,7 @@
 // Python names, literals, comments and the IR → Python type mapping.
 
 import { splitLines, type CodeWriter } from "@sdkloom/codegen";
-import type { Ir, NamedType, Operation, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { isRecursive, type Ir, type NamedType, type Operation, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 
 const KEYWORDS = new Set([
   "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
@@ -45,6 +45,9 @@ const PY_TYPE: Readonly<Record<PrimitiveName, string>> = {
   string: "str",
   secret: "str",
   datetime: "str",
+  date: "str",
+  uuid: "str",
+  unknown: "Any",
   decimal: "Decimal",
   int: "int",
   int64: "int",
@@ -58,7 +61,11 @@ const PY_TYPE: Readonly<Record<PrimitiveName, string>> = {
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: "as_string",
   secret: "as_string",
-  datetime: "as_string",
+  datetime: "as_datetime",
+  date: "as_date",
+  uuid: "as_uuid",
+  unknown: "as_unknown",
+  bytes: "as_bytes",
   decimal: "as_decimal",
   int: "as_integer",
   int64: "as_integer",
@@ -70,6 +77,10 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: str("string"),
   secret: str("secret"),
   datetime: str("2026-01-01T00:00:00Z"),
+  date: str("2026-01-01"),
+  uuid: str("00000000-0000-4000-8000-000000000000"),
+  unknown: "{}",
+  bytes: 'b""',
   decimal: 'Decimal("1.00")',
   int: "1",
   int64: "1",
@@ -168,6 +179,8 @@ export function encoder(ir: Ir, node: TypeNode, expr: string): string {
     }
     case "ref":
       return hasFunctions(ir, node.name) ? `encode_${snake(node.name)}(${expr})` : expr;
+    case "primitive":
+      return node.name === "bytes" ? `encode_bytes(${expr})` : expr;
     default:
       return expr;
   }
@@ -190,4 +203,13 @@ export function example(node: TypeNode, path: string): string {
     case "oneOf":
       return inline(path);
   }
+}
+
+/** The variant an example uses: the first that does not lead back into a cycle, so building the example ends. */
+export function exampleVariant<T extends TypeNode | { readonly type: string }>(ir: Ir, variants: readonly T[]): T | undefined {
+  const named = (variant: T): string | undefined => ("kind" in variant ? (variant.kind === "ref" ? variant.name : undefined) : variant.type);
+  return variants.find((variant) => {
+    const name = named(variant);
+    return name === undefined || !isRecursive(ir, name);
+  }) ?? variants[0];
 }

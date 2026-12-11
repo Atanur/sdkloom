@@ -1,6 +1,7 @@
 # sdkloom Python kit: decoding and encoding JSON values.
 from __future__ import absolute_import, division, unicode_literals
 
+import base64 as _base64
 import json as _json
 import re
 from decimal import Decimal
@@ -217,6 +218,103 @@ def field(obj, name, path, decode, optional, nullable):
     if value is None and optional:
         return UNSET
     return decode(value, field_path)
+# @end
+
+
+# @block       models.scalars
+# @summary     Decoders for the scalars JSON has no type for: RFC 3339 date-time and full-date, UUIDs in 8-4-4-4-12 hex form, bytes as RFC 4648 base64 (padding optional on read, always written), and any JSON value kept as received. They are strings (bytes for base64) in Python and are validated when read, never when sent.
+# @versions    >=2.7
+# @source      [1] https://www.rfc-editor.org/rfc/rfc3339#section-5.6
+# @quote       [1] "date-time       = full-date "T" full-time"
+# @source      [2] https://www.rfc-editor.org/rfc/rfc4648#section-4
+# @quote       [2] "The Base 64 encoding is designed to represent arbitrary sequences of octets in a form that allows the use of both upper- and lowercase letters but that need not be human readable."
+# @source      [3] https://docs.python.org/3/library/base64.html#base64.b64decode
+# @quote       [3] "Decode the Base64 encoded bytes-like object or ASCII string s and return the decoded bytes."
+# @retrieved   2026-12-11
+# @tests       tests/test_models.py
+# @requirement SDKL-JSON-001
+_DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})\Z")
+_DATE_TIME = re.compile(
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]+)?(?:[Zz]|[+-]([0-9]{2}):([0-9]{2}))\Z"
+)
+_UUID = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\Z")
+_BASE64 = re.compile(r"[A-Za-z0-9+/]*\Z")
+
+
+def _valid_date(year, month, day):
+    # type: (int, int, int) -> bool
+    if not 1 <= month <= 12:
+        return False
+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    last = (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)[month - 1]
+    return 1 <= day <= last
+
+
+def as_date(value, path):
+    # type: (Any, str) -> str
+    """An RFC 3339 full-date (YYYY-MM-DD), kept as the string it came as."""
+    found = _DATE.match(value) if is_text(value) else None
+    if found is None or not _valid_date(int(found.group(1)), int(found.group(2)), int(found.group(3))):
+        raise _mismatch(path, "an RFC 3339 full-date", value)
+    return value  # type: ignore[no-any-return]
+
+
+def as_datetime(value, path):
+    # type: (Any, str) -> str
+    """An RFC 3339 date-time, kept as the string it came as (a leap second, :60, is allowed)."""
+    found = _DATE_TIME.match(value) if is_text(value) else None
+    if found is not None:
+        year, month, day, hour, minute, second = [int(found.group(index)) for index in range(1, 7)]
+        offset_hour, offset_minute = found.group(7), found.group(8)
+        if (
+            _valid_date(year, month, day)
+            and hour <= 23
+            and minute <= 59
+            and second <= 60
+            and (offset_hour is None or (int(offset_hour) <= 23 and int(offset_minute) <= 59))
+        ):
+            return value  # type: ignore[no-any-return]
+    raise _mismatch(path, "an RFC 3339 date-time", value)
+
+
+def as_uuid(value, path):
+    # type: (Any, str) -> str
+    """A UUID in its 8-4-4-4-12 hex form, either case, kept as the string it came as."""
+    if not is_text(value) or _UUID.match(value) is None:
+        raise _mismatch(path, "a UUID", value)
+    return value  # type: ignore[no-any-return]
+
+
+def as_bytes(value, path):
+    # type: (Any, str) -> bytes
+    """Standard-alphabet base64 (RFC 4648 section 4); the = padding may be left out, nothing else is tolerated."""
+    if is_text(value):
+        body = value.rstrip("=")
+        padding = len(value) - len(body)
+        missing = (4 - len(body) % 4) % 4
+        if _BASE64.match(body) is not None and len(body) % 4 != 1 and padding in (0, missing):
+            return _base64.b64decode((body + "=" * missing).encode("ascii"))
+    raise _mismatch(path, "base64 bytes", value)
+
+
+def encode_bytes(value):
+    # type: (Any) -> str
+    """The base64 text of bytes, with padding."""
+    return _base64.b64encode(value).decode("ascii")
+
+
+def as_unknown(value, path):
+    # type: (Any, str) -> Any
+    """Any JSON value, null included, kept as received."""
+    return value
+
+
+def as_unknown_field(value, path):
+    # type: (Any, str) -> Any
+    """Any JSON value for a field: null is still an error unless the field is nullable (the field reader checks that first)."""
+    if value is None:
+        raise _mismatch(path, "a JSON value", value)
+    return value
 # @end
 
 # @block       models.encode
