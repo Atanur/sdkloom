@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { extract } from "@sdkloom/core";
 import type { Ir } from "@sdkloom/ir";
 import { edgeIr } from "../../gen-typescript/test/edge-fixture.ts";
+import { typesIr } from "../../gen-typescript/test/types-fixture.ts";
 import { definition } from "../../gen-typescript/test/fixture.ts";
 import { generateJava, type JavaInput } from "../src/index.ts";
 
@@ -415,4 +416,159 @@ test("an optional field's presence method does not clash with another field's ac
   assert.match(source, /public boolean hasNextSet\(\)/);
   assert.match(source, /public String hasNext\(\)/);
   assert.equal((source.match(/ hasNext\(\)/g) ?? []).length, 1);
+});
+
+const TYPES_CHECK = String.raw`
+import com.acme.types.*;
+import com.acme.types.runtime.DecodeException;
+import com.acme.types.runtime.Json;
+import com.acme.types.testing.TypesExamples;
+import com.acme.types.testing.TypesMock;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+public class TypesCheck {
+    static void check(boolean condition, Object message) {
+        if (!condition) throw new AssertionError(String.valueOf(message));
+    }
+
+    static String roundTrip(String text, java.util.function.Function<Object, com.acme.types.runtime.JsonValue> read) {
+        return Json.write(read.apply(Json.parse(text)).toJson());
+    }
+
+    static void rejects(String text, java.util.function.Function<Object, com.acme.types.runtime.JsonValue> read, String message) {
+        try {
+            read.apply(Json.parse(text));
+        } catch (DecodeException error) {
+            check(error.getMessage().contains(message), error.getMessage());
+            return;
+        }
+        throw new AssertionError("accepted " + text);
+    }
+
+    public static void main(String[] args) {
+        String tree = "{\"label\":\"a\",\"children\":[{\"label\":\"b\",\"children\":[],\"parent\":null},{\"label\":\"c\",\"children\":[],\"next\":{\"label\":\"d\",\"children\":[]}}],\"parent\":null}";
+        check(roundTrip(tree, Tree::fromJson).equals(tree), "tree round trip");
+        check(Tree.fromJson(Json.parse(tree)).children().get(1).next().isPresent(), "recursive field");
+
+        String sample = "{\"on\":\"2026-01-01\",\"at\":\"2026-01-01T00:00:00Z\",\"id\":\"00000000-0000-4000-8000-000000000000\",\"data\":{\"a\":[1,null,{\"b\":true}]},\"maybe\":null,"
+            + "\"items\":[null,1,\"x\"],\"extra\":{\"k\":null},\"blob\":\"aGk=\",\"blobs\":[\"\",\"AA==\"],\"due\":\"2026-02-28\",\"owner\":null,\"history\":[\"2026-01-01T00:00:00Z\"],\"future\":{\"z\":[1]}}";
+        String plain = sample.replace(",\"future\":{\"z\":[1]}", "");
+        check(roundTrip(plain, Sample::fromJson).equals(Json.write(Json.parse(plain))), roundTrip(plain, Sample::fromJson));
+        check(roundTrip(sample, Sample::fromJson).contains("\"future\":{\"z\":[1]}"), "unknown fields are written back");
+        Sample decoded = Sample.fromJson(Json.parse(sample));
+        check(Arrays.equals(decoded.blob(), "hi".getBytes(StandardCharsets.UTF_8)), "bytes decode");
+        check(decoded.extraFields().containsKey("future"), "extra fields of nested objects are kept");
+        check(decoded.equals(Sample.fromJson(Json.parse(sample))), "equals compares bytes by content");
+        check(Sample.fromJson(Json.parse(sample.replace("aGk=", "aGk"))).blob().length == 2, "padding is optional");
+        rejects(sample.replace("2026-01-01T00", "2026-13-01T00"), Sample::fromJson, "$.at: expected an RFC 3339 date-time");
+        rejects(sample.replace("\"2026-01-01\",\"at\"", "\"2026-02-30\",\"at\""), Sample::fromJson, "$.on: expected an RFC 3339 date");
+        rejects(sample.replace("00000000-0000-4000", "0000000-00000-4000"), Sample::fromJson, "$.id: expected a UUID");
+        rejects(sample.replace("aGk=", "aG_="), Sample::fromJson, "$.blob: expected base64 bytes");
+        rejects(sample.replace("\"data\":{\"a\":[1,null,{\"b\":true}]}", "\"data\":null"), Sample::fromJson, "$.data");
+        rejects(sample.replace("\"history\":[\"2026", "\"history\":[\"x2026"), Sample::fromJson, "$.history[0]");
+        Sample example = TypesExamples.sample().build();
+        check(example.data() != null && example.blob().length == 0 && example.on().equals("2026-01-01"), example);
+
+        String folder = "{\"name\":\"f\",\"files\":[{\"name\":\"x\",\"folder\":null}],\"parent\":{\"name\":\"p\",\"files\":[]}}";
+        check(roundTrip(folder, Folder::fromJson).equals(folder), "mutual recursion");
+
+        Clause condition = Clause.fromJson(Json.parse("{\"field\":\"a\",\"equals\":\"b\"}"));
+        check(condition.isCondition() && !condition.isGroup() && !condition.isUnknown(), condition);
+        String group = "{\"op\":\"and\",\"clauses\":[{\"field\":\"a\",\"equals\":\"b\"},{\"op\":\"or\",\"clauses\":[]}]}";
+        check(Clause.fromJson(Json.parse(group)).isGroup(), "group");
+        check(roundTrip(group, Clause::fromJson).equals(group), "recursive oneOf round trip");
+        for (String other : new String[] {"{\"nope\":1}", "7", "\"s\"", "[1,2]", "true", "{}"}) {
+            Clause unknown = Clause.fromJson(Json.parse(other));
+            check(unknown.isUnknown() && roundTrip(other, Clause::fromJson).equals(other), other);
+        }
+        check(Clause.fromJson(Json.parse("{\"field\":\"a\"}")).isUnknown(), "an object with only some of the required fields is unknown");
+        rejects("{\"field\":\"a\",\"equals\":5}", Clause::fromJson, "$.equals: expected a string");
+        rejects("null", Clause::fromJson, "got null");
+
+        Principal user = Principal.fromJson(Json.parse("{\"id\":\"00000000-0000-4000-8000-000000000000\",\"email\":\"e\"}"));
+        check(user.isUser(), user);
+        check(Principal.fromJson(Json.parse("{\"id\":\"00000000-0000-4000-8000-000000000000\",\"members\":[]}")).isTeam(), "team");
+        check(Principal.fromJson(Json.parse("\"x\"")).isString() && Principal.fromJson(Json.parse("[1]")).isUnknown(), "string and unknown");
+
+        Expr expr = Expr.fromJson(Json.parse("{\"op\":\"sum\",\"left\":{\"op\":\"lit\",\"value\":1.5},\"right\":{\"op\":\"lit\",\"value\":2.5}}"));
+        check(expr instanceof Sum, expr);
+
+        TypesMock mock = TypesMock.create();
+        mock.search().returns(Json.parse(group));
+        Clause answer = mock.client().search(condition);
+        check(answer.isGroup(), "oneOf result");
+        check(new String(mock.search().calls().get(0).body(), StandardCharsets.UTF_8).equals("{\"field\":\"a\",\"equals\":\"b\"}"), "oneOf body");
+        mock.searchMany().returns(Json.parse("[" + group + ",{\"nope\":1}]"));
+        List<Clause> many = mock.client().searchMany(List.of(condition, answer));
+        check(many.size() == 2 && many.get(1).isUnknown(), many);
+        check(new String(mock.searchMany().calls().get(0).body(), StandardCharsets.UTF_8).startsWith("[{\"field\""), "list of oneOf body");
+        mock.whoami().returns(Json.parse("[1]"));
+        check(mock.client().whoami().isUnknown(), "unknown result variant");
+        mock.getRaw().returns(Json.parse("{\"a\":[null,1]}"));
+        check(Json.write(mock.client().getRaw()).equals("{\"a\":[null,1]}"), "unknown result");
+        mock.putRaw().returns(Json.parse("[null,\"x\"]"));
+        check(mock.client().putRaw(Json.parse("{\"k\":[1]}")).size() == 2, "unknown body");
+        check(new String(mock.putRaw().calls().get(0).body(), StandardCharsets.UTF_8).equals("{\"k\":[1]}"), "unknown body written unchanged");
+        mock.getTree().returns(Json.parse(tree));
+        check(mock.client().getTree("00000000-0000-4000-8000-000000000000").label().equals("a"), "uuid path parameter");
+        System.out.println("OK");
+    }
+}
+`;
+
+function typesInput(): JavaInput {
+  return { ...input(null), ir: typesIr(), javaPackage: "com.acme.types", artifactId: "types" };
+}
+
+test("the types fixture compiles without warnings and round-trips: recursion, unknown, bytes, dates, uuids, oneOf", () => {
+  const sdk = join(root, "types");
+  const files = generateJava(typesInput()).files;
+  for (const [path, text] of files) {
+    mkdirSync(dirname(join(sdk, path)), { recursive: true });
+    writeFileSync(join(sdk, path), text);
+  }
+  writeFileSync(join(root, "TypesCheck.java"), TYPES_CHECK);
+  const classes = join(root, "types-classes");
+
+  const compiled = spawnSync("javac", ["--release", "11", "-Xlint:all", "-Werror", "-encoding", "UTF-8", "-d", classes, ...listJava(join(sdk, "src")), join(root, "TypesCheck.java")], { encoding: "utf8" });
+  assert.equal(compiled.status, 0, `${compiled.stdout}${compiled.stderr}`);
+  const run = spawnSync("java", ["-cp", classes, "TypesCheck"], { encoding: "utf8" });
+
+  assert.equal(`${run.stdout}${run.stderr}`.trim(), "OK");
+});
+
+test("types fixture: generated source uses the validators, base64, the unknown variant and required-key checks", () => {
+  const files = generateJava(typesInput()).files;
+  const source = (name: string): string => files.get(`src/main/java/com/acme/types/${name}.java`) ?? "";
+
+  const sample = source("Sample");
+  assert.match(sample, /private final String on;/);
+  assert.match(sample, /private final Object data;/);
+  assert.match(sample, /private final byte\[\] blob;/);
+  assert.match(sample, /Decode\.DATE/);
+  assert.match(sample, /Decode\.DATETIME/);
+  assert.match(sample, /Decode\.UUID/);
+  assert.match(sample, /Decode\.BYTES/);
+  assert.match(sample, /Decode\.ANY_NON_NULL/);
+  assert.match(sample, /Decode\.base64\(this\.blob\)/);
+  assert.match(sample, /Decode\.same\(this\.blob, that\$\.blob\)/);
+
+  const clause = source("Clause");
+  assert.match(clause, /obj\.keySet\(\)\.containsAll\(Arrays\.<String>asList\("field", "equals"\)\)/);
+  assert.match(clause, /obj\.keySet\(\)\.containsAll\(Arrays\.<String>asList\("op", "clauses"\)\)/);
+  assert.match(clause, /public static final class Unknown/);
+  assert.match(clause, /return ofUnknown\(new Unknown\(value\)\);/);
+  assert.doesNotMatch(clause, /oneOfMismatch\(path, [^)]*\), value\);\n\s*\}\n\s*return ofUnknown/);
+
+  assert.match(source("TypesClient"), /OperationSpec\.builder\("search", "POST", "\/search"\)/);
+  assert.match(source("TypesClient"), /\.decode\(Decode\.listOf\(Clause::fromJson\)\)/);
+  assert.match(source("testing/TypesExamples"), /\.blob\(new byte\[0\]\)/);
+});
+
+test("a oneOf variant labelled Unknown stops generation", () => {
+  const ir = typesIr();
+  const clash: Ir = { ...ir, types: [...ir.types.filter((named) => named.name !== "Principal"), { name: "Unknown", type: { kind: "object", fields: [] } }, { name: "Principal", type: { kind: "oneOf", variants: [{ kind: "ref", name: "Unknown" }, { kind: "primitive", name: "string" }] } }] };
+
+  assert.throws(() => generateJava({ ...typesInput(), ir: clash }), /variant labelled Unknown/);
 });

@@ -1,11 +1,11 @@
 // Models: one immutable class with a builder per object, one interface per union, one exception per named error.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, objectVariants, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
 import { camel, decoder, encoder, java, javadoc, javaType, pascal, str } from "./names.ts";
 
 const RESERVED = new Set([
-  "toJson", "toBuilder", "builder", "extraFields", "fromJson", "equals", "hashCode", "toString", "getClass", "encode",
+  "toJson", "toBuilder", "builder", "extraFields", "fromJson", "hashCode", "toString", "getClass", "encode",
   "wait", "notify", "notifyAll", "clone", "finalize",
 ]);
 
@@ -200,7 +200,9 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
       fn.line("Map<String, Object> obj = Decode.object(value, path);").line("Builder builder = new Builder();");
       fields.forEach((info) => {
         const wire = str(wireName(info.field));
-        const call = `Decode.<${info.type}>required(obj, ${wire}, path, ${decoder(ir, info.field.type, info.path)}, ${info.field.nullable})`;
+        // A field of type unknown follows the field rules: null is an error unless the field is nullable.
+        const read = info.field.type.kind === "primitive" && info.field.type.name === "unknown" ? "Decode.ANY_NON_NULL" : decoder(ir, info.field.type, info.path);
+        const call = `Decode.<${info.type}>required(obj, ${wire}, path, ${read}, ${info.field.nullable})`;
         if (info.field.optional) {
           // Many servers send null for a field they leave out: null for an optional field that cannot be null is absent.
           fn.line(`if (${info.field.nullable ? `obj.containsKey(${wire})` : `obj.get(${wire}) != null`}) {`).indent((branch) => branch.line(`builder.${info.name} = ${call};`).line(`builder.${info.has} = true;`)).line("}");
@@ -227,6 +229,8 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
     body.line("}");
 
     const compared = fields.flatMap((info) => (info.field.optional ? [info.name, info.has] : [info.name]));
+    // byte[] compares by identity under equals and hashCode: models holding bytes (also in lists and maps) use the kit's content forms.
+    const deep = fields.some((info) => info.type.includes("byte[]"));
     body.line();
     javadoc(body, ["Equal when every known field is equal; extra fields are not compared."]);
     body.line("@Override").line("public boolean equals(Object object$) {").indent((fn) => {
@@ -237,11 +241,11 @@ function emitObject(ir: Ir, named: NamedType, node: ObjectType, unions: readonly
       } else {
         const flags = new Set(fields.map((info) => info.has));
         fn.line(`${name} that$ = (${name}) object$;`);
-        fn.line(`return ${compared.map((field) => (flags.has(field) && !fields.some((info) => info.name === field) ? `this.${field} == that$.${field}` : `Objects.equals(this.${field}, that$.${field})`)).join(" && ")};`);
+        fn.line(`return ${compared.map((field) => (flags.has(field) && !fields.some((info) => info.name === field) ? `this.${field} == that$.${field}` : `${deep ? "Decode.same" : "Objects.equals"}(this.${field}, that$.${field})`)).join(" && ")};`);
       }
     });
     body.line("}");
-    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${compared.map((field) => `this.${field}`).join(", ")});`)).line("}");
+    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return ${deep ? `Decode.hash(Arrays.<Object>asList(${compared.map((field) => `this.${field}`).join(", ")}))` : `Objects.hash(${compared.map((field) => `this.${field}`).join(", ")})`};`)).line("}");
     // The JSON form shows every field, so a model with secrets writes it with their values replaced by [REDACTED].
     const secrets = node.fields.filter((item) => holdsSecret(item.type)).map((item) => str(wireName(item)));
     const shown = secrets.length === 0 ? "this" : `Json.redacted(toJson(), ${secrets.join(", ")})`;
@@ -293,21 +297,40 @@ function emitUnion(named: NamedType, node: UnionType, header: string, pkg: strin
 /** A oneOf: an immutable wrapper holding exactly one variant, with of<Variant> factories and as<Variant> accessors. */
 function emitOneOf(ir: Ir, named: NamedType, node: OneOfType, header: string, pkg: string): string {
   const name = named.name;
-  const variants = node.variants.map((variant) => ({
+  const known = node.variants.map((variant) => ({
     label: variantLabel(variant),
     kind: kindOfVariant(ir, variant),
+    node: variant,
     type: javaType(variant, `types.${name}`),
     read: decoder(ir, variant, `types.${name}`),
     write: (expr: string): string => encoder(ir, variant, expr),
   }));
+  if (known.some((variant) => variant.label === "Unknown")) throw new Error(`types.${name}: a variant labelled Unknown collides with the nested Unknown class that holds values of an unknown kind; rename it`);
+  // The last variant keeps a value no other variant reads (a JSON kind none has, an object none matches) as received.
+  const unknown = { label: "Unknown", type: "Unknown", write: (expr: string): string => `${expr}.raw()` };
+  const variants = [...known, unknown];
+  const objects = objectVariants(ir, node);
   const writer = fileStart(header, pkg, [...MODEL_IMPORTS, `${pkg}.runtime.Decode`, `${pkg}.runtime.Decoder`, `${pkg}.runtime.Json`, `${pkg}.runtime.JsonValue`]);
   const field = (label: string): string => `value${label}`;
   javadoc(writer, [
     named.doc ?? name,
     "",
-    `One of: ${variants.map((variant) => `${variant.type} (a JSON ${variant.kind})`).join(", ")}. Create one with ${variants.map((variant) => `of${variant.label}`).join(" or ")}; ask which it is with the is methods and read it with the as methods.`,
+    `One of: ${known.map((variant) => `${variant.type} (a JSON ${variant.kind})`).join(", ")}, or Unknown for a value of a kind this SDK version does not know. Create one with ${variants.map((variant) => `of${variant.label}`).join(" or ")}; ask which it is with the is methods and read it with the as methods.`,
   ], deprecatedTags(named.deprecated));
   writer.line(`public final class ${name} implements JsonValue {`).indent((body) => {
+    javadoc(body, ["A value no variant reads, kept as received and written back unchanged."]);
+    body.line("public static final class Unknown {").indent((unknownBody) => {
+      unknownBody.line("private final Object raw;").line();
+      javadoc(unknownBody, ["Wraps the raw JSON value."]);
+      unknownBody.line("public Unknown(Object raw) {").indent((fn) => fn.line("this.raw = raw;")).line("}");
+      unknownBody.line();
+      javadoc(unknownBody, ["The JSON value as received."]);
+      unknownBody.line("public Object raw() {").indent((fn) => fn.line("return raw;")).line("}");
+      unknownBody.line().line("@Override").line("public boolean equals(Object other) {").indent((fn) => fn.line("return other instanceof Unknown && Objects.equals(((Unknown) other).raw, raw);")).line("}");
+      unknownBody.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line("return Objects.hashCode(raw);")).line("}");
+      unknownBody.line().line("@Override").line("public String toString() {").indent((fn) => fn.line('return "Unknown" + Json.write(raw);')).line("}");
+    });
+    body.line("}").line();
     variants.forEach((variant) => body.line(`private final ${variant.type} ${field(variant.label)};`));
     body.line().line(`private ${name}(${variants.map((variant) => `${variant.type} ${field(variant.label)}`).join(", ")}) {`).indent((fn) => {
       variants.forEach((variant) => fn.line(`this.${field(variant.label)} = ${field(variant.label)};`));
@@ -335,18 +358,42 @@ function emitOneOf(ir: Ir, named: NamedType, node: OneOfType, header: string, pk
     javadoc(body, [`Reads a ${name} from parsed JSON, choosing the variant by its JSON kind.`]);
     body.line(`public static ${name} fromJson(Object value) {`).indent((fn) => fn.line('return fromJson(value, "$");')).line("}");
     body.line();
-    javadoc(body, [`Reads a ${name} from parsed JSON found at the given JSON path.`]);
+    javadoc(body, [`Reads a ${name} from parsed JSON found at the given JSON path.`, "", "A value of a JSON kind no variant has, or an object none of the object variants matches, becomes Unknown."]);
     body.line(`public static ${name} fromJson(Object value, String path) {`).indent((fn) => {
+      fn.line("if (value == null) {").indent((branch) => branch.line(`throw Decode.oneOfMismatch(path, Arrays.<String>asList(${[...new Set(known.map((variant) => str(variant.kind)))].join(", ")}), value);`)).line("}");
       fn.line("switch (Decode.kind(value)) {").indent((cases) => {
-        variants.forEach((variant) =>
+        const emitted = new Set<string>();
+        known.filter((variant) => variant.kind !== "object").forEach((variant) => {
+          if (emitted.has(variant.kind)) return;
+          emitted.add(variant.kind);
           cases.line(`case ${str(variant.kind)}: {`).indent((item) => {
             item.line(`Decoder<${variant.type}> read = ${variant.read};`);
             item.line(`return of${variant.label}(read.decode(value, path));`);
-          }).line("}"),
-        );
-        cases.line("default:").indent((item) => item.line(`throw Decode.oneOfMismatch(path, Arrays.<String>asList(${variants.map((variant) => str(variant.kind)).join(", ")}), value);`));
+          }).line("}");
+        });
+        if (objects.length > 0) {
+          cases.line('case "object": {').indent((item) => {
+            item.line("Map<String, Object> obj = Decode.object(value, path);");
+            for (const entry of objects) {
+              const variant = known.find((candidate) => candidate.node === entry.variant);
+              if (variant === undefined) continue;
+              const read = (): void => {
+                item.line(`Decoder<${variant.type}> read${variant.label} = ${variant.read};`);
+                item.line(`return of${variant.label}(read${variant.label}.decode(value, path));`);
+              };
+              if (entry.required.length === 0) {
+                read();
+                return;
+              }
+              item.line(`if (obj.keySet().containsAll(Arrays.<String>asList(${entry.required.map(str).join(", ")}))) {`).indent(read).line("}");
+            }
+            if (!objects.some((entry) => entry.required.length === 0)) item.line("break;");
+          }).line("}");
+        }
+        cases.line("default:").indent((item) => item.line("break;"));
       });
       fn.line("}");
+      fn.line("return ofUnknown(new Unknown(value));");
     });
     body.line("}");
     body.line();
@@ -360,10 +407,10 @@ function emitOneOf(ir: Ir, named: NamedType, node: OneOfType, header: string, pk
       fn.line("if (this == object$) {").indent((b) => b.line("return true;")).line("}");
       fn.line(`if (!(object$ instanceof ${name})) {`).indent((b) => b.line("return false;")).line("}");
       fn.line(`${name} that$ = (${name}) object$;`);
-      fn.line(`return ${variants.map((variant) => `Objects.equals(this.${field(variant.label)}, that$.${field(variant.label)})`).join(" && ")};`);
+      fn.line(`return ${variants.map((variant) => `Decode.same(this.${field(variant.label)}, that$.${field(variant.label)})`).join(" && ")};`);
     });
     body.line("}");
-    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Objects.hash(${variants.map((variant) => `this.${field(variant.label)}`).join(", ")});`)).line("}");
+    body.line().line("@Override").line("public int hashCode() {").indent((fn) => fn.line(`return Decode.hash(Arrays.<Object>asList(${variants.map((variant) => `this.${field(variant.label)}`).join(", ")}));`)).line("}");
     body.line().line("@Override").line("public String toString() {").indent((fn) => fn.line(`return ${str(name)} + Json.write(this);`)).line("}");
   });
   return writer.line("}").toString();
