@@ -27,8 +27,7 @@ export const messages: Messages = {
   gapsLede: "Do mapa de recursos de migração. Tudo o que está nesta lista é relatado como uma lacuna, em vez de ser aproximado silenciosamente.",
   notAvailableYet: [
     "Parâmetros de cookie.",
-    "Modelos recursivos (um modelo que contém a si mesmo).",
-    "Uniões sem campo discriminador cujas variantes compartilham um mesmo tipo JSON (dois objetos distinguidos pelos seus campos): `t.oneOf` só distingue string, number, bool, lista e objeto.",
+    "Uniões sem discriminador cujas variantes compartilham um tipo JSON diferente de objeto (duas strings diferenciadas pelo formato): `t.oneOf` distingue string, number, bool e lista, e objetos pelos seus campos obrigatórios.",
     "Corpos de requisição XML (passam por `t.bytes()` com um `contentType`).",
     "Métodos extras nos modelos gerados.",
     "E/S não bloqueante nos clientes assíncronos de Python e Rust (eles executam o cliente bloqueante em threads; uma biblioteca que precisa de uma conexão por tarefa, em vez de uma thread por chamada, precisa do seu próprio transporte).",

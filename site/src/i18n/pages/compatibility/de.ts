@@ -27,8 +27,7 @@ export const messages: Messages = {
   gapsLede: "Aus der Feature-Map für die Migration. Alles auf dieser Liste wird als Lücke gemeldet, statt stillschweigend angenähert zu werden.",
   notAvailableYet: [
     "Cookie-Parameter.",
-    "Rekursive Modelle (ein Modell, das sich selbst enthält).",
-    "Vereinigungen ohne Diskriminatorfeld, deren Varianten dieselbe JSON-Art teilen (zwei Objekte, die an ihren Feldern unterschieden werden): `t.oneOf` unterscheidet nur string, number, bool, Liste und Objekt.",
+    "Vereinigungen ohne Diskriminator, deren Varianten eine andere JSON-Art als Objekt teilen (etwa zwei Strings, die nur am Format unterschieden werden): `t.oneOf` unterscheidet string, number, bool und Liste sowie Objekte anhand ihrer Pflichtfelder.",
     "XML-Request-Bodys (sie laufen mit einem `contentType` über `t.bytes()`).",
     "Zusätzliche Methoden an generierten Modellen.",
     "Nicht blockierendes I/O in den asynchronen Python- und Rust-Clients (sie führen den blockierenden Client in Threads aus; eine Bibliothek, die eine Verbindung pro Task statt eines Threads pro Aufruf braucht, benötigt einen eigenen Transport).",

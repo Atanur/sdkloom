@@ -36,8 +36,7 @@ export const messages = {
   /** The hand translation of measured.notAvailableYet, in the same order; the build fails when the count differs. */
   notAvailableYet: [
     "Cookie parameters.",
-    "Recursive models (a model containing itself).",
-    "Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields): `t.oneOf` only tells string, number, bool, list and object apart.",
+    "Unions without a discriminator whose variants share a JSON kind other than object (two strings told apart by their format): `t.oneOf` tells string, number, bool and list apart, and objects by their required fields.",
     "XML request bodies (they go through `t.bytes()` with a `contentType`).",
     "Extra methods on generated models.",
     "Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).",

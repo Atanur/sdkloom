@@ -27,8 +27,7 @@ export const messages: Messages = {
   gapsLede: "Geçiş özellik haritasından. Bu listedeki her şey sessizce yaklaşık olarak karşılanmaz, bir eksik olarak bildirilir.",
   notAvailableYet: [
     "Çerez parametreleri.",
-    "Özyinelemeli modeller (kendini içeren bir model).",
-    "Varyantları aynı JSON türünü paylaşan, ayırt edici alanı olmayan birleşimler (alanlarına göre ayırt edilen iki nesne): `t.oneOf` yalnızca string, number, bool, liste ve nesneyi birbirinden ayırır.",
+    "Varyantları nesne dışında aynı JSON türünü paylaşan, ayırt edicisiz birleşimler (yalnızca biçimine göre ayrılan iki metin gibi): `t.oneOf` string, number, bool ve listeyi, nesneleri ise zorunlu alanlarına göre ayırır.",
     "XML istek gövdeleri (`contentType` ile `t.bytes()` üzerinden geçer).",
     "Üretilen modellerde ek metotlar.",
     "Python ve Rust asenkron istemcilerinde engellemeyen G/Ç (engelleyen istemciyi iş parçacıklarında çalıştırırlar; çağrı başına bir iş parçacığı yerine görev başına bir bağlantı isteyen bir kütüphane kendi aktarım katmanına ihtiyaç duyar).",

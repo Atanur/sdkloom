@@ -23,7 +23,7 @@ const LANGUAGES = [
   { key: "java", file: "java/src/main/java/com/example/payments/PaymentsClient.java", signature: /^\s*public Payment getPayment\(String id\)/ },
   { key: "go", file: "go/client.go", signature: /^func \(c \*Client\) GetPayment\(/ },
   { key: "rust", file: "rust/src/client.rs", signature: /^\s*pub fn get_payment\(&self, id: &str\)/ },
-  { key: "csharp", file: "csharp/Client.cs", signature: /^\s*public async Task<Payment> GetPaymentAsync\(string id, CancellationToken/ },
+  { key: "csharp", file: "csharp/Client.cs", signature: /^\s*public async Task<Payment> GetPaymentAsync\(string id,/ },
 ] as const;
 
 const KITS = join(ROOT, "kits");
