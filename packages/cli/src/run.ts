@@ -4,6 +4,7 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs, type ParsedArgs } from "node:util";
 import { adapterCommand } from "./commands/adapter.ts";
+import { contractsCommand, mcpCommand } from "./commands/agents.ts";
 import { buildCommand } from "./commands/build.ts";
 import { compareCommand } from "./commands/compare.ts";
 import { conformanceCheck } from "./commands/conformance-check.ts";
@@ -126,6 +127,9 @@ const USAGE = [
   "  workspace check [--json]                     In a workspace root: every SDK's kind (api, logic-only, models-only), version,",
   "                                               targets and package names, and what is wrong across SDKs (a missing project, a",
   "                                               definition that does not load, two SDKs publishing one package name)",
+  "  contracts [--json]                           The commands agents and scripts may call: argv, arguments, JSON output, exit codes",
+  "  mcp                                          Serve those contracts as Model Context Protocol tools over stdio in this project",
+  "                                               (optional; local tools only: nothing publishes or calls a real API)",
   "  help                                         Show this help",
   "",
   "Global flags: --cwd <dir> runs the command in that directory; --config <file> reads that config file instead of",
@@ -252,6 +256,10 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
         force: parsed.values["force"] === true,
         ...(typeof parsed.values["out"] === "string" ? { out: parsed.values["out"] } : {}),
       });
+    case "contracts":
+      return contractsCommand(io, parsed.values.json === true);
+    case "mcp":
+      return mcpCommand(io, run);
     case "workspace":
       return workspaceCommand(subcommand, io, parsed.values.json === true);
     case "docs":

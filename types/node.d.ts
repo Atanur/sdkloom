@@ -277,6 +277,8 @@ declare const process: {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly execPath: string;
+  /** Standard input as a stream of chunks (a Readable is async iterable). */
+  readonly stdin: AsyncIterable<Uint8Array | string>;
   readonly versions: { readonly node: string };
   readonly getuid?: () => number;
   readonly getgid?: () => number;
