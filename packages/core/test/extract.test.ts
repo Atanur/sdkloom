@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extract, get, head, logic, middleware, model, options, page, part, patch, poll, post, sdk, t, union } from "../src/index.ts";
+import { extract, get, head, logic, middleware, model, options, page, part, patch, poll, post, sdk, t, union, type ModelType, type Type } from "../src/index.ts";
 
 const Card = model("Card", { last4: t.string() });
 const Bank = model("Bank", { iban: t.string() }, { deprecated: "Use Card." });
@@ -328,12 +328,60 @@ test("rejects a oneOf that clashes with another type, has variants of one JSON k
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.int(), { name: "X" }), b: t.oneOf(t.string(), t.bool(), { name: "X" }) }))), /two different types are named X/);
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.secret()) }))), /variants 0 and 1 are both a JSON string/);
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.int(), t.number()) }))), /both a JSON number/);
-  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(Card, t.map(t.string())) }))), /both a JSON object/);
+  assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(Card, t.map(t.string())) }))), /a map would match any object/);
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.decimal()) }))), /decimal cannot be a oneOf variant/);
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.oneOf(t.int(), t.bool())) }))), /a oneOf cannot be a oneOf variant|oneOf variant/);
   assert.throws(() => extract(wrap(model("Mail", { a: t.oneOf(t.string(), t.optional(t.int())) }))), /a oneOf variant cannot be optional, nullable or have a wire name/);
-  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: model("R", { a: t.string() }), query: { q: t.oneOf(t.string(), t.int()) } }) } })), /is a oneOf, which is only allowed as the type of a model field/);
-  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: t.list(t.oneOf(t.string(), t.int())) }) } })), /only allowed as the type of a model field/);
+  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { ping: get("/ping", { returns: model("R", { a: t.string() }), query: { q: t.oneOf(t.string(), t.int()) } }) } })), /is a oneOf, which is only allowed as the type of a model field or an operation body or result/);
+});
+
+test("a oneOf can be an operation body or result, and have several object variants told apart by required fields", () => {
+  const User = model("User", { id: t.string(), email: t.string() });
+  const Team = model("Team", { id: t.string(), members: t.list(t.string()) });
+  const Principal = t.oneOf(User, Team, t.string(), { name: "Principal" });
+  const { ir } = extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { whoami: get("/me", { returns: Principal }), act: post("/act", { body: Principal, returns: t.list(Principal) }) } }));
+  const principal = { kind: "ref", name: "Principal" };
+
+  assert.deepEqual(ir.operations[0]?.returns, principal);
+  assert.deepEqual(ir.operations[1]?.body, principal);
+  assert.deepEqual(ir.operations[1]?.returns, { kind: "list", item: principal });
+  assert.deepEqual(ir.types.find((named) => named.name === "Principal")?.type, { kind: "oneOf", variants: [{ kind: "ref", name: "User" }, { kind: "ref", name: "Team" }, STRING] });
+  // Team's required fields include all of User's? No: User needs email, Team needs members. Same required fields would hide the second.
+  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { x: get("/x", { returns: t.oneOf(User, model("Admin", { id: t.string(), email: t.string(), level: t.int() })) }) } })), /variant 0 matches every object variant 1 matches \(it requires email, id\)/);
+});
+
+test("t.lazy() lets a model refer to itself or to a model declared later", () => {
+  interface TreeNode {
+    readonly label: string;
+    readonly children: readonly TreeNode[];
+    readonly parent: TreeNode | null | undefined;
+  }
+  const Tree: ModelType<TreeNode> = model("Tree", {
+    label: t.string(),
+    children: t.list(t.lazy(() => Tree)),
+    parent: t.optional(t.nullable(t.lazy(() => Tree))),
+  });
+  // Mutual recursion: Folder holds Files, a File points back to its Folder.
+  const Folder: Type<unknown> = model("Folder", { name: t.string(), files: t.list(t.lazy(() => File)) });
+  const File = model("File", { name: t.string(), folder: t.optional(t.lazy(() => Folder)), metadata: t.unknown(), on: t.date(), id: t.uuid(), blob: t.bytes() });
+  const { ir } = extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { tree: get("/tree", { returns: Tree }), folder: post("/folders", { body: t.lazy(() => Folder), returns: Folder }) } }));
+  const tree = ir.types.find((named) => named.name === "Tree");
+  const self = { kind: "ref", name: "Tree" };
+
+  assert.deepEqual(tree?.type, {
+    kind: "object",
+    fields: [
+      { name: "label", type: STRING, optional: false, nullable: false },
+      { name: "children", type: { kind: "list", item: self }, optional: false, nullable: false },
+      { name: "parent", type: self, optional: true, nullable: true },
+    ],
+  });
+  assert.deepEqual(ir.types.map((named) => named.name), ["File", "Folder", "Tree"]);
+  assert.deepEqual(ir.operations[1]?.body, { kind: "ref", name: "Folder" });
+  const file = ir.types.find((named) => named.name === "File");
+  assert.deepEqual(file?.type.kind === "object" ? file.type.fields.slice(2).map((item) => item.type) : [], ["unknown", "date", "uuid", "bytes"].map((name) => ({ kind: "primitive", name })));
+  const Loop: Type<unknown> = model("Loop", { next: t.lazy(() => Loop) });
+  assert.throws(() => extract(sdk("A", { servers: { prod: "https://a.example.com" }, operations: { x: get("/x", { returns: Loop }) } })), /refers to itself through required fields only/);
 });
 
 test("t.int64() is the int64 primitive in a model field, a parameter and a body", () => {

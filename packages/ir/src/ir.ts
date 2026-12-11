@@ -2,12 +2,33 @@
 // It is the single source of truth between the TypeScript definition and every generator.
 //
 // Semantics generators must honour:
-// - Forward compatibility: an enum value or object field the IR does not know is preserved, never an error.
+// - Forward compatibility: an enum value, object field, union tag or oneOf value the IR does not know is preserved,
+//   never an error.
+// - Types may refer to themselves, directly or through other types (a tree node); see recursiveField.
 // - `optional` (the field may be absent) and `nullable` (the field may be null) are independent.
 // - `stream` appears only as an operation body or result.
 
-/** `multipart` is a multipart/form-data body (RFC 7578) of text fields and files, only allowed as an operation body. */
-export type PrimitiveName = "string" | "int" | "int64" | "number" | "bool" | "decimal" | "datetime" | "bytes" | "stream" | "multipart" | "secret";
+/**
+ * `multipart` is a multipart/form-data body (RFC 7578) of text fields and files, only allowed as an operation body.
+ * `datetime` (RFC 3339 date-time), `date` (RFC 3339 full-date) and `uuid` (RFC 9562) travel as JSON strings that SDKs
+ * check when they decode them. `bytes` is a raw body or result, and base64 (RFC 4648 section 4) inside JSON. `unknown`
+ * is any JSON value, kept as it was received.
+ */
+export type PrimitiveName =
+  | "string"
+  | "int"
+  | "int64"
+  | "number"
+  | "bool"
+  | "decimal"
+  | "datetime"
+  | "date"
+  | "uuid"
+  | "bytes"
+  | "stream"
+  | "multipart"
+  | "secret"
+  | "unknown";
 
 export interface PrimitiveType {
   readonly kind: "primitive";
@@ -61,8 +82,12 @@ export interface UnionType {
 
 /**
  * A value that is one of several types told apart by their JSON kind, such as a string or a list of strings. Like
- * object and union it is a named type, used through a ref, and only as the type of a model field (or of the items of a
- * list or map field). The variants have different JSON kinds (see variantKind) and are at least two.
+ * object and union it is a named type, used through a ref, as the type of a model field (or of the items of a list or
+ * map field), or as an operation body or result. The variants are at least two and have different JSON kinds (see
+ * variantKind), except that several may be objects (models and unions, no map): an object is the first of them whose
+ * required fields it has (see objectVariants). A value no variant matches (another JSON kind, or an object without the
+ * required fields of any object variant) decodes to an unknown variant that keeps the JSON as received and is sent back
+ * unchanged. JSON null is not a value of a oneOf: a nullable field says so.
  */
 export interface OneOfType {
   readonly kind: "oneOf";

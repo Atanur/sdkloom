@@ -46,8 +46,20 @@ interface Unwrapped {
   readonly wire?: string;
 }
 
-function unwrap(def: Def): Unwrapped {
+/** The type a t.lazy() stands for; a lazy that stands for another lazy is followed too. */
+function resolve(def: Def): Def {
   let current = def;
+  for (let depth = 0; current.kind === "lazy"; depth += 1) {
+    if (depth > MAX_LAZY_DEPTH) fail("t.lazy() refers only to itself");
+    current = current.get();
+  }
+  return current;
+}
+
+const MAX_LAZY_DEPTH = 64;
+
+function unwrap(def: Def): Unwrapped {
+  let current = resolve(def);
   let optional = false;
   let nullable = false;
   let wire: string | undefined;
@@ -56,7 +68,7 @@ function unwrap(def: Def): Unwrapped {
     else if (current.kind === "nullable") nullable = true;
     else if (wire !== undefined && wire !== current.wire) fail(`a field cannot have two wire names (${wire} and ${current.wire})`);
     else wire = current.wire;
-    current = current.inner;
+    current = resolve(current.inner);
   }
   const own = current.kind === "primitive" || current.kind === "enum" || current.kind === "list" || current.kind === "map" ? current.wire : undefined;
   if (wire !== undefined && own !== undefined && wire !== own) fail(`a field cannot have two wire names (${own} and ${wire})`);
@@ -96,7 +108,8 @@ export function extract(definition: SdkDef): Extraction {
   const types = new Map<string, NamedType>();
   const middlewares = new Map<string, MiddlewareDef>();
 
-  const toNode = (def: Def, path: string): TypeNode => {
+  const toNode = (given: Def, path: string): TypeNode => {
+    const def = resolve(given);
     switch (def.kind) {
       case "primitive":
         return { kind: "primitive", name: def.name };
@@ -116,6 +129,8 @@ export function extract(definition: SdkDef): Extraction {
         return fail(`${path}: optional and nullable are only allowed on fields and parameters`);
       case "wire":
         return fail(`${path}: a wire name is only allowed on model fields`);
+      case "lazy":
+        return fail(`${path}: t.lazy() did not give a type`);
     }
   };
 
@@ -130,7 +145,7 @@ export function extract(definition: SdkDef): Extraction {
   /** A oneOf is a named type; the same variants (and doc) under the same name are one type. */
   const registerOneOf = (def: OneOfDef, path: string): TypeNode => {
     const variants = def.variants.map((variant, index) => {
-      if (variant !== unwrap(variant).def) fail(`${path}: a oneOf variant cannot be optional, nullable or have a wire name`);
+      if (resolve(variant) !== unwrap(variant).def) fail(`${path}: a oneOf variant cannot be optional, nullable or have a wire name`);
       return toNode(variant, `${path}|${index}`);
     });
     const name = def.name ?? oneOfName(variants);

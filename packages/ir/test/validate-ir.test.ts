@@ -728,12 +728,97 @@ test("a oneOf has two or more variants of different JSON kinds and is only the t
 
   assert.deepEqual(withOneOf([STRING, LIST]), []);
   assert.deepEqual(withOneOf([STRING, LIST], "list"), []);
-  assert.deepEqual(withOneOf([STRING, LIST], "body"), ["operations[0].returns: Either is a oneOf, which is only allowed as the type of a model field"]);
+  assert.deepEqual(withOneOf([STRING, LIST], "body"), []);
   assert.deepEqual(withOneOf([STRING]), ["types[4].type.variants: must list at least two variants"]);
   assert.deepEqual(withOneOf([STRING, { kind: "enum", values: ["a"] }]), ["types[4].type.variants[1]: variants 0 and 1 are both a JSON string, so a value could not be told apart"]);
   assert.deepEqual(withOneOf([STRING, { kind: "primitive", name: "decimal" }]), ["types[4].type.variants[1]: decimal cannot be a oneOf variant: it has no single JSON kind"]);
-  assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Card" }, { kind: "map", value: STRING }]), ["types[4].type.variants[2]: variants 1 and 2 are both a JSON object, so a value could not be told apart"]);
+  assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Card" }, { kind: "map", value: STRING }]), [
+    "types[4].type.variants[2]: several object variants must all be models or unions, told apart by their required fields; a map would match any object",
+  ]);
   assert.deepEqual(withOneOf([STRING, { kind: "ref", name: "Nope" }]), ["types[4].type.variants[1]: unknown type Nope"]);
+});
+
+test("a oneOf may have several object variants, told apart by their required fields", () => {
+  const field = (name: string, extra: Loose = {}): Loose => ({ name, type: STRING, optional: false, nullable: false, ...extra });
+  const withObjects = (variants: string[], types: Loose[] = []): string[] =>
+    issuesAfter((ir) => {
+      ir["types"].push(...types);
+      ir["types"].push({ name: "Either", type: { kind: "oneOf", variants: variants.map((name) => ({ kind: "ref", name })) } });
+    });
+  const user = { name: "User", type: { kind: "object", fields: [field("id"), field("email"), field("nick", { optional: true })] } };
+  const team = { name: "Team", type: { kind: "object", fields: [field("id"), field("members", { wire: "member_ids" })] } };
+  const loose = { name: "Loose", type: { kind: "object", fields: [field("note", { optional: true })] } };
+
+  // Card requires last4, Bank requires iban, PaymentMethod (a union) requires its discriminator.
+  assert.deepEqual(withObjects(["Card", "Bank", "PaymentMethod"]), []);
+  assert.deepEqual(withObjects(["User", "Team"], [user, team]), []);
+  // A variant requiring nothing reads every object, so it can only come last.
+  assert.deepEqual(withObjects(["User", "Loose"], [user, loose]), []);
+  assert.deepEqual(withObjects(["Loose", "User"], [user, loose]), [
+    "types[6].type.variants[1]: variant 0 matches every object variant 1 matches (it requires no fields), so variant 1 would never be read; put the variant with more required fields first",
+  ]);
+  // The same required fields: the second could never be read.
+  assert.deepEqual(withObjects(["Card", "Card"]), [
+    "types[4].type.variants[1]: variant 0 matches every object variant 1 matches (it requires last4), so variant 1 would never be read; put the variant with more required fields first",
+  ]);
+});
+
+test("date, uuid and unknown are primitives; unknown and bytes are not parameters or oneOf variants", () => {
+  const prim = (name: string): Loose => ({ kind: "primitive", name });
+  const field = (name: string, type: Loose): Loose => ({ name, type, optional: false, nullable: false });
+  assert.deepEqual(
+    issuesAfter((ir) =>
+      ir["types"].push({
+        name: "Event",
+        type: { kind: "object", fields: [field("on", prim("date")), field("id", prim("uuid")), field("at", prim("datetime")), field("data", prim("unknown")), field("blob", prim("bytes")), field("blobs", { kind: "list", item: prim("bytes") })] },
+      }),
+    ),
+    [],
+  );
+  assert.deepEqual(issuesAfter((ir) => ir["operations"][0]["params"].push({ name: "since", in: "query", type: prim("date"), optional: true }, { name: "trace", in: "header", type: prim("uuid"), optional: true })), []);
+  assert.deepEqual(issuesAfter((ir) => ir["operations"][0]["params"].push({ name: "filter", in: "query", type: prim("unknown"), optional: true })), ["operations[0].params[1].type: a parameter cannot be unknown"]);
+  assert.deepEqual(issuesAfter((ir) => ir["types"].push({ name: "Either", type: { kind: "oneOf", variants: [prim("uuid"), { kind: "list", item: STRING }] } })), []);
+  assert.deepEqual(issuesAfter((ir) => ir["types"].push({ name: "Either", type: { kind: "oneOf", variants: [STRING, prim("unknown")] } })), [
+    "types[4].type.variants[1]: unknown cannot be a oneOf variant: it has no single JSON kind",
+  ]);
+  assert.deepEqual(issuesAfter((ir) => ir["types"].push({ name: "Either", type: { kind: "oneOf", variants: [prim("uuid"), prim("date")] } })), [
+    "types[4].type.variants[1]: variants 0 and 1 are both a JSON string, so a value could not be told apart",
+  ]);
+  assert.deepEqual(issuesAfter((ir) => (ir["operations"][0]["returns"] = prim("unknown"))), []);
+});
+
+test("a type may refer to itself when a field on the cycle is optional, nullable, a list or a map", () => {
+  const field = (name: string, type: Loose, extra: Loose = {}): Loose => ({ name, type, optional: false, nullable: false, ...extra });
+  const node = (fields: Loose[]): string[] => issuesAfter((ir) => ir["types"].push({ name: "Node", type: { kind: "object", fields: [field("value", STRING), ...fields] } }));
+  const self = { kind: "ref", name: "Node" };
+
+  assert.deepEqual(node([field("children", { kind: "list", item: self })]), []);
+  assert.deepEqual(node([field("byName", { kind: "map", value: self })]), []);
+  assert.deepEqual(node([field("next", self, { optional: true })]), []);
+  assert.deepEqual(node([field("parent", self, { nullable: true })]), []);
+  assert.deepEqual(node([field("next", self)]), [
+    "types[4]: Node refers to itself through required fields only, so no finite value has this type; make one of them optional, nullable or a list",
+  ]);
+  // Mutual recursion: A needs B and B needs A, with no way out.
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir["types"].push({ name: "A", type: { kind: "object", fields: [field("b", { kind: "ref", name: "B" })] } });
+      ir["types"].push({ name: "B", type: { kind: "object", fields: [field("a", { kind: "ref", name: "A" })] } });
+    }),
+    [
+      "types[4]: A refers to itself through required fields only, so no finite value has this type; make one of them optional, nullable or a list",
+      "types[5]: B refers to itself through required fields only, so no finite value has this type; make one of them optional, nullable or a list",
+    ],
+  );
+  // A union or oneOf on the cycle with another variant is a way out: an expression tree.
+  assert.deepEqual(
+    issuesAfter((ir) => {
+      ir["types"].push({ name: "Literal", type: { kind: "object", fields: [field("value", STRING)] } });
+      ir["types"].push({ name: "Sum", type: { kind: "object", fields: [field("left", { kind: "ref", name: "Expr" }), field("right", { kind: "ref", name: "Expr" })] } });
+      ir["types"].push({ name: "Expr", type: { kind: "union", discriminator: "op", variants: [{ tag: "lit", type: "Literal" }, { tag: "sum", type: "Sum" }] } });
+    }),
+    [],
+  );
 });
 
 test("int64 is a primitive; it is not a oneOf variant and not a logic input or result", () => {
