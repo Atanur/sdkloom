@@ -10,6 +10,9 @@ const TS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   string: "string",
   secret: "string",
   datetime: "string",
+  date: "string",
+  uuid: "string",
+  unknown: "unknown",
   decimal: "string",
   int: "number",
   int64: "bigint",
@@ -23,7 +26,11 @@ const TS_TYPE: Readonly<Record<PrimitiveName, string>> = {
 const JSON_DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: "asString",
   secret: "asString",
-  datetime: "asString",
+  datetime: "asDateTime",
+  date: "asDate",
+  uuid: "asUuid",
+  unknown: "asUnknown",
+  bytes: "asBytes",
   decimal: "asDecimal",
   int: "asInteger",
   int64: "asInt64",
@@ -35,6 +42,10 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: quote("string"),
   secret: quote("secret"),
   datetime: quote("2026-01-01T00:00:00Z"),
+  date: quote("2026-01-01"),
+  uuid: quote("00000000-0000-4000-8000-000000000000"),
+  unknown: "{}",
+  bytes: "new Uint8Array()",
   decimal: quote("1.00"),
   int: "1",
   int64: "1n",
@@ -71,6 +82,11 @@ export function tsType(node: TypeNode): string {
     case "oneOf":
       return inline("type");
   }
+}
+
+/** The decoder of a model field: an unknown field that is not nullable refuses null, which an unknown list item accepts. */
+export function fieldDecoderExpr(node: TypeNode, path: string): string {
+  return node.kind === "primitive" && node.name === "unknown" ? "asPresent" : decoderExpr(node, path);
 }
 
 /** A decoder expression `(value, path) => T` for a JSON value of this type. */

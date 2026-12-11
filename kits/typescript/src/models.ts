@@ -163,8 +163,106 @@ export function redactFields<T extends object>(value: T, names: readonly string[
 }
 // @end
 
+// @block       models.formats
+// @summary     Decoders for the string formats and opaque values of a model: an RFC 3339 date-time and full-date and a UUID are checked and kept exactly as received (they stay strings); bytes travel as standard base64 (padding optional when reading, always written) and are a Uint8Array; unknown is any JSON value kept as received, null included.
+// @versions    >=18
+// @source      [1] https://www.rfc-editor.org/rfc/rfc3339#section-5.6
+// @quote       [1] "full-date       = date-fullyear "-" date-month "-" date-mday"
+// @source      [2] https://www.rfc-editor.org/rfc/rfc4648#section-4
+// @quote       [2] "The Base 64 encoding is designed to represent arbitrary sequences of octets in a form that allows the use of both upper- and lowercase letters but that need not be human readable."
+// @source      [3] https://developer.mozilla.org/en-US/docs/Web/API/Window/atob
+// @quote       [3] "The atob() method of the Window interface decodes a string of data which has been encoded using Base64 encoding."
+// @retrieved   2026-12-11
+// @tests       tests/models.test.ts
+// @requirement SDKL-JSON-001
+// @requirement SDKL-JSON-002
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATE_TIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|[+-](\d{2}):(\d{2}))$/;
+const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28;
+  return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
+}
+
+function validDay(year: string, month: string, day: string): boolean {
+  const m = Number(month);
+  return m >= 1 && m <= 12 && Number(day) >= 1 && Number(day) <= daysInMonth(Number(year), m);
+}
+
+/** An RFC 3339 full-date (YYYY-MM-DD), kept as the string it came in. */
+export function asDate(value: unknown, path: string): string {
+  const match = typeof value === "string" ? DATE_PATTERN.exec(value) : null;
+  if (typeof value !== "string" || match === null || !validDay(match[1] ?? "", match[2] ?? "", match[3] ?? "")) throw mismatch(path, "an RFC 3339 date", value);
+  return value;
+}
+
+/** An RFC 3339 date-time (leap seconds and any offset allowed), kept as the string it came in. */
+export function asDateTime(value: unknown, path: string): string {
+  const match = typeof value === "string" ? DATE_TIME_PATTERN.exec(value) : null;
+  const [, year = "", month = "", day = "", hour = "", minute = "", second = "", offsetHour, offsetMinute] = match ?? [];
+  const valid =
+    match !== null &&
+    validDay(year, month, day) &&
+    Number(hour) <= 23 &&
+    Number(minute) <= 59 &&
+    Number(second) <= 60 &&
+    (offsetHour === undefined || (Number(offsetHour) <= 23 && Number(offsetMinute) <= 59));
+  if (typeof value !== "string" || !valid) throw mismatch(path, "an RFC 3339 date-time", value);
+  return value;
+}
+
+/** A UUID in its 8-4-4-4-12 hexadecimal form, any case and version, kept as the string it came in. */
+export function asUuid(value: unknown, path: string): string {
+  if (typeof value !== "string" || !UUID_PATTERN.test(value)) throw mismatch(path, "a UUID", value);
+  return value;
+}
+
+/** Standard base64 (RFC 4648 section 4); the padding may be missing, any other alphabet, whitespace or length is refused. */
+export function asBytes(value: unknown, path: string): Uint8Array {
+  if (typeof value !== "string" || !BASE64_PATTERN.test(value)) throw mismatch(path, "base64 bytes", value);
+  const data = value.replace(/=+$/, "");
+  const padding = value.length - data.length;
+  if (data.length % 4 === 1 || (padding > 0 && (value.length % 4 !== 0 || padding !== (4 - (data.length % 4)) % 4))) throw mismatch(path, "base64 bytes", value);
+  return Uint8Array.from(atob(data), (char: string) => char.charCodeAt(0));
+}
+
+/** The base64 text (with padding) a Uint8Array is sent as. */
+export function encodeBytes(bytes: Uint8Array): string {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  return btoa(binary);
+}
+
+/** Any JSON value, null included; it is kept as received and written back unchanged. */
+export function asUnknown(value: unknown, _path: string): unknown {
+  return value;
+}
+
+/** An unknown model field: any JSON value except null, which a field that is not nullable does not accept. */
+export function asPresent(value: unknown, path: string): unknown {
+  if (value === null) throw mismatch(path, "a value other than null", value);
+  return value;
+}
+
+/** What a oneOf decodes a value to when none of its variants matches; encoding writes the raw value back as received. */
+export class UnknownValue {
+  readonly raw: unknown;
+
+  constructor(raw: unknown) {
+    this.raw = raw;
+  }
+}
+
+/** Whether the object has every one of these keys (a value may be null): how a oneOf picks an object variant. */
+export function hasKeys(object: JsonObject, keys: readonly string[]): boolean {
+  return keys.every((key) => object[key] !== undefined);
+}
+// @end
+
 // @block       models.encode
-// @summary     Serializes a value as UTF-8 JSON; fields set to undefined are left out, unknown union variants are written back exactly as received and a bigint is written as a JSON number with all its digits.
+// @summary     Serializes a value as UTF-8 JSON; a Uint8Array is written as base64, an unknown oneOf value as the raw value it held; fields set to undefined are left out, unknown union variants are written back exactly as received and a bigint is written as a JSON number with all its digits.
 // @versions    >=18
 // @source      [1] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify
 // @quote       [1] "The JSON.stringify() static method converts a JavaScript value to a JSON string, optionally replacing values if a replacer function is specified or optionally including only the specified properties if a replacer array is specified."
@@ -198,7 +296,14 @@ export function encodeMap<T>(entries: Readonly<Record<string, T>>, encode: (valu
 function stringifyJson(value: unknown): string {
   const nonce = `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
   const mark = `sdkloom-int-${nonce}:`;
-  const text = JSON.stringify(value, (_key, item: unknown) => (typeof item === "bigint" ? `${mark}${item}` : isUnknownVariant(item) ? item.raw : item));
+  const text = JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown) {
+    // A Uint8Array is a base64 string; the raw value of this[key] is read because Buffer has a toJSON of its own.
+    const own = this[key];
+    if (own instanceof Uint8Array) return encodeBytes(own);
+    if (typeof item === "bigint") return `${mark}${item}`;
+    if (item instanceof UnknownValue) return item.raw;
+    return isUnknownVariant(item) ? item.raw : item;
+  });
   return typeof text === "string" && text.includes(mark) ? text.replace(new RegExp(`"${mark}(-?\\d+)"`, "g"), "$1") : text;
 }
 
