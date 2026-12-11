@@ -175,7 +175,8 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
       fn.line("}");
     }
     if (kind === "bytes") fn.line(`return ${result}{Data: ${wrap("response.Body")}, Response: response}, nil`);
-    else if (kind === "stream") fn.line(`return ${result}{Data: ${wrap("bytes.NewReader(response.Body)")}, Response: response}, nil`);
+    // The live body, handed over as it arrives (an io.ReadCloser: close it when done); never collected in memory.
+    else if (kind === "stream") fn.line(`return ${result}{Data: ${wrap("response.BodyReader()")}, Response: response}, nil`);
     else if (kind === "text") fn.line(`return ${result}{Data: ${wrap("response.Text()")}, Response: response}, nil`);
     else {
       fn.line("value, err := response.JSON()");

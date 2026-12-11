@@ -15,7 +15,7 @@ import (
 )
 
 // @block       transport.nethttp
-// @summary     The default transport, built on net/http with timeouts, an optional proxy (the environment's otherwise) and an optional TLS configuration. Redirects are not followed; non-2xx responses are returned, not errors. A successful body is handed over as it arrives when the caller asks for a stream.
+// @summary     The default transport, built on net/http with timeouts, an optional proxy (the environment's otherwise) and an optional TLS configuration. Redirects are not followed; non-2xx responses are returned, not errors. A stream request body is sent as it is read (chunked when its length is unknown), and a successful body is handed over as it arrives when the caller asks for a stream (event streams and stream results); neither is collected in memory.
 // @versions    >=1.18
 // @source      [1] https://pkg.go.dev/net/http
 // @quote       [1] "Clients and Transports are safe for concurrent use by multiple goroutines and for efficiency should only be created once and re-used."
@@ -23,15 +23,19 @@ import (
 // @quote       [2] "If returned, the next request is not sent and the most recent response is returned with its body unclosed."
 // @source      [3] https://pkg.go.dev/net/http
 // @quote       [3] "ProxyFromEnvironment returns the URL of the proxy to use for a given request, as indicated by the environment variables HTTP_PROXY, HTTPS_PROXY and NO_PROXY (or the lowercase versions thereof)."
-// @retrieved   2026-12-05
+// @source      [4] https://pkg.go.dev/net/http
+// @quote       [4] "The value -1 indicates that the length is unknown."
+// @retrieved   2026-12-11
 // @tests       tests/transport_test.go
+// @tests       tests/stream_test.go
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-HTTP-014
 
 // SendOptions change how one request is sent.
 type SendOptions struct {
 	// TimeoutMs bounds the whole exchange; for a stream, only the wait for the response headers.
 	TimeoutMs Opt[int64]
-	// Stream hands a successful response's body over as it arrives, in Response.Stream (event streams).
+	// Stream hands a successful response's body over as it arrives, in Response.Stream (event streams, stream results).
 	Stream bool
 }
 
@@ -106,7 +110,14 @@ func (t *HTTPTransport) Send(ctx context.Context, request Request, options SendO
 		return &TransportError{Reason: reason(ctx, err), Cause: err}
 	}
 	var body io.Reader
-	if request.Body != nil {
+	if request.Stream != nil {
+		// Sent as it is read: a reader of unknown length goes out chunked, never collected in memory.
+		stream, err := ClaimStream(request.Stream)
+		if err != nil {
+			return Response{}, err
+		}
+		body = stream
+	} else if request.Body != nil {
 		body = bytes.NewReader(request.Body)
 	}
 	raw, err := http.NewRequestWithContext(ctx, request.Method, request.URL, body)

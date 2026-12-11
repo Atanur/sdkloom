@@ -14,9 +14,13 @@ function placeholder(type: TypeNode): string | undefined {
   return undefined;
 }
 
-/** What Returns takes: the result, or for an event stream the events to send. */
+/** What Returns takes: the result, or for an event stream the events to send. A stream result is answered with bytes, as the transport receives them. */
 function mockType(operation: Operation, prefix: string): string {
-  return operation.events === undefined ? resultType(operation, prefix) : `[]${RUNTIME}.ServerSentEvent[${goType(operation.events, prefix)}]`;
+  return operation.events === undefined ? resultMockType(operation, prefix) : `[]${RUNTIME}.ServerSentEvent[${goType(operation.events, prefix)}]`;
+}
+
+function resultMockType(operation: Operation, prefix: string): string {
+  return resultKind(operation) === "stream" && operation.returnsOptional !== true ? "[]byte" : resultType(operation, prefix);
 }
 
 export function emitMock(ir: Ir, header: string, pkg: string, module: string): string {
@@ -67,7 +71,7 @@ export function emitMock(ir: Ir, header: string, pkg: string, module: string): s
     fn.line(`client, err := ${pkg}.NewClient(options)`);
     fn.line("if err != nil {").indent((branch) => branch.line("panic(err)")).line("}");
     ir.operations.forEach((operation) => {
-      const type = resultType(operation, prefix);
+      const type = resultMockType(operation, prefix);
       if (operation.events !== undefined) {
         const route = `transport.Route(${str(operation.method)}, ${str(operation.path)}, nil)`;
         const text = textEvents(operation.events);

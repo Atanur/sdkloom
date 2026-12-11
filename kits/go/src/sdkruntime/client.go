@@ -9,7 +9,7 @@ import (
 )
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error. A stream body is passed on unread and a stream result is asked for as a stream, so neither is collected in memory.
 // @versions    >=1.18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -17,9 +17,11 @@ import (
 // @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
 // @retrieved   2026-12-05
 // @tests       tests/client_test.go
+// @tests       tests/stream_test.go
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-HTTP-014
 
 // Next sends a request on to the rest of the chain.
 type Next func(request Request) (Response, error)
@@ -174,10 +176,19 @@ func orDefault(value, fallback string) string {
 	return fallback
 }
 
-func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
+// encodeBody returns the body in memory, or for a stream body the reader it is sent from as it is read.
+func encodeBody(spec OperationSpec, value any) ([]byte, io.Reader, string, error) {
 	if spec.Body == "" || value == nil {
-		return nil, "", nil
+		return nil, nil, "", nil
 	}
+	if reader, ok := value.(io.Reader); ok && spec.Body == KindStream {
+		return nil, OnceReader(reader), orDefault(spec.ContentType, "application/octet-stream"), nil
+	}
+	data, contentType, err := encodeBytes(spec, value)
+	return data, nil, contentType, err
+}
+
+func encodeBytes(spec OperationSpec, value any) ([]byte, string, error) {
 	switch spec.Body {
 	case KindJSON:
 		encoded, err := EncodeJSON(value)
@@ -199,10 +210,6 @@ func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
 		boundary := MultipartBoundary()
 		return form.Encode(boundary), "multipart/form-data; boundary=" + boundary, nil
 	default:
-		if reader, ok := value.(io.Reader); ok {
-			data, err := io.ReadAll(reader)
-			return data, orDefault(spec.ContentType, "application/octet-stream"), err
-		}
 		data, _ := value.([]byte)
 		return data, orDefault(spec.ContentType, "application/octet-stream"), nil
 	}
@@ -211,7 +218,7 @@ func encodeBody(spec OperationSpec, value any) ([]byte, string, error) {
 // NoContent reports a response with nothing to read: a 204 or 205, or an empty body. A result that is optional is
 // absent then; a required one is a decode error and a text result is the empty string.
 func NoContent(response Response) bool {
-	return response.Status == 204 || response.Status == 205 || len(response.Body) == 0
+	return response.Status == 204 || response.Status == 205 || (response.Stream == nil && len(response.Body) == 0)
 }
 
 // NoBodyError is the DecodeError of a required JSON result whose response has no body.
@@ -232,7 +239,7 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 		}
 		url = built
 	}
-	body, contentType, err := encodeBody(spec, args.Body)
+	body, stream, contentType, err := encodeBody(spec, args.Body)
 	if err != nil {
 		return Request{}, err
 	}
@@ -261,6 +268,7 @@ func buildRequest(runtime *Runtime, spec OperationSpec, args Args, options CallO
 	if body != nil {
 		request.Body = body
 	}
+	request.Stream = stream
 	return request, nil
 }
 
@@ -309,7 +317,7 @@ func Call(goContext context.Context, runtime *Runtime, spec OperationSpec, args 
 		timeout = options.TimeoutMs
 	}
 	send := func(current Request) (Response, error) {
-		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents})
+		return runtime.Transport.Send(goContext, current, SendOptions{TimeoutMs: timeout, Stream: spec.Result == KindEvents || spec.Result == KindStream})
 	}
 	state := runtime.State
 	if state == nil {
