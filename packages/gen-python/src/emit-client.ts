@@ -52,6 +52,11 @@ export function returnsType(operation: Operation): string {
   return operation.returnsOptional === true && type !== "None" ? `Optional[${type}]` : type;
 }
 
+/** What the async client's call gives for a stream result: an async iterator over the chunks as they arrive. */
+function asyncStreamType(operation: Operation): string {
+  return operation.returnsOptional === true ? "Optional[AsyncIterator[bytes]]" : "AsyncIterator[bytes]";
+}
+
 function bodyType(node: TypeNode): string {
   return kind(node) === "stream" ? "Union[bytes, Iterable[bytes]]" : pyType(node);
 }
@@ -194,10 +199,17 @@ function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
     ir.operations.forEach((operation) => {
       const { params, call } = parameters(ir, operation);
       const name = snake(operation.name);
-      const returns = operation.events === undefined ? returnsType(operation) : "AsyncIterator[ServerSentEvent]";
+      // A stream result is an async iterator over the chunks as they arrive: each one is read on a worker thread.
+      const streamed = operation.events === undefined && !textResult(operation) && kind(operation.returns) === "stream";
+      const returns = operation.events !== undefined ? "AsyncIterator[ServerSentEvent]" : streamed ? asyncStreamType(operation) : returnsType(operation);
       body.line().line(asyncDef(style, name, params, returns)).indent((fn) => {
         docstring(fn, operationDoc(operation));
         if (operation.deprecated !== undefined) fn.line(`warnings.warn(${str(`${name} is deprecated: ${operation.deprecated}`)}, DeprecationWarning, stacklevel=2)`);
+        if (streamed) {
+          fn.line(`data = (await self.raw.${name}(${call})).data`);
+          fn.line(operation.returnsOptional === true ? "return None if data is None else iterate_blocking(data)" : "return iterate_blocking(data)");
+          return;
+        }
         if (operation.events === undefined) {
           fn.line(`return (await self.raw.${name}(${call})).data`);
           return;

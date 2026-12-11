@@ -9,7 +9,7 @@ from .context import SystemClock
 from .wait import WaitTimeoutError
 
 # @block       aio.executor
-# @summary     Runs the blocking client from asyncio without blocking the event loop: each call, and each step of an event stream, runs on an executor thread (the loop's default executor) with a copy of the caller's context variables, so middleware and the transport behave exactly as in the blocking client. Cancelling the awaiting task does not stop work already started. Event streams are read one item per await and the underlying iterator is closed when the consumer stops.
+# @summary     Runs the blocking client from asyncio without blocking the event loop: each call, and each step of an event stream, runs on an executor thread (the loop's default executor) with a copy of the caller's context variables, so middleware and the transport behave exactly as in the blocking client. Cancelling the awaiting task does not stop work already started. Event streams, and the chunks of a stream result, are read one item per await (nothing is collected in memory) and the underlying iterator is closed when the consumer stops.
 # @versions    >=3.8
 # @source      [1] https://docs.python.org/3/library/asyncio-eventloop.html#asyncio.loop.run_in_executor
 # @quote       [1] "Arrange for func to be called in the specified executor passing args as positional arguments."

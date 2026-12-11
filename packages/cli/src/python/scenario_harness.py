@@ -29,14 +29,29 @@ class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
 
 
+def _read_body(source, headers):
+    """The request body: Content-Length bytes, or the chunks of a chunked body (a streamed upload) put together."""
+    if "chunked" in (headers.get("transfer-encoding") or "").lower():
+        body = b""
+        while True:
+            size = int(source.readline().split(b";")[0].strip() or b"0", 16)
+            if size == 0:
+                while source.readline() not in (b"\r\n", b"\n", b""):
+                    pass
+                return body
+            body += source.read(size)
+            source.readline()
+    length = int(headers.get("content-length") or 0)
+    return source.read(length) if length else b""
+
+
 def _serve(answers):
     """Answers requests in order (the last answer repeats) and records every request."""
     seen = []
 
     class Handler(BaseHTTPRequestHandler):
         def _handle(self):
-            length = int(self.headers.get("content-length") or 0)
-            body = self.rfile.read(length) if length else b""
+            body = _read_body(self.rfile, self.headers)
             respond = answers[min(len(seen), len(answers) - 1)]
             seen.append({
                 "method": self.command,

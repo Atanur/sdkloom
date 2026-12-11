@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, unicode_literals
 import re
 
 from .compat import PY2, TYPE_CHECKING, json_loads, to_text, urlsplit
-from .http import HttpResponse
+from .http import HttpResponse, StreamBody
 from .models import encode_json
 from .sse import encode_events
 
@@ -18,7 +18,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       testing.mock_transport
-# @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers.
+# @summary     A transport for tests: answers requests from routes registered by method and path template, records every call and fails requests no route answers. A streamed body is read whole when the call is recorded, so tests can compare it.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/json.html#json.dumps
 # @quote       [1] "Serialize obj to a JSON formatted str using this conversion table."
@@ -113,6 +113,9 @@ class MockTransport(object):
     def send(self, request, options):
         # type: (HttpRequest, SendOptions) -> HttpResponse
         """The Transport function; routes added later take priority, and one with answers beats one without."""
+        if isinstance(request.body, StreamBody):
+            # A test reads the recorded body; collecting it is what a real transport does by sending it.
+            request = request.with_body(b"".join(bytes(chunk) for chunk in request.body))
         self._calls.append(request)
         matching = [route for route in reversed(self._routes) if route.matches(request)]
         answered = [route for route in matching if route.answered]
