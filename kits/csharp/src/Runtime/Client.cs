@@ -40,9 +40,84 @@ namespace Sdkloom.Runtime
 
         public Middleware Run { get; }
 
-        /// <summary>Binds a middleware function to its configuration.</summary>
-        public static MiddlewareEntry Of(string name, Middleware middleware, IReadOnlyList<KeyValuePair<string, Json>> config) =>
-            new MiddlewareEntry(name, (request, next, ctx) => middleware(request, next, ctx.WithConfig(config)));
+        /// <summary>
+        /// Binds a middleware function to its configuration. Credentials are config fields the SDK user may give as a
+        /// provider function: before every request the middleware handles they are resolved to text and added to the
+        /// config, so the middleware only ever sees the text.
+        /// </summary>
+        public static MiddlewareEntry Of(string name, Middleware middleware, IReadOnlyList<KeyValuePair<string, Json>> config, IReadOnlyList<KeyValuePair<string, Credential?>>? credentials = null)
+        {
+            if (credentials == null || credentials.Count == 0)
+            {
+                return new MiddlewareEntry(name, (request, next, ctx) => middleware(request, next, ctx.WithConfig(config)));
+            }
+
+            return new MiddlewareEntry(name, async (request, next, ctx) =>
+            {
+                var resolved = new List<KeyValuePair<string, Json>>(config);
+                foreach (var credential in credentials)
+                {
+                    var text = credential.Value == null ? Json.Null : Json.Str(await credential.Value.Resolve(name, credential.Key, ctx.CancellationToken).ConfigureAwait(false));
+                    resolved.Add(new KeyValuePair<string, Json>(credential.Key, text));
+                }
+
+                return await middleware(request, next, ctx.WithConfig(resolved)).ConfigureAwait(false);
+            });
+        }
+    }
+
+    /// <summary>
+    /// A secret config value given as text or as a function that returns it (a token read from a vault, say). The
+    /// function runs before every request the middleware handles. Never shows its value in ToString.
+    /// </summary>
+    public sealed class Credential
+    {
+        private readonly string? _text;
+        private readonly Func<CancellationToken, Task<string>>? _provider;
+
+        /// <summary>A fixed value.</summary>
+        public Credential(string text)
+        {
+            _text = text ?? throw new ArgumentNullException(nameof(text));
+        }
+
+        /// <summary>A value fetched before every request.</summary>
+        public Credential(Func<CancellationToken, Task<string>> provider)
+        {
+            _provider = provider ?? throw new ArgumentNullException(nameof(provider));
+        }
+
+        public static implicit operator Credential(string text) => new Credential(text);
+
+        /// <summary>True for a fixed empty value (an option left unset).</summary>
+        public bool IsEmpty => _provider == null && string.IsNullOrEmpty(_text);
+
+        /// <summary>The text now. A provider that throws or returns null fails the call with an error that names the middleware and field, never the value.</summary>
+        public async Task<string> Resolve(string middleware, string field, CancellationToken cancellationToken)
+        {
+            if (_provider == null)
+            {
+                return _text ?? "";
+            }
+
+            string? text;
+            try
+            {
+                text = await _provider(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception error)
+            {
+                throw new SdkException("credential " + field + " of middleware " + middleware + " failed: " + error.Message, error);
+            }
+
+            return text ?? throw new SdkException("credential " + field + " of middleware " + middleware + " failed: the provider returned null");
+        }
+
+        public override string ToString() => Redaction.Redacted;
     }
 
     /// <summary>What a request body or result is.</summary>
@@ -71,8 +146,9 @@ namespace Sdkloom.Runtime
     /// <summary>What generated code knows about one operation.</summary>
     public sealed class OperationSpec
     {
-        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null, string? contentType = null, string? accept = null)
+        public OperationSpec(string name, string method, string path, BodyKind? body, BodyKind? result, IReadOnlyDictionary<int, ErrorFactory> errors, IReadOnlyList<string> uses, string? since = null, string? contentType = null, string? accept = null, IReadOnlyList<string>? skip = null)
         {
+            Skip = skip ?? Array.Empty<string>();
             Since = since;
             ContentType = contentType;
             Accept = accept;
@@ -98,6 +174,9 @@ namespace Sdkloom.Runtime
         public IReadOnlyDictionary<int, ErrorFactory> Errors { get; }
 
         public IReadOnlyList<string> Uses { get; }
+
+        /// <summary>SDK-wide middleware this operation does not run.</summary>
+        public IReadOnlyList<string> Skip { get; }
 
         /// <summary>The first API version that has the operation; null for every version.</summary>
         public string? Since { get; }
@@ -312,7 +391,7 @@ namespace Sdkloom.Runtime
             var operation = new OperationInfo(spec.Name, spec.Method, spec.Path);
             var observer = Observe.Begin(runtime.Listeners, runtime.Clock, runtime.Tracer, operation, request);
             var ctx = new Context(Array.Empty<KeyValuePair<string, Json>>(), operation, runtime.Clock, runtime.State, runtime.Sdk, runtime.Listeners, Transmit, cancellationToken);
-            var handlers = runtime.Middleware.Select(entry => entry.Run).ToList();
+            var handlers = runtime.Middleware.Where(entry => !spec.Skip.Contains(entry.Name)).Select(entry => entry.Run).ToList();
             foreach (var name in spec.Uses)
             {
                 handlers.Add(runtime.Registry.TryGetValue(name, out var found) ? found.Run : throw new SdkException("unknown middleware " + name));

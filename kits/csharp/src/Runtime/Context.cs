@@ -57,18 +57,7 @@ namespace Sdkloom.Runtime
         {
             lock (_gate)
             {
-                if (!_entries.TryGetValue(key, out var entry))
-                {
-                    return Json.Null;
-                }
-
-                if (entry.Expires.HasValue && _clock.Now() >= entry.Expires.Value)
-                {
-                    _entries.Remove(key);
-                    return Json.Null;
-                }
-
-                return entry.Value;
+                return Live(key, out var value) ? value : Json.Null;
             }
         }
 
@@ -76,7 +65,22 @@ namespace Sdkloom.Runtime
         {
             lock (_gate)
             {
-                _entries[key] = (value, ttlMs.HasValue ? _clock.Now() + ttlMs.Value : (long?)null);
+                Write(key, value, ttlMs);
+            }
+        }
+
+        /// <summary>Stores the value only when the key is absent or expired, atomically; true when it stored it.</summary>
+        public bool SetIfAbsent(string key, Json value, long? ttlMs = null)
+        {
+            lock (_gate)
+            {
+                if (Live(key, out _))
+                {
+                    return false;
+                }
+
+                Write(key, value, ttlMs);
+                return true;
             }
         }
 
@@ -87,6 +91,41 @@ namespace Sdkloom.Runtime
                 _entries.Remove(key);
             }
         }
+
+        /// <summary>Removes the value only when it is still the text expected, atomically.</summary>
+        public void DeleteIf(string key, string expected)
+        {
+            lock (_gate)
+            {
+                if (Live(key, out var value) && value.AsString() == expected)
+                {
+                    _entries.Remove(key);
+                }
+            }
+        }
+
+        // Callers hold _gate. An expired entry is removed and counts as absent.
+        private bool Live(string key, out Json value)
+        {
+            if (!_entries.TryGetValue(key, out var entry))
+            {
+                value = Json.Null;
+                return false;
+            }
+
+            if (entry.Expires.HasValue && _clock.Now() >= entry.Expires.Value)
+            {
+                _entries.Remove(key);
+                value = Json.Null;
+                return false;
+            }
+
+            value = entry.Value;
+            return true;
+        }
+
+        private void Write(string key, Json value, long? ttlMs) =>
+            _entries[key] = (value, ttlMs.HasValue ? _clock.Now() + ttlMs.Value : (long?)null);
     }
 
     /// <summary>Receives every event a middleware emits.</summary>

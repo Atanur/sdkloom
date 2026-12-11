@@ -4,9 +4,9 @@
 
 import { markdownTable, splitLines, type CodeWriter } from "@sdkloom/codegen";
 import { pagedItems, readmePlan, type ExampleCall, type ExampleLiteral, type Ir, type Operation, type ReadmePlan } from "@sdkloom/ir";
-import { configFields, exceptionName, methodName, paramsType, resultType, signature } from "./emit-client.ts";
+import { configFields, exceptionName, methodName, optionType, paramsType, resultType, signature } from "./emit-client.ts";
 import type { CSharpInput } from "./generate.ts";
-import { csharp, csType, fieldType, pascal, str } from "./names.ts";
+import { csharp, csType, pascal, str } from "./names.ts";
 
 /** The language tag of the README blocks that are complete programs. */
 export const README_LANGUAGE = "csharp";
@@ -67,6 +67,8 @@ function builtInOptions(ir: Ir): string[][] {
     ["Server", "`string?`", `A key of \`Client.Servers\`: ${ir.servers.map((server) => `\`${server.name}\``).join(", ")}. Defaults to \`${ir.defaultServer}\`.`],
     ["BaseUrl", "`string?`", "Replaces the server URL, e.g. for a proxy or a test server."],
     ["Transport", "`ITransport?`", "Sends requests. Defaults to one shared `HttpClient`; wrap your own in `HttpClientTransport` to change proxies or TLS."],
+    ["ClientCertificates", "`X509Certificate2Collection?`", "Client certificates for mutual TLS, offered by the default transport. Ignored when `Transport` is set."],
+    ["TrustedRoots", "`X509Certificate2Collection?`", "Certificate authorities that must have issued the server's certificate, instead of the system's (default transport). Ignored when `Transport` is set."],
     ["TimeoutMs", "`long?`", "Per-call timeout in milliseconds. Defaults to 60000."],
     ["AllowedPaginationOrigins", "`IReadOnlyList<string>`", "Extra origins a `Link` pagination URL may point to."],
     ["Middleware", "`IReadOnlyList<MiddlewareEntry>`", "Your own middleware, run after the SDK's."],
@@ -91,7 +93,7 @@ function emitQuickStart(writer: CodeWriter, input: CSharpInput, plan: ReadmePlan
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [pascal(field.name), `\`${fieldType(ir, { type: field.type, optional: field.optional, nullable: false })}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [pascal(field.name), `\`${optionType(ir, field)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line("`new Client(new Options { ... })` takes these options:").line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));

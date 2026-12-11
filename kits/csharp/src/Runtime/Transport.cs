@@ -4,13 +4,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Sdkloom.Runtime
 {
     // @block       transport.httpclient
-    // @summary     The default transport, on System.Net.Http.HttpClient: one shared client that follows no redirects and keeps no cookies, a per-request timeout that fails as a TransportException("timeout") while the caller's own cancellation stays an OperationCanceledException, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. Proxies and TLS come from the handler; pass your own HttpClient to change them.
+    // @summary     The default transport, on System.Net.Http.HttpClient: one shared client that follows no redirects and keeps no cookies, a per-request timeout that fails as a TransportException("timeout") while the caller's own cancellation stays an OperationCanceledException, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. Proxies and TLS come from the handler; pass your own HttpClient to change them, or client certificates and trusted roots for mutual TLS.
     // @versions    >=3
     // @source      [1] https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient
     // @quote       [1] "HttpClient is intended to be instantiated once and reused throughout the life of an application."
@@ -18,7 +20,9 @@ namespace Sdkloom.Runtime
     // @quote       [2] "Gets or sets a value that indicates whether the handler should follow redirection responses."
     // @source      [3] https://learn.microsoft.com/en-us/dotnet/api/system.threading.cancellationtokensource.cancelafter
     // @quote       [3] "Schedules a cancel operation on this CancellationTokenSource after the specified number of milliseconds."
-    // @retrieved   2026-12-05
+    // @source      [4] https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.x509certificates.x509chainpolicy.customtruststore
+    // @quote       [4] "Represents a collection of certificates replacing the default certificate trust."
+    // @retrieved   2026-12-11
     // @tests       tests/TransportTests.cs
     // @requirement SDKL-HTTP-004
 
@@ -61,6 +65,71 @@ namespace Sdkloom.Runtime
         public HttpClientTransport(HttpClient? client = null)
         {
             _client = client;
+        }
+
+        /// <summary>
+        /// Mutual TLS on the default client settings (no redirects, no cookies): clientCertificates are offered to the
+        /// server, and trustedRoots, when given, are the certificate authorities that must have issued the server's
+        /// certificate (instead of the system's). With both null this is the shared default client.
+        /// </summary>
+        public HttpClientTransport(X509Certificate2Collection? clientCertificates, X509Certificate2Collection? trustedRoots)
+        {
+            if (clientCertificates == null && trustedRoots == null)
+            {
+                return;
+            }
+
+            var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
+            if (clientCertificates != null)
+            {
+                handler.ClientCertificateOptions = ClientCertificateOption.Manual;
+                handler.ClientCertificates.AddRange(clientCertificates);
+            }
+
+            if (trustedRoots != null)
+            {
+                var roots = new X509Certificate2Collection();
+                roots.AddRange(trustedRoots);
+                handler.ServerCertificateCustomValidationCallback = (message, certificate, chain, errors) => TrustsServer(roots, certificate, chain, errors);
+            }
+
+            _client = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+        }
+
+        /// <summary>True when the server's certificate chains to one of the roots and its name matches.</summary>
+        internal static bool TrustsServer(X509Certificate2Collection roots, X509Certificate2? certificate, X509Chain? chain, SslPolicyErrors errors)
+        {
+            // Chain problems are judged against the roots below; a missing certificate or a wrong host name still fails.
+            if (certificate == null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None)
+            {
+                return false;
+            }
+
+            using var custom = new X509Chain();
+            custom.ChainPolicy.RevocationMode = chain?.ChainPolicy.RevocationMode ?? X509RevocationMode.Online;
+            if (chain != null)
+            {
+                foreach (var element in chain.ChainElements.Cast<X509ChainElement>().Skip(1))
+                {
+                    custom.ChainPolicy.ExtraStore.Add(element.Certificate);
+                }
+            }
+#if NET5_0_OR_GREATER
+            custom.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            custom.ChainPolicy.CustomTrustStore.AddRange(roots);
+            return custom.Build(certificate);
+#else
+            // No custom trust store on this target framework: accept an unknown root, then require it to be one of ours.
+            custom.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
+            custom.ChainPolicy.ExtraStore.AddRange(roots);
+            if (!custom.Build(certificate) || custom.ChainElements.Count == 0)
+            {
+                return false;
+            }
+
+            var root = custom.ChainElements[custom.ChainElements.Count - 1].Certificate;
+            return roots.Cast<X509Certificate2>().Any(candidate => candidate.Thumbprint == root.Thumbprint);
+#endif
         }
 
         public async Task<HttpResponse> Send(HttpRequest request, SendOptions options)

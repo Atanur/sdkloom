@@ -72,7 +72,8 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
           configFields(ir).forEach((item) => {
             const name = pascal(item.name);
             const value = placeholder(item.type);
-            fields.line(`${name} = ${!item.optional && value !== undefined ? `settings.${name}.Length == 0 ? ${value} : settings.${name}` : `settings.${name}`},`);
+            const empty = item.credential === true ? `settings.${name}.IsEmpty` : `settings.${name}.Length == 0`;
+            fields.line(`${name} = ${!item.optional && value !== undefined ? `${empty} ? ${value} : settings.${name}` : `settings.${name}`},`);
           });
           OPTION_NAMES.filter((name) => !["BaseUrl", "Transport", "Clock", "OnEvent", "OnEvents"].includes(name)).forEach((name) => fields.line(`${name} = settings.${name},`));
           fields.line(`BaseUrl = ${str(MOCK_BASE_URL)},`).line("Transport = transport,").line("Clock = clock,");
