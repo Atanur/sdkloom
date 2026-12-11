@@ -10,7 +10,7 @@ export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
 }
 
-const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "middleware", "onEvent", "onEvents", "tracer", "clock", "proxy", "sslContext", "allowPaginationOrigin", "build"];
+const BUILDER_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "retry", "maxRedirects", "middleware", "onEvent", "onEvents", "tracer", "clock", "proxy", "sslContext", "allowPaginationOrigin", "build"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -21,6 +21,15 @@ export function configFields(ir: Ir): Field[] {
     }
   }
   return [...fields.values()];
+}
+
+const OPTIONS_PARAM = "CallOptions options";
+const NO_OPTIONS = "CallOptions.none()";
+const OPTIONS_TAG = "@param options the timeout, headers, retry policy, idempotency key and cancellation of this call; CallOptions.none() for the client's settings";
+
+/** Joins the non-empty parts of an argument or parameter list. */
+function list(...parts: readonly string[]): string {
+  return parts.filter((part) => part !== "").join(", ");
 }
 
 type Kind = "json" | "bytes" | "stream" | "multipart";
@@ -76,7 +85,7 @@ export function checkOperationNames(ir: Ir): void {
     if (CLIENT_METHODS.includes(name)) throw new Error(`operation ${name} collides with ${clientName(ir)}.${name}(); rename the operation`);
     for (const param of operation.params.filter((candidate) => candidate.in === "path")) {
       const java = camel(param.name);
-      if (java === "body" || java === "params") throw new Error(`operations.${operation.name}: path parameter ${param.name} collides with the ${java} argument; rename it`);
+      if (java === "body" || java === "params" || java === "options") throw new Error(`operations.${operation.name}: path parameter ${param.name} collides with the ${java} argument; rename it`);
     }
   }
 }
@@ -165,32 +174,35 @@ function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
   const result = `RawResult<${resultType(operation)}>`;
   const named = namedParams(operation);
   const tags = deprecatedTags(operation.deprecated);
-  const annotate = (): void => {
+  const name = camel(operation.name);
+  const params = named.length > 0 ? "params" : "";
+  const link = operation.paginate?.kind === "link";
+  /** One public method; with options it also documents the options argument. */
+  const method = (declaration: string, doc: string, withOptions: boolean, impl: (fn: CodeWriter) => void): void => {
+    body.line();
+    javadoc(body, [doc], withOptions ? [...tags, OPTIONS_TAG] : tags);
     if (tags.length > 0) body.line("@Deprecated");
+    body.line(`public ${result} ${declaration} {`).indent(impl).line("}");
   };
+  const doc = `${operation.name} with the HTTP response.`;
   if (named.length > 0 && !hasRequiredNamed(operation)) {
     const short = signature(operation, false);
-    body.line();
-    javadoc(body, [`${operation.name} with the HTTP response.`], tags);
-    annotate();
-    body.line(`public ${result} ${camel(operation.name)}(${short.params}) {`).indent((fn) =>
-      fn.line(`return ${camel(operation.name)}(${[short.args, `${paramsClass(operation)}.builder().build()`].filter((part) => part !== "").join(", ")});`),
-    ).line("}");
+    const empty = `${paramsClass(operation)}.builder().build()`;
+    method(`${name}(${short.params})`, doc, false, (fn) => fn.line(`return ${name}(${list(short.args, empty)});`));
+    method(`${name}(${list(short.params, OPTIONS_PARAM)})`, doc, true, (fn) => fn.line(`return ${name}(${list(short.args, empty, "options")});`));
   }
   const full = signature(operation, named.length > 0);
-  body.line();
-  javadoc(body, [`${operation.name} with the HTTP response.`], tags);
-  annotate();
-  const link = operation.paginate?.kind === "link";
   if (link) {
     // The iterator calls the operation again at the URL the Link header named.
-    body.line(`public ${result} ${camel(operation.name)}(${full.params}) {`).indent((fn) => fn.line(`return ${camel(operation.name)}At(${[full.args, named.length > 0 ? "params" : "", "null"].filter((part) => part !== "").join(", ")});`)).line("}");
-    body.line();
-    javadoc(body, [`${operation.name} at url instead of the URL its path and query make (the next page a Link header named), with the HTTP response.`], tags);
-    annotate();
+    method(`${name}(${full.params})`, doc, false, (fn) => fn.line(`return ${name}At(${list(full.args, params, "null", NO_OPTIONS)});`));
+    method(`${name}(${list(full.params, OPTIONS_PARAM)})`, doc, true, (fn) => fn.line(`return ${name}At(${list(full.args, params, "null", "options")});`));
+    const atDoc = `${operation.name} at url instead of the URL its path and query make (the next page a Link header named), with the HTTP response.`;
+    method(`${name}At(${list(full.params, "String url")})`, atDoc, false, (fn) => fn.line(`return ${name}At(${list(full.args, params, "url", NO_OPTIONS)});`));
+  } else {
+    method(`${name}(${full.params})`, doc, false, (fn) => fn.line(`return ${name}(${list(full.args, params, NO_OPTIONS)});`));
   }
-  const atParams = link ? [full.params, "String url"].filter((part) => part !== "").join(", ") : full.params;
-  body.line(`public ${result} ${camel(operation.name)}${link ? "At" : ""}(${atParams}) {`).indent((fn) => {
+  const atDeclaration = link ? `${name}At(${list(full.params, "String url", OPTIONS_PARAM)})` : `${name}(${list(full.params, OPTIONS_PARAM)})`;
+  method(atDeclaration, link ? `${operation.name} at url instead of the URL its path and query make (the next page a Link header named), with the HTTP response.` : doc, true, (fn) => {
     fn.line("Map<String, Object> args$ = new HashMap<>();");
     operation.params.filter((param) => param.in === "path").forEach((param) => fn.line(`args$.put(${str(paramWireName(param))}, ${camel(param.name)});`));
     named.forEach((param) => fn.line(`args$.put(${str(paramWireName(param))}, params.${camel(param.name)}());`));
@@ -198,9 +210,8 @@ function emitRawMethods(body: CodeWriter, ir: Ir, operation: Operation): void {
       const encoded = kind(operation.body) === "json" ? encoder(ir, operation.body, "body") : "body";
       fn.line(`args$.put("body", body == null ? null : ${encoded});`);
     }
-    fn.line(`return ${clientName(ir)}.this.runtime.call(${specName(operation)}, args$${link ? ", url" : ""});`);
+    fn.line(`return ${clientName(ir)}.this.runtime.call(${specName(operation)}, args$, ${link ? "url" : "null"}, options);`);
   });
-  body.line("}");
 }
 
 function emitMethods(body: CodeWriter, operation: Operation): void {
@@ -210,13 +221,15 @@ function emitMethods(body: CodeWriter, operation: Operation): void {
   const tags = deprecatedTags(operation.deprecated);
   const variants = named.length > 0 && !hasRequiredNamed(operation) ? [false, true] : [named.length > 0];
   for (const withParams of variants) {
-    const sig = signature(operation, withParams);
-    const call = `raw.${camel(operation.name)}(${[sig.args, withParams ? "params" : ""].filter((part) => part !== "").join(", ")})`;
-    body.line();
-    javadoc(body, operationDoc(operation), tags);
-    if (tags.length > 0) body.line("@Deprecated");
-    const read = operation.events !== undefined ? `return EventStream.lazy(() -> ${call}.data());` : returns === "void" ? `${call};` : `return ${call}.data();`;
-    body.line(`public ${returns} ${camel(operation.name)}(${sig.params}) {`).indent((fn) => fn.line(read)).line("}");
+    for (const withOptions of [false, true]) {
+      const sig = signature(operation, withParams);
+      const call = `raw.${camel(operation.name)}(${list(sig.args, withParams ? "params" : "", withOptions ? "options" : "")})`;
+      body.line();
+      javadoc(body, operationDoc(operation), withOptions ? [...tags, OPTIONS_TAG] : tags);
+      if (tags.length > 0) body.line("@Deprecated");
+      const read = operation.events !== undefined ? `return EventStream.lazy(() -> ${call}.data());` : returns === "void" ? `${call};` : `return ${call}.data();`;
+      body.line(`public ${returns} ${camel(operation.name)}(${list(sig.params, withOptions ? OPTIONS_PARAM : "")}) {`).indent((fn) => fn.line(read)).line("}");
+    }
   }
 }
 
@@ -232,17 +245,22 @@ function emitWait(body: CodeWriter, ir: Ir, operation: Operation, wait: Wait): v
   const variants = named.length > 0 && !hasRequiredNamed(operation) ? [false, true] : [named.length > 0];
   for (const withParams of variants) {
     const sig = signature(operation, withParams);
-    const args = [sig.args, withParams ? "params" : ""].filter((part) => part !== "").join(", ");
+    const args = list(sig.args, withParams ? "params" : "");
+    const waitDoc = `${operation.name}, then ${wait.poll} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result. A cancelled call stops the wait.`;
+    const throwsTag = `@throws Waits.WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms`;
     body.line();
-    javadoc(body, [`${operation.name}, then ${wait.poll} every ${wait.intervalMs} ms until ${wait.field} is ${wait.done.join(" or ")}; the finished result.`], [`@throws Waits.WaitTimeoutException when the work is not done within ${wait.timeoutMs} ms`]);
+    javadoc(body, [waitDoc], [throwsTag]);
+    body.line(`public ${type} ${camel(operation.name)}AndWait(${sig.params}) {`).indent((fn) => fn.line(`return ${camel(operation.name)}AndWait(${list(args, NO_OPTIONS)});`)).line("}");
+    body.line();
+    javadoc(body, [waitDoc], [throwsTag, OPTIONS_TAG]);
     // The poll operation's path parameters in its own order (the id from the result, the rest from this call's arguments), then its query and header parameters.
     const pollPath = poll.params.filter((param) => param.in === "path").map((param) => (param.name === wait.param ? `current.${camel(wait.from)}()` : camel(param.name)));
     const pollNamed = retained.filter((param) => param.in !== "path");
     const pollParams = withParams && pollNamed.length > 0 ? [`${paramsClass(poll)}.builder()${pollNamed.map((param) => `.${camel(param.name)}(params.${camel(param.name)}())`).join("")}.build()`] : [];
-    const pollCall = `${camel(wait.poll)}(${[...pollPath, ...pollParams].join(", ")})`;
-    body.line(`public ${type} ${camel(operation.name)}AndWait(${sig.params}) {`).indent((fn) => {
-      fn.line(`${type} first = ${camel(operation.name)}(${args});`);
-      fn.line(`return Waits.until(first, (${type} current) -> ${pollCall}, (${type} current) -> java.util.Arrays.asList(${wait.done.map(str).join(", ")}).contains(current.${camel(wait.field)}()), runtime.clock(), ${wait.intervalMs}L, ${wait.timeoutMs}L);`);
+    const pollCall = `${camel(wait.poll)}(${list(...pollPath, ...pollParams, "options")})`;
+    body.line(`public ${type} ${camel(operation.name)}AndWait(${list(sig.params, OPTIONS_PARAM)}) {`).indent((fn) => {
+      fn.line(`${type} first = ${camel(operation.name)}(${list(args, "options")});`);
+      fn.line(`return Waits.until(first, (${type} current) -> ${pollCall}, (${type} current) -> java.util.Arrays.asList(${wait.done.map(str).join(", ")}).contains(current.${camel(wait.field)}()), runtime.clock(), ${wait.intervalMs}L, ${wait.timeoutMs}L, options.cancellation());`);
     });
     body.line("}");
   }
@@ -270,7 +288,7 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
   const params = paramsClass(operation);
   const name = `${camel(operation.name)}All`;
   const full = signature(operation, namedParams(operation).length > 0);
-  const call = (args: string): string => `${camel(operation.name)}(${[full.args, args].filter((part) => part !== "").join(", ")})`;
+  const call = (args: string): string => `${camel(operation.name)}(${list(full.args, args, "options")})`;
   const next = (state: string): string => {
     if (paginate.kind === "link") return "";
     if (paginate.kind === "after") {
@@ -290,15 +308,21 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
     const short = signature(operation, false);
     body.line();
     javadoc(body, doc);
-    body.line(`public Iterable<${item}> ${name}(${short.params}) {`).indent((fn) => fn.line(`return ${name}(${[short.args, `${params}.builder().build()`].filter((part) => part !== "").join(", ")});`)).line("}");
+    body.line(`public Iterable<${item}> ${name}(${short.params}) {`).indent((fn) => fn.line(`return ${name}(${list(short.args, `${params}.builder().build()`)});`)).line("}");
+    body.line();
+    javadoc(body, doc, [OPTIONS_TAG]);
+    body.line(`public Iterable<${item}> ${name}(${list(short.params, OPTIONS_PARAM)}) {`).indent((fn) => fn.line(`return ${name}(${list(short.args, `${params}.builder().build()`, "options")});`)).line("}");
   }
   body.line();
   javadoc(body, doc);
-  body.line(`public Iterable<${item}> ${name}(${full.params}) {`).indent((fn) => {
+  body.line(`public Iterable<${item}> ${name}(${full.params}) {`).indent((fn) => fn.line(`return ${name}(${list(full.args, namedParams(operation).length > 0 ? "params" : "", NO_OPTIONS)});`)).line("}");
+  body.line();
+  javadoc(body, doc, [OPTIONS_TAG]);
+  body.line(`public Iterable<${item}> ${name}(${list(full.params, OPTIONS_PARAM)}) {`).indent((fn) => {
     if (paginate.kind === "link") {
       // The Link header names the next page: the same operation is called at that URL.
       const raw = `RawResult<${pageType}>`;
-      const at = (url: string): string => `raw.${camel(operation.name)}At(${[full.args, namedParams(operation).length > 0 ? "params" : "", url].filter((part) => part !== "").join(", ")})`;
+      const at = (url: string): string => `raw.${camel(operation.name)}At(${list(full.args, namedParams(operation).length > 0 ? "params" : "", url, "options")})`;
       fn.line("return Pages.iterate(").indent((args) => {
         args.line("java.util.Optional.<String>empty(),");
         args.line(`(java.util.Optional<String> url) -> ${at("url.map(runtime::pageUrl).orElse(null)")},`);
@@ -316,7 +340,7 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
     const state = inBody && operation.body !== undefined ? { type: javaType(operation.body, `operations.${operation.name}.body`), first: "body", fetch: call("current") } : { type: params, first: "params", fetch: call("current") };
     if (inBody) {
       const path = operation.params.filter((param) => param.in === "path").map((param) => camel(param.name));
-      state.fetch = `${camel(operation.name)}(${[...path, "current", namedParams(operation).length > 0 ? "params" : ""].filter((part) => part !== "").join(", ")})`;
+      state.fetch = `${camel(operation.name)}(${list(...path, "current", namedParams(operation).length > 0 ? "params" : "", "options")})`;
     }
     fn.line("return Pages.iterate(").indent((args) => {
       args.line(`${state.first},`);
@@ -348,6 +372,7 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     config.forEach((item) => body.line(`private ${configType(item)} ${camel(item.name)};`));
     body.line("private String server = DEFAULT_SERVER;");
     body.line("private String baseUrl;").line("private Transport transport;").line("private Long timeoutMs = DEFAULT_TIMEOUT_MS;");
+    body.line("private RetryPolicy retry = RetryPolicy.defaults();").line("private int maxRedirects = DEFAULT_MAX_REDIRECTS;");
     body.line("private final List<MiddlewareEntry> middleware = new ArrayList<>();").line("private final List<EventListener> listeners = new ArrayList<>();").line("private Observe.Tracer tracer;");
     body.line("private Clock clock;").line("private ProxySelector proxy;").line("private SSLContext sslContext;").line("private final List<String> allowedPaginationOrigins = new ArrayList<>();");
     const versions = ir.apiVersions;
@@ -371,6 +396,8 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
         ["server", "this.server"],
         ["baseUrl", "this.baseUrl"],
         ["timeoutMs", "this.timeoutMs"],
+        ["retry", "this.retry"],
+        ["maxRedirects", "this.maxRedirects"],
       ];
       fn.line(`return "Builder{" + ${shown.map(([name, value], index) => `"${index === 0 ? "" : ", "}${name}=" + ${value}`).join(" + ")} + "}";`);
     }).line("}");
@@ -379,6 +406,8 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
     setter("baseUrl", "String", "A base URL that replaces the server, e.g. for a proxy or a local mock.", "this.baseUrl = value;");
     setter("transport", "Transport", "Sends the requests; defaults to java.net.http.", "this.transport = value;");
     setter("timeoutMs", "Long", "Timeout of each request in milliseconds; null for none. Defaults to 60000.", "this.timeoutMs = value;");
+    setter("retry", "RetryPolicy", "The retry policy of every call; a call's CallOptions.retry() replaces it. Retries are off by default (maxRetries 0).", "this.retry = value;");
+    setter("maxRedirects", "int", "The most redirects followed per attempt; 0 turns following off. Defaults to 5.", "this.maxRedirects = value;");
     setter("middleware", "MiddlewareEntry", "Adds your own middleware; it runs after the SDK's own middleware.", "this.middleware.add(value);");
     setter("onEvent", "EventListener", "Adds a listener for the request lifecycle events (request.start, request.retry, request.end, request.error) and events emitted by middleware; call it again for more listeners. A listener that throws never breaks a call.", "this.listeners.add(value);");
     setter("onEvents", "List<EventListener>", "Adds several event listeners at once; they all receive every event, in order.", "this.listeners.addAll(value);");
@@ -416,15 +445,15 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode", "Observe"].map((name) => `${pkg}.runtime.${name}`),
+    ...["CallOptions", "Clock", "EventListener", transport, "RetryPolicy", "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode", "Observe"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
-  writer.line(`public class ${client} {`).indent((body) => {
+  writer.line(`public class ${client} implements AutoCloseable {`).indent((body) => {
     javadoc(body, ["Server names and their base URLs."]);
     body.line("public static final Map<String, String> SERVERS = servers$();");
     javadoc(body, ["The server used when none is chosen."]);
     body.line(`public static final String DEFAULT_SERVER = ${str(ir.defaultServer)};`);
-    body.line("private static final long DEFAULT_TIMEOUT_MS = 60000L;").line();
+    body.line("private static final long DEFAULT_TIMEOUT_MS = 60000L;").line("private static final int DEFAULT_MAX_REDIRECTS = 5;").line();
     ir.operations.forEach((operation) => emitSpec(body, ir, operation));
     body.line().line("private final ClientRuntime runtime;").line("private final Raw raw = new Raw();").line();
 
@@ -437,12 +466,15 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
       fn.line("String baseUrl = builder.baseUrl == null ? SERVERS.get(builder.server) : builder.baseUrl;");
       const versions = ir.apiVersions;
       const version = versions === undefined ? ", null" : `, new ClientRuntime.ApiVersion(${str(versions.header)}, builder.apiVersion, Arrays.asList(${versions.values.map(str).join(", ")}))`;
-      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version}, builder.allowedPaginationOrigins, builder.tracer);`);
+      fn.line(`this.runtime = new ClientRuntime(baseUrl, transport, clock, sdk, registry, builder.middleware, builder.listeners, builder.timeoutMs, new SdkInfo(${str(sdk.name)}, ${str(sdk.version)}, "java")${version}, builder.allowedPaginationOrigins, builder.tracer, builder.retry, builder.maxRedirects, builder.transport == null);`);
     });
     body.line("}");
     body.line();
     javadoc(body, [`A new builder for ${client}.`]);
     body.line("public static Builder builder() {").indent((fn) => fn.line("return new Builder();")).line("}");
+    body.line();
+    javadoc(body, ["Releases the connections of the transport this client built. A transport passed to the builder is not closed: it is its owner's to close.", "On Java 21 and later the default transport closes its HttpClient; on older versions there is nothing to release, and the connections go with the client."]);
+    body.line("@Override").line("public void close() {").indent((fn) => fn.line("runtime.close();")).line("}");
     body.line();
     javadoc(body, ["The same operations, returning RawResult so the HTTP status and headers are available."]);
     body.line("public Raw raw() {").indent((fn) => fn.line("return raw;")).line("}");

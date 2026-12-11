@@ -87,6 +87,8 @@ function builtInOptions(ir: Ir): string[][] {
     ["baseUrl", "`String`", "Replaces the server URL, e.g. for a proxy or a local mock."],
     ["transport", "`Transport`", "Sends requests. Defaults to java.net.http."],
     ["timeoutMs", "`Long`", "Per-request timeout in milliseconds; `null` for none. Defaults to 60000."],
+    ["retry", "`RetryPolicy`", "Retries 408, 429, 5xx and network or timeout failures with backoff and `Retry-After`; off by default (`maxRetries` 0). A `POST` or `PATCH` is retried only with an idempotency key (`CallOptions.idempotencyKey`, or `autoIdempotencyKey`) or `retryNonIdempotent`."],
+    ["maxRedirects", "`int`", "The most redirects the client follows per attempt; 0 turns following off. Defaults to 5."],
     ["middleware", "`MiddlewareEntry`", "Adds your own middleware, run after the SDK's. Can be called repeatedly."],
     ["onEvent", "`EventListener`", "Adds a listener for `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware. Can be called repeatedly."],
     ["onEvents", "`List<EventListener>`", "Adds several listeners at once."],
@@ -156,6 +158,7 @@ function emitErrors(writer: CodeWriter, ir: Ir, input: JavaInput, plan: ReadmePl
   writer.line("## Error handling").line();
   const declared = [...new Set(ir.operations.flatMap((operation) => operation.errors.map((error) => error.name)))].sort();
   writer.line("A response outside 2xx throws `ApiException` (`status()`, `body()`, `requestId()`, `retryable()`); a request that gets no response throws `TransportException`. Both are unchecked.");
+  writer.line("`TransportException.reason()` is `network`, `timeout` or `cancelled`; a cancelled call (`Cancellation.cancel()` or an interrupted thread) is never retried. Every operation also takes a `CallOptions` as its last argument (timeout, headers, retry policy, idempotency key, `Cancellation`), and the client is `AutoCloseable`: `close()` releases the connections of the transport it built.");
   if (declared.length > 0) writer.line(`Declared errors are subclasses of \`ApiException\`: ${declared.map((name) => `\`${exceptionName(name)}\``).join(", ")}.`);
   writer.line();
   const failing = plan.failing;

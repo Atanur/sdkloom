@@ -169,7 +169,10 @@ after(() => rmSync(root, { recursive: true, force: true }));
 const CHECK = `
 import com.acme.payments.*;
 import com.acme.payments.runtime.ApiException;
+import com.acme.payments.runtime.CallOptions;
 import com.acme.payments.runtime.DecodeException;
+import com.acme.payments.runtime.RetryPolicy;
+import com.acme.payments.runtime.TransportException;
 import com.acme.payments.runtime.EventListener;
 import com.acme.payments.runtime.Observe;
 import com.acme.payments.testing.PaymentsExamples;
@@ -284,6 +287,24 @@ public class Check {
             check(error.getMessage().equals("apiKey is required"), error.getMessage());
         }
         check(PaymentsClient.SERVERS.get("sandbox").equals("https://sandbox.example.com/v1"), PaymentsClient.SERVERS);
+        // SDKL-CALL-001, SDKL-LIFE-001, SDKL-LIFE-002: call options on every method, a cancellation of its own, close()
+        mock = PaymentsMock.create();
+        client = mock.client();
+        mock.getOrder().returns(PaymentsExamples.order().id("c1").build());
+        check(client.getOrder("c", CallOptions.builder().header("x-call", "1").build()).id().equals("c1"), "call options");
+        check("1".equals(mock.getOrder().calls().get(0).header("x-call")), "call header");
+        check(client.getOrder("c", GetOrderParams.builder().build(), CallOptions.none()).id().equals("c1"), "params and options");
+        check(client.raw().getOrder("c", CallOptions.none()).response().status() == 200, "raw options");
+        com.acme.payments.runtime.Cancellation token = new com.acme.payments.runtime.Cancellation();
+        token.cancel();
+        try {
+            client.getOrder("c", CallOptions.builder().cancellation(token).build());
+            throw new AssertionError("expected a cancellation");
+        } catch (TransportException error) {
+            check(error.reason().equals("cancelled") && !error.retryable(), error.reason());
+        }
+        client.close();
+        check(PaymentsClient.builder().apiKey("k").retry(RetryPolicy.retries(2)).maxRedirects(0).build() instanceof AutoCloseable, "AutoCloseable");
         System.out.println("OK");
     }
 }

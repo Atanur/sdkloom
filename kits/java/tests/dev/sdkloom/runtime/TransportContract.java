@@ -1,4 +1,6 @@
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-HTTP-014
+// @requirement SDKL-HTTP-015
 package dev.sdkloom.runtime;
 
 import static dev.sdkloom.runtime.TestData.entry;
@@ -182,6 +184,79 @@ public abstract class TransportContract {
             () -> transport().send(new HttpRequest("GET", "http://127.0.0.1:1/"), new SendOptions(null)));
 
         assertEquals("network", error.reason());
+    }
+
+    /** A server whose "/redirect" answers 302 to "/target", "/chunked" sends its body in chunks and "/truncated" announces 16 bytes more than it sends. */
+    private static String serveOddities(HttpServer server) {
+        server.createContext("/", (exchange) -> {
+            String path = exchange.getRequestURI().getPath();
+            byte[] body = "hello world".getBytes(StandardCharsets.UTF_8);
+            if (path.equals("/redirect")) {
+                exchange.getResponseHeaders().add("location", "/target");
+                exchange.sendResponseHeaders(302, -1);
+                exchange.close();
+            } else if (path.equals("/chunked")) {
+                exchange.sendResponseHeaders(200, 0);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write(body, 0, 5);
+                    out.flush();
+                    out.write(body, 5, body.length - 5);
+                }
+            } else if (path.equals("/truncated")) {
+                exchange.sendResponseHeaders(200, body.length + 16L);
+                OutputStream out = exchange.getResponseBody();
+                out.write(body);
+                out.flush();
+                exchange.close();
+            } else {
+                exchange.sendResponseHeaders(200, 0);
+                exchange.close();
+            }
+        });
+        server.start();
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    @Test
+    public void aRedirectIsReturnedNotFollowed() throws IOException {
+        HttpServer server = server();
+        try {
+            String base = serveOddities(server);
+
+            HttpResponse response = transport().send(new HttpRequest("GET", base + "/redirect"), new SendOptions(null));
+
+            assertEquals(302, response.status());
+            assertEquals("/target", response.header("location"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void aChunkedBodyIsReadWhole() throws IOException {
+        HttpServer server = server();
+        try {
+            String base = serveOddities(server);
+
+            assertEquals("hello world", transport().send(new HttpRequest("GET", base + "/chunked"), new SendOptions(null)).text());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void aBodyShorterThanItsContentLengthIsANetworkFailure() throws IOException {
+        HttpServer server = server();
+        try {
+            String base = serveOddities(server);
+
+            TransportException error = assertThrows(TransportException.class,
+                () -> transport().send(new HttpRequest("GET", base + "/truncated"), new SendOptions(null)));
+
+            assertEquals("network", error.reason());
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test
