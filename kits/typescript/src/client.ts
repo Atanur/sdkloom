@@ -33,11 +33,50 @@ export interface MiddlewareEntry {
   readonly run: (request: HttpRequest, next: Next, base: ContextBase) => Promise<HttpResponse>;
 }
 
+/**
+ * A credential config field: the secret as text, or a function that returns it, synchronously or not (a token
+ * provider backed by Vault, AWS STS, or a GCP or Azure workload identity). The function runs before every request the
+ * middleware handles, so it should cache what it fetches.
+ */
+export type Credential = string | (() => string | Promise<string>);
+
+/** A credential provider failed or gave something that is not text; the call is not sent. */
+export class CredentialError extends Error {
+  constructor(middleware: string, field: string, cause?: unknown) {
+    const reason = cause === undefined ? "did not return text" : `failed: ${cause instanceof Error ? cause.message : String(cause)}`;
+    super(`the credential ${field} of middleware ${middleware} ${reason}`, cause === undefined ? undefined : { cause });
+    this.name = "CredentialError";
+  }
+}
+
+/** A middleware's configuration as the SDK user gives it: a text field may also be a credential provider. */
+export type Configured<C> = { readonly [K in keyof C]: C[K] | (string extends C[K] ? Credential : never) };
+
 /** Binds a middleware to its configuration. */
-export function entry<C>(name: string, middleware: Middleware<C>, config: C): MiddlewareEntry {
+export function entry<C>(name: string, middleware: Middleware<C>, config: Configured<C>): MiddlewareEntry {
   // The middleware reads ctx.config as is; console.log and JSON.stringify of it show "[REDACTED]": it holds secrets.
-  const hidden = typeof config === "object" && config !== null ? hideConfig(config) : config;
-  return { name, run: (request, next, base) => middleware(request, next, { ...base, config: hidden }) };
+  const hidden = (typeof config === "object" && config !== null ? hideConfig(config) : config) as C;
+  const providers = typeof config === "object" && config !== null ? Object.entries(config).filter(([, value]) => typeof value === "function") : [];
+  if (providers.length === 0) return { name, run: (request, next, base) => middleware(request, next, { ...base, config: hidden }) };
+  return {
+    name,
+    run: async (request, next, base) => {
+      const resolved: Record<string, unknown> = { ...(config as object) };
+      for (const [field, provider] of providers) resolved[field] = await resolveCredential(name, field, provider as () => unknown);
+      return middleware(request, next, { ...base, config: hideConfig(resolved) as C });
+    },
+  };
+}
+
+async function resolveCredential(middleware: string, field: string, provider: () => unknown): Promise<string> {
+  let value: unknown;
+  try {
+    value = await provider();
+  } catch (error: unknown) {
+    throw new CredentialError(middleware, field, error);
+  }
+  if (typeof value !== "string") throw new CredentialError(middleware, field);
+  return value;
 }
 
 function hideConfig<C extends object>(config: C): C {
@@ -85,6 +124,8 @@ export interface OperationSpec<R> {
   readonly errors: Readonly<Record<number, ErrorFactory>>;
   /** Operation-level middleware names, looked up in the client's registry. */
   readonly use: readonly string[];
+  /** SDK-wide middleware this operation does not run (a public endpoint leaves out authentication). */
+  readonly skip?: readonly string[];
   /** The first API version that has the operation. */
   readonly since?: string;
 }
@@ -276,7 +317,8 @@ export async function callOperation<R, H = Readonly<Record<string, never>>>(runt
     request: (method, url) => new HttpRequest(method, url),
     send,
   };
-  const entries = [...runtime.middleware, ...spec.use.map((name) => lookup(runtime.registry, name)), ...runtime.userMiddleware];
+  const sdkWide = spec.skip === undefined ? runtime.middleware : runtime.middleware.filter((item) => !(spec.skip ?? []).includes(item.name));
+  const entries = [...sdkWide, ...spec.use.map((name) => lookup(runtime.registry, name)), ...runtime.userMiddleware];
   const handlers: Handler[] = entries.map((item) => (current, next) => item.run(current, next, base));
 
   let response: HttpResponse;

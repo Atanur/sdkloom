@@ -21,7 +21,7 @@ export type Builtin =
   | "req.method" | "req.url" | "req.header" | "req.withHeader" | "req.withoutHeader" | "req.withUrl" | "req.withBody" | "req.text"
   | "res.status" | "res.header" | "res.text" | "res.json"
   | "ctx.config" | "ctx.operation.name" | "ctx.operation.method" | "ctx.operation.path" | "ctx.sdk.name" | "ctx.sdk.version" | "ctx.sdk.language"
-  | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.delete" | "ctx.emit" | "ctx.request" | "ctx.send"
+  | "ctx.clock.now" | "ctx.clock.sleep" | "ctx.state.get" | "ctx.state.set" | "ctx.state.setIfAbsent" | "ctx.state.delete" | "ctx.state.deleteIf" | "ctx.emit" | "ctx.request" | "ctx.send"
   | "input" | "logic" | "json.get" | "error.message"
   | "Math.min" | "Math.max" | "Math.floor" | "Math.ceil" | "Math.abs" | "Math.random" | "String" | "Number" | "btoa" | "encodeURIComponent"
   | "randomUUID" | "hmacSha256Hex" | "hmacSha256Base64" | "JSON.parse"
@@ -49,7 +49,7 @@ const t = (base: Base, nullable = false): Type => ({ base, nullable });
 /** Argument positions that take a string; a JSON value passed there is converted like String(value) in every target. */
 export const STRING_PARAMS: Readonly<Partial<Record<Builtin, readonly number[]>>> = {
   "req.header": [0], "req.withHeader": [0, 1], "req.withoutHeader": [0], "req.withUrl": [0], "res.header": [0], "ctx.request": [0, 1],
-  "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.delete": [0], "ctx.emit": [0], Number: [0], btoa: [0],
+  "ctx.state.get": [0], "ctx.state.set": [0], "ctx.state.setIfAbsent": [0], "ctx.state.delete": [0], "ctx.state.deleteIf": [0, 1], "ctx.emit": [0], Number: [0], btoa: [0],
   "req.withBody": [0], encodeURIComponent: [0], hmacSha256Hex: [0, 1], hmacSha256Base64: [0, 1], "JSON.parse": [0],
 };
 const ASYNC: ReadonlySet<Builtin> = new Set(["next", "ctx.send", "ctx.clock.sleep", "res.text", "res.json"]);
@@ -576,9 +576,9 @@ class Checker {
       }
       if (actual.base !== expected && actual.base !== "json") this.fail(arg.line, `${label} needs ${DESCRIBE[expected]} here; this is ${DESCRIBE[actual.base]}`, "SL-T011");
     });
-    if (builtin.id === "ctx.state.set" && expr.args[2] !== undefined) {
+    if ((builtin.id === "ctx.state.set" || builtin.id === "ctx.state.setIfAbsent") && expr.args[2] !== undefined) {
       const options = expr.args[2];
-      if (options.kind !== "object" || options.entries.length !== 1 || options.entries[0]?.key !== "ttlMs") this.fail(options.line, "the third argument of ctx.state.set is { ttlMs }", "SL-T013");
+      if (options.kind !== "object" || options.entries.length !== 1 || options.entries[0]?.key !== "ttlMs") this.fail(options.line, `the third argument of ${label} is { ttlMs }`, "SL-T013");
       this.numeric(options.entries[0].value, "ttlMs");
     }
     if (builtin.id === "Math.min" || builtin.id === "Math.max") {
@@ -642,7 +642,9 @@ class Checker {
         "clock.sleep": { id: "ctx.clock.sleep", returns: t("void"), arity: [1], args: ["number"] },
         "state.get": { id: "ctx.state.get", returns: t("json", true), arity: [1], args: ["string"] },
         "state.set": { id: "ctx.state.set", returns: t("void"), arity: [2, 3], args: ["string", "any"] },
+        "state.setIfAbsent": { id: "ctx.state.setIfAbsent", returns: t("boolean"), arity: [2, 3], args: ["string", "any"] },
         "state.delete": { id: "ctx.state.delete", returns: t("void"), arity: [1], args: ["string"] },
+        "state.deleteIf": { id: "ctx.state.deleteIf", returns: t("void"), arity: [2], args: ["string", "string"] },
         emit: { id: "ctx.emit", returns: t("void"), arity: [2], args: ["string", "map"] },
         request: { id: "ctx.request", returns: t("request"), arity: [2], args: ["string", "string"] },
         send: { id: "ctx.send", returns: t("response"), arity: [1], args: ["request"] },

@@ -6,7 +6,7 @@ import { MODEL_HELPERS } from "./emit-models.ts";
 import { constantName, docComment, errorClassName, importLine, memberDoc, pascal, propertyKey, quote, usedNames } from "./naming.ts";
 import { bodyType, decoderExpr, encoderFn, headersName, headerSpec, headerType, operationResultType, requestKind, resultDecoder, resultKind, textEvents, tsType } from "./types.ts";
 
-const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "tracer", "clock"];
+const CLIENT_OPTIONS = ["server", "baseUrl", "transport", "tls", "timeoutMs", "allowedPaginationOrigins", "middleware", "onEvent", "tracer", "clock"];
 
 export function clientName(ir: Ir): string {
   return `${ir.name}Client`;
@@ -168,7 +168,7 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     .indent((body) => {
       configFields(ir).forEach((field) => {
         docComment(body, memberDoc(field.doc, field.deprecated));
-        body.line(`readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${fieldType(field)};`);
+        body.line(`readonly ${propertyKey(field.name)}${field.optional ? "?" : ""}: ${field.credential === true ? "Credential" : fieldType(field)};`);
       });
       docComment(body, [`Named server. Defaults to ${quote(ir.defaultServer)}.`]);
       body.line("readonly server?: ServerName;");
@@ -176,6 +176,8 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
       body.line("readonly baseUrl?: string;");
       docComment(body, ["Sends requests. Defaults to fetch()."]);
       body.line("readonly transport?: Transport;");
+      docComment(body, ["TLS for the default transport on Node.js: extra trusted CA certificates, and a client certificate and key for mutual TLS (PEM text). Ignored when `transport` is set."]);
+      body.line("readonly tls?: TlsOptions;");
       docComment(body, ["Per-request timeout in milliseconds. Defaults to 60000."]);
       body.line("readonly timeoutMs?: number;");
       docComment(body, ["Extra origins (scheme://host[:port]) a Link pagination URL may leave the base URL for. Same-origin is always allowed."]);
@@ -249,6 +251,7 @@ function emitSpec(writer: CodeWriter, operation: Operation, wired: ReadonlySet<s
       );
       body.line("},");
       body.line(`use: [${operation.use.map(quote).join(", ")}],`);
+      if (operation.skip !== undefined && operation.skip.length > 0) body.line(`skip: [${operation.skip.map(quote).join(", ")}],`);
       if (operation.since !== undefined) body.line(`since: ${quote(operation.since)},`);
     })
     .line("};")
@@ -308,7 +311,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: SdkIdentity): void {
       if (waits) ctor.line("this.#clock = clock;");
       ctor.line("const runtime: ClientRuntime = {").indent((runtime) => {
         runtime.line("baseUrl: options.baseUrl ?? SERVERS[options.server ?? DEFAULT_SERVER],");
-        runtime.line("transport: options.transport ?? fetchTransport(),");
+        runtime.line("transport: options.transport ?? (options.tls === undefined ? fetchTransport() : nodeTransport(options.tls)),");
         runtime.line(`middleware: [${ir.use.map((name) => entryExpr(ir, name)).join(", ")}],`);
         runtime.line("registry: {").indent((registry) => opLevel.forEach((name) => registry.line(`${propertyKey(name)}: ${entryExpr(ir, name)},`)));
         runtime.line("},");
@@ -465,10 +468,11 @@ function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait):
 }
 
 const RUNTIME_IMPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
-  ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "MiddlewareEntry", "OperationSpec", "RawResult"]],
+  ["./runtime/client.ts", ["callOperation", "entry"], ["CallOptions", "ClientRuntime", "Credential", "MiddlewareEntry", "OperationSpec", "RawResult"]],
   ["./runtime/context.ts", ["createState", "systemClock"], ["Clock", "EventListener"]],
   ["./runtime/observe.ts", [], ["Tracer"]],
   ["./runtime/transport.ts", ["fetchTransport"], ["Transport"]],
+  ["./runtime/transport-node.ts", ["nodeTransport"], ["TlsOptions"]],
   ["./runtime/models.ts", MODEL_HELPERS, []],
   ["./runtime/pagination.ts", ["nextLink", "paginate", "resolvePageUrl"], []],
   ["./runtime/sse.ts", [], ["ServerSentEvent"]],

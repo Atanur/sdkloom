@@ -7,6 +7,7 @@ export const basic = middleware(
   "basic",
   {
     doc: "Sends the user name and password with HTTP Basic authentication.",
+    auth: true,
     config: { username: t.string({ doc: "User name." }), password: t.secret({ doc: "Password." }) },
   },
   async (req, next, ctx) => next(req.withHeader("authorization", `Basic ${btoa(`${ctx.config.username}:${ctx.config.password}`)}`)),

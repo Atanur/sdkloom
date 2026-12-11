@@ -13,12 +13,14 @@ import {
   type Report,
 } from "./checks.ts";
 import type { HttpMethod, ParamLocation, Stability } from "./ir.ts";
+import { checkMiddlewareAuth, checkOperationAuth, type AuthContext } from "./validate-auth.ts";
 import { checkOperationHttp } from "./validate-http.ts";
 import { checkFields, checkTypeNode, type TypeContext } from "./validate-types.ts";
 
 interface OperationContext extends TypeContext {
   /** Names of declared middleware. */
   readonly middlewares: ReadonlySet<string>;
+  readonly auth: AuthContext;
 }
 
 const METHODS: readonly HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -205,6 +207,7 @@ function checkOperation(operation: Record<string, unknown>, path: string, contex
   checkErrors(operation["errors"], `${path}.errors`, context);
   checkOneOf(operation["stability"], STABILITIES, `${path}.stability`, context.report);
   checkUse(operation["use"], `${path}.use`, context.middlewares, context.report);
+  checkOperationAuth(operation, path, context.middlewares, context.auth, context.report);
   checkOptionalText(operation, "doc", path, context.report);
   checkOptionalText(operation, "deprecated", path, context.report);
 }
@@ -596,7 +599,11 @@ export function validateIr(value: unknown): string[] {
   const defaultServer = value["defaultServer"];
   if (typeof defaultServer !== "string" || !servers.has(defaultServer)) report("defaultServer", `unknown server ${String(defaultServer)}`);
   const typeContext: TypeContext = { report, kinds: collectTypes(value["types"], report) };
-  const context: OperationContext = { ...typeContext, middlewares: checkMiddlewares(value["middlewares"], typeContext) };
+  const context: OperationContext = {
+    ...typeContext,
+    middlewares: checkMiddlewares(value["middlewares"], typeContext),
+    auth: checkMiddlewareAuth(value["middlewares"], value["use"], report),
+  };
   checkUse(value["use"], "use", context.middlewares, report);
   checkTypes(value["types"], context);
   checkOperations(value["operations"], context, value["types"]);

@@ -8,7 +8,7 @@ import { describeArgument, emitRedactedToString, propertyName } from "./emit-mod
 import { csharp, csType, decode, decodeNullable, decoder, doc, encoder, fieldType, initializer, paramEncoder, pascal, pathParamName, str, typeName } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock"];
+export const CLIENT_OPTIONS = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock", "ClientCertificates", "TrustedRoots"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -19,6 +19,12 @@ export function configFields(ir: Ir): Field[] {
     }
   }
   return [...fields.values()];
+}
+
+/** The type of a config option: a credential field is a Credential (text or a provider function), any other field its model type. */
+export function optionType(ir: Ir, item: Pick<Field, "type" | "optional" | "credential">): string {
+  if (item.credential === true) return item.optional ? "Credential?" : "Credential";
+  return fieldType(ir, { type: item.type, optional: item.optional, nullable: false });
 }
 
 type Kind = "json" | "bytes" | "stream" | "multipart" | undefined;
@@ -133,6 +139,7 @@ function emitSpec(writer: CodeWriter, operation: Operation): void {
       ...(operation.since === undefined ? [] : [str(operation.since)]),
       ...(operation.contentType === undefined ? [] : [`contentType: ${str(operation.contentType)}`]),
       ...(operation.accept === undefined ? [] : [`accept: ${str(operation.accept)}`]),
+      ...(operation.skip === undefined || operation.skip.length === 0 ? [] : [`skip: new string[] { ${operation.skip.map(str).join(", ")} }`]),
     ];
     spec.line(`new string[] {${operation.use.length === 0 ? "" : ` ${operation.use.map(str).join(", ")} `}}${extra.map((part) => `, ${part}`).join("")});`);
   });
@@ -378,8 +385,11 @@ function emitIterator(writer: CodeWriter, ir: Ir, operation: Operation, paginate
 function configEntry(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
-  const config = middleware.config.map((item) => `P(${str(item.name)}, ${paramEncoder(ir, item, `settings.${pascal(item.name)}`)})`);
-  return `MiddlewareEntry.Of(${str(name)}, Middlewares.${csharpName(name)}, ${pairs(config)})`;
+  const config = middleware.config.filter((item) => item.credential !== true).map((item) => `P(${str(item.name)}, ${paramEncoder(ir, item, `settings.${pascal(item.name)}`)})`);
+  // Credentials stay as given; the kit resolves them to text before every request the middleware handles.
+  const credentials = middleware.config.filter((item) => item.credential === true).map((item) => `new KeyValuePair<string, Credential?>(${str(item.name)}, settings.${pascal(item.name)})`);
+  const extra = credentials.length === 0 ? "" : `, new KeyValuePair<string, Credential?>[] { ${credentials.join(", ")} }`;
+  return `MiddlewareEntry.Of(${str(name)}, Middlewares.${csharpName(name)}, ${pairs(config)}${extra})`;
 }
 
 function emitOptions(writer: CodeWriter, ir: Ir): void {
@@ -388,7 +398,7 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     configFields(ir).forEach((item) => {
       doc(body, item.doc === undefined ? [] : [item.doc]);
       const presence = { type: item.type, optional: item.optional, nullable: false };
-      body.line(`public ${fieldType(ir, presence)} ${pascal(item.name)} { get; set; }${initializer(ir, presence)}`).line();
+      body.line(`public ${optionType(ir, item)} ${pascal(item.name)} { get; set; }${initializer(ir, presence)}`).line();
     });
     const option = (lines: string[], declaration: string): void => {
       doc(body, lines);
@@ -397,6 +407,8 @@ function emitOptions(writer: CodeWriter, ir: Ir): void {
     option(["A key of Client.Servers; Client.DefaultServer when null."], "public string? Server { get; set; }");
     option(["Replaces the server's URL, e.g. for a proxy or a test server."], "public string? BaseUrl { get; set; }");
     option(["Sends requests; one shared HttpClient (no redirects) when null. Wrap your own HttpClient in HttpClientTransport to change proxies or TLS."], "public ITransport? Transport { get; set; }");
+    option(["Client certificates for mutual TLS, offered to the server by the default transport. Ignored when Transport is set."], "public System.Security.Cryptography.X509Certificates.X509Certificate2Collection? ClientCertificates { get; set; }");
+    option(["Certificate authorities that must have issued the server's certificate, instead of the system's, for the default transport. Ignored when Transport is set."], "public System.Security.Cryptography.X509Certificates.X509Certificate2Collection? TrustedRoots { get; set; }");
     option(["Limits each call; Client.DefaultTimeoutMs when null."], "public long? TimeoutMs { get; set; }");
     option(["Extra origins (scheme://host[:port]) a Link pagination URL may leave BaseUrl for. Same-origin is always allowed."], "public IReadOnlyList<string> AllowedPaginationOrigins { get; set; } = Array.Empty<string>();");
     option(["Runs after the SDK's own middleware, in order."], "public IReadOnlyList<MiddlewareEntry> Middleware { get; set; } = Array.Empty<MiddlewareEntry>();");
@@ -445,7 +457,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fn.line("var clock = settings.Clock ?? new SystemClock();");
       fn.line("var runtime = new ClientRuntime(").indent((args) => {
         args.line("baseUrl,");
-        args.line("settings.Transport ?? new HttpClientTransport(),");
+        args.line("settings.Transport ?? new HttpClientTransport(settings.ClientCertificates, settings.TrustedRoots),");
         args.line("clock,");
         args.line(`new MiddlewareEntry[] {${ir.use.length === 0 ? "" : ` ${ir.use.map((name) => configEntry(ir, name)).join(", ")} `}},`);
         args.line(`new Dictionary<string, MiddlewareEntry> {${opLevel.length === 0 ? "" : ` ${opLevel.map((name) => `[${str(name)}] = ${configEntry(ir, name)}`).join(", ")} `}},`);

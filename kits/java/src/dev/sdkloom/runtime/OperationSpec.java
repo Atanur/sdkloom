@@ -48,6 +48,8 @@ public final class OperationSpec {
     final Decoder<?> decode;
     final Map<Integer, ErrorFactory> errors;
     final List<String> use;
+    /** Names of SDK-wide middleware this operation does not run. */
+    final List<String> skip;
     /** The first API version that has the operation, or null. */
     final String since;
 
@@ -66,6 +68,7 @@ public final class OperationSpec {
         this.decode = builder.decode;
         this.errors = Collections.unmodifiableMap(new LinkedHashMap<>(builder.errors));
         this.use = Collections.unmodifiableList(new ArrayList<>(builder.use));
+        this.skip = Collections.unmodifiableList(new ArrayList<>(builder.skip));
     }
 
     public static Builder builder(String name, String method, String path) {
@@ -90,6 +93,7 @@ public final class OperationSpec {
         private Decoder<?> decode;
         private final Map<Integer, ErrorFactory> errors = new LinkedHashMap<>();
         private final List<String> use = new ArrayList<>();
+        private final List<String> skip = new ArrayList<>();
         private String since;
 
         private Builder(String name, String method, String path) {
@@ -155,6 +159,12 @@ public final class OperationSpec {
 
         public Builder use(String middleware) {
             use.add(middleware);
+            return this;
+        }
+
+        /** Leaves an SDK-wide middleware out of this operation's chain (a public endpoint skips authentication). */
+        public Builder skip(String middleware) {
+            skip.add(middleware);
             return this;
         }
 

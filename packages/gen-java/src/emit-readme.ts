@@ -126,7 +126,7 @@ function emitQuickStart(writer: CodeWriter, input: JavaInput, plan: ReadmePlan):
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [camel(field.name), `\`${javaType(field.type, field.name)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [camel(field.name), `\`${field.credential === true ? "String` or `Credential" : javaType(field.type, field.name)}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
   const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line(`\`${clientName(ir)}.builder()\` has a setter for each option; \`build()\` creates the client:`).line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));

@@ -30,26 +30,43 @@ export const systemClock: Clock = {
 export interface State {
   get(key: string): unknown;
   set(key: string, value: unknown, options?: { readonly ttlMs?: number }): void;
+  /** Stores the value only when the key is absent or expired, atomically; true when it stored it. */
+  setIfAbsent(key: string, value: unknown, options?: { readonly ttlMs?: number }): boolean;
   delete(key: string): void;
+  /** Removes the value only when it is still the text `expected`, atomically. */
+  deleteIf(key: string, expected: string): void;
 }
 
 export function createState(clock: Clock): State {
   const entries = new Map<string, { readonly value: unknown; readonly expiresAt: number | undefined }>();
+  // JavaScript runs one piece of code at a time, so a read followed by a write with no await between them is atomic.
+  const read = (key: string): unknown => {
+    const entry = entries.get(key);
+    if (entry === undefined) return undefined;
+    if (entry.expiresAt !== undefined && clock.now() >= entry.expiresAt) {
+      entries.delete(key);
+      return undefined;
+    }
+    return entry.value;
+  };
+  const write = (key: string, value: unknown, ttlMs: number | undefined): void => {
+    entries.set(key, { value, expiresAt: ttlMs === undefined ? undefined : clock.now() + ttlMs });
+  };
   return {
-    get(key) {
-      const entry = entries.get(key);
-      if (entry === undefined) return undefined;
-      if (entry.expiresAt !== undefined && clock.now() >= entry.expiresAt) {
-        entries.delete(key);
-        return undefined;
-      }
-      return entry.value;
-    },
+    get: read,
     set(key, value, options) {
-      entries.set(key, { value, expiresAt: options?.ttlMs === undefined ? undefined : clock.now() + options.ttlMs });
+      write(key, value, options?.ttlMs);
+    },
+    setIfAbsent(key, value, options) {
+      if (read(key) !== undefined) return false;
+      write(key, value, options?.ttlMs);
+      return true;
     },
     delete(key) {
       entries.delete(key);
+    },
+    deleteIf(key, expected) {
+      if (read(key) === expected) entries.delete(key);
     },
   };
 }

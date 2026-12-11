@@ -33,6 +33,16 @@ export function configFields(ir: Ir): Field[] {
   return [...fields.values()];
 }
 
+/** The type of a config field: a credential may also be a function that returns the text (the async client's may be async). */
+export function configType(item: Field, asynchronous = false): string {
+  if (item.credential !== true) return pyType(item.type);
+  return asynchronous ? "Union[str, Callable[[], Union[str, Awaitable[str]]]]" : "Union[str, Callable[[], str]]";
+}
+
+function hasCredential(ir: Ir): boolean {
+  return configFields(ir).some((item) => item.credential === true);
+}
+
 function kind(node: TypeNode | undefined): "json" | "bytes" | "stream" | "multipart" | undefined {
   if (node === undefined) return undefined;
   return node.kind === "primitive" && (node.name === "bytes" || node.name === "stream" || node.name === "multipart") ? node.name : "json";
@@ -122,6 +132,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     );
     body.line("},");
     body.line(`use=(${operation.use.map((name) => `${str(name)}, `).join("")}),`);
+    if (operation.skip !== undefined && operation.skip.length > 0) body.line(`skip=(${operation.skip.map((name) => `${str(name)}, `).join("")}),`);
     if (operation.since !== undefined) body.line(`since=${str(operation.since)},`);
   });
   writer.line(")").line();
@@ -144,16 +155,18 @@ function operationDoc(operation: Operation): string[] {
 function configValue(ir: Ir, name: string): string {
   const middleware = ir.middlewares.find((candidate) => candidate.name === name);
   if (middleware === undefined) throw new Error(`unknown middleware ${name}`);
-  return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}})`;
+  const credentials = middleware.config.filter((item) => item.credential === true);
+  const names = credentials.length === 0 ? "" : `, (${credentials.map((item) => `${str(snake(item.name))}, `).join("")})`;
+  return `entry(${str(name)}, _middleware.${pythonName(name)}, {${middleware.config.map((item) => `${str(snake(item.name))}: ${snake(item.name)}`).join(", ")}}${names})`;
 }
 
 /** The constructor's parameters, shared by the blocking and the async client. */
-function clientSettings(ir: Ir): Param[] {
+function clientSettings(ir: Ir, asynchronous: boolean): Param[] {
   return [
     ["self"],
     "*",
     // A parameter that defaults to None is Optional[...]: PEP 484 forbids an implicit Optional, and mypy and pyright reject it.
-    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), `Optional[${pyType(item.type)}]`, "None"] : [snake(item.name), pyType(item.type)])),
+    ...configFields(ir).map((item): Param => (item.optional ? [snake(item.name), `Optional[${configType(item, asynchronous)}]`, "None"] : [snake(item.name), configType(item, asynchronous)])),
     ["server", "str", "DEFAULT_SERVER"],
     ["base_url", "Optional[str]", "None"],
     ["transport", "Optional[Transport]", "None"],
@@ -187,12 +200,12 @@ function emitAsyncClass(writer: CodeWriter, ir: Ir, style: PythonStyle): void {
   });
   writer.line().line();
 
-  const settings = clientSettings(ir);
+  const settings = clientSettings(ir, true);
   const forwarded = settings.flatMap((param) => (param === "*" || param[0] === "self" ? [] : [`${param[0]}=${param[0]}`]));
   writer.line(classLine(style, asyncClientName(ir))).indent((body) => {
     docstring(body, [ir.doc ?? ir.name, "", `The async client: the operations of ${clientName(ir)} as coroutines, async generators and async iterators.`, "", ...ASYNC_NOTE]);
     body.line(def(style, "__init__", settings, "None")).indent((fn) => {
-      fn.line(`client = ${clientName(ir)}(${forwarded.join(", ")})`);
+      fn.line(`client = ${clientName(ir)}(${forwarded.join(", ")})${hasCredential(ir) ? "  # type: ignore[arg-type]" : ""}`);
       fn.line("self.raw = _AsyncRaw(client.raw._runtime)");
       fn.line("self._clock = client._clock");
     });
@@ -237,7 +250,7 @@ function emitClass(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; rea
   });
   writer.line().line();
 
-  const settings = clientSettings(ir);
+  const settings = clientSettings(ir, false);
   writer.line(classLine(style, clientName(ir))).indent((body) => {
     docstring(body, [ir.doc ?? ir.name, "", "Thread-safe: one client can be shared between threads."]);
     body.line(def(style, "__init__", settings, "None")).indent((fn) => {
@@ -386,7 +399,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   const writer = preamble(python().line(header), style);
   writer.line("import ssl as _ssl").line("import warnings  # noqa: F401");
   writer.line("from decimal import Decimal  # noqa: F401");
-  typingImport(writer, style, `Any, ${asynchronous ? "AsyncIterator, " : ""}Dict, Iterable, Iterator, List, Optional, Sequence, Union`).line();
+  typingImport(writer, style, `Any, ${asynchronous ? "AsyncIterator, " : ""}${hasCredential(ir) ? `${asynchronous ? "Awaitable, " : ""}Callable, ` : ""}Dict, Iterable, Iterator, List, Optional, Sequence, Union`).line();
   writer.line("from . import middleware as _middleware  # noqa: F401");
   writer.line("from ._runtime.client import ApiVersion, CallOptions, ClientRuntime, MiddlewareEntry, OperationSpec, ParamSpec, RawResult, call_operation, entry  # noqa: F401");
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");

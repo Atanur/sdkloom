@@ -20,6 +20,8 @@ export interface PrimitiveDef extends FieldMeta {
   readonly name: PrimitiveName;
   /** The typed parts of a `multipart` body (see t.multipart and part). */
   readonly parts?: Readonly<Record<string, MultipartPartDef>>;
+  /** A middleware config secret the SDK user may also give as a function (see t.credential). */
+  readonly credential?: true;
 }
 
 /** One part of a typed multipart body, made with part.field() or part.file(). */
@@ -169,6 +171,13 @@ export const t = {
   }),
   /** A string that is never logged or emitted in plain text. */
   secret: primitive<string>("secret"),
+  /**
+   * A middleware config secret the SDK user gives either as text or as a function that returns it, possibly
+   * asynchronously (a token provider backed by Vault, AWS STS, or a GCP or Azure workload identity). Every SDK calls the
+   * function before each request the middleware handles, so the middleware always reads the current text in
+   * `ctx.config`. Only for middleware config; it is a secret otherwise.
+   */
+  credential: (options?: FieldMeta): Type<string> => ({ def: { kind: "primitive", name: "secret", credential: true, ...fieldMetaOf(options) } }),
   enum<const V extends readonly string[]>(values: V, options?: FieldMeta): Type<V[number]> {
     return { def: { kind: "enum", values: [...values], ...fieldMetaOf(options) } };
   },

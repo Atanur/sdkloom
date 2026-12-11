@@ -68,6 +68,12 @@ Each row: what you find in the existing SDK, and what to write in the definition
 |---|---|
 | Bearer / API key / basic auth | `sdkloom recipe add bearer` (`apiKeyHeader`, `basic`) |
 | OAuth 2.0 client credentials | `sdkloom recipe add oauthClientCredentials` |
+| OAuth 2.0 refresh token grant (with rotation) | `sdkloom recipe add oauthRefreshToken` |
+| Dynamic credentials, token provider callback (Vault, AWS STS, workload identity) | a `t.credential()` config field: text or a function, called before every request |
+| Public endpoint (OpenAPI `security: []`) | `auth: []` on the operation; authentication middleware are declared with `auth: true` |
+| Alternative auth schemes (OR) | `auth: [[apiKeyHeader], [oauthClientCredentials]]` on the operation |
+| Leave one SDK-wide middleware out of an operation | `skip: [retry]` on the operation |
+| mTLS / private CA | TypeScript `tls: { ca, cert, key }`, Python `ssl_context`, Java `sslContext`, Go `TLSConfig`, C# `ClientCertificates`/`TrustedRoots`; Rust: a TLS transport |
 | HMAC request signing | `sdkloom recipe add hmacSign` |
 | Retries with backoff | `sdkloom recipe add retry` |
 | Automatic idempotency keys | `sdkloom recipe add idempotencyKey` |

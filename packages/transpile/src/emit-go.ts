@@ -201,7 +201,7 @@ class GoEmitter {
     const inner = expr.kind === "await" ? expr.value : expr;
     if (inner.kind !== "call") return true;
     const builtin = this.checked.builtins.get(inner);
-    return !["ctx.clock.sleep", "ctx.state.set", "ctx.state.delete", "ctx.emit"].includes(builtin ?? "");
+    return !["ctx.clock.sleep", "ctx.state.set", "ctx.state.delete", "ctx.state.deleteIf", "ctx.emit"].includes(builtin ?? "");
   }
 
   private ifStatement(statement: Extract<Stmt, { kind: "if" }>, depth: number): void {
@@ -486,8 +486,15 @@ class GoEmitter {
         const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
         return `${ctx}.State.Set(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ${int(ttl)}`})`;
       }
+      case "ctx.state.setIfAbsent": {
+        const options = expr.args[2];
+        const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
+        return `${ctx}.State.SetIfAbsent(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ${int(ttl)}`})`;
+      }
       case "ctx.state.delete":
         return `${ctx}.State.Delete(${args.join(", ")})`;
+      case "ctx.state.deleteIf":
+        return `${ctx}.State.DeleteIf(${args.join(", ")})`;
       case "ctx.emit": {
         const fields = expr.args[1];
         const value = fields !== undefined && this.type(fields).base === "json" ? `sdkruntime.ToMap(${args[1] ?? ""})` : (args[1] ?? "nil");

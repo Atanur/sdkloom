@@ -139,6 +139,26 @@ class Importer {
     });
   }
 
+  /** The recipe that implements a security scheme, if one does. */
+  #recipe(name: string): string | undefined {
+    const components = isRecord(this.#document["components"]) ? this.#document["components"] : {};
+    const schemes = isRecord(components["securitySchemes"]) ? components["securitySchemes"] : {};
+    const scheme = resolve(this.#document, schemes[name]);
+    if (scheme === undefined) return undefined;
+    const flows = scheme["flows"];
+    return scheme["type"] === "apiKey" && scheme["in"] === "header"
+      ? "apiKeyHeader"
+      : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "bearer"
+        ? "bearer"
+        : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "basic"
+          ? "basic"
+          : scheme["type"] === "oauth2" && isRecord(flows) && isRecord(flows["clientCredentials"])
+            ? "oauthClientCredentials"
+            : scheme["type"] === "oauth2" && isRecord(flows) && isRecord(flows["authorizationCode"])
+              ? "oauthRefreshToken"
+              : undefined;
+  }
+
   /** Comments naming the recipe for each security scheme: sdkloom keeps authentication in middleware you own. */
   #security(): string[] {
     const components = isRecord(this.#document["components"]) ? this.#document["components"] : {};
@@ -146,17 +166,7 @@ class Importer {
     return Object.entries(schemes).flatMap(([name, value]) => {
       const scheme = resolve(this.#document, value);
       if (scheme === undefined) return [];
-      const flows = scheme["flows"];
-      const recipe =
-        scheme["type"] === "apiKey" && scheme["in"] === "header"
-          ? "apiKeyHeader"
-          : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "bearer"
-            ? "bearer"
-            : scheme["type"] === "http" && String(scheme["scheme"]).toLowerCase() === "basic"
-              ? "basic"
-              : scheme["type"] === "oauth2" && isRecord(flows) && isRecord(flows["clientCredentials"])
-                ? "oauthClientCredentials"
-                : undefined;
+      const recipe = this.#recipe(name);
       if (recipe === undefined) {
         this.#warn("security-scheme-unsupported", `securitySchemes.${name}`, `security scheme ${commentText(name)} (${commentText(String(scheme["type"]))}) has no recipe; write a middleware for it`, scheme);
         return [];
@@ -432,18 +442,45 @@ class Importer {
           this.#warn("callbacks-ignored", name, `${name}: callbacks (${Object.keys(entry["callbacks"]).join(", ")}) are not part of the SDK; left out`, entry["callbacks"]);
         }
         const doc = text(entry["summary"]) ?? text(entry["description"]);
+        const auth = this.#operationSecurity(entry, name);
         const spec = [
           ...this.#parameters(path, pathItem, entry, name),
           // A HEAD request has no body and its response has none: only its headers count.
           ...(call === "head" ? [] : this.#body(entry, name)),
           ...this.#responses(entry, name).filter((part) => call !== "head" || !/^(returns|events|accept):/.test(part)),
           ...(entry["deprecated"] === true ? [`deprecated: ${str("Deprecated in the OpenAPI document.")}`] : []),
+          ...(auth.public ? ["auth: []"] : []),
           ...(doc === undefined ? [] : [`doc: ${str(doc)}`]),
         ];
+        if (auth.comment !== undefined) operations.push(auth.comment);
         operations.push(`${key(name)}: ${call}(${str(path)}${spec.length === 0 ? "" : `, { ${spec.join(", ")} }`}),`);
       }
     }
     return operations;
+  }
+
+  /**
+   * An operation's own `security`. `security: []` makes it public: `auth: []` skips every SDK-wide authentication
+   * middleware (those declared with `auth: true`, as the recipes are). Other requirements that differ from the
+   * document's are alternatives (OR) of schemes that apply together (AND); they name middleware the definition does not
+   * import yet, so a comment spells out the `auth` to write once the recipes are added.
+   */
+  #operationSecurity(operation: Schema, name: string): { readonly public: boolean; readonly comment?: string } {
+    const own = operation["security"];
+    if (!Array.isArray(own)) return { public: false };
+    const requirements = own.filter(isRecord);
+    if (requirements.length === 0) return { public: true };
+    const global = this.#document["security"];
+    if (JSON.stringify(own) === JSON.stringify(global)) return { public: false };
+    const names = (requirement: Schema): string[] => Object.keys(requirement).map((scheme) => this.#recipe(scheme) ?? scheme);
+    const alternatives = requirements.map((requirement) => `[${names(requirement).join(", ")}]`);
+    const optional = requirements.some((requirement) => Object.keys(requirement).length === 0);
+    const unknown = requirements.flatMap((requirement) => Object.keys(requirement)).filter((scheme) => this.#recipe(scheme) === undefined);
+    if (unknown.length > 0) {
+      this.#warn("security-scheme-unsupported", name, `${name}: security scheme ${[...new Set(unknown)].map(commentText).join(", ")} has no recipe; write a middleware for it`, own);
+    }
+    const what = optional ? "authentication is optional" : requirements.length > 1 ? "any one of these authenticates" : "this authenticates";
+    return { public: false, comment: `// ${commentText(name)}: ${what}; once the recipes are in use, add auth: [${alternatives.join(", ")}].` };
   }
 
   /**

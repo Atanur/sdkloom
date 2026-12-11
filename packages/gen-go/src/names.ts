@@ -127,8 +127,8 @@ export function goType(node: TypeNode, prefix = ""): string {
 }
 
 /** The Go type of a field or parameter: nullable is a pointer, optional is sdkruntime.Opt. */
-export function fieldType(item: Pick<Field, "type" | "optional" | "nullable">, prefix = ""): string {
-  const base = goType(item.type, prefix);
+export function fieldType(item: Pick<Field, "type" | "optional" | "nullable"> & { readonly credential?: true | undefined }, prefix = ""): string {
+  const base = item.credential === true ? `${RUNTIME}.Credential` : goType(item.type, prefix);
   const nullable = item.nullable ? `*${base}` : base;
   return item.optional ? `${RUNTIME}.Opt[${nullable}]` : nullable;
 }

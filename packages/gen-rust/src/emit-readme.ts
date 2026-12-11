@@ -41,7 +41,7 @@ function newClient(plan: ReadmePlan): string[] {
   if (plan.config.length === 0) return ["    let client = Client::new(Options::default())?;"];
   return [
     "    let client = Client::new(Options {",
-    ...plan.config.map((entry) => `        ${snake(entry.field.name)}: ${entry.env === undefined ? fieldValue(entry.literal as ExampleLiteral) : `std::env::var(${str(entry.env)}).unwrap_or_default()`},`),
+    ...plan.config.map((entry) => `        ${snake(entry.field.name)}: ${entry.env === undefined ? (entry.field.credential === true ? `Credential::from(${literal(entry.literal as ExampleLiteral)})` : fieldValue(entry.literal as ExampleLiteral)) : entry.field.credential === true ? `std::env::var(${str(entry.env)}).unwrap_or_default().into()` : `std::env::var(${str(entry.env)}).unwrap_or_default()`},`),
     "        ..Options::default()",
     "    })?;",
   ];
@@ -49,7 +49,7 @@ function newClient(plan: ReadmePlan): string[] {
 
 /** A complete program: the use line, then main with a client and the body. */
 function program(crate: string, plan: ReadmePlan, names: readonly string[], body: readonly string[]): string[] {
-  const imported = [...new Set(["Client", "Options", ...names])].sort();
+  const imported = [...new Set(["Client", "Options", ...(plan.config.some((entry) => entry.field.credential === true) ? ["Credential"] : []), ...names])].sort();
   return [`use ${crate}::{${imported.join(", ")}};`, "", "fn main() -> Result<(), Box<dyn std::error::Error>> {", ...newClient(plan), ...(body.length === 0 ? [] : [""]), ...body, "    Ok(())", "}"];
 }
 
@@ -104,7 +104,7 @@ function emitQuickStart(writer: CodeWriter, crate: string, plan: ReadmePlan): vo
 
 function emitConfiguration(writer: CodeWriter, ir: Ir, plan: ReadmePlan): void {
   writer.line("## Configuration").line();
-  const options = configFields(ir).map((field) => [snake(field.name), `\`${fieldType({ type: field.type, optional: field.optional, nullable: false })}\``, field.optional ? "no" : "yes", field.doc ?? ""]);
+  const options = configFields(ir).map((field) => [snake(field.name), `\`${fieldType({ type: field.type, optional: field.optional, nullable: false, credential: field.credential })}\``, field.optional ? "no" : "yes", field.credential === true ? `${field.doc ?? ""} Text, or \`Credential::provider(|| Ok(token))\`, called before every request.`.trim() : (field.doc ?? "")]);
   const builtIn = builtInOptions(ir).map((row) => [row[0] ?? "", row[1] ?? "", "no", row[2] ?? ""]);
   writer.line("`Client::new(Options { .. })` takes these options; start from `Options::default()` and set what you need:").line();
   markdownTable(["Option", "Type", "Required", "Description"], [...options, ...builtIn]).forEach((line) => writer.line(line));

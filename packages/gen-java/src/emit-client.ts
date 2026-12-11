@@ -112,6 +112,7 @@ function emitSpec(writer: CodeWriter, ir: Ir, operation: Operation): void {
     ...(operation.events !== undefined && !textEvents(operation.events) ? [`.decode(${decoder(ir, operation.events, `operations.${operation.name}.events`)})`] : []),
     ...operation.errors.map((error) => `.error(${error.status}, ${exceptionName(error.name)}::new)`),
     ...operation.use.map((name) => `.use(${str(name)})`),
+    ...(operation.skip ?? []).map((name) => `.skip(${str(name)})`),
     ...(operation.since === undefined ? [] : [`.since(${str(operation.since)})`]),
     ".build();",
   ];
@@ -330,8 +331,8 @@ function emitIterator(body: CodeWriter, ir: Ir, operation: Operation, paginate: 
   body.line("}");
 }
 
-function configType(item: Field): string {
-  return javaType(item.type, `config.${item.name}`);
+export function configType(item: Field): string {
+  return item.credential === true ? "Credential" : javaType(item.type, `config.${item.name}`);
 }
 
 function entryFor(ir: Ir, name: string, native: ReadonlySet<string>): string {
@@ -374,7 +375,12 @@ function emitBuilder(writer: CodeWriter, ir: Ir, client: string): void {
       ];
       fn.line(`return "Builder{" + ${shown.map(([name, value], index) => `"${index === 0 ? "" : ", "}${name}=" + ${value}`).join(" + ")} + "}";`);
     }).line("}");
-    config.forEach((item) => setter(camel(item.name), configType(item), `${item.doc ?? item.name}${item.optional ? " Optional." : " Required."}`, `this.${camel(item.name)} = value;`));
+    config.forEach((item) => {
+      const doc = `${item.doc ?? item.name}${item.optional ? " Optional." : " Required."}`;
+      if (item.credential !== true) return setter(camel(item.name), configType(item), doc, `this.${camel(item.name)} = value;`);
+      setter(camel(item.name), "String", `${doc} The text of the secret.`, `this.${camel(item.name)} = Credential.of(value);`);
+      setter(camel(item.name), "Credential", `${doc} A function that returns the secret; it is called before every request that needs it, e.g. to fetch a token from a vault.`, `this.${camel(item.name)} = value;`);
+    });
     setter("server", "String", `A named server: ${ir.servers.map((server) => server.name).join(", ")}. Defaults to ${ir.defaultServer}.`, "this.server = value;");
     setter("baseUrl", "String", "A base URL that replaces the server, e.g. for a proxy or a local mock.", "this.baseUrl = value;");
     setter("transport", "Transport", "Sends the requests; defaults to java.net.http.", "this.transport = value;");
@@ -416,7 +422,7 @@ export function emitClient(ir: Ir, header: string, pkg: string, native: Readonly
     "java.util.HashMap",
     "javax.net.ssl.SSLContext",
     "java.util.Arrays",
-    ...["Clock", "EventListener", transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode", "Observe"].map((name) => `${pkg}.runtime.${name}`),
+    ...["Clock", "EventListener", ...(configFields(ir).some((item) => item.credential === true) ? ["Credential"] : []), transport, "MiddlewareEntry", "OperationSpec", "Pages", "Links", "Waits", "MultipartForm", "RawResult", "EventStream", "SdkInfo", "Transport", "ClientRuntime", "Decode", "Observe"].map((name) => `${pkg}.runtime.${name}`),
   ]);
   javadoc(writer, [ir.doc ?? ir.name, "", "Thread-safe: build one client and share it.", `Create one with ${client}.builder()...build().`]);
   writer.line(`public class ${client} {`).indent((body) => {

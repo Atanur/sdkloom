@@ -180,7 +180,8 @@ export function emitHarness(ir: Ir, module: string, pkg: string): string {
   writer.line(`func options(config map[string]any) ${prefix}Options {`).indent((fn) => {
     fn.line(`result := ${prefix}Options{}`);
     configFields(ir).forEach((item) => {
-      const read = `arg(${decoder(ir, item.type, "config", prefix)}, value, ${str(item.name)})`;
+      const decoded = `arg(${decoder(ir, item.type, "config", prefix)}, value, ${str(item.name)})`;
+      const read = item.credential === true ? `${RUNTIME}.StaticCredential(${decoded})` : decoded;
       fn.line(`if value, ok := config[${str(item.name)}]; ok {`).indent((branch) => branch.line(`result.${exported(item.name)} = ${item.optional ? `${RUNTIME}.Some(${read})` : read}`)).line("}");
     });
     if (ir.apiVersions !== undefined) fn.line('if value, ok := config["apiVersion"].(string); ok {').indent((branch) => branch.line("result.APIVersion = value")).line("}");

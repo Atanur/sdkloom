@@ -447,3 +447,40 @@ test("t.multipart() is untyped, t.multipart({...}) lists its parts in order", ()
     { name: "upload", file: true, optional: false, contentType: "text/csv" },
   ]);
 });
+
+test("an operation's auth skips the authentication middleware it does not name and adds the others to use", () => {
+  const apiKey = middleware("apiKey", { auth: true, config: { key: t.secret() } }, async (req, next) => next(req));
+  const oauth = middleware("oauth", { auth: true, config: { token: t.credential() } }, async (req, next) => next(req));
+  const retry = middleware("retry", {}, async (req, next) => next(req));
+  const def = sdk("A", {
+    servers: { prod: "https://a.example.com" },
+    use: [apiKey, retry],
+    operations: {
+      health: get("/health", { auth: [] }),
+      either: get("/either", { auth: [[apiKey], [oauth]] }),
+      noRetry: get("/no-retry", { skip: [retry] }),
+      plain: get("/plain"),
+    },
+  });
+  const { ir } = extract(def);
+  const byName = new Map(ir.operations.map((operation) => [operation.name, operation]));
+
+  assert.deepEqual(byName.get("health"), { ...byName.get("health"), use: [], skip: ["apiKey"], auth: [] });
+  assert.deepEqual([byName.get("either")?.use, byName.get("either")?.skip, byName.get("either")?.auth], [["oauth"], undefined, [["apiKey"], ["oauth"]]]);
+  assert.deepEqual([byName.get("noRetry")?.skip, byName.get("noRetry")?.auth], [["retry"], undefined]);
+  assert.equal("skip" in (byName.get("plain") ?? {}), false);
+  assert.equal(ir.middlewares.find((entry) => entry.name === "oauth")?.auth, true);
+  assert.equal(ir.middlewares.find((entry) => entry.name === "retry")?.auth, undefined);
+  assert.deepEqual(ir.middlewares.find((entry) => entry.name === "oauth")?.config, [
+    { name: "token", type: { kind: "primitive", name: "secret" }, optional: false, nullable: false, credential: true },
+  ]);
+});
+
+test("rejects skipping middleware that is not SDK-wide, or skipping one that auth names", () => {
+  const apiKey = middleware("apiKey", { auth: true }, async (req, next) => next(req));
+  const local = middleware("local", {}, async (req, next) => next(req));
+  const make = (spec: Parameters<typeof get>[1]) => sdk("A", { servers: { prod: "https://a.example.com" }, use: [apiKey], operations: { ping: get("/ping", spec) } });
+
+  assert.throws(() => extract(make({ skip: [local] })), /skip names local, which is not SDK-wide middleware/);
+  assert.throws(() => extract(make({ skip: [apiKey], auth: [[apiKey]] })), /apiKey is both skipped and named in auth/);
+});

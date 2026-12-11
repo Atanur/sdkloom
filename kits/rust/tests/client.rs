@@ -197,3 +197,77 @@ fn no_content_is_a_204_a_205_or_an_empty_body() {
         other => panic!("{:?}", other),
     }
 }
+
+#[test]
+fn state_set_if_absent_and_delete_if_are_atomic_and_honour_expiry() {
+    let clock = FakeClock::new(0);
+    let state = State::new(clock.clone() as Arc<dyn Clock>);
+    assert!(state.set_if_absent("lease", Json::str("a"), Some(100)));
+    assert!(!state.set_if_absent("lease", Json::str("b"), Some(100)));
+    assert_eq!(state.get("lease"), Json::str("a"));
+    state.delete_if("lease", "other");
+    assert_eq!(state.get("lease"), Json::str("a"));
+    clock.sleep(100);
+    assert!(state.set_if_absent("lease", Json::str("b"), None));
+    state.delete_if("lease", "b");
+    assert_eq!(state.get("lease"), Json::Null);
+    state.set("n", Json::int(1), None);
+    state.delete_if("n", "1");
+    assert_eq!(state.get("n"), Json::int(1));
+}
+
+#[test]
+fn state_set_if_absent_lets_exactly_one_thread_win() {
+    let clock: Arc<dyn Clock> = FakeClock::new(0);
+    let state = Arc::new(State::new(clock));
+    let winners: usize = (0..8).map(|i| { let state = state.clone(); std::thread::spawn(move || state.set_if_absent("k", Json::int(i), None)) }).collect::<Vec<_>>().into_iter().map(|handle| handle.join().unwrap() as usize).sum();
+    assert_eq!(winners, 1);
+}
+
+static SKIPPING: OperationSpec = OperationSpec { name: "getItem", method: "GET", path: "/v1/items/{id}", body: None, result: Some(Kind::Json), errors: &[], uses: &[], since: None, content_type: None, accept: None };
+
+#[test]
+fn skip_leaves_out_sdk_wide_middleware_but_not_user_middleware() {
+    let transport = MockTransport::new();
+    transport.route("GET", "/v1/items/{id}", None).reply(200, b"{}".to_vec(), vec![]);
+    let config = |label: &str| vec![("label".to_string(), Json::str(label))];
+    let mut rt = runtime(transport.clone(), vec![entry("auth", tag, config("auth")), entry("other", tag, config("other"))]);
+    rt.user_middleware = vec![entry("auth", tag, config("user"))];
+    call_skipping(&rt, &SKIPPING, &["auth"], Args { path: vec![("id", Json::str("1"))], ..Args::default() }, &CallOptions::default()).unwrap();
+    let sent = &transport.calls()[0];
+    assert_eq!((sent.header("x-auth").is_some(), sent.header("x-other").is_some(), sent.header("x-user").is_some()), (false, true, true));
+}
+
+fn bearer(request: Request, next: Next, ctx: &Context) -> Result<Response, Error> {
+    let token = sdkruntime::runtime::lang::to_string(&ctx.config("token"))?;
+    next(request.with_header("x-token", &token))
+}
+
+fn credential_call(credential: Option<Credential>, transport: &Arc<MockTransport>) -> Result<Response, Error> {
+    let rt = runtime(transport.clone(), vec![entry_with_credentials("bearer", bearer, vec![], vec![("token".to_string(), credential)])]);
+    static PLAIN: OperationSpec = OperationSpec { name: "op", method: "GET", path: "/op", body: None, result: None, errors: &[], uses: &[], since: None, content_type: None, accept: None };
+    call(&rt, &PLAIN, Args::default(), &CallOptions::default())
+}
+
+#[test]
+fn a_credential_is_resolved_before_every_request_and_stays_redacted() {
+    let transport = MockTransport::new();
+    transport.route("GET", "/op", None).reply(200, b"{}".to_vec(), vec![]);
+    credential_call(Some(Credential::from("fixed")), &transport).unwrap();
+    let counter = Arc::new(Mutex::new(0));
+    let next = counter.clone();
+    let provider = Credential::provider(move || { let mut n = next.lock().unwrap(); *n += 1; Ok(format!("t{}", *n)) });
+    assert_eq!(format!("{:?}", provider), "[REDACTED]");
+    credential_call(Some(provider.clone()), &transport).unwrap();
+    credential_call(Some(provider), &transport).unwrap();
+    let seen: Vec<_> = transport.calls().iter().map(|sent| sent.header("x-token")).collect();
+    assert_eq!(seen, vec![Some("fixed".to_string()), Some("t1".to_string()), Some("t2".to_string())]);
+}
+
+#[test]
+fn a_failing_provider_fails_the_call_naming_the_middleware_and_field() {
+    let transport = MockTransport::new();
+    let error = credential_call(Some(Credential::provider(|| Err("vault is down".to_string()))), &transport).unwrap_err().to_string();
+    assert!(error.contains("bearer") && error.contains("token") && error.contains("vault is down"), "{}", error);
+    assert!(transport.calls().is_empty());
+}

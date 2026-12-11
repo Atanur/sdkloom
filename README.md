@@ -120,7 +120,7 @@ sdkloom build --check  # fails if anything was edited by hand or is out of date
 sdkloom --cwd apis/billing build --config billing.config.ts   # --cwd: another directory; --config: another config file; -v / --version
 sdkloom test           # scenarios and schema round-trips in every language, your tests in every language, API coverage
 sdkloom serve          # a fake API with example data for every operation, for any SDK or team
-sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
+sdkloom recipe add retry   # ready-made middleware (retry, timing, bearer, basic, apiKeyHeader, oauthClientCredentials, oauthRefreshToken, hmacSign, idempotencyKey, userAgent, apiVersionHeader)
 sdkloom record getPet --args '{"id":"p1"}' --config-file ./staging.json   # one real call saved as a scenario, secrets masked
                        # credentials: --config-file (or "-" for stdin) or the SDKLOOM_CONFIG variable; --config <json> shows up in shell history and `ps`
                        # tokens, cookies and personal data are redacted too, so the scenario is safe to commit;
@@ -413,7 +413,11 @@ fails with `WebhookSignatureError`. To rotate a webhook secret without downtime,
 (a list in TypeScript, Python, Rust, Java and C#; `secret, previous...` in Go): the webhook is accepted when any of them signed it.
 Asymmetric signatures (Ed25519, RSA, ECDSA) are not supported yet: RSA and ECDSA are in the standard libraries of Go, Java
 and C# only (Ed25519 only in Go and newer Java), Python, Rust and the synchronous TypeScript kit have none, and every SDK
-must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`.
+must verify the same way. OAuth client credentials come as a recipe: `sdkloom recipe add oauthClientCredentials`. It fetches one token at a time however many calls
+run at once; `oauthRefreshToken` does the same for the refresh token grant. A `t.credential()` config field (the `bearer`
+recipe's token, say) takes the secret as text or as a function the SDK calls before every request: a token provider backed by
+Vault, AWS STS or a workload identity. An operation's `auth` says which authentication it accepts (OpenAPI `security`):
+`auth: []` for a public endpoint, `auth: [[apiKey], [oauth]]` for either.
 
 Business rules the SDK should offer on their own (a fee, a label, a check) are `logic()` functions:
 `logic("feeCents", { input: { amountCents: t.int(), country: t.string() }, returns: t.int() }, (input) => …)` in the
