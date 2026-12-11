@@ -46,9 +46,9 @@ test("the shop document imports to a definition that sdkloom accepts", async () 
   assert.match(source, /returns: t\.bytes\(\)/);
   assert.match(source, /body: t\.multipart\(\{ file: part\.file\(\{ optional: true \}\) \}\)/);
   assert.match(source, /events: OrderEvent/);
-  assert.match(source, /^import \{ del, get, model, part, post, sdk, t, union \} from "@sdkloom\/core";$/m);
-  assert.equal(warnings.length, 3);
-  assert.ok(warnings.some((warning) => /Category refers back to itself/.test(warning)));
+  assert.match(source, /^import \{ del, get, model, part, post, sdk, t, union, type ModelType \} from "@sdkloom\/core";$/m);
+  assert.equal(warnings.length, 2);
+  assert.match(source, /const Category: ModelType<unknown> = model\("Category", \{ slug: t\.string\(\), parent: t\.optional\(t\.lazy\(\(\) => Category\)\) \}\)/);
   assert.ok(warnings.some((warning) => /cookie parameter session/.test(warning)));
   assert.ok(warnings.some((warning) => /TRACE \/health/.test(warning)));
 });
@@ -113,7 +113,7 @@ test("schemas: refs, enums, maps, lists, nullable anyOf, and fallbacks with warn
   assert.match(source, /flags: t\.optional\(t\.list\(t\.bool\(\), \{ doc: "Flags\." \}\)\)/);
   assert.match(source, /when: t\.optional\(t\.datetime\(\)\)/);
   assert.match(source, /const ThingInline = model\("ThingInline", \{ a: t\.optional\(t\.number\(\)\) \}\)/);
-  for (const pattern of [/only string enums/, /free-form object/, /binary data inside a model/, /oneOf\/anyOf without a discriminator/, /Nope does not exist/, /other\.json#\/Thing is not a component schema/, /unsupported type "file"/, /a free-form value/, /ThingNone: no schema/]) {
+  for (const pattern of [/only string enums/, /binary data inside a model/, /oneOf\/anyOf without a discriminator/, /Nope does not exist/, /other\.json#\/Thing is not a component schema/, /unsupported type "file"/, /ThingNone: no schema; used t\.unknown\(\)/]) {
     assert.ok(warnings.some((warning) => pattern.test(warning)), `${String(pattern)} in ${warnings.join("; ")}`);
   }
 });
@@ -281,7 +281,7 @@ test("review fixes: no code from comments, single-part allOf, self-containing li
   assert.match(source, /union\("Pet", "kind", \{ dog: Dog \}\)/);
   assert.match(source, /\["__proto__"\]: t\.optional\(t\.string\(\)\)/);
   assert.match(source, /headers: \{ xId: t\.optional\(t\.wire\("x-id", t\.string\(\)\)\) \}/);
-  assert.ok(warnings.some((warning) => /Tree refers back to itself/.test(warning)), warnings.join("; "));
+  assert.ok(warnings.some((warning) => /Tree is a list, map or other plain schema that contains itself/.test(warning)), warnings.join("; "));
 });
 
 test("oneOf without a discriminator becomes t.oneOf when the options have different JSON kinds, in a model field", async () => {
@@ -322,9 +322,9 @@ test("oneOf without a discriminator becomes t.oneOf when the options have differ
   // Same kinds, a nullable option and a single option cannot be told apart: the first option is used, with a warning.
   assert.match(source, /same: t\.optional\(t\.int\(\)\)/);
   assert.match(source, /nullable: t\.optional\(t\.string\(\)\)/);
-  assert.equal(warnings.filter((warning) => /oneOf\/anyOf without a discriminator is only supported for options of different JSON kinds/.test(warning)).length, 4);
-  // A whole result cannot be a oneOf (only model fields can): the first option is used there too.
-  assert.match(source, /returns: t\.string\(\)/);
+  assert.equal(warnings.filter((warning) => /oneOf\/anyOf without a discriminator is only supported in a model field/.test(warning)).length, 3);
+  // A whole result can be a oneOf too.
+  assert.match(source, /returns: t\.oneOf\(t\.string\(\), t\.list\(t\.string\(\)\)\)/);
 });
 
 test("an integer with format int64 is imported as t.int() and the import says so once", () => {
