@@ -37,7 +37,7 @@ namespace Sdkloom.Runtime
     }
 
     /// <summary>Decoders: each checks one JSON value at a path such as "$.items[0]" and fails with a DecodeException.</summary>
-    public static class Decode
+    public static partial class Decode
     {
         private static string Describe(Json value)
         {
@@ -191,7 +191,7 @@ namespace Sdkloom.Runtime
     }
 
     /// <summary>Encoders for values that are not models.</summary>
-    public static class Encode
+    public static partial class Encode
     {
         public static Json Decimal(decimal value) => Json.Str(value.ToString(CultureInfo.InvariantCulture));
 

@@ -5,7 +5,7 @@
 import { variantLabel, type Ir, type ObjectType, type TypeNode } from "@sdkloom/ir";
 import { configFields, mockResultType, resultKind, textEvents } from "./emit-client.ts";
 import { propertyName } from "./emit-models.ts";
-import { csharp, csType, decoder, doc, encoder, example, nullableDecoder, nullableEncoder, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
+import { csharp, csType, decoder, doc, encoder, example, exampleVariant, nullableDecoder, nullableEncoder, pascal, qualifier, str, typeName, unionInterface } from "./names.ts";
 
 const MOCK_BASE_URL = "http://mock.sdkloom.invalid";
 const OPTION_NAMES = ["Server", "BaseUrl", "Transport", "TimeoutMs", "Middleware", "OnEvent", "OnEvents", "Tracer", "Clock"];
@@ -98,15 +98,15 @@ export function emitMock(ir: Ir, header: string, namespace: string): string {
           });
           body.line("};");
         } else if (named.type.kind === "oneOf") {
-          const first = named.type.variants[0];
+          const first = exampleVariant(ir, named.name, named.type.variants);
           if (first === undefined) throw new Error(`types.${named.name}: a oneOf needs a variant`);
           doc(body, [`A ${typeName(named.name)} holding its first variant.`]);
           body.line(`public static ${q(typeName(named.name))} ${typeName(named.name)}() => ${q(typeName(named.name))}.From${variantLabel(first)}(${example(ir, first, `types.${named.name}`, q)});`);
         } else if (named.type.kind === "union") {
-          const first = named.type.variants[0];
+          const first = exampleVariant(ir, named.name, named.type.variants.map((variant) => ({ kind: "ref" as const, name: variant.type })));
           if (first === undefined) throw new Error(`types.${named.name}: a union needs a variant`);
-          doc(body, [`The first variant, a ${typeName(first.type)}.`]);
-          body.line(`public static ${q(unionInterface(named.name))} ${typeName(named.name)}() => ${typeName(first.type)}();`);
+          doc(body, [`The first variant, a ${typeName(first.name)}.`]);
+          body.line(`public static ${q(unionInterface(named.name))} ${typeName(named.name)}() => ${typeName(first.name)}();`);
         }
       });
     });

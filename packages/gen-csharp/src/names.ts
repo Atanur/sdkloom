@@ -96,6 +96,9 @@ const CS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   string: "string",
   secret: "string",
   datetime: "string",
+  date: "string",
+  uuid: "string",
+  unknown: "Json",
   decimal: "decimal",
   int: "long",
   int64: "long",
@@ -150,6 +153,7 @@ export function initializer(ir: Ir, item: Presence): string {
   if (node.kind === "list") return ` = Array.Empty<${csType(ir, node.item)}>();`;
   if (node.kind === "map") return ` = new Dictionary<string, ${csType(ir, node.value)}>();`;
   if (node.kind === "primitive" && (node.name === "bytes" || node.name === "stream")) return " = Array.Empty<byte>();";
+  if (node.kind === "primitive" && node.name === "unknown") return " = Json.Null;";
   if (node.kind === "primitive" || node.kind === "enum") return ' = "";';
   return " = null!;";
 }
@@ -157,7 +161,11 @@ export function initializer(ir: Ir, item: Presence): string {
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: "Decode.String",
   secret: "Decode.String",
-  datetime: "Decode.String",
+  datetime: "Decode.DateTimeString",
+  date: "Decode.DateString",
+  uuid: "Decode.UuidString",
+  bytes: "Decode.Bytes",
+  unknown: "Decode.Unknown",
   decimal: "Decode.Decimal",
   int: "Decode.Integer",
   int64: "Decode.Integer",
@@ -205,6 +213,8 @@ export function decodeNullable(ir: Ir, node: TypeNode, path: string, value: stri
   return `${nullableDecoder(ir, node, path)}(${value}, ${at})`;
 }
 
+const isUnknown = (node: TypeNode): boolean => node.kind === "primitive" && node.name === "unknown";
+
 /** Reads one model field from the object `json` at `path`. */
 export function fieldDecoder(ir: Ir, item: Field, path: string): string {
   const at = `types.${path}`;
@@ -213,7 +223,7 @@ export function fieldDecoder(ir: Ir, item: Field, path: string): string {
   if (item.optional && item.nullable) return `Decode.Optional(json, ${name}, path, ${nullableDecoder(ir, item.type, at)})`;
   if (item.optional) return `Decode.${value ? "OptionalValue" : "OptionalRef"}(json, ${name}, path, ${decoder(ir, item.type, at)})`;
   if (item.nullable) return `Decode.Required(json, ${name}, path, ${nullableDecoder(ir, item.type, at)})`;
-  return `Decode.Required(json, ${name}, path, ${decoder(ir, item.type, at)})`;
+  return `Decode.Required(json, ${name}, path, ${isUnknown(item.type) ? "Decode.UnknownNotNull" : decoder(ir, item.type, at)})`;
 }
 
 /** The JSON form of a present (non-null) value. */
@@ -225,6 +235,8 @@ export function encoder(ir: Ir, node: TypeNode, value: string, depth = 0): strin
       if (node.name === "number") return `Json.Float(${value})`;
       if (node.name === "bool") return `Json.Bool(${value})`;
       if (node.name === "decimal") return `Encode.Decimal(${value})`;
+      if (node.name === "bytes") return `Encode.Bytes(${value})`;
+      if (node.name === "unknown") return value;
       return `Json.Str(${value})`;
     case "enum":
       return `Json.Str(${value})`;
@@ -263,6 +275,10 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: str("string"),
   secret: str("secret"),
   datetime: str("2026-01-01T00:00:00Z"),
+  date: str("2026-01-01"),
+  uuid: str("00000000-0000-4000-8000-000000000000"),
+  unknown: "Json.Null",
+  bytes: "Array.Empty<byte>()",
   decimal: "1.00m",
   int: "1L",
   int64: "1L",
@@ -288,6 +304,23 @@ export function example(ir: Ir, node: TypeNode, path: string, qualify: (type: st
     case "oneOf":
       return inline(path);
   }
+}
+
+/** Whether an example of the type is finite: required, non-null fields are followed, lists and maps are empty. */
+function finiteExample(ir: Ir, node: TypeNode, stack: readonly string[]): boolean {
+  if (node.kind !== "ref") return true;
+  if (stack.includes(node.name)) return false;
+  const next = [...stack, node.name];
+  const type = namedType(ir, node.name).type;
+  if (type.kind === "object") return type.fields.every((field) => field.optional || field.nullable || finiteExample(ir, field.type, next));
+  if (type.kind === "union") return type.variants.some((variant) => finiteExample(ir, { kind: "ref", name: variant.type }, next));
+  if (type.kind === "oneOf") return type.variants.some((variant) => finiteExample(ir, variant, next));
+  return true;
+}
+
+/** The first variant of a oneOf whose example is finite (a recursive type's example must not call itself forever), else the first. */
+export function exampleVariant<T extends TypeNode>(ir: Ir, owner: string, variants: readonly T[]): T | undefined {
+  return variants.find((variant) => finiteExample(ir, variant, [owner])) ?? variants[0];
 }
 
 /** Prefixes every generated type name in a piece of code with global::<namespace>. */
