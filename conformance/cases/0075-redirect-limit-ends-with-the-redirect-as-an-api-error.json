@@ -1,0 +1,53 @@
+{
+  "id": "0075-redirect-limit-ends-with-the-redirect-as-an-api-error",
+  "name": "past maxRedirects the last redirect is the response, an ApiError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-014"
+  ],
+  "config": {
+    "maxRedirects": 1
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    },
+    {
+      "method": "GET",
+      "path": "/a"
+    }
+  ],
+  "respond": [
+    {
+      "status": 302,
+      "headers": {
+        "location": "/a"
+      }
+    },
+    {
+      "status": 302,
+      "headers": {
+        "location": "/b"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "error": "ApiError"
+  }
+}

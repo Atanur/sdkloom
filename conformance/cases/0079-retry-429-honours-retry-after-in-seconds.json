@@ -1,0 +1,56 @@
+{
+  "id": "0079-retry-429-honours-retry-after-in-seconds",
+  "name": "a 429 with Retry-After in delta-seconds is retried",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-RETRY-002"
+  ],
+  "config": {
+    "retry": {
+      "maxRetries": 2,
+      "initialDelayMs": 1,
+      "jitter": false
+    }
+  },
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    },
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": [
+    {
+      "status": 429,
+      "headers": {
+        "retry-after": "0"
+      }
+    },
+    {
+      "status": 200,
+      "json": {
+        "id": "i1",
+        "name": "Widget",
+        "status": "open",
+        "deletedAt": null
+      }
+    }
+  ],
+  "expect": {
+    "equals": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "0087-truncated-body-is-a-transport-error",
+  "name": "a body shorter than its Content-Length is a TransportError",
+  "level": "MUST",
+  "requirements": [
+    "SDKL-HTTP-015"
+  ],
+  "config": {},
+  "call": {
+    "op": "getItem",
+    "args": {
+      "id": "i1"
+    }
+  },
+  "expectRequests": [
+    {
+      "method": "GET",
+      "path": "/items/i1"
+    }
+  ],
+  "respond": {
+    "status": 200,
+    "json": {
+      "id": "i1",
+      "name": "Widget",
+      "status": "open",
+      "deletedAt": null
+    },
+    "truncate": true
+  },
+  "expect": {
+    "error": "TransportError"
+  }
+}
