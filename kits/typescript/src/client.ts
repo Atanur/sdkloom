@@ -4,7 +4,7 @@ import { createEmitter, type Clock, type Context, type ContextBase, type EventLi
 import { ApiError, type ErrorFactory } from "./errors.ts";
 import { encodeForm } from "./form.ts";
 import { readHeaders, type HeaderSpec } from "./headers.ts";
-import { ArgumentError, buildUrl, collectBytes, HttpRequest, INSPECT, REDACTED, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
+import { ArgumentError, buildUrl, HttpRequest, INSPECT, REDACTED, type HttpResponse, type QueryScalar, type QueryValue, type RequestBody } from "./http.ts";
 import { DecodeError, encodeJson, type Decoder } from "./models.ts";
 import { checkParts, encodeMultipart, type MultipartForm, type PartSpec } from "./multipart.ts";
 import { runPipeline, type Handler, type Next } from "./pipeline.ts";
@@ -13,7 +13,7 @@ import { decodeEvents, parseEvents } from "./sse.ts";
 import type { SendOptions, Transport } from "./transport.ts";
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error. A stream body is passed to the transport unread and a stream result is the response body as it arrives; a bytes result is read whole.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -21,9 +21,11 @@ import type { SendOptions, Transport } from "./transport.ts";
 // @quote       [2] "The 5xx (Server Error) class of status code indicates that the server is aware that it has erred or is incapable of performing the requested method."
 // @retrieved   2026-12-05
 // @tests       tests/client.test.ts
+// @tests       tests/stream.test.ts
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-HTTP-014
 export type Middleware<C> = (request: HttpRequest, next: Next, ctx: Context<C>) => Promise<HttpResponse>;
 
 export interface MiddlewareEntry {
@@ -160,13 +162,14 @@ const BYTES_TYPE = "application/octet-stream";
 const FIRST_SUCCESS = 200;
 const LAST_SUCCESS = 299;
 
-async function encodeBody(spec: OperationSpec<unknown>, value: unknown): Promise<{ content: Uint8Array; type: string } | undefined> {
+function encodeBody(spec: OperationSpec<unknown>, value: unknown): { content: RequestBody; type: string } | undefined {
   const { body: kind, encode } = spec;
   if (kind === undefined || value === undefined) return undefined;
   if (kind === "json") return { content: encodeJson(encode === undefined ? value : encode(value as never)), type: spec.contentType ?? JSON_TYPE };
   if (kind === "form") return encodeForm(encode === undefined ? value : encode(value as never));
   if (kind === "multipart") return encodeMultipart(spec.parts === undefined ? (value as MultipartForm) : checkParts(value as MultipartForm, spec.parts));
-  return { content: await collectBytes(value as RequestBody), type: spec.contentType ?? BYTES_TYPE };
+  // bytes and stream bodies go as they are: a stream is read only while it is sent, never collected first.
+  return { content: value as RequestBody, type: spec.contentType ?? BYTES_TYPE };
 }
 
 function acceptFor(spec: OperationSpec<unknown>): string {
@@ -185,7 +188,7 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
     return value === undefined ? [] : [[param.wire ?? param.name, String(value)]];
   });
 
-  const body = await encodeBody(spec, args["body"]);
+  const body = encodeBody(spec, args["body"]);
   const headers: [string, string][] = [
     ["accept", acceptFor(spec)],
     ...(body === undefined ? [] : [["content-type", body.type] as [string, string]]),
@@ -196,12 +199,6 @@ async function buildRequest(runtime: ClientRuntime, spec: OperationSpec<unknown>
   const base = options.baseUrl ?? runtime.baseUrl;
   const url = options.url === undefined ? buildUrl(base, spec.path, pathParams, query) : resolveUrl(base, options.url);
   return headers.reduce((request, [name, value]) => request.withHeader(name, value), new HttpRequest(spec.method, url, [], body?.content));
-}
-
-async function singleChunk(bytes: Uint8Array): Promise<AsyncIterable<Uint8Array>> {
-  return (async function* chunks(): AsyncGenerator<Uint8Array> {
-    yield bytes;
-  })();
 }
 
 /** No content follows a 204 or 205, and a HEAD answer has none. */
@@ -222,6 +219,8 @@ function readNoBody<R>(spec: OperationSpec<R>, response: HttpResponse): R {
 
 async function readResult<R>(spec: OperationSpec<R>, response: HttpResponse): Promise<R> {
   if (spec.result === undefined || spec.result === "events") return spec.result === "events" ? (decodeEvents(parseEvents(response.chunks()), spec.decodeEvent) as R) : (undefined as R);
+  // A stream result is the body as it arrives: nothing is read here, not even to see whether it is empty.
+  if (spec.result === "stream") return response.chunks() as R;
   const empty = NO_CONTENT.has(response.status) || (await response.bytes()).length === 0;
   if (empty && spec.optional === true) return undefined as R;
   switch (spec.result) {
@@ -234,8 +233,6 @@ async function readResult<R>(spec: OperationSpec<R>, response: HttpResponse): Pr
       return (empty ? "" : await response.text()) as R;
     case "bytes":
       return (await response.bytes()) as R;
-    case "stream":
-      return (await singleChunk(await response.bytes())) as R;
     default:
       return undefined as R;
   }
@@ -265,7 +262,7 @@ export async function callOperation<R, H = Readonly<Record<string, never>>>(runt
   const sendOptions: SendOptions = {
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
-    ...(spec.result === "events" ? { stream: true } : {}),
+    ...(spec.result === "events" || spec.result === "stream" ? { stream: true } : {}),
   };
   const send: Next = (current) => runtime.transport(current, sendOptions);
   const emit = createEmitter(runtime.listeners);

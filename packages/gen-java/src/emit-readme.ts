@@ -75,6 +75,12 @@ function overloads(operation: Operation): boolean[] {
   return named.length > 0 && !named.some((param) => !param.optional) ? [false, true] : [named.length > 0];
 }
 
+/** Whether an operation sends or returns a stream (InputStream). */
+function streams(operation: Operation): boolean {
+  const isStream = (node: Operation["body"]): boolean => node !== undefined && node.kind === "primitive" && node.name === "stream";
+  return isStream(operation.body) || isStream(operation.returns);
+}
+
 function operationRows(operation: Operation): string[][] {
   const result = operation.events === undefined ? (resultTypeOf(operation) ?? "void") : `EventStream<${javaType(operation.events, "events")}>`;
   const description = operation.deprecated === undefined ? (operation.doc ?? "") : `Deprecated: ${operation.deprecated}`;
@@ -187,7 +193,9 @@ export function emitReadme(input: JavaInput): string {
   if (ir.operations.length === 0) writer.line("The API definition has no operations yet.").line();
   else {
     markdownTable(["Method", "HTTP", "Description"], ir.operations.flatMap(operationRows)).forEach((line) => writer.line(line));
-    writer.line().line(`These are methods of \`${clientName(ir)}\`. \`client.raw()\` has the same operations returning \`RawResult\`, so the HTTP status and headers are available. The query and header parameters of an operation are one \`<Operation>Params\` object, made with \`<Operation>Params.builder()\`.`).line();
+    writer.line().line(`These are methods of \`${clientName(ir)}\`. \`client.raw()\` has the same operations returning \`RawResult\`, so the HTTP status and headers are available. The query and header parameters of an operation are one \`<Operation>Params\` object, made with \`<Operation>Params.builder()\`.`).line();    if (ir.operations.some(streams)) {
+      writer.line("An `InputStream` body is sent as it is read, with chunked transfer coding, and an `InputStream` result is the response body as it arrives: neither is held in memory, so large uploads and downloads stay small. Read a result to the end, or close it, to release the connection. A streamed body can be sent once, so a retry of it fails instead of resending it. A `byte[]` body or result is held in memory whole.").line();
+    }
   }
   emitPagination(writer, ir, input, plan);
   emitErrors(writer, ir, input, plan);

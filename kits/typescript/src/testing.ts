@@ -1,7 +1,7 @@
 // sdkloom TypeScript kit: test helpers shipped inside every generated SDK.
 
 import type { Clock } from "./context.ts";
-import { HttpResponse, parseJson, type HeaderList, type HttpRequest } from "./http.ts";
+import { collectBytes, HttpResponse, parseJson, type HeaderList, type HttpRequest } from "./http.ts";
 import { encodeJson, type Decoder } from "./models.ts";
 import { encodeEvents, type ServerSentEvent } from "./sse.ts";
 import type { SendOptions } from "./transport.ts";
@@ -101,7 +101,9 @@ export class MockTransport {
    * The Transport function; routes added later take priority, and a route with answers beats one without, so a mock for
    * /users/me still answers when /users/{id} (registered later, with no answer yet) matches too.
    */
-  readonly send = async (request: HttpRequest, _options: SendOptions): Promise<HttpResponse> => {
+  readonly send = async (incoming: HttpRequest, _options: SendOptions): Promise<HttpResponse> => {
+    // A stream body is read here, as a server would, so calls show the bytes that were sent.
+    const request = incoming.body === undefined || incoming.body instanceof Uint8Array ? incoming : incoming.withBody(await collectBytes(incoming.body));
     this.#calls.push(request);
     const matching = [...this.#routes].reverse().filter((candidate) => candidate.matches(request));
     const route = matching.find((candidate) => candidate.answered) ?? matching[0];

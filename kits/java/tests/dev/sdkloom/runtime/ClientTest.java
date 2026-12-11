@@ -7,6 +7,7 @@
 // @requirement SDKL-HTTP-009
 // @requirement SDKL-HTTP-010
 // @requirement SDKL-HTTP-013
+// @requirement SDKL-HTTP-014
 package dev.sdkloom.runtime;
 
 import static dev.sdkloom.runtime.TestData.entry;
@@ -198,7 +199,7 @@ public class ClientTest {
     }
 
     @Test
-    public void returnsBytesAndStreamsAndCollectsStreamBodies() throws Exception {
+    public void returnsBytesAndStreamsAndPassesStreamBodiesThrough() throws Exception {
         transport.route("GET", "/v1/file").replyBytes(200, new byte[] {1, 2});
         transport.route("POST", "/v1/upload").replyJson(204, null);
         OperationSpec bytes = OperationSpec.builder("file", "GET", "/file").result("bytes").build();
@@ -210,6 +211,22 @@ public class ClientTest {
         runtime().call(upload, args("body", new ByteArrayInputStream(new byte[] {7})));
         assertEquals(new byte[] {7}, transport.calls().get(2).body());
         assertEquals("*/*", transport.calls().get(0).header("accept"));
+    }
+
+    @Test
+    public void aStreamBodyIsNotResentEmptyByARetry() {
+        transport.route("POST", "/v1/upload").replyJson(503, null);
+        OperationSpec upload = OperationSpec.builder("upload", "POST", "/upload").body("stream").build();
+        Middleware retryOnce = (request, next, ctx) -> {
+            next.call(request);
+            return next.call(request);
+        };
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+            () -> runtime(listOf(MiddlewareEntry.of("retry", retryOnce)), mapOf(), listOf()).call(upload, args("body", new ByteArrayInputStream(new byte[] {7}))));
+
+        assertTrue(error.getMessage().contains("can be sent once"));
+        assertEquals(1, transport.calls().size());
     }
 
     @Test

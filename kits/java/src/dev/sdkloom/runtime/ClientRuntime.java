@@ -1,7 +1,6 @@
 // sdkloom Java kit: calling one operation.
 package dev.sdkloom.runtime;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 // @block       client.call
-// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
+// @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error. A stream body is passed to the transport unread and a stream result is the response body as it arrives; neither is collected in memory.
 // @versions    >=8
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -25,6 +24,7 @@ import java.util.Optional;
 // @requirement SDKL-ERR-001
 // @requirement SDKL-PIPE-001
 // @requirement SDKL-OBS-001
+// @requirement SDKL-HTTP-014
 public final class ClientRuntime {
     private static final String JSON = "application/json";
     private static final String EVENTS = "text/event-stream";
@@ -147,9 +147,14 @@ public final class ClientRuntime {
         }
         Object bodyValue = args.get("body");
         byte[] body = null;
+        InputStream stream = null;
         String contentType = null;
         if (spec.body != null && present(bodyValue)) {
-            if ("multipart".equals(spec.body)) {
+            if ("stream".equals(spec.body) && bodyValue instanceof InputStream) {
+                // Sent as it is read: never collected into memory.
+                stream = (InputStream) bodyValue;
+                contentType = spec.contentType != null ? spec.contentType : BYTES;
+            } else if ("multipart".equals(spec.body)) {
                 String boundary = MultipartForm.boundary();
                 MultipartForm form = (MultipartForm) bodyValue;
                 body = (spec.parts == null ? form : form.check(spec.parts)).encode(boundary);
@@ -164,7 +169,8 @@ public final class ClientRuntime {
         }
         String accept = spec.accept != null ? spec.accept : "events".equals(spec.result) ? EVENTS : "bytes".equals(spec.result) || "stream".equals(spec.result) ? "*/*" : JSON;
         String target = url == null ? Urls.build(baseUrl, spec.path, pathParams, query) : Links.resolve(baseUrl, url);
-        HttpRequest request = new HttpRequest(spec.method, target, Collections.<Map.Entry<String, String>>emptyList(), body).withHeader("accept", accept);
+        List<Map.Entry<String, String>> none = Collections.<Map.Entry<String, String>>emptyList();
+        HttpRequest request = (stream != null ? HttpRequest.streaming(spec.method, target, none, stream) : new HttpRequest(spec.method, target, none, body)).withHeader("accept", accept);
         if (apiVersion != null) {
             request = request.withHeader(apiVersion.header, apiVersion.value);
         }
@@ -183,6 +189,13 @@ public final class ClientRuntime {
         }
         if ("events".equals(spec.result)) {
             return new EventStream<>(response.bodyStream(), spec.decode);
+        }
+        if ("stream".equals(spec.result)) {
+            // The body as it arrives; checking it for emptiness would mean reading it.
+            if (spec.optional) {
+                return response.status() == 204 || response.status() == 205 ? Optional.empty() : Optional.of(response.bodyStream());
+            }
+            return response.bodyStream();
         }
         // No content follows a 204 or 205, and a HEAD answer has none: nothing reaches a JSON parser.
         boolean empty = response.status() == 204 || response.status() == 205 || response.body().length == 0;
@@ -219,9 +232,6 @@ public final class ClientRuntime {
         if ("bytes".equals(spec.result)) {
             return response.body();
         }
-        if ("stream".equals(spec.result)) {
-            return new ByteArrayInputStream(response.body());
-        }
         return null;
     }
 
@@ -253,7 +263,7 @@ public final class ClientRuntime {
             apiVersion.check(spec.name, spec.since);
         }
         HttpRequest request = buildRequest(spec, args, url);
-        SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result));
+        SendOptions options = new SendOptions(timeoutMs, "events".equals(spec.result) || "stream".equals(spec.result));
         Next send = (current) -> transport.send(current, options);
         OperationInfo operation = new OperationInfo(spec.name, spec.method, spec.path);
         Context base = new Context(null, operation, clock, state, emitter, send, sdk);

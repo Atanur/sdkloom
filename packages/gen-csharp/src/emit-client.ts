@@ -34,12 +34,12 @@ export function resultKind(operation: Operation): "json" | "bytes" | "stream" | 
   return textResult(operation) ? "text" : (kindOf(operation.returns) as "json" | "bytes" | "stream");
 }
 
-/** What an operation's data is: byte[] for bytes and streams, string for text, the decoded type, or nothing; nullable when it may be absent. */
+/** What an operation's data is: byte[] for bytes, a Stream read as it arrives for a stream, string for text, the decoded type, or nothing; nullable when it may be absent. */
 export function resultType(ir: Ir, operation: Operation): string | undefined {
   if (operation.events !== undefined) return `IAsyncEnumerable<ServerSentEvent<${csType(ir, operation.events)}>>`;
   const kind = resultKind(operation);
   if (kind === undefined) return undefined;
-  const type = kind === "json" ? fieldType(ir, { type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true }) : kind === "text" ? "string" : "byte[]";
+  const type = kind === "json" ? fieldType(ir, { type: operation.returns as TypeNode, optional: false, nullable: operation.returnsNullable === true }) : kind === "text" ? "string" : kind === "stream" ? "System.IO.Stream" : "byte[]";
   return operation.returnsOptional === true ? `${type}?` : type;
 }
 
@@ -76,7 +76,8 @@ export function signature(ir: Ir, operation: Operation): { parameters: string[];
   const parameters = path.map((param) => `${csType(ir, param.type)} ${pathParamName(param.name)}`);
   const call = path.map((param) => pathParamName(param.name));
   if (operation.body !== undefined) {
-    parameters.push(`${kindOf(operation.body) === "json" || kindOf(operation.body) === "multipart" ? csType(ir, operation.body) : "byte[]"} body`);
+    const kind = kindOf(operation.body);
+    parameters.push(`${kind === "json" || kind === "multipart" ? csType(ir, operation.body) : kind === "stream" ? "System.IO.Stream" : "byte[]"} body`);
     call.push("body");
   }
   if (named(operation).length > 0) {
@@ -172,7 +173,8 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     const parts = (operation.multipart ?? []).map((part) => `new PartSpec(${str(part.name)}, ${part.file}, ${part.optional}${part.contentType === undefined ? "" : `, ${str(part.contentType)}`})`);
     const multipart = parts.length > 0 ? `body.Check(new[] { ${parts.join(", ")} }).ToBody()` : "body.ToBody()";
     const json = (): string => (operation.form === true ? `FormBody.Encode(${encoder(ir, operation.body as TypeNode, "body")})` : `Js.Utf8(${encoder(ir, operation.body as TypeNode, "body")}.ToJsonString())`);
-    const body = kind === undefined ? "null" : kind === "json" ? json() : kind === "multipart" ? multipart : "body";
+    // A stream body goes to the transport as a stream, read as it is sent.
+    const body = kind === undefined ? "null" : kind === "json" ? json() : kind === "multipart" ? multipart : kind === "stream" ? "null, body" : "body";
     fn.line(`var args = new CallArgs(${pairs(path)}, ${pairs(query)}, ${pairs(headers)}, ${body});`);
     fn.line(`var response = await Call.Send(_runtime, ${specName(operation)}, args, options, cancellationToken).ConfigureAwait(false);`);
     const result = resultKind(operation);
@@ -185,6 +187,12 @@ function emitRaw(writer: CodeWriter, ir: Ir, operation: Operation): void {
     }
     if (result === undefined) {
       fn.line("return response;");
+      return;
+    }
+    if (result === "stream") {
+      // The body as it arrives, never read here: only a 204 or 205 tells an optional stream result is absent.
+      if (optional) fn.line("if (response.Status == 204 || response.Status == 205)").line("{").indent((branch) => branch.line(`return new RawResult<${type ?? ""}>(default, response);`)).line("}");
+      fn.line(`return new RawResult<${type ?? ""}>(response.OpenBody(), response);`);
       return;
     }
     // A 204 or an empty body: no result when it is optional, the empty text for a text result, a decode error otherwise.

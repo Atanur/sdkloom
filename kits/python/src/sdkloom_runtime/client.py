@@ -8,7 +8,7 @@ from .context import UNKNOWN_SDK, Context, OperationInfo, State, SystemClock, cr
 from .errors import ApiError
 from .form import encode_form
 from .headers import read_headers
-from .http import ArgumentError, HttpRequest, build_url, scalar
+from .http import ArgumentError, HttpRequest, StreamBody, build_url, scalar
 from .models import UNSET, DecodeError, encode_json
 from .multipart import check_parts, encode_multipart
 from .observe import observe_call
@@ -29,7 +29,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       client.call
-# @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error.
+# @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers (with the API version) and body, runs the middleware chain, sends it and turns the response into a result or an error. A stream body is passed to the transport as a StreamBody, read as it is sent; a stream result is the response's chunks as they arrive. Neither is collected in memory.
 # @versions    >=2.7
 # @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
 # @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -40,6 +40,7 @@ except ImportError:  # pragma: no cover
 # @requirement SDKL-ERR-001
 # @requirement SDKL-PIPE-001
 # @requirement SDKL-OBS-001
+# @requirement SDKL-HTTP-014
 if TYPE_CHECKING:
     Middleware = Callable[[HttpRequest, Next, Context], HttpResponse]
 else:
@@ -165,7 +166,7 @@ def _present(value):
 
 
 def _encode_body(spec, value):
-    # type: (OperationSpec, Any) -> Optional[Tuple[bytes, str]]
+    # type: (OperationSpec, Any) -> Optional[Tuple[Any, str]]
     kind = spec.body
     if kind is None or not _present(value):
         return None
@@ -177,6 +178,9 @@ def _encode_body(spec, value):
         return encode_multipart(value if spec.parts is None else check_parts(value, spec.parts))
     if isinstance(value, (bytes, bytearray)):
         return bytes(value), spec.content_type or _BYTES
+    if kind == "stream":
+        # Sent as it is read, never collected: an iterable of bytes (a generator, a binary file) becomes a StreamBody.
+        return (value if isinstance(value, StreamBody) else StreamBody(value)), spec.content_type or _BYTES
     return b"".join(bytes(chunk) for chunk in value), spec.content_type or _BYTES
 
 
@@ -228,6 +232,9 @@ def _read_result(spec, response):
         return None
     if spec.result == "events":
         return decode_events(parse_events(response.chunks()), spec.decode_event)
+    if spec.result == "stream":
+        # The chunks as they arrive; the body is never read whole (a streamed response's body is empty until read).
+        return None if spec.optional and response.status in _NO_CONTENT else response.chunks()
     # No content follows a 204 or 205, and a HEAD answer has none: nothing reaches a JSON parser.
     empty = response.status in _NO_CONTENT or len(response.body) == 0
     if empty and spec.optional:
@@ -241,8 +248,6 @@ def _read_result(spec, response):
         return "" if empty else response.text()
     if spec.result == "bytes":
         return response.body
-    if spec.result == "stream":
-        return iter([response.body])
     return None
 
 
@@ -268,7 +273,7 @@ def call_operation(runtime, spec, args, options=None):
     options = options or CallOptions()
     check_api_version(runtime.api_version, spec.name, spec.since)
     request = _build_request(runtime, spec, args, options)
-    send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms, stream=spec.result == "events")
+    send_options = SendOptions(timeout_ms=options.timeout_ms if options.timeout_ms is not None else runtime.timeout_ms, stream=spec.result in ("events", "stream"))
 
     def send(current):
         # type: (HttpRequest) -> HttpResponse

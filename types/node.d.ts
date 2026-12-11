@@ -193,6 +193,7 @@ declare module "node:http" {
     writeHead(status: number, headers?: Readonly<Record<string, string>>): this;
     write(chunk: string | Uint8Array): boolean;
     end(body?: string | Uint8Array): void;
+    once(event: "drain", listener: () => void): this;
   }
   export interface Server {
     listen(port: number, host: string, callback: () => void): this;
@@ -207,9 +208,20 @@ declare module "node:http" {
 interface FetchInit {
   readonly method?: string;
   readonly headers?: [string, string][];
-  readonly body?: Uint8Array;
+  readonly body?: Uint8Array | ReadableStream;
+  /** Required with a ReadableStream body: the request is sent while the response may already arrive. */
+  readonly duplex?: "half";
   readonly signal?: AbortSignal;
   readonly redirect?: "error" | "follow" | "manual";
+}
+interface ReadableStreamDefaultController {
+  enqueue(chunk: Uint8Array): void;
+  close(): void;
+  error(reason?: unknown): void;
+}
+interface UnderlyingSource {
+  pull?(controller: ReadableStreamDefaultController): void | Promise<void>;
+  cancel?(reason?: unknown): void | Promise<void>;
 }
 interface ReadableStreamReadResult {
   readonly done: boolean;
@@ -223,6 +235,10 @@ interface ReadableStream {
   getReader(): ReadableStreamDefaultReader;
   cancel(reason?: unknown): Promise<void>;
 }
+declare var ReadableStream: {
+  prototype: ReadableStream;
+  new (source: UnderlyingSource): ReadableStream;
+};
 interface FetchResponse {
   readonly status: number;
   readonly ok: boolean;

@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover
     pass
 
 # @block       transport.urllib
-# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised. A successful response's body is handed over as it arrives when the caller asks for a stream. Redirects are followed, but Authorization, Cookie and Proxy-Authorization are dropped when the redirect leaves the request's origin.
+# @summary     The default transport, built on urllib (urllib2 on Python 2.7) with timeouts, an optional proxy and an optional TLS context. Non-2xx responses are returned, not raised. A streamed request body (StreamBody) is sent with chunked transfer encoding as it is read (Python 2.7's urllib2 cannot, so there it is collected first); a successful response's body is handed over as it arrives, in pieces of at most 64 KiB, when the caller asks for a stream. Redirects are followed, but Authorization, Cookie and Proxy-Authorization are dropped when the redirect leaves the request's origin.
 # @versions    >=2.7
 # @source      [1] https://docs.python.org/3/library/urllib.request.html#urllib.request.urlopen
 # @quote       [1] "Open url, which can be either a string containing a valid, properly encoded URL, or a Request object."
@@ -26,9 +26,12 @@ except ImportError:  # pragma: no cover
 # @quote       [3] "Return a new SSLContext object with default settings for the given purpose."
 # @source      [4] https://docs.python.org/2.7/library/urllib2.html
 # @quote       [4] "Return a string indicating the HTTP request method."
-# @retrieved   2026-12-05
+# @source      [5] https://docs.python.org/3/library/http.client.html#http.client.HTTPConnection.request
+# @quote       [5] "If body is specified, the specified data is sent after the headers are finished. It may be a str, a bytes-like object, an open file object, or an iterable of bytes."
+# @retrieved   2026-12-11
 # @tests       tests/test_transport.py
 # @requirement SDKL-HTTP-004
+# @requirement SDKL-HTTP-014
 class SendOptions(Record):
     """timeout_ms: the time a request may take, or None for no limit; for a streamed response, the longest wait for the
     headers and then for each piece of the body. stream: hand a successful response's body over as it arrives."""
@@ -113,7 +116,7 @@ class UrllibTransport(object):
 
     def __call__(self, http_request, options):
         # type: (HttpRequest, SendOptions) -> HttpResponse
-        raw = request.Request(_native(http_request.url), data=http_request.body, headers=dict((_native(name), _native(value)) for name, value in http_request.headers))
+        raw = request.Request(_native(http_request.url), data=_data(http_request.body), headers=dict((_native(name), _native(value)) for name, value in http_request.headers))
         method = _native(http_request.method)
         raw.get_method = lambda: method  # type: ignore[method-assign]
         timeout = None if options.timeout_ms is None else options.timeout_ms / 1000
@@ -135,6 +138,18 @@ class UrllibTransport(object):
             raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
 
 
+_CHUNK = 65536
+
+
+def _data(body):
+    # type: (Any) -> Any
+    """The body as urllib takes it. On Python 3 an iterable of bytes without a Content-Length is sent with chunked
+    transfer encoding, one chunk per item, as it is read; urllib2 on Python 2.7 takes only a string, so it is collected."""
+    if body is None or isinstance(body, (bytes, bytearray)):
+        return body
+    return b"".join(bytes(chunk) for chunk in body) if PY2 else body
+
+
 def _line(response):
     # type: (object) -> bytes
     """One line of a streamed body on Python 2.7. urllib2's file object reads through HTTPResponse.read(8192), which
@@ -149,7 +164,8 @@ def _line(response):
         if not byte:
             return line
         line += byte
-        if byte == b"\n":
+        # A long line (a binary download) is handed over in pieces, so no more than one piece is held in memory.
+        if byte == b"\n" or len(line) >= _CHUNK:
             return line
 
 
@@ -160,7 +176,7 @@ def _chunks(response):
     try:
         while True:
             try:
-                chunk = read(8192) if read is not None else _line(response)
+                chunk = read(_CHUNK) if read is not None else _line(response)
             except (HTTPException, socket.error, IOError, OSError) as error:
                 raise_from(TransportError("timeout" if _is_timeout(error) else "network", error), error)
             if not chunk:

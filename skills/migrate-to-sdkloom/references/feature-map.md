@@ -25,8 +25,9 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Typed errors per status | `errors: { 404: "NotFound", 422: { name: "Invalid", type: Problem } }` |
 | Deprecated / beta methods | `deprecated: "Use refundPayment."`, `stability: "beta"` |
 | Per-operation middleware | `use: [myMiddleware]` on the operation |
-| Download returning bytes | `returns: t.bytes()` |
-| Streaming upload | `body: t.stream()` |
+| Download returning bytes (small, held in memory) | `returns: t.bytes()` |
+| Streaming download (large, read as it arrives) | `returns: t.stream()` |
+| Streaming upload (sent chunked as it is read) | `body: t.stream()` |
 | Multipart upload | `body: t.multipart()`, or `t.multipart({ file: part.file(), note: part.field({ optional: true }) })` to have the SDK check the parts; callers build a `MultipartForm` |
 | Form-urlencoded body (OAuth2 token endpoints) | `form: TokenRequest` |
 | Custom request or response media type | `contentType: "application/merge-patch+json"`, `accept: "text/csv"` (a non-JSON `accept` with `returns: t.string()` reads text) |

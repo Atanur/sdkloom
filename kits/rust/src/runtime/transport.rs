@@ -7,7 +7,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
 // @block       transport.std
-// @summary     The default transport: HTTP/1.1 over std::net; the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. A successful body is handed over as it arrives when the caller asks for a stream. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
+// @summary     The default transport: HTTP/1.1 over std::net; the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. A stream request body is sent with chunked transfer coding as it is read, a bounded piece at a time, and a successful body is handed over as it arrives when the caller asks for a stream; neither is collected in memory. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/net/struct.TcpStream.html#method.connect_timeout
 // @quote       [1] "Opens a TCP connection to a remote host with a timeout."
@@ -15,9 +15,13 @@ use std::time::{Duration, Instant};
 // @quote       [2] "The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields."
 // @source      [3] https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2
 // @quote       [3] "A server MUST accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy."
-// @retrieved   2026-12-05
+// @source      [4] https://doc.rust-lang.org/std/io/trait.Write.html#method.write_all
+// @quote       [4] "Attempts to write an entire buffer into this writer."
+// @retrieved   2026-12-11
 // @tests       tests/transport.rs
+// @tests       tests/streaming.rs
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-HTTP-014
 
 /// How one request is sent.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -59,6 +63,27 @@ struct Target {
 
 /// Longest status or header line accepted; a longer one is a broken or hostile server.
 const MAX_LINE: u64 = 64 * 1024;
+
+/// The most of a stream request body read, and sent as one chunk, at a time.
+const CHUNK_SIZE: usize = 64 * 1024;
+
+/// Writes a stream body with chunked transfer coding as it is read: one bounded piece in memory at a time.
+fn write_chunked(stream: &mut TcpStream, body: &mut dyn Read) -> Result<(), Error> {
+    let mut buffer = vec![0u8; CHUNK_SIZE];
+    loop {
+        let count = match body.read(&mut buffer) {
+            Ok(count) => count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(Error::thrown(format!("reading the request body failed: {}", error))),
+        };
+        if count == 0 {
+            return stream.write_all(b"0\r\n\r\n").map_err(failure);
+        }
+        stream.write_all(format!("{:x}\r\n", count).as_bytes()).map_err(failure)?;
+        stream.write_all(&buffer[..count]).map_err(failure)?;
+        stream.write_all(b"\r\n").map_err(failure)?;
+    }
+}
 
 fn parse(url: &str) -> Result<Target, Error> {
     let rest = if let Some(rest) = url.strip_prefix("http://") {
@@ -263,22 +288,28 @@ impl Transport for StdTransport {
             }
             None => (target.host.clone(), target.port, target.path.clone()),
         };
-        let mut stream = connect(&connect_host, connect_port, timeout)?;
-        stream.set_read_timeout(timeout).map_err(failure)?;
-        stream.set_write_timeout(timeout).map_err(failure)?;
         let mut head = format!("{} {} HTTP/1.1\r\nhost: {}\r\nconnection: close\r\n", request.method, request_target, target.authority);
         for (name, value) in &request.headers {
             if !["host", "connection", "content-length", "transfer-encoding"].contains(&name.to_ascii_lowercase().as_str()) {
                 head.push_str(&format!("{}: {}\r\n", name, value));
             }
         }
-        let body = request.body.clone().unwrap_or_default();
-        if request.body.is_some() || ["POST", "PUT", "PATCH"].contains(&request.method.as_str()) {
-            head.push_str(&format!("content-length: {}\r\n", body.len()));
+        // Taken before connecting: a stream that was already sent (a retry) fails without a request.
+        let mut streamed = request.stream.as_ref().map(|body| body.take()).transpose()?;
+        let mut stream = connect(&connect_host, connect_port, timeout)?;
+        stream.set_read_timeout(timeout).map_err(failure)?;
+        stream.set_write_timeout(timeout).map_err(failure)?;
+        if streamed.is_some() {
+            head.push_str("transfer-encoding: chunked\r\n");
+        } else if request.body.is_some() || ["POST", "PUT", "PATCH"].contains(&request.method.as_str()) {
+            head.push_str(&format!("content-length: {}\r\n", request.body.as_deref().unwrap_or(&[]).len()));
         }
         head.push_str("\r\n");
         stream.write_all(head.as_bytes()).map_err(failure)?;
-        stream.write_all(&body).map_err(failure)?;
+        match streamed.as_mut() {
+            Some(body) => write_chunked(&mut stream, body.as_mut())?,
+            None => stream.write_all(request.body.as_deref().unwrap_or(&[])).map_err(failure)?,
+        }
         stream.flush().map_err(failure)?;
 
         let mut reader = BufReader::new(DeadlineStream { stream, deadline: timeout.map(|limit| Instant::now() + limit) });

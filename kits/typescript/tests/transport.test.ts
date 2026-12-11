@@ -47,7 +47,7 @@ test("sends method, headers and body; returns status, headers and body", async (
   );
 });
 
-test("collects a stream body before sending it", async () => {
+test("sends a stream body chunk by chunk", async () => {
   async function* body(): AsyncGenerator<Uint8Array> {
     yield new TextEncoder().encode("a");
     yield new TextEncoder().encode("b");

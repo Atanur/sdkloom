@@ -80,7 +80,7 @@ export function emitAsyncClient(ir: Ir, header: string): string {
   MODULE_DOC.forEach((line) => writer.line(line));
   writer.line("#![allow(unused_imports, deprecated)]").line();
   writer.line("use crate::client::*;").line("use crate::models::*;").line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{AsyncStream, Blocking, Decimal, Error, Json, MultipartForm, ServerSentEvent};").line();
+  writer.line("use crate::runtime::{AsyncStream, Blocking, BodyStream, Decimal, Error, Json, MultipartForm, ServerSentEvent};").line();
   doc(writer, ["Wraps a Client; clone it freely (it is cheap)."]);
   writer.line("#[derive(Clone)]").line("pub struct AsyncClient {").indent((body) => body.line("client: Client,")).line("}").line();
   writer.line("impl From<Client> for AsyncClient {").indent((body) => {

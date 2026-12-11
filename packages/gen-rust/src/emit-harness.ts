@@ -34,6 +34,10 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string,
       });
       body.line("}");
       call.push("&body");
+    } else if (kind === "stream") {
+      // A stream body is any reader; the client sends it as it reads it.
+      body.line(`let body = std::io::Cursor::new(arg(&args, "body", as_string)?.into_bytes());`);
+      call.push("body");
     } else if (kind !== undefined) {
       body.line(`let body = arg(&args, "body", as_string)?.into_bytes();`);
       call.push("&body");
@@ -86,7 +90,12 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string,
       body.line("Ok(Json::Array(events?))");
     } else if (result === undefined) body.line(`${invoke};`).line("Ok(Json::Null)");
     else if (result === "text") body.line(`Ok(${invoke}.to_json())`);
-    else if (result !== "json") body.line(`Ok(Json::String(String::from_utf8_lossy(&${invoke}).into_owned()))`);
+    else if (result === "stream") {
+      // A stream result is a reader over the body as it arrives: read it to the end.
+      body.line(`let mut reader = ${invoke};`).line("let mut data = Vec::new();");
+      body.line("reader.read_to_end(&mut data).map_err(|error| Error::thrown(error.to_string()))?;");
+      body.line("Ok(Json::String(String::from_utf8_lossy(&data).into_owned()))");
+    } else if (result !== "json") body.line(`Ok(Json::String(String::from_utf8_lossy(&${invoke}).into_owned()))`);
     else body.line(`Ok(${invoke}.to_json())`);
   });
   writer.line("}");
@@ -119,6 +128,7 @@ fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>)
             let parts: Vec<String> = line.split_whitespace().map(str::to_string).collect();
             let mut headers = Vec::new();
             let mut length = 0usize;
+            let mut chunked = false;
             loop {
                 let mut header = String::new();
                 if reader.read_line(&mut header).unwrap_or(0) == 0 || header.trim().is_empty() {
@@ -129,11 +139,29 @@ fn serve(answers: Vec<Json>) -> (String, Arc<Mutex<Vec<Json>>>, Arc<AtomicBool>)
                     if name == "content-length" {
                         length = value.trim().parse().unwrap_or(0);
                     }
+                    if name == "transfer-encoding" && value.to_ascii_lowercase().contains("chunked") {
+                        chunked = true;
+                    }
                     headers.push((name, Json::str(value.trim())));
                 }
             }
             let mut body = vec![0; length];
             let _ = reader.read_exact(&mut body);
+            // A stream body arrives in chunks: a hex size line, the bytes and CRLF, until a chunk of size 0.
+            while chunked {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                    break;
+                }
+                let size = usize::from_str_radix(line.trim().split(';').next().unwrap_or("0"), 16).unwrap_or(0);
+                let mut chunk = vec![0; size + 2];
+                if size == 0 || reader.read_exact(&mut chunk).is_err() {
+                    let mut end = String::new();
+                    let _ = reader.read_line(&mut end);
+                    break;
+                }
+                body.extend_from_slice(&chunk[..size]);
+            }
             let respond = {
                 let mut list = seen.lock().unwrap();
                 list.push(Json::object(vec![

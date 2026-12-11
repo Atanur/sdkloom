@@ -201,7 +201,11 @@ for (const toolchain of TOOLCHAINS) {
 
 if (TOOLCHAINS.length > 0) {
   test("the edge fixture generates code and a harness that compile without warnings", () => {
-    const base = edgeIr();
+    const edge = edgeIr();
+    // SDKL-HTTP-014: a stream body taken as any reader and a stream result handed over as a BodyStream.
+    const stream = { kind: "primitive" as const, name: "stream" as const };
+    const mirror = { name: "mirror", method: "POST" as const, path: "/mirror", params: [], body: stream, returns: stream, errors: [], stability: "stable" as const, use: [] };
+    const base = { ...edge, operations: [...edge.operations, mirror] };
     // Mutual recursion (A.b is boxed, so is its example) and text Rust cannot write as JSON writes it.
     const ir = {
       ...base,
@@ -220,6 +224,16 @@ if (TOOLCHAINS.length > 0) {
     ]));
     const built = cargo("stable", join(dir, "harness"), ["build"]);
     assert.equal(built.status, 0, built.output);
+    const client = generateRust({ ...input(), ir, middlewareSources: new Map() }).files.get("src/client.rs") ?? "";
+    assert.match(client, /pub fn mirror\(&self, body: impl std::io::Read \+ Send \+ 'static\) -> Result<BodyStream, Error>/);
+    assert.match(client, /stream: Some\(StreamBody::new\(body\)\)/);
+    const plan = { mode: "scenarios", cases: [{ id: "mirror", op: "mirror", args: { body: "up" }, answers: [{ status: 200, text: "down" }] }] };
+    const run = cargo("stable", join(dir, "harness"), ["run"], JSON.stringify(plan));
+    assert.equal(run.status, 0, run.output);
+    const [mirrored] = JSON.parse(run.stdout) as { outcome: { value?: string }; received: { body: string; headers: Record<string, string> } }[];
+    assert.equal(mirrored?.outcome.value, "down");
+    assert.equal(mirrored?.received.body, "up");
+    assert.equal(mirrored?.received.headers["transfer-encoding"], "chunked");
   });
 }
 
@@ -325,7 +339,9 @@ for (const toolchain of TOOLCHAINS) {
 
 if (TOOLCHAINS.length > 0) {
   test("the edge fixture's async client (pagination, wait, events) and async harness compile without warnings", () => {
-    const ir = edgeIr();
+    const edge = edgeIr();
+    const stream = { kind: "primitive" as const, name: "stream" as const };
+    const ir = { ...edge, operations: [...edge.operations, { name: "mirror", method: "POST" as const, path: "/mirror", params: [], body: stream, returns: stream, errors: [], stability: "stable" as const, use: [] }] };
     const dir = join(root, "edge-async");
     write(join(dir, "sdk"), generateRust({ ...input(), ir, middlewareSources: new Map(), async: true }).files);
     write(join(dir, "harness"), new Map([

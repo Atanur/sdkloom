@@ -89,6 +89,57 @@ export class HttpRequest {
 }
 // @end
 
+// @block       http.stream
+// @summary     A stream body is read as it is sent, never collected: a pull-based ReadableStream asks for the next chunk only when the previous one was taken. A body that is its own iterator (an async generator) can be read once; reading it again (a retry) is an error instead of an empty body.
+// @versions    >=18
+// @source      [1] https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream/ReadableStream
+// @quote       [1] "This method, also defined by the developer, will be called repeatedly when the stream's internal queue of chunks is not full, up until it reaches its high water mark."
+// @source      [2] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols
+// @quote       [2] "The async iterator and async iterable protocols"
+// @retrieved   2026-12-11
+// @tests       tests/stream.test.ts
+// @requirement SDKL-HTTP-014
+/** A stream body was read again after it had been sent: a one-shot stream (an async generator) cannot start over. */
+export class StreamConsumedError extends Error {
+  constructor() {
+    super("a streamed body can be read once: pass a Uint8Array, or an AsyncIterable that starts over each time it is iterated, to send it again (a retry)");
+    this.name = "StreamConsumedError";
+  }
+}
+
+// One-shot streams (their own iterator) already started; a WeakSet lets them be collected.
+const STARTED: WeakSet<object> = new WeakSet();
+
+/** The body's iterator; a one-shot stream that was already started is refused instead of read as empty. */
+export function iterateOnce(body: AsyncIterable<Uint8Array>): AsyncIterator<Uint8Array> {
+  const iterator = body[Symbol.asyncIterator]();
+  if ((iterator as unknown) !== body) return iterator;
+  if (STARTED.has(body)) throw new StreamConsumedError();
+  STARTED.add(body);
+  return iterator;
+}
+
+/** A pull-based ReadableStream over a body: the next chunk is asked for only when the one before was taken. */
+export function toReadableStream(body: AsyncIterable<Uint8Array>, onError: (error: unknown) => void): ReadableStream {
+  const iterator = iterateOnce(body);
+  return new ReadableStream({
+    async pull(controller: ReadableStreamDefaultController): Promise<void> {
+      try {
+        const { done, value } = await iterator.next();
+        if (done === true) controller.close();
+        else controller.enqueue(value);
+      } catch (error: unknown) {
+        onError(error);
+        controller.error(error);
+      }
+    },
+    async cancel(): Promise<void> {
+      await iterator.return?.();
+    },
+  });
+}
+// @end
+
 // @block       http.response
 // @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or chunk by chunk as it arrives when the transport streamed it. JSON integers beyond 2^53 are read as bigint so no digit is lost.
 // @versions    >=18
@@ -102,7 +153,8 @@ export class HttpRequest {
 export async function collectBytes(body: RequestBody): Promise<Uint8Array> {
   if (body instanceof Uint8Array) return body;
   const chunks: Uint8Array[] = [];
-  for await (const chunk of body) chunks.push(chunk);
+  const iterator = iterateOnce(body);
+  for (let step = await iterator.next(); step.done !== true; step = await iterator.next()) chunks.push(step.value);
   const result = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
   chunks.reduce((offset, chunk) => {
     result.set(chunk, offset);

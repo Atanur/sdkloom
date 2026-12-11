@@ -262,7 +262,10 @@ export function rustDialect(target: RustTarget): Dialect {
     },
     decodeAs: (type, json) => (type.kind === "ref" ? `decoded(${typeName(type.name)}::from_json(&${json}, "$"))` : `decoded((${decoderOf(type)})(&${json}, "$"))`),
     optional: (code) => `Some(${code})`,
-    bytesBody: (code) => code,
+    // A stream body is any reader, moved into the call (see invoke).
+    bytesBody: (code, stream) => (stream ? `std::io::Cursor::new(${code})` : code),
+    // A stream result is a reader over the body as it arrives: read it whole.
+    streamResult: (code) => `{ let mut reader = ${code}; let mut data = Vec::new(); std::io::Read::read_to_end(&mut reader, &mut data).unwrap(); data }`,
     bytes: (values) => `vec![${values.map((value, index) => (index === 0 ? `${value}_u8` : String(value))).join(", ")}]`,
     utf8: (text) => `(${text}).into_bytes()`,
     text: (bytes) => `String::from_utf8_lossy(&${bytes}).into_owned()`,
@@ -275,7 +278,8 @@ export function rustDialect(target: RustTarget): Dialect {
       const pathCount = call.op.params.filter((param) => param.in === "path").length;
       const positional = call.positional.map((code, index) => {
         const param = call.op.params.filter((candidate) => candidate.in === "path")[index];
-        const byValue = index < pathCount && param?.type.kind === "primitive" && ["int", "number", "bool"].includes(param.type.name);
+        const streamBody = index === pathCount && call.op.body?.kind === "primitive" && call.op.body.name === "stream";
+        const byValue = streamBody || (index < pathCount && param?.type.kind === "primitive" && ["int", "number", "bool"].includes(param.type.name));
         return byValue ? code : `&${code}`;
       });
       const args = [...(call.raw ? ["&CallOptions::default()"] : []), ...positional, ...params(call)];

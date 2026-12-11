@@ -186,7 +186,7 @@ export function emitReadme(input: PythonInput): string {
     writer
       .line("## Async")
       .line()
-      .line(`\`${asyncClient}\` has the same operations as coroutines (\`await client.get(...)\`), \`async for\` iteration for pagination and event streams, and \`from ${input.module}.testing import async_mock_client\`. The standard library has no asynchronous HTTP, so each call runs the blocking client on a worker thread of asyncio's default executor: the event loop is never blocked, but every call in flight, and every open event stream, holds a thread. Python 3.8 or later.`)
+      .line(`\`${asyncClient}\` has the same operations as coroutines (\`await client.get(...)\`), \`async for\` iteration for pagination, event streams and the chunks of a stream result (\`async for chunk in await client.download(...)\`), and \`from ${input.module}.testing import async_mock_client\`. The standard library has no asynchronous HTTP, so each call runs the blocking client on a worker thread of asyncio's default executor: the event loop is never blocked, but every call in flight, and every open event stream, holds a thread. Python 3.8 or later.`)
       .line();
   }
   return writer.toString();

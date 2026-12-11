@@ -54,7 +54,7 @@ const TAKEN_TYPES = new Set([
   "ITransport", "IClock", "IToJson", "Dictionary", "KeyValuePair", "IReadOnlyList", "IReadOnlyDictionary", "Runtime", "Testing", "FakeClock",
   "SystemClock", "MockTransport", "MockRoute", "OperationMock", "RecordedEvent", "HttpClientTransport", "ClientRuntime", "OperationSpec",
   "ErrorFactory", "MiddlewareEntry", "EventListener", "SendOptions", "DecodeException", "TransportException", "OperationInfo", "SdkInfo",
-  "ArgumentException", "Program", "ITracer", "ISpan", "SpanResult", "Traceparent", "Observe", "CallObserver",
+  "ArgumentException", "Program", "BodyStreams", "ITracer", "ISpan", "SpanResult", "Traceparent", "Observe", "CallObserver",
 ]);
 
 /** The C# name of a model or union: PascalCase, with "Model" appended when it would hide another type. */
@@ -102,7 +102,7 @@ const CS_TYPE: Readonly<Record<PrimitiveName, string>> = {
   number: "double",
   bool: "bool",
   bytes: "byte[]",
-  stream: "byte[]",
+  stream: "System.IO.Stream",
   multipart: "MultipartForm",
 };
 
@@ -149,7 +149,8 @@ export function initializer(ir: Ir, item: Presence): string {
   const node = item.type;
   if (node.kind === "list") return ` = Array.Empty<${csType(ir, node.item)}>();`;
   if (node.kind === "map") return ` = new Dictionary<string, ${csType(ir, node.value)}>();`;
-  if (node.kind === "primitive" && (node.name === "bytes" || node.name === "stream")) return " = Array.Empty<byte>();";
+  if (node.kind === "primitive" && node.name === "bytes") return " = Array.Empty<byte>();";
+  if (node.kind === "primitive" && node.name === "stream") return " = System.IO.Stream.Null;";
   if (node.kind === "primitive" || node.kind === "enum") return ' = "";';
   return " = null!;";
 }

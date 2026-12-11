@@ -353,7 +353,7 @@ test("C#: rejections are typed by exception class, a block checks the exception 
   assert.match(out.code, /TypedSupport\.Throws<DecodeException>\(\(\) => mock\.GetOrder\.Returns\(TypedSupport\.Decoded\(Order\.FromJson, TypedSupport\.Parse\("\\"x\\""\)\)\)\);/);
   assert.match(out.code, /mock\.DownloadReceipt\.ReturnsBytes\(new byte\[\] \{ 37, 80 \}\);/);
   assert.match(out.code, /mock\.UploadReceipt\.ReturnsNothing\(\);/);
-  assert.match(out.code, /await client\.UploadReceiptAsync\("o1", System\.Text\.Encoding\.UTF8\.GetBytes\("pdf"\), new UploadReceiptParams \{ XRequestId = "r1" \}\);/);
+  assert.match(out.code, /await client\.UploadReceiptAsync\("o1", new System\.IO\.MemoryStream\(System\.Text\.Encoding\.UTF8\.GetBytes\("pdf"\)\), new UploadReceiptParams \{ XRequestId = "r1" \}\);/);
   assert.match(out.code, /TypedSupport\.Plain\(Order\.ToJson\(order\.Method\)\)|TypedSupport\.Plain\(PaymentMethod\.ToJson\(order\.Method\)\)/);
   assert.match(out.code, /TypedSupport\.AssertBytes\(\(await client\.DownloadReceiptAsync\("o1"\)\), new byte\[\] \{ 37, 80 \}, false\);/);
   assert.match(out.code, /TypedSupport\.AssertMatch\(TypedSupport\.At\(mock\.GetOrder\.Calls\(\), 0\)\.Url, "[^"]*orders[^"]*o1\$", true\);/);
