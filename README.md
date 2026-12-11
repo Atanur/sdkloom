@@ -241,6 +241,38 @@ that has an unknown setting, is refused before anything runs. Because versions a
 `sdkloom version` compare an SDK with the git tag `<sdk>/v<version>` (for example `pets/v1.2.0`), then `v<version>`,
 then HEAD; the whole portfolio can live in one repository.
 
+`sdkloom workspace check` (in the workspace root) validates the portfolio as a whole without building anything to
+disk: every SDK's kind (`api`, `logic-only` or `models-only`), version, operations, logic functions and package names,
+and the problems only visible across SDKs, such as a directory without a project, a definition that does not load, or
+two SDKs publishing the same package name in one language. `--json` prints the same document for scripts.
+
+### Logic-only packages
+
+Not every package talks to an API. Shared pricing rules, formatting or validation can ship as a package of pure
+functions and models in every language, written once and transpiled like logic in an API SDK. `sdkloom init
+--logic-only` starts one: a definition with `operations: {}`, two `logic()` functions, a model listed in `types` (models
+no operation uses are exported when listed there) and a scenario that checks a function's result in every language.
+Such a definition needs no `servers`; the generated packages still contain the (unused) client type, pointed at
+`https://logic-only.invalid`, a reserved name that never resolves. `docs coverage`, `workspace check` and the agent
+guidance report the package as `logic-only`.
+
+### Documentation and coding agents
+
+`sdkloom docs coverage` shows how well the generated packages document themselves, per language: the share of
+operations, models, model fields, errors, logic functions and webhooks with a doc comment (generators carry the same
+docs into every language), whether each README has install guidance and a compiled first-call example, which
+operations and logic functions the README examples show, and whether agent guidance is generated. `--json` prints it
+for scripts and `--min 80` fails below 80% documented.
+
+With `docs: { agents: true }` in `sdkloom.config.ts`, every package also gets `AGENTS.md` (install command, first-call
+pointers, the API in that language's names with one-line docs, errors and the rules a coding agent should follow) and
+`llms.txt` (a summary with links). Both are generated from the definition, recorded in `sdkloom.lock.json` and checked
+by `build --check`, so they never drift from the code. sdkloom's own author workflows are skills in
+[skills/](skills): starting from OpenAPI, adding an operation, preparing a release, and migrating an existing SDK.
+`sdkloom mcp` serves the stable, read-mostly commands (`build --check`, `docs coverage`, `release check`, `doctor`,
+`diff`, `workspace check`, …) as Model Context Protocol tools over stdio, from the machine-readable list `sdkloom
+contracts --json` prints; nothing it exposes publishes or calls a real API.
+
 ### Release gate
 
 By default a missing runtime, a skipped test or a test the transpiler could not translate leaves the run green. To make

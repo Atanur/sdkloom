@@ -16,6 +16,7 @@ import { importOpenApiCommand } from "./commands/import-openapi.ts";
 import { initCommand } from "./commands/init.ts";
 import { policyCheckCommand } from "./commands/policy.ts";
 import { kitCheck, kitSources } from "./commands/kit-check.ts";
+import { kitInit, kitReady } from "./commands/kit-scaffold.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { recordCommand } from "./commands/record.ts";
 import { ciCommand, releaseCommand } from "./commands/release.ts";
@@ -27,6 +28,7 @@ import { doctorCommand } from "./commands/doctor.ts";
 import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
 import { versionCommand } from "./commands/version.ts";
+import { workspaceCommand } from "./commands/workspace.ts";
 import type { Io } from "./io.ts";
 import { SDKLOOM_VERSION } from "./kits.ts";
 import { runInWorkspace } from "./workspace-run.ts";
@@ -38,8 +40,10 @@ const USAGE = [
   "Usage: sdkloom <command>",
   "",
   "Commands:",
-  "  init [--targets <list>] [--empty]            Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
-  "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
+  "  init [--targets <list>] [--empty] [--logic-only]",
+  "                                               Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
+  "                                               picks the languages (default: typescript); --empty skips the sample scenario and test;",
+  "                                               --logic-only starts a package of pure functions and models with no HTTP operations",
   "  build [--check] [--json]                     Generate the SDK; --check verifies without writing; --json prints the result as one",
   "                                               document. Files named in .sdkloomignore (project root or output directory) are kept",
   "                                               across builds and ignored by --check",
@@ -109,12 +113,19 @@ const USAGE = [
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
   "  kit sources <dir> [--verify]                 List cited pages; --verify fetches them and checks every quote",
+  "  kit init <dir> [--language <name>]           Start a community kit: copy kits/template into <dir> under that language",
+  "  kit ready <dir> [--json] [--allowed-sources <file>]",
+  "                                               How far a contributed kit is from a pull request: layout, kit check and,",
+  "                                               inside sdkloom, every place kits/README.md says a language is wired in",
   "  spec check                                   Check requirements against @requirement tags",
   "  conformance check                            Validate the conformance suite",
   "  conformance run [--strict] [--container]     Run the shared cases on every language target; the report names each target",
   "                                               passed, failed, skipped (runtime missing) or unsupported; --strict fails on skips",
   "  adapter rust [ureq|reqwest]                  Write a TLS transport crate into adapters/ so the Rust SDK can call https URLs",
   "                                               (the SDK itself has no dependencies; the adapter is your application's)",
+  "  workspace check [--json]                     In a workspace root: every SDK's kind (api, logic-only, models-only), version,",
+  "                                               targets and package names, and what is wrong across SDKs (a missing project, a",
+  "                                               definition that does not load, two SDKs publishing one package name)",
   "  help                                         Show this help",
   "",
   "Global flags: --cwd <dir> runs the command in that directory; --config <file> reads that config file instead of",
@@ -160,7 +171,7 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
   try {
     parsed = parseArgs({
       args: argv,
-      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true }, min: { type: "string" }, provenance: { type: "boolean" } },
+      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true }, min: { type: "string" }, provenance: { type: "boolean" }, "logic-only": { type: "boolean" }, language: { type: "string" } },
       allowPositionals: true,
       strict: true,
     });
@@ -197,7 +208,7 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
       USAGE.forEach((line) => io.out(line));
       return 0;
     case "init":
-      return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true);
+      return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true, parsed.values["logic-only"] === true);
     case "build":
       return buildCommand(io, parsed.values["check"] === true, parsed.values.json === true);
     case "test": {
@@ -241,6 +252,8 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
         force: parsed.values["force"] === true,
         ...(typeof parsed.values["out"] === "string" ? { out: parsed.values["out"] } : {}),
       });
+    case "workspace":
+      return workspaceCommand(subcommand, io, parsed.values.json === true);
     case "docs":
       return docsCommand(subcommand, io, { json: parsed.values.json === true, ...(typeof parsed.values["min"] === "string" ? { min: parsed.values["min"] } : {}) });
     case "variants":
@@ -287,6 +300,10 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
       return kitSources(target, parsed.values["verify"] === true, io);
     case "kit check":
       return kitCheck(target, typeof allowedSources === "string" ? allowedSources : undefined, io);
+    case "kit init":
+      return kitInit(target, typeof parsed.values["language"] === "string" ? parsed.values["language"] : undefined, io);
+    case "kit ready":
+      return kitReady(target, parsed.values.json === true, io, typeof allowedSources === "string" ? allowedSources : undefined);
     case "policy check": {
       const text = (name: string): string | undefined => (typeof parsed.values[name] === "string" ? (parsed.values[name] as string) : undefined);
       const policy = text("policy");

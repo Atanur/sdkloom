@@ -15,6 +15,31 @@ example block; [examples/kits/sample](../examples/kits/sample) is a second, smal
 checks. Neither is a language: kits are found by language name (`kits/<language>`, see `KITS_DIR` in
 `packages/cli/src/kits.ts`), so `template` and `sample` are never loaded into a build.
 
+## Contributing a community kit
+
+A community kit is how a seventh language gets in: someone who knows the language builds the kit, and the maintainers
+review it against the same bar as the six built-in ones. Demand decides the order, so first open an issue (the
+**Feature** form) naming the language, the versions your users run, the registry, and the SDKs you would generate with
+it; a language with real users waiting is reviewed first.
+
+1. **Start from the template.** `sdkloom kit init kits/<language>` copies [kits/template](template) and sets
+   `name` and `language` in `kit.json`; it tells you when `kit check` cannot read the language yet (add its comment
+   prefix and extensions to the table in `packages/cli/src/commands/kit-check.ts`).
+2. **Replace the skeleton.** Write the runtime blocks (section 1), each citing a primary source on
+   [allowed-sources.json](allowed-sources.json), with tests in `tests/`. Nothing of the template may remain: its
+   synthetic `docs.example.org` sources and `TEMPLATE-EXAMPLE-001` requirement are flagged.
+3. **Check where you stand.** `sdkloom kit ready kits/<language>` prints a checklist: the kit's layout (`LAYOUT001`
+   kit.json, `LAYOUT002` versions.json, `LAYOUT003` runtime files, `LAYOUT004` tests, `LAYOUT005` a file without a
+   block, `LAYOUT006` template content, `LAYOUT007` a manifest still named `template`), whether `kit check` passes,
+   and, inside a checkout of sdkloom, whether the generator, CLI language module, transpiler emitter, `Language` type
+   and kit tests from sections 2 to 4 exist. `--json` prints the same for scripts.
+4. **Open the pull request** when `kit ready` is all ticks and the conformance bar in section 5 is met, with
+   `npm run verify` green (or say which toolchains you could not run). A kit can land before its generator as a draft
+   pull request, so the blocks and sources get reviewed early.
+
+Keep the kit dependency-free like the others: the language's standard library only, in the kit and in every SDK it
+produces.
+
 ## 1. The kit
 
 ```

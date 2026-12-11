@@ -20,6 +20,13 @@ import type { ErrorSpec, OperationDef, OperationSpec } from "./operations.ts";
 import type { SdkDef } from "./sdk.ts";
 import { metaOf, type Def, type Fields, type Meta, type ModelDef, type MultipartPartDef, type OneOfDef, type UnionDef } from "./types.ts";
 
+/**
+ * The server a logic-only package (no operations or webhooks) gets when its definition names none. The .invalid
+ * top-level domain is reserved (RFC 2606, section 2) and never resolves, so a client of such a package cannot reach
+ * anything by accident.
+ */
+export const LOGIC_ONLY_SERVER = { name: "none", url: "https://logic-only.invalid" } as const;
+
 export class ExtractError extends Error {
   readonly issues: readonly string[];
 
@@ -255,6 +262,10 @@ export function extract(definition: SdkDef): Extraction {
   });
 
   const use = useMiddleware(definition.use);
+  (definition.types ?? []).forEach((type, index) => {
+    if (type.def.kind !== "model" && type.def.kind !== "union") fail(`types[${index}]: only models and unions can be listed in types`);
+    else register(type.def);
+  });
   const operations = Object.entries(definition.operations).map(toOperation);
   const middlewareIr = [...middlewares.values()].map(toMiddleware).sort(byName);
 
@@ -272,12 +283,15 @@ export function extract(definition: SdkDef): Extraction {
     ...(entry.doc === undefined ? {} : { doc: entry.doc }),
   }));
 
+  // Generators always emit a server table; a logic-only package that names no server gets one that cannot be reached.
+  const servers = definition.servers ?? (operations.length === 0 && webhooks.length === 0 ? { [LOGIC_ONLY_SERVER.name]: LOGIC_ONLY_SERVER.url } : {});
+
   const ir: Ir = {
     irVersion: 0,
     name: definition.name,
     ...(definition.doc === undefined ? {} : { doc: definition.doc }),
-    servers: Object.entries(definition.servers).map(([name, url]) => ({ name, url })),
-    defaultServer: definition.defaultServer ?? Object.keys(definition.servers)[0] ?? "",
+    servers: Object.entries(servers).map(([name, url]) => ({ name, url })),
+    defaultServer: definition.defaultServer ?? Object.keys(servers)[0] ?? "",
     use,
     middlewares: middlewareIr,
     types: [...types.values()].sort(byName),

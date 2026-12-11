@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import type { Io } from "../io.ts";
 import { CONFIG_FILE } from "../project.ts";
 import { INIT_TARGETS, KEPT_IF_PRESENT, templateFiles, type InitTarget } from "../templates.ts";
+import { logicTemplateFiles } from "../templates-logic.ts";
 
 const EXIT_USAGE = 2;
 
@@ -24,7 +25,7 @@ export function parseTargets(text: string): ParsedTargets {
   return { ok: true, targets: names.filter(isInitTarget) };
 }
 
-export function initCommand(io: Io, targets?: string, empty = false): number {
+export function initCommand(io: Io, targets?: string, empty = false, logicOnly = false): number {
   const parsed = targets === undefined ? undefined : parseTargets(targets);
   if (parsed !== undefined && !parsed.ok) {
     io.err(parsed.message);
@@ -34,7 +35,11 @@ export function initCommand(io: Io, targets?: string, empty = false): number {
     io.err(`${io.cwd} already contains ${CONFIG_FILE}`);
     return 1;
   }
-  const all = templateFiles({ targets: parsed?.ok === true ? parsed.targets : undefined, empty });
+  if (logicOnly && parsed !== undefined) {
+    io.err("--logic-only starts with the TypeScript target; add more targets to sdkloom.config.ts afterwards");
+    return EXIT_USAGE;
+  }
+  const all = logicOnly ? logicTemplateFiles(empty) : templateFiles({ targets: parsed?.ok === true ? parsed.targets : undefined, empty });
   const kept = all.filter(([path]) => KEPT_IF_PRESENT.includes(path) && existsSync(join(io.cwd, path))).map(([path]) => path);
   const files = all.filter(([path]) => !kept.includes(path));
   const existing = files.find(([path]) => existsSync(join(io.cwd, path)));
@@ -48,7 +53,7 @@ export function initCommand(io: Io, targets?: string, empty = false): number {
     writeFileSync(join(io.cwd, path), text);
   }
 
-  io.out("created a petstore SDK project:");
+  io.out(logicOnly ? "created a logic-only package project (pure functions and models, no HTTP operations):" : "created a petstore SDK project:");
   files.forEach(([path]) => io.out(`  ${path}`));
   kept.forEach((path) => io.out(`kept your ${path}`));
   if (parsed?.ok === true) io.out(`targets: ${parsed.targets.join(", ")}`);
