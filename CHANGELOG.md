@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.4.0 (2026-12-11)
+
+### Features
+
+- import date, uuid, base64 and free-form schemas, recursive references and object oneOfs
+- dates, uuids, unknown, base64 bytes, recursive types and forward-compatible oneOf in the C# SDK
+- dates, uuids, unknown, base64 bytes, recursive types and forward-compatible oneOf in the Java SDK
+- dates, uuids, unknown, base64 bytes, boxed recursion and forward-compatible oneOf in the Rust SDK
+- dates, uuids, unknown, base64 bytes, pointer recursion and forward-compatible oneOf in the Go SDK
+- dates, uuids, unknown, base64 bytes, recursive types and forward-compatible oneOf in the Python SDK
+- dates, uuids, unknown, base64 bytes, recursive types and forward-compatible oneOf in the TypeScript SDK
+- built-in retries, redirect policy, pooled connections and closable clients
+- built-in retries, redirect policy, call options and Client.Close
+- built-in retries, redirect policy, _with call options, keep-alive pooling and a bounded async pool
+- built-in retries, redirect policy, CallOptions overloads and AutoCloseable clients
+- built-in retries, redirect policy, CallOptions on every method and IDisposable clients
+- author workflow skills and a repeatable agent task evaluation
+- machine-readable CLI contracts and an optional stdio MCP server
+- atomic state lease, operation skip, credential providers and mTLS options
+- logic-only packages, portfolio check and community kit scaffolding
+- atomic state lease, operation skip and credential providers
+- atomic state lease, operation skip and credential providers
+- atomic state lease, operation skip and credential providers
+- atomic state lease, operation skip and credential providers
+- operation skip, credential providers and TLS/mTLS transport
+- built-in retries, redirect policy, call options and close()
+- add resilience recipes, starters, OpenAPI recommendations and watch workflow
+- stream Read bodies and BodyStream results instead of buffering them
+- release readiness check, GitHub Actions workflow generator and partial-release recovery
+- stream System.IO.Stream bodies and results instead of buffering them
+- stream io.Reader bodies and results instead of buffering them
+- stream InputStream bodies and results instead of buffering them
+- stream t.stream() bodies and results instead of buffering them
+- stream t.stream() bodies and results instead of buffering them
+- recursive types (t.lazy), t.unknown(), t.date(), t.uuid() and object oneOf variants in the core and IR
+- documentation coverage report and opt-in agent guidance for generated packages
+- atomic state lease, credential config fields and per-operation auth in core and IR
+
+### Fixes
+
+- resolve cross-branch integration issues and regenerate lock files
+- schema samples and fake server examples end recursive unions and cover the new types
+- typecheck the resilience tests and cite RFC 9110's Retry-After wording verbatim
+- drop the no-op working directory from workspace release workflows and give Java a real install command
+- single-flight OAuth2 refresh, safe expires_in and redacted token errors
+
+### Other
+
+- recursive types, t.unknown(), dates, uuids and object oneOfs; refresh lock files for the new kit blocks
+- regenerate lock files for the new kit blocks
+- a HEAD stays a HEAD when a redirect turns the method into GET
+- list the retry and maxRedirects options in the generated README
+- add redirect, retry, chunked, truncated-body and timeout conformance cases
+- shared type system fixture for the generators
+- update example lock files for the streaming kit blocks
+- describe streamed uploads and downloads with t.stream()
+- bump the actions group with 2 updates
+
 ## 0.3.1 (2026-12-09)
 
 ### Fixes
