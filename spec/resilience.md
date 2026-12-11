@@ -17,8 +17,8 @@ same everywhere and applies to the headers middleware added:
    `maxRedirects` redirects were followed in this attempt (default **5**; `0` turns following off).
 2. `Location` is resolved against the URL of the request that got the redirect (RFC 3986, section 5).
 3. An `https` request is never redirected to `http`: the 3xx is returned as it is.
-4. 303, and 301 or 302 answering anything but `GET` or `HEAD`, become a `GET` without a body; `Content-Type` and
-   `Content-Length` are removed. 307 and 308 keep the method and the body.
+4. 303, and 301 or 302 answering anything but `GET` or `HEAD`, become a `GET` without a body (a `HEAD` stays a
+   `HEAD`); `Content-Type` and `Content-Length` are removed. 307 and 308 keep the method and the body.
 5. When the new URL's origin (scheme, host and port, compared case-insensitively, a missing port being the scheme's
    default) differs from the previous one, `Authorization`, `Cookie` and `Proxy-Authorization` are removed (matched
    case-insensitively) and never put back for later hops.
