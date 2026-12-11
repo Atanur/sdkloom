@@ -93,6 +93,10 @@ declare module "node:fs" {
     isDirectory(): boolean;
   }
   export function existsSync(path: string): boolean;
+  export interface FSWatcher {
+    close(): void;
+  }
+  export function watch(path: string, options: { readonly recursive?: boolean }, listener: (event: string, filename: string | null) => void): FSWatcher;
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function readFileSync(fd: number, encoding: "utf8"): string;
   export function readFileSync(path: string): Uint8Array;
@@ -282,6 +286,7 @@ declare const process: {
   readonly getgid?: () => number;
   emitWarning: (...args: unknown[]) => void;
   cwd(): string;
+  once(event: "SIGINT", listener: () => void): void;
 };
 
 declare const console: {

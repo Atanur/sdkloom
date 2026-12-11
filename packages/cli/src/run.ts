@@ -25,6 +25,7 @@ import { doctorCommand } from "./commands/doctor.ts";
 import { variantsCommand } from "./commands/variants.ts";
 import { verifyCommand } from "./commands/verify.ts";
 import { versionCommand } from "./commands/version.ts";
+import { DEFAULT_DEBOUNCE_MS, watchCommand } from "./commands/watch.ts";
 import type { Io } from "./io.ts";
 import { SDKLOOM_VERSION } from "./kits.ts";
 import { runInWorkspace } from "./workspace-run.ts";
@@ -36,8 +37,11 @@ const USAGE = [
   "Usage: sdkloom <command>",
   "",
   "Commands:",
-  "  init [--targets <list>] [--empty]            Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
-  "                                               picks the languages (default: typescript); --empty skips the sample scenario and test",
+  "  init [--targets <list>] [--empty] [--template <name>]",
+  "                                               Create an SDK project here; --targets typescript,python,java,go,rust,csharp",
+  "                                               picks the languages (default: typescript); --empty skips the sample scenario and test;",
+  "                                               --template crud|paginated|webhooks|resilient starts from a common API shape and copies",
+  "                                               the recipes it uses into sdk/recipes (recipe list --json names them all)",
   "  build [--check] [--json]                     Generate the SDK; --check verifies without writing; --json prints the result as one",
   "                                               document. Files named in .sdkloomignore (project root or output directory) are kept",
   "                                               across builds and ignored by --check",
@@ -45,6 +49,8 @@ const USAGE = [
   "                                               Build, run scenarios and your tests on every tested version; --gate holds the run to",
   "                                               a release-gate policy (sdkloom.gate.json): every target, runtime version, scenario",
   "                                               and test must run with zero skips, or it exits 1; --json prints the gate report",
+  "  watch [--test] [--json] [--debounce <ms>]   Build again on every saved change (debounced, default 200 ms); --test also runs",
+  "                                               scenarios and tests; --json prints one event per line; Ctrl-C stops",
   "  try <openapi-file> [--targets <list>] [--strict] [--json]",
   "                                               See whether sdkloom can build a useful SDK from an OpenAPI 3.x document (JSON): imports,",
   "                                               builds and tests it in a temporary workspace and reports per language; changes nothing here;",
@@ -92,7 +98,7 @@ const USAGE = [
   "                                               the earlier import); --tags, --operations or --models keep a subset and only the",
   "                                               schemas it uses; --strict fails when anything is omitted or approximated;",
   "                                               --json, --diagnostics and --checklist report what was; --dry-run writes no definition",
-  "  recipe list                                  Show ready-made middleware",
+  "  recipe list [--json]                         Show ready-made middleware and the starter templates that use them",
   "  recipe add <name>                            Copy a recipe into sdk/recipes as your own source",
   "  kit check <dir> [--allowed-sources <file>]   Validate a language kit",
   "  kit sources <dir> [--verify]                 List cited pages; --verify fetches them and checks every quote",
@@ -147,7 +153,7 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
   try {
     parsed = parseArgs({
       args: argv,
-      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true } },
+      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, template: { type: "string" }, test: { type: "boolean" }, debounce: { type: "string" }, sdk: { type: "string", multiple: true } },
       allowPositionals: true,
       strict: true,
     });
@@ -184,7 +190,12 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
       USAGE.forEach((line) => io.out(line));
       return 0;
     case "init":
-      return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true);
+      return initCommand(io, typeof parsed.values["targets"] === "string" ? parsed.values["targets"] : undefined, parsed.values["empty"] === true, typeof parsed.values["template"] === "string" ? parsed.values["template"] : undefined);
+    case "watch": {
+      const debounce = typeof parsed.values["debounce"] === "string" ? Number(parsed.values["debounce"]) : DEFAULT_DEBOUNCE_MS;
+      if (!Number.isInteger(debounce) || debounce < 0) return usageError(`--debounce must be a whole number of milliseconds, not ${String(parsed.values["debounce"])}`, io);
+      return watchCommand(io, { test: parsed.values["test"] === true, json: parsed.values.json === true, debounceMs: debounce });
+    }
     case "build":
       return buildCommand(io, parsed.values["check"] === true, parsed.values.json === true);
     case "test": {
@@ -285,7 +296,7 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
     case "conformance run":
       return conformanceRun(io, { strict: parsed.values["strict"] === true, container: parsed.values["container"] === true });
     case "recipe list":
-      return recipeList(io);
+      return recipeList(io, parsed.values.json === true);
     case "recipe add":
       return recipeAdd(target, io);
     case "import openapi":

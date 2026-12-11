@@ -12,6 +12,8 @@ export interface Io {
   readonly err: (line: string) => void;
   /** Called for every test the transpiler could not translate, for `sdkloom test --strict`. */
   readonly onSkip?: (skip: SkippedTest) => void;
+  /** Stops a long-running command (`sdkloom watch`) cleanly; set by the executable on Ctrl-C. */
+  readonly signal?: AbortSignal;
 }
 
 /** A test the transpiler skipped, or a whole test file it could not read. */
