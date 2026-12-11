@@ -274,6 +274,50 @@ Every entry has one status: `passed`, `failed`, `not installed` (the version is 
 with an `SL-` diagnostic) or `skipped` (it could have run but has no result). This repository's own gate is
 `npm run verify`: the kit tests run with `--strict`, and each example carries its policy in `examples/<name>/sdkloom.gate.json`.
 
+### Release readiness, CI and recovery
+
+`sdkloom release check` says whether the current version can be released, without building a package or contacting a
+registry, and exits 1 on a blocker. Every check has a stable id (`--json` prints them for scripts) and a fix:
+
+| Check | Blocks when |
+|---|---|
+| `version.semver` | the version is not `MAJOR.MINOR.PATCH` |
+| `metadata.*` | `publish.license` is missing, or any of license, repository, homepage and authors when a Maven target exists |
+| `build.reproducible` | the generated files differ from a fresh build |
+| `publish.partial` | some registries accepted this version and others did not (see below) |
+
+It warns about a missing `CHANGELOG.md` entry, release-gate policy, registry token (`NPM_TOKEN`, `PYPI_TOKEN`,
+`MAVEN_CENTRAL_TOKEN`, `CARGO_REGISTRY_TOKEN`, `NUGET_API_KEY`) or `SDKLOOM_GPG_KEY`, and lists the evidence: each
+package's name, version and locked output hash, the SBOM `publish` writes, and what each registry already accepted.
+`sdkloom verify` prints the same blockers as advice (its own steps decide), and `verify --json` includes the report.
+
+**Provenance is reported, never implied.** For each target the report says what the registry can verify and what this
+release will actually carry: `attested` (the CI job attested the `dist/` artifacts with its OIDC identity), `signed`
+(Maven artifacts signed with `SDKLOOM_GPG_KEY`), `checksum-log` (Go: the module hash is logged in sum.golang.org) or
+`none`. sdkloom uploads through each registry's HTTP API and does not attach npm provenance or PEP 740 attestations
+itself; a local run has no CI identity, so it reports `none` and says why.
+
+`sdkloom ci github [--provenance]` writes `.github/workflows/sdkloom-release.yml`: on a `v*` tag (`<sdk>/v*` in a
+workspace) it sets up the configured languages' toolchains, runs `verify`, `release check`, `publish --dry-run` and
+`publish --yes` with the pinned sdkloom version, reads registry tokens from repository secrets by name, and keeps
+`dist/publish-state.json` as a build artifact. `--provenance` adds `id-token: write` and attests `dist/*/*` with
+`actions/attest-build-provenance`. The file is yours: sdkloom is only the command the job runs, `--check` compares it
+with what sdkloom would write, and an edited file is never replaced without `--force`.
+
+**When a release fails half-way.** A published version is immutable on every registry, so a release that some
+registries accepted is finished, never restarted under a new version:
+
+1. `sdkloom release check` reports `publish.partial` with the registries that accepted the version, those that failed
+   (with the registry's answer) or were never tried, and the command that uploads exactly those:
+   `sdkloom publish --yes --target python` (`--sdk <name>` in a workspace).
+2. Fix the cause (a token, a missing metadata field, a name the registry refused) and run that command. `publish` reads
+   `dist/publish-state.json` and skips every target already on its registry, so running it again is always safe.
+3. Run `release check` again: when every registry has the version, the blocker is gone. Push the tag last if it is not
+   pushed yet (Go modules are published by the tag).
+
+Keep `dist/publish-state.json` (the generated workflow uploads it): without it, `publish` cannot tell an accepted upload
+from one that never happened, and the registry's refusal of a duplicate version is the only guard.
+
 Older versions are never dropped; they are separate packages the author opts into, with the same API and version:
 
 ```ts

@@ -18,6 +18,7 @@ import { policyCheckCommand } from "./commands/policy.ts";
 import { kitCheck, kitSources } from "./commands/kit-check.ts";
 import { recipeAdd, recipeList } from "./commands/recipe.ts";
 import { recordCommand } from "./commands/record.ts";
+import { ciCommand, releaseCommand } from "./commands/release.ts";
 import { serveCommand } from "./commands/serve.ts";
 import { specCheck } from "./commands/spec-check.ts";
 import { testCommand } from "./commands/test.ts";
@@ -72,6 +73,13 @@ const USAGE = [
   "  compare <language> <path> [--strict]         Compare an existing SDK's public methods with the generated one:",
   "                                               missing, renamed and new methods; --strict exits 1 if the old SDK has any missing",
   "  version [--bump <kind>] [--date YYYY-MM-DD]  Set the next version, write CHANGELOG and migration guide",
+  "  release check [--json]                       Release blockers with their fixes, readiness evidence, what each registry",
+  "                                               has of this version (a half-done release names the command that finishes",
+  "                                               it) and an honest provenance report; builds no package; exits 1 on a blocker",
+  "  ci github [--provenance] [--out <file>] [--check] [--force]",
+  "                                               Write a GitHub Actions release workflow that runs verify and publish on your",
+  "                                               runners (.github/workflows/sdkloom-release.yml); --provenance attests dist/",
+  "                                               with the job's OIDC identity; --check compares instead of writing",
   "  publish [--dry-run] [--yes] [--target <language>]",
   "                                               Package every SDK with an SBOM into dist/ and upload it; --target (repeatable)",
   "                                               limits it to a language or target, e.g. to finish a release that failed half-way;",
@@ -152,7 +160,7 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
   try {
     parsed = parseArgs({
       args: argv,
-      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true }, min: { type: "string" } },
+      options: { version: { type: "boolean", short: "v" }, cwd: { type: "string" }, policy: { type: "string" }, ci: { type: "boolean" }, "require-approvals": { type: "boolean" }, approvals: { type: "string" }, gate: { type: "string" }, "allowed-sources": { type: "string" }, check: { type: "boolean" }, port: { type: "string" }, against: { type: "string" }, bump: { type: "string" }, date: { type: "string" }, "dry-run": { type: "boolean" }, behavior: { type: "boolean" }, "fail-on": { type: "string" }, json: { type: "boolean" }, sarif: { type: "boolean" }, baseline: { type: "string" }, verify: { type: "boolean" }, args: { type: "string" }, keep: { type: "string" }, redact: { type: "string" }, config: { type: "string" }, "config-file": { type: "string" }, "base-url": { type: "string" }, yes: { type: "boolean" }, target: { type: "string", multiple: true }, strict: { type: "boolean" }, "allow-write": { type: "string" }, openapi: { type: "string" }, overlay: { type: "string" }, tags: { type: "string" }, operations: { type: "string" }, models: { type: "string" }, diagnostics: { type: "string" }, checklist: { type: "string" }, force: { type: "boolean" }, container: { type: "boolean" }, out: { type: "string" }, targets: { type: "string" }, empty: { type: "boolean" }, sdk: { type: "string", multiple: true }, min: { type: "string" }, provenance: { type: "boolean" } },
       allowPositionals: true,
       strict: true,
     });
@@ -224,6 +232,15 @@ export async function run(argv: readonly string[], callerIo: Io): Promise<number
       return verifyCommand(io, parsed.values["container"] === true, parsed.values.json === true);
     case "doctor":
       return doctorCommand(io, parsed.values.json === true);
+    case "release":
+      return releaseCommand(subcommand, io, parsed.values.json === true);
+    case "ci":
+      return ciCommand(subcommand, io, {
+        provenance: parsed.values["provenance"] === true,
+        check: parsed.values["check"] === true,
+        force: parsed.values["force"] === true,
+        ...(typeof parsed.values["out"] === "string" ? { out: parsed.values["out"] } : {}),
+      });
     case "docs":
       return docsCommand(subcommand, io, { json: parsed.values.json === true, ...(typeof parsed.values["min"] === "string" ? { min: parsed.values["min"] } : {}) });
     case "variants":
