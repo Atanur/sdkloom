@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       client.call
-    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error.
+    // @summary     Sends one operation: refuses one newer than the pinned API version, builds URL, headers and body, runs the middleware chain, sends it and turns a non-2xx response into the declared error. A stream body is passed to the transport as a stream and a stream result is asked for as one, so neither is collected in memory.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15.5
     // @quote       [1] "The 4xx (Client Error) class of status code indicates that the client seems to have erred."
@@ -20,6 +20,7 @@ namespace Sdkloom.Runtime
     // @requirement SDKL-ERR-001
     // @requirement SDKL-PIPE-001
     // @requirement SDKL-OBS-001
+    // @requirement SDKL-HTTP-014
 
     /// <summary>Sends a request on to the rest of the chain.</summary>
     public delegate Task<HttpResponse> Next(HttpRequest request);
@@ -112,13 +113,17 @@ namespace Sdkloom.Runtime
     /// <summary>One call's parameters; null query and header values are left out.</summary>
     public sealed class CallArgs
     {
-        public CallArgs(IReadOnlyList<KeyValuePair<string, Json>> path, IReadOnlyList<KeyValuePair<string, Json>> query, IReadOnlyList<KeyValuePair<string, Json>> headers, byte[]? body)
+        public CallArgs(IReadOnlyList<KeyValuePair<string, Json>> path, IReadOnlyList<KeyValuePair<string, Json>> query, IReadOnlyList<KeyValuePair<string, Json>> headers, byte[]? body, System.IO.Stream? bodyStream = null)
         {
             Path = path;
             Query = query;
             Headers = headers;
             Body = body;
+            BodyStream = bodyStream;
         }
+
+        /// <summary>A stream body, sent as it is read; null for a bytes body or none.</summary>
+        public System.IO.Stream? BodyStream { get; }
 
         public IReadOnlyList<KeyValuePair<string, Json>> Path { get; }
 
@@ -251,12 +256,12 @@ namespace Sdkloom.Runtime
             {
                 request = request.WithHeader(runtime.ApiVersion.Header, runtime.ApiVersion.Value);
             }
-            if (spec.Body.HasValue && args.Body != null)
+            if (spec.Body.HasValue && (args.Body != null || args.BodyStream != null))
             {
                 var contentType = spec.Body == BodyKind.Form
                     ? FormBody.Type
                     : spec.Body == BodyKind.Multipart
-                        ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body)
+                        ? "multipart/form-data; boundary=" + MultipartForm.BoundaryOf(args.Body ?? Array.Empty<byte>())
                         : spec.ContentType ?? (spec.Body == BodyKind.Json ? "application/json" : "application/octet-stream");
                 request = request.WithHeader("content-type", contentType);
             }
@@ -271,7 +276,7 @@ namespace Sdkloom.Runtime
                 request = request.WithHeader(header.Key, header.Value);
             }
 
-            return request.WithBody(args.Body);
+            return args.BodyStream != null ? request.WithBodyStream(args.BodyStream) : request.WithBody(args.Body);
         }
 
         /// <summary>
@@ -307,7 +312,7 @@ namespace Sdkloom.Runtime
             var settings = options ?? new CallOptions();
             runtime.ApiVersion?.Check(spec.Name, spec.Since);
             var request = BuildRequest(runtime, spec, args, settings);
-            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events);
+            var sendOptions = new SendOptions(settings.TimeoutMs ?? runtime.TimeoutMs, cancellationToken, spec.Result == BodyKind.Events || spec.Result == BodyKind.Stream);
             Task<HttpResponse> Transmit(HttpRequest current) => runtime.Transport.Send(current, sendOptions);
             var operation = new OperationInfo(spec.Name, spec.Method, spec.Path);
             var observer = Observe.Begin(runtime.Listeners, runtime.Clock, runtime.Tracer, operation, request);

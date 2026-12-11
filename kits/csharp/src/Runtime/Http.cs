@@ -9,13 +9,17 @@ using System.Text;
 namespace Sdkloom.Runtime
 {
     // @block       http.request
-    // @summary     An immutable HTTP request whose header names are matched case-insensitively; its With methods return changed copies.
+    // @summary     An immutable HTTP request whose header names are matched case-insensitively; its With methods return changed copies. Its body is bytes or a stream (BodyStream) that the transport reads as it sends, never collected in memory.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-5.1
     // @quote       [1] "Field names are case-insensitive"
-    // @retrieved   2026-12-05
+    // @source      [2] https://learn.microsoft.com/en-us/dotnet/api/system.io.stream
+    // @quote       [2] "Provides a generic view of a sequence of bytes."
+    // @retrieved   2026-12-11
     // @tests       tests/HttpTests.cs
+    // @tests       tests/TransportTests.cs
     // @requirement SDKL-HTTP-001
+    // @requirement SDKL-HTTP-014
 
     /// <summary>What the kit and generated models write in place of a secret: header values that are credentials, and t.secret() fields.</summary>
     public static class Redaction
@@ -42,15 +46,19 @@ namespace Sdkloom.Runtime
             name + " { " + string.Join(", ", fields.Select(field => field.Name + " = " + (field.Value == null ? "null" : field.Value.ToString()))) + " }";
     }
 
-    /// <summary>An HTTP request. Headers keep their order; WithHeader replaces any value the header had.</summary>
+    /// <summary>
+    /// An HTTP request. Headers keep their order; WithHeader replaces any value the header had. The body is Body (bytes) or
+    /// BodyStream (a stream the transport reads as it sends; a stream that cannot seek is sent once).
+    /// </summary>
     public sealed class HttpRequest
     {
-        public HttpRequest(string method, string url, IReadOnlyList<KeyValuePair<string, string>>? headers = null, byte[]? body = null)
+        public HttpRequest(string method, string url, IReadOnlyList<KeyValuePair<string, string>>? headers = null, byte[]? body = null, System.IO.Stream? bodyStream = null)
         {
             Method = method;
             Url = url;
             Headers = headers ?? Array.Empty<KeyValuePair<string, string>>();
-            Body = body;
+            Body = bodyStream == null ? body : null;
+            BodyStream = bodyStream;
         }
 
         public string Method { get; }
@@ -59,24 +67,33 @@ namespace Sdkloom.Runtime
 
         public IReadOnlyList<KeyValuePair<string, string>> Headers { get; }
 
+        /// <summary>The body as bytes; null without one or when the body is a stream.</summary>
         public byte[]? Body { get; }
+
+        /// <summary>A streamed body, read by the transport as it sends it; null when the body is bytes or absent.</summary>
+        public System.IO.Stream? BodyStream { get; }
 
         public string? Header(string name) => HeaderList.Find(Headers, name);
 
         public HttpRequest WithHeader(string name, string value) =>
-            new HttpRequest(Method, Url, HeaderList.Without(Headers, name).Append(new KeyValuePair<string, string>(name, value)).ToArray(), Body);
+            new HttpRequest(Method, Url, HeaderList.Without(Headers, name).Append(new KeyValuePair<string, string>(name, value)).ToArray(), Body, BodyStream);
 
-        public HttpRequest WithoutHeader(string name) => new HttpRequest(Method, Url, HeaderList.Without(Headers, name).ToArray(), Body);
+        public HttpRequest WithoutHeader(string name) => new HttpRequest(Method, Url, HeaderList.Without(Headers, name).ToArray(), Body, BodyStream);
 
-        public HttpRequest WithUrl(string url) => new HttpRequest(Method, url, Headers, Body);
+        public HttpRequest WithUrl(string url) => new HttpRequest(Method, url, Headers, Body, BodyStream);
 
+        /// <summary>A copy with these bytes as the body, replacing any streamed body.</summary>
         public HttpRequest WithBody(byte[]? body) => new HttpRequest(Method, Url, Headers, body);
 
-        /// <summary>The body as UTF-8 text; empty without a body.</summary>
-        public string Text() => Body == null ? "" : Encoding.UTF8.GetString(Body);
+        /// <summary>A copy whose body is read from this stream as it is sent, replacing any bytes body.</summary>
+        public HttpRequest WithBodyStream(System.IO.Stream? body) => new HttpRequest(Method, Url, Headers, null, body);
+
+        /// <summary>The body as UTF-8 text; empty without a body. A streamed body cannot be read without consuming it, so it fails.</summary>
+        public string Text() =>
+            BodyStream != null ? throw new InvalidOperationException("the request body is a stream; it cannot be read as text") : Body == null ? "" : Encoding.UTF8.GetString(Body);
 
         /// <summary>The method, URL and headers with credentials hidden, and the size of the body, never its bytes.</summary>
-        public override string ToString() => "HttpRequest { Method = " + Method + ", Url = " + Url + ", Headers = " + Redaction.DescribeHeaders(Headers) + ", Body = " + (Body == null ? 0 : Body.Length).ToString(CultureInfo.InvariantCulture) + " bytes }";
+        public override string ToString() => "HttpRequest { Method = " + Method + ", Url = " + Url + ", Headers = " + Redaction.DescribeHeaders(Headers) + ", Body = " + (BodyStream != null ? "a stream" : (Body == null ? 0 : Body.Length).ToString(CultureInfo.InvariantCulture) + " bytes") + " }";
     }
 
     internal static class HeaderList
@@ -91,7 +108,7 @@ namespace Sdkloom.Runtime
     // @end
 
     // @block       http.response
-    // @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it.
+    // @summary     A received HTTP response whose body can be read as bytes, text or JSON any number of times, or as a stream as it arrives when the transport streamed it (an event stream or a stream result). BodyStreams.ReadAll reads a stream whole, for tests and small bodies.
     // @versions    >=3
     // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-15
     // @quote       [1] "The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any)."
@@ -100,8 +117,8 @@ namespace Sdkloom.Runtime
     // @requirement SDKL-HTTP-003
 
     /// <summary>
-    /// A received HTTP response; Body holds all of it, except for a streamed response (an event stream), whose Body is
-    /// empty and whose bytes are read from Stream as they arrive.
+    /// A received HTTP response; Body holds all of it, except for a streamed response (an event stream or a stream
+    /// result), whose Body is empty and whose bytes are read from Stream as they arrive.
     /// </summary>
     public sealed class HttpResponse
     {
@@ -143,6 +160,18 @@ namespace Sdkloom.Runtime
 
         /// <summary>The status and headers with credentials hidden, and the size of the body, never its bytes.</summary>
         public override string ToString() => "HttpResponse { Status = " + Status.ToString(CultureInfo.InvariantCulture) + ", Headers = " + Redaction.DescribeHeaders(Headers) + ", Body = " + Body.Length.ToString(CultureInfo.InvariantCulture) + " bytes }";
+    }
+
+    /// <summary>Helpers for stream bodies.</summary>
+    public static class BodyStreams
+    {
+        /// <summary>Reads the rest of a stream into bytes, leaving it open: for tests and bodies known to be small.</summary>
+        public static byte[] ReadAll(System.IO.Stream stream)
+        {
+            using var copy = new System.IO.MemoryStream();
+            stream.CopyTo(copy);
+            return copy.ToArray();
+        }
     }
 
     // @end

@@ -38,6 +38,9 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       });
       body.line("}");
       call.push("body");
+    } else if (kind === "stream") {
+      body.line('var body = new System.IO.MemoryStream(Js.Utf8(Arg(args, "body", Decode.String)));');
+      call.push("body");
     } else if (kind !== undefined) {
       body.line('var body = Js.Utf8(Arg(args, "body", Decode.String));');
       call.push("body");
@@ -80,6 +83,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
       body.line("return Json.Array(events);");
     } else if (result === undefined) body.line(`${invoke};`).line("return Json.Null;");
     else if (result === "text") body.line(`var text = ${invoke};`).line("return text == null ? Json.Null : Json.Str(text);");
+    else if (result === "stream") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(BodyStreams.ReadAll(${invoke})));`);
     else if (result !== "json") body.line(`return Json.Str(System.Text.Encoding.UTF8.GetString(${invoke}));`);
     else if (operation.returnsOptional === true) {
       // An optional result is null (or a nullable value) when the response had no content.
@@ -91,6 +95,47 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation): void {
 }
 
 const SERVER = `
+/// <summary>A chunked request body (a stream body): hex size lines, each chunk followed by CRLF, until a size of 0.</summary>
+private static byte[] ReadChunked(System.IO.Stream stream)
+{
+    string Line()
+    {
+        var text = new StringBuilder();
+        for (var next = stream.ReadByte(); next >= 0 && next != 10; next = stream.ReadByte())
+        {
+            if (next != 13)
+            {
+                text.Append((char)next);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    var body = new System.IO.MemoryStream();
+    for (var size = Convert.ToInt32(Line().Split(';')[0].Trim(), 16); size > 0; size = Convert.ToInt32(Line().Split(';')[0].Trim(), 16))
+    {
+        var chunk = new byte[size];
+        var got = 0;
+        while (got < size)
+        {
+            var n = stream.Read(chunk, got, size - got);
+            if (n <= 0)
+            {
+                throw new System.IO.EndOfStreamException();
+            }
+
+            got += n;
+        }
+
+        body.Write(chunk, 0, size);
+        Line();
+    }
+
+    Line();
+    return body.ToArray();
+}
+
 /// <summary>Answers requests in order (the last answer repeats) and records every request.</summary>
 private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Serve(Json answers)
 {
@@ -133,6 +178,7 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                 var start = lines[0].Split(' ');
                 var headers = new List<KeyValuePair<string, Json>>();
                 var length = 0;
+                var chunked = false;
                 foreach (var line in lines.Skip(1).Where(line => line.Length > 0))
                 {
                     var colon = line.IndexOf(':');
@@ -143,12 +189,17 @@ private static (string Url, Func<IReadOnlyList<Json>> Received, Action Stop) Ser
                         length = int.Parse(value);
                     }
 
+                    if (name == "transfer-encoding" && value.ToLowerInvariant().Contains("chunked"))
+                    {
+                        chunked = true;
+                    }
+
                     headers.Add(new KeyValuePair<string, Json>(name, value));
                 }
 
-                var body = new byte[length];
+                var body = chunked ? ReadChunked(stream) : new byte[length];
                 var read = 0;
-                while (read < length)
+                while (!chunked && read < length)
                 {
                     read += await stream.ReadAsync(body, read, length - read);
                 }

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Sdkloom.Runtime
 {
     // @block       transport.httpclient
-    // @summary     The default transport, on System.Net.Http.HttpClient: one shared client that follows no redirects and keeps no cookies, a per-request timeout that fails as a TransportException("timeout") while the caller's own cancellation stays an OperationCanceledException, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. Proxies and TLS come from the handler; pass your own HttpClient to change them.
+    // @summary     The default transport, on System.Net.Http.HttpClient: one shared client that follows no redirects and keeps no cookies, a per-request timeout that fails as a TransportException("timeout") while the caller's own cancellation stays an OperationCanceledException, non-2xx responses returned with their body, Content-Length: 0 for an empty POST, PUT or PATCH. A streamed request body is sent as it is read (chunked unless the stream can seek, never collected in memory; a seekable stream is rewound for each send, one that cannot seek is sent once) and a successful body is handed over as it arrives when the caller asks for a stream. Proxies and TLS come from the handler; pass your own HttpClient to change them.
     // @versions    >=3
     // @source      [1] https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient
     // @quote       [1] "HttpClient is intended to be instantiated once and reused throughout the life of an application."
@@ -18,9 +18,14 @@ namespace Sdkloom.Runtime
     // @quote       [2] "Gets or sets a value that indicates whether the handler should follow redirection responses."
     // @source      [3] https://learn.microsoft.com/en-us/dotnet/api/system.threading.cancellationtokensource.cancelafter
     // @quote       [3] "Schedules a cancel operation on this CancellationTokenSource after the specified number of milliseconds."
-    // @retrieved   2026-12-05
+    // @source      [4] https://learn.microsoft.com/en-us/dotnet/api/system.net.http.streamcontent
+    // @quote       [4] "Provides HTTP content based on a stream."
+    // @source      [5] https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption
+    // @quote       [5] "The operation should complete as soon as a response is available and headers are read. The content is not read yet."
+    // @retrieved   2026-12-11
     // @tests       tests/TransportTests.cs
     // @requirement SDKL-HTTP-004
+    // @requirement SDKL-HTTP-014
 
     /// <summary>How one request is sent.</summary>
     public sealed class SendOptions
@@ -55,6 +60,14 @@ namespace Sdkloom.Runtime
 
         private static readonly string[] Restricted = { "host", "connection", "content-length", "transfer-encoding" };
         private static readonly string[] BodyMethods = { "POST", "PUT", "PATCH" };
+
+        // Where each seekable request stream started, so a resend (a retry) reads it from the start again.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, System.Runtime.CompilerServices.StrongBox<long>> Starts =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, System.Runtime.CompilerServices.StrongBox<long>>();
+
+        // Request streams that cannot seek and were already sent: sending one again would send what is left, or nothing.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, object> Sent =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<System.IO.Stream, object>();
         private readonly HttpClient? _client;
 
         /// <summary>Uses the given client, or one shared client that follows no redirects.</summary>
@@ -190,7 +203,11 @@ namespace Sdkloom.Runtime
         private static HttpRequestMessage ToMessage(HttpRequest request)
         {
             var message = new HttpRequestMessage(new HttpMethod(request.Method), request.Url);
-            if (request.Body != null || BodyMethods.Contains(request.Method))
+            if (request.BodyStream != null)
+            {
+                message.Content = new StreamContent(Claim(request.BodyStream));
+            }
+            else if (request.Body != null || BodyMethods.Contains(request.Method))
             {
                 message.Content = new ByteArrayContent(request.Body ?? Array.Empty<byte>());
             }
@@ -205,6 +222,72 @@ namespace Sdkloom.Runtime
             }
 
             return message;
+        }
+
+        /// <summary>
+        /// The request stream ready to send from its start, wrapped so sending does not dispose it (it is the caller's). A
+        /// stream that cannot seek can be sent once: a second send (a retry) fails instead of sending an empty body.
+        /// </summary>
+        private static System.IO.Stream Claim(System.IO.Stream body)
+        {
+            if (body.CanSeek)
+            {
+                var start = Starts.GetValue(body, stream => new System.Runtime.CompilerServices.StrongBox<long>(stream.Position)).Value;
+                body.Position = start;
+            }
+            else
+            {
+                lock (Sent)
+                {
+                    if (Sent.TryGetValue(body, out _))
+                    {
+                        throw new InvalidOperationException("a streamed request body can be sent once");
+                    }
+
+                    Sent.Add(body, Sent);
+                }
+            }
+
+            return new KeptStream(body);
+        }
+
+        /// <summary>The caller's request stream, read through without disposing it.</summary>
+        private sealed class KeptStream : System.IO.Stream
+        {
+            private readonly System.IO.Stream _inner;
+
+            public KeptStream(System.IO.Stream inner)
+            {
+                _inner = inner;
+            }
+
+            public override bool CanRead => true;
+
+            public override bool CanSeek => _inner.CanSeek;
+
+            public override bool CanWrite => false;
+
+            public override long Length => _inner.Length;
+
+            public override long Position
+            {
+                get => _inner.Position;
+                set => _inner.Position = value;
+            }
+
+            public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => _inner.ReadAsync(buffer, offset, count, cancellationToken);
+
+            public override void Flush()
+            {
+            }
+
+            public override long Seek(long offset, System.IO.SeekOrigin origin) => _inner.Seek(offset, origin);
+
+            public override void SetLength(long value) => throw new NotSupportedException();
+
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         }
     }
 
