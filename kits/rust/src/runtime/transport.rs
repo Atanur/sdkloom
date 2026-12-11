@@ -2,22 +2,29 @@
 
 use super::errors::Error;
 use super::http::{BodyStream, Request, Response};
+use std::collections::HashMap;
+use std::fmt;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 // @block       transport.std
-// @summary     The default transport: HTTP/1.1 over std::net; the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. A successful body is handed over as it arrives when the caller asks for a stream. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
+// @summary     The default transport: HTTP/1.1 over std::net with persistent connections (idle connections are kept per host and port and reused when the previous response was read in full by its Content-Length or chunked framing and the server did not send connection: close; a reused connection that fails before any response byte is replaced once by a fresh one); the timeout bounds connecting, each write and the whole response (name resolution is not bounded: std has no timeout for it), an optional HTTP proxy, chunked and sized bodies, and no redirects; non-2xx responses are returned, not errors. A successful body is handed over as it arrives when the caller asks for a stream. The standard library has no TLS: https URLs need a Transport built on a TLS-capable HTTP library (sdkloom adapter rust).
 // @versions    >=1.70
 // @source      [1] https://doc.rust-lang.org/std/net/struct.TcpStream.html#method.connect_timeout
 // @quote       [1] "Opens a TCP connection to a remote host with a timeout."
 // @source      [2] https://www.rfc-editor.org/rfc/rfc9112#section-7.1
 // @quote       [2] "The chunked transfer coding wraps content in order to transfer it as a series of chunks, each with its own size indicator, followed by an OPTIONAL trailer section containing trailer fields."
+// @source      [4] https://www.rfc-editor.org/rfc/rfc9112#section-9.3
+// @quote       [4] "HTTP/1.1 defaults to the use of "persistent connections", allowing multiple requests and responses to be carried over a single connection."
 // @source      [3] https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2
 // @quote       [3] "A server MUST accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy."
-// @retrieved   2026-12-05
+// @retrieved   2026-12-11
 // @tests       tests/transport.rs
 // @requirement SDKL-HTTP-004
+// @requirement SDKL-HTTP-015
+// @requirement SDKL-LIFE-001
 
 /// How one request is sent.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -42,11 +49,91 @@ where
     }
 }
 
-/// HTTP/1.1 with the standard library; one connection per request.
-#[derive(Clone, Debug, Default)]
+/// HTTP/1.1 with the standard library, reusing idle connections. Clones share the idle connections; dropping the last
+/// clone (or calling `close`) closes them.
+#[derive(Clone, Default)]
 pub struct StdTransport {
     /// "http://host:port" of an HTTP proxy.
     pub proxy: Option<String>,
+    pool: Arc<Pool>,
+}
+
+impl StdTransport {
+    pub fn new() -> StdTransport {
+        StdTransport::default()
+    }
+
+    /// A transport that sends through an HTTP proxy ("http://host:port").
+    pub fn with_proxy(proxy: Option<String>) -> StdTransport {
+        StdTransport { proxy, pool: Arc::default() }
+    }
+
+    /// Closes the idle connections now.
+    pub fn close(&self) {
+        self.pool.clear();
+    }
+}
+
+impl fmt::Debug for StdTransport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StdTransport").field("proxy", &self.proxy).field("idle", &self.pool.len()).finish()
+    }
+}
+
+/// Idle connections kept per host and port.
+const MAX_IDLE_PER_HOST: usize = 8;
+/// A connection idle for longer is not reused: servers close idle connections after a while.
+const IDLE_LIMIT: Duration = Duration::from_secs(30);
+
+type HostKey = (String, u16);
+
+#[derive(Default)]
+struct Pool {
+    idle: Mutex<HashMap<HostKey, Vec<(TcpStream, Instant)>>>,
+}
+
+/// Whether an idle connection is still open: nothing to read and the server has not closed it.
+fn alive(stream: &TcpStream) -> bool {
+    if stream.set_nonblocking(true).is_err() {
+        return false;
+    }
+    let mut byte = [0u8; 1];
+    let open = matches!(stream.peek(&mut byte), Err(ref error) if error.kind() == ErrorKind::WouldBlock);
+    open && stream.set_nonblocking(false).is_ok()
+}
+
+impl Pool {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<HostKey, Vec<(TcpStream, Instant)>>> {
+        self.idle.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The most recently used idle connection to the host that is still open.
+    fn take(&self, key: &HostKey) -> Option<TcpStream> {
+        let mut idle = self.lock();
+        let list = idle.get_mut(key)?;
+        while let Some((stream, since)) = list.pop() {
+            if since.elapsed() < IDLE_LIMIT && alive(&stream) {
+                return Some(stream);
+            }
+        }
+        None
+    }
+
+    fn put(&self, key: HostKey, stream: TcpStream) {
+        let mut idle = self.lock();
+        let list = idle.entry(key).or_default();
+        if list.len() < MAX_IDLE_PER_HOST {
+            list.push((stream, Instant::now()));
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.lock().values().map(Vec::len).sum()
+    }
+
+    fn clear(&self) {
+        self.lock().clear();
+    }
 }
 
 struct Target {
@@ -222,9 +309,10 @@ impl<R: BufRead> Read for ChunkedReader<R> {
     }
 }
 
-/// A status line and its header fields.
-fn read_head(reader: &mut impl BufRead) -> Result<(u16, Vec<(String, String)>), Error> {
+/// A status line and its header fields; the flag tells whether the response is HTTP/1.1 (persistent by default).
+fn read_head(reader: &mut impl BufRead) -> Result<(u16, Vec<(String, String)>, bool), Error> {
     let status_line = read_line(reader)?.unwrap_or_default();
+    let http11 = status_line.starts_with("HTTP/1.1");
     let status = status_line.split_whitespace().nth(1).and_then(|code| code.parse::<u16>().ok()).ok_or_else(|| Error::transport("network", format!("bad status line {:?}", status_line.trim())))?;
     let mut headers = Vec::new();
     while let Some(line) = read_line(reader)? {
@@ -235,7 +323,7 @@ fn read_head(reader: &mut impl BufRead) -> Result<(u16, Vec<(String, String)>), 
             headers.push((name.trim().to_string(), value.trim().to_string()));
         }
     }
-    Ok((status, headers))
+    Ok((status, headers, http11))
 }
 
 /// CR, LF and NUL in a request line or header would let a value add headers of its own.
@@ -244,6 +332,101 @@ fn check_field(what: &str, text: &str) -> Result<(), Error> {
         return Err(Error::thrown(format!("invalid {}: it contains a line break", what)));
     }
     Ok(())
+}
+
+/// Why one exchange on a connection failed.
+enum Failure {
+    /// A reused connection that the server had already closed: nothing was answered, so a fresh one may be tried.
+    Stale,
+    Error(Error),
+}
+
+impl From<Error> for Failure {
+    fn from(error: Error) -> Failure {
+        Failure::Error(error)
+    }
+}
+
+/// An error that says the peer closed the connection.
+fn closed(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::UnexpectedEof | ErrorKind::NotConnected)
+}
+
+fn wants_close(response: &Response) -> bool {
+    response.header("connection").map(|value| value.split(',').any(|token| token.trim().eq_ignore_ascii_case("close"))).unwrap_or(false)
+}
+
+struct Exchange<'a> {
+    key: &'a HostKey,
+    bytes: &'a [u8],
+    method: &'a str,
+    options: &'a SendOptions,
+    timeout: Option<Duration>,
+}
+
+impl StdTransport {
+    /// Writes the request on the connection and reads the response; a connection whose response was read in full
+    /// goes back to the pool.
+    fn exchange(&self, stream: TcpStream, reused: bool, plan: &Exchange) -> Result<Response, Failure> {
+        let options = plan.options;
+        let timeout = plan.timeout;
+        stream.set_read_timeout(timeout).map_err(failure)?;
+        stream.set_write_timeout(timeout).map_err(failure)?;
+        let mut writer = &stream;
+        if let Err(error) = writer.write_all(plan.bytes).and_then(|_| writer.flush()) {
+            return Err(if reused && closed(&error) { Failure::Stale } else { Failure::Error(failure(error)) });
+        }
+        let mut reader = BufReader::new(DeadlineStream { stream, deadline: timeout.map(|limit| Instant::now() + limit) });
+        if reused {
+            match reader.fill_buf() {
+                Ok(bytes) if bytes.is_empty() => return Err(Failure::Stale),
+                Err(error) if closed(&error) => return Err(Failure::Stale),
+                _ => {}
+            }
+        }
+        // Interim responses (100 Continue, 103 Early Hints) come before the final one.
+        let (status, headers, http11) = loop {
+            let (status, headers, http11) = read_head(&mut reader)?;
+            if !(100..200).contains(&status) || status == 101 {
+                break (status, headers, http11);
+            }
+        };
+        let response = Response::new(status, headers, Vec::new());
+        let bodyless = plan.method == "HEAD" || status == 204 || status == 304 || (100..200).contains(&status);
+        let chunked = response.header("transfer-encoding").map(|value| value.to_ascii_lowercase().contains("chunked")).unwrap_or(false);
+        if options.stream && (200..300).contains(&status) && !bodyless {
+            // The whole-response deadline ends here; the read timeout still bounds each wait for more of the body.
+            // A streamed body is read by the caller, so its connection is never pooled.
+            reader.get_mut().deadline = None;
+            reader.get_ref().stream.set_read_timeout(timeout).map_err(failure)?;
+            let length = response.header("content-length").and_then(|value| value.trim().parse::<u64>().ok());
+            let stream = if chunked {
+                BodyStream::new(ChunkedReader { inner: reader, left: 0, done: false })
+            } else if let Some(length) = length {
+                BodyStream::new(reader.take(length))
+            } else {
+                BodyStream::new(reader)
+            };
+            return Ok(Response { stream: Some(stream), ..response });
+        }
+        let length = response.header("content-length").and_then(|value| value.trim().parse::<u64>().ok());
+        let framed = bodyless || chunked || length.is_some();
+        let body = if bodyless {
+            Vec::new()
+        } else if chunked {
+            read_chunked(&mut reader)?
+        } else if let Some(length) = length {
+            read_exact_len(&mut reader, length)?
+        } else {
+            let mut data = Vec::new();
+            reader.read_to_end(&mut data).map_err(failure)?;
+            data
+        };
+        if framed && http11 && !wants_close(&response) && reader.buffer().is_empty() {
+            self.pool.put(plan.key.clone(), reader.into_inner().stream);
+        }
+        Ok(Response { body, ..response })
+    }
 }
 
 impl Transport for StdTransport {
@@ -263,10 +446,7 @@ impl Transport for StdTransport {
             }
             None => (target.host.clone(), target.port, target.path.clone()),
         };
-        let mut stream = connect(&connect_host, connect_port, timeout)?;
-        stream.set_read_timeout(timeout).map_err(failure)?;
-        stream.set_write_timeout(timeout).map_err(failure)?;
-        let mut head = format!("{} {} HTTP/1.1\r\nhost: {}\r\nconnection: close\r\n", request.method, request_target, target.authority);
+        let mut head = format!("{} {} HTTP/1.1\r\nhost: {}\r\n", request.method, request_target, target.authority);
         for (name, value) in &request.headers {
             if !["host", "connection", "content-length", "transfer-encoding"].contains(&name.to_ascii_lowercase().as_str()) {
                 head.push_str(&format!("{}: {}\r\n", name, value));
@@ -277,47 +457,30 @@ impl Transport for StdTransport {
             head.push_str(&format!("content-length: {}\r\n", body.len()));
         }
         head.push_str("\r\n");
-        stream.write_all(head.as_bytes()).map_err(failure)?;
-        stream.write_all(&body).map_err(failure)?;
-        stream.flush().map_err(failure)?;
-
-        let mut reader = BufReader::new(DeadlineStream { stream, deadline: timeout.map(|limit| Instant::now() + limit) });
-        // Interim responses (100 Continue, 103 Early Hints) come before the final one.
-        let (status, headers) = loop {
-            let (status, headers) = read_head(&mut reader)?;
-            if !(100..200).contains(&status) || status == 101 {
-                break (status, headers);
-            }
-        };
-        let response = Response::new(status, headers, Vec::new());
-        let bodyless = request.method == "HEAD" || status == 204 || status == 304 || (100..200).contains(&status);
-        let chunked = response.header("transfer-encoding").map(|value| value.to_ascii_lowercase().contains("chunked")).unwrap_or(false);
-        if options.stream && (200..300).contains(&status) && !bodyless {
-            // The whole-response deadline ends here; the read timeout still bounds each wait for more of the body.
-            reader.get_mut().deadline = None;
-            reader.get_ref().stream.set_read_timeout(timeout).map_err(failure)?;
-            let length = response.header("content-length").and_then(|value| value.trim().parse::<u64>().ok());
-            let stream = if chunked {
-                BodyStream::new(ChunkedReader { inner: reader, left: 0, done: false })
-            } else if let Some(length) = length {
-                BodyStream::new(reader.take(length))
-            } else {
-                BodyStream::new(reader)
+        // One write for the head and the body: two small writes would wait for the peer's delayed acknowledgement.
+        let mut bytes = head.into_bytes();
+        bytes.extend_from_slice(&body);
+        let key = (connect_host.clone(), connect_port);
+        let plan = Exchange { key: &key, bytes: &bytes, method: &request.method, options, timeout };
+        // A reused connection may have been closed by the server since; then one fresh connection is tried.
+        let mut idle = self.pool.take(&key);
+        loop {
+            let reused = idle.is_some();
+            let stream = match idle.take() {
+                Some(stream) => stream,
+                None => {
+                    let stream = connect(&connect_host, connect_port, timeout)?;
+                    // Errors here only cost latency: the request is sent in one write.
+                    let _ = stream.set_nodelay(true);
+                    stream
+                }
             };
-            return Ok(Response { stream: Some(stream), ..response });
+            match self.exchange(stream, reused, &plan) {
+                Err(Failure::Stale) => continue,
+                Err(Failure::Error(error)) => return Err(error),
+                Ok(response) => return Ok(response),
+            }
         }
-        let body = if bodyless {
-            Vec::new()
-        } else if chunked {
-            read_chunked(&mut reader)?
-        } else if let Some(length) = response.header("content-length").and_then(|value| value.trim().parse::<u64>().ok()) {
-            read_exact_len(&mut reader, length)?
-        } else {
-            let mut data = Vec::new();
-            reader.read_to_end(&mut data).map_err(failure)?;
-            data
-        };
-        Ok(Response { body, ..response })
     }
 }
 

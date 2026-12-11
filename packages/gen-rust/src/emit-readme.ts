@@ -72,6 +72,8 @@ function builtInOptions(ir: Ir): string[][] {
     ["tracer", "`Option<Arc<dyn Tracer>>`", "Starts a span per call and sends its `traceparent` header (OpenTelemetry adapter)."],
     ["clock", "`Option<Arc<dyn Clock>>`", "Time source, replaced in tests."],
     ["proxy", "`Option<String>`", "`http://host:port` of an HTTP proxy (default transport only)."],
+    ["retry", "`Option<RetryPolicy>`", "Repeats a 408, 429 or 5xx response and a network or timeout error with backoff and `Retry-After`. Off by default; a POST or PATCH is repeated only with an idempotency key."],
+    ["max_redirects", "`Option<u32>`", "Redirects followed per attempt (301, 302, 303, 307, 308). Defaults to 5; 0 follows none."],
   ];
   const versions = ir.apiVersions;
   if (versions !== undefined) rows.push(["api_version", "`Option<String>`", `API version, sent as \`${versions.header}\`: ${versions.values.map((value) => `\`${value}\``).join(", ")}. Defaults to \`${versions.values.at(-1) ?? ""}\`.`]);
@@ -173,14 +175,14 @@ export function emitReadme(input: RustInput): string {
   if (ir.operations.length === 0) writer.line("The API definition has no operations yet.").line();
   else {
     markdownTable(["Method", "HTTP", "Description"], ir.operations.map(operationRow)).forEach((line) => writer.line(line));
-    writer.line().line("These are methods of `Client`. `client.raw()` has the same operations taking a `&CallOptions` first and returning a `RawResult`, so the HTTP status and headers are available.").line();
+    writer.line().line("These are methods of `Client`. `client.raw()` has the same operations taking a `&CallOptions` first and returning a `RawResult`, so the HTTP status and headers are available. Each operation also has a `<name>_with` variant that takes a `&CallOptions` last (timeout, extra headers, a retry policy for this call, an idempotency key) and returns the result as the plain method does.").line();
   }
   emitPagination(writer, ir, crate, plan);
   emitErrors(writer, ir, crate, plan);
   writer.line("## Testing").line().line(`Test helpers: \`${crate}::mock::mock_client\` and \`mock::examples\`.`).line();
   if (input.async === true) {
     writer.line("## Async").line();
-    writer.line(`\`${crate}::AsyncClient\` has the same operations returning futures that any executor can await (tokio, async-std, …). The standard library has no executor or async I/O, so each call runs the blocking client on a thread of its own and wakes the task when it is done; an open event stream or paginated iteration holds one thread. Test helper: \`mock::async_mock_client\`.`).line();
+    writer.line(`\`${crate}::AsyncClient\` has the same operations returning futures that any executor can await (tokio, async-std, …). The standard library has no executor or async I/O, so each call runs the blocking client on a worker of a bounded pool shared by all async clients (8 threads) and wakes the task when it is done; dropping a future whose call has not started cancels it, a running call finishes and its result is discarded; an open event stream or paginated iteration holds one worker until it ends or is dropped. The \`<name>_with\` variants take a \`&CallOptions\`. Test helper: \`mock::async_mock_client\`.`).line();
   }
   return writer.toString();
 }

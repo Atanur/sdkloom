@@ -7,7 +7,7 @@ import { debugField, emitRedactedDebug } from "./emit-models.ts";
 import { constant, decoder, doc, fieldDecoder, fieldType, pascal, pathParamName, rust, rustType, snake, str } from "./names.ts";
 
 /** Options every client has besides middleware configuration. */
-export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "on_events", "tracer", "clock", "proxy"];
+export const CLIENT_OPTIONS = ["server", "base_url", "transport", "timeout_ms", "allowed_pagination_origins", "middleware", "on_event", "on_events", "tracer", "clock", "proxy", "retry", "max_redirects"];
 
 export function configFields(ir: Ir): Field[] {
   const fields = new Map<string, Field>();
@@ -244,6 +244,17 @@ function emitMethod(writer: CodeWriter, operation: Operation): void {
   writer.line("}").line();
 }
 
+/** <name>_with: the same call with per-call options (timeout, headers, retry policy, idempotency key). */
+function emitMethodWith(writer: CodeWriter, operation: Operation): void {
+  const { declaration, call } = signature(operation);
+  doc(writer, [`${snake(operation.name)} with per-call options: a timeout, extra headers, a retry policy that replaces the client's, an idempotency key.`, "", `See \`${snake(operation.name)}\`.`]);
+  if (operation.deprecated !== undefined) writer.line(`#[deprecated(note = ${str(operation.deprecated)})]`);
+  writer.line(`pub fn ${snake(operation.name)}_with(${declaration}, options: &CallOptions) -> Result<${resultType(operation)}, Error> {`).indent((fn) => {
+    fn.line(`self.raw().${snake(operation.name)}(${["options", ...(call === "" ? [] : [call])].join(", ")}).map(|result| result.data)`);
+  });
+  writer.line("}").line();
+}
+
 /** <name>_all: a Pager over every item of every page, fetched as the caller iterates (kit block pagination.iterate). */
 /** <name>_and_wait: starts the work, then polls until it is done (kit block lro.wait). */
 function emitWait(writer: CodeWriter, ir: Ir, operation: Operation, wait: Wait): void {
@@ -390,6 +401,10 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub clock: Option<Arc<dyn Clock>>,");
     doc(body, ["\"http://host:port\" of an HTTP proxy (default transport only)."]);
     body.line("pub proxy: Option<String>,");
+    doc(body, ["Repeats retryable failures (a 408, 429 or 5xx response, a network or timeout error); no retries when None. A call's `CallOptions::retry` replaces it."]);
+    body.line("pub retry: Option<RetryPolicy>,");
+    doc(body, ["Redirects followed per attempt (301, 302, 303, 307, 308); 5 when None, 0 follows none."]);
+    body.line("pub max_redirects: Option<u32>,");
     const versions = ir.apiVersions;
     if (versions !== undefined) {
       if (configFields(ir).some((item) => snake(item.name) === "api_version")) throw new Error("a middleware config field apiVersion collides with the api_version client option of apiVersions");
@@ -405,6 +420,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     'f.field("base_url", &self.base_url);',
     'f.field("timeout_ms", &self.timeout_ms);',
     'f.field("proxy", &self.proxy);',
+    'f.field("retry", &self.retry);',
+    'f.field("max_redirects", &self.max_redirects);',
     ...(ir.apiVersions === undefined ? [] : ['f.field("api_version", &self.api_version);']),
   ]);
 
@@ -425,7 +442,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
       fn.line("};");
       fn.line("let transport: Arc<dyn Transport> = match &options.transport {").indent((arms) => {
         arms.line("Some(transport) => transport.clone(),");
-        arms.line("None => Arc::new(StdTransport { proxy: options.proxy.clone() }),");
+        arms.line("None => Arc::new(StdTransport::with_proxy(options.proxy.clone())),");
       });
       fn.line("};");
       fn.line("let clock: Arc<dyn Clock> = options.clock.clone().unwrap_or_else(|| Arc::new(SystemClock::new()));");
@@ -440,6 +457,8 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
         fields.line("listeners: options.on_event.clone().into_iter().chain(options.on_events.iter().cloned()).collect(),");
         fields.line("tracer: options.tracer.clone(),");
         fields.line("timeout_ms: Some(options.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS)),");
+        fields.line("retry: options.retry.clone().unwrap_or_default(),");
+        fields.line("max_redirects: options.max_redirects.unwrap_or(DEFAULT_MAX_REDIRECTS),");
         fields.line("allowed_pagination_origins: options.allowed_pagination_origins.clone(),");
         fields.line(`sdk: SdkInfo { name: ${str(sdk.name)}.to_string(), version: ${str(sdk.version)}.to_string(), language: "rust".to_string() },`);
         const versions = ir.apiVersions;
@@ -457,6 +476,7 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
     body.line("pub fn raw(&self) -> RawClient<'_> {").indent((fn) => fn.line("RawClient { runtime: &self.runtime }")).line("}").line();
     ir.operations.forEach((operation) => {
       emitMethod(body, operation);
+      emitMethodWith(body, operation);
       if (operation.paginate !== undefined) emitIterator(body, ir, operation, operation.paginate);
       if (operation.wait !== undefined) emitWait(body, ir, operation, operation.wait);
     });
@@ -470,16 +490,31 @@ function emitClient(writer: CodeWriter, ir: Ir, sdk: { readonly name: string; re
 /** Method names a Client already has. */
 const TAKEN = ["new", "raw", "clone"];
 
+/** The names a Client method of an operation takes: the operation, its call-options variant, its pager and its waiting variant. */
+function methodNames(operation: Operation): string[] {
+  const name = snake(operation.name);
+  return [name, `${name}_with`, ...(operation.paginate === undefined ? [] : [`${name}_all`]), ...(operation.wait === undefined ? [] : [`${name}_and_wait`])];
+}
+
 export function emitClientFile(ir: Ir, header: string, sdk: { readonly name: string; readonly version: string }): string {
   ir.operations.forEach((operation) => {
     if (TAKEN.includes(snake(operation.name))) throw new Error(`operation ${operation.name} would clash with the client's ${snake(operation.name)} method; rename the operation`);
   });
+  const owners = new Map<string, string>();
+  ir.operations.forEach((operation) =>
+    methodNames(operation).forEach((method) => {
+      const other = owners.get(method);
+      if (other !== undefined && other !== operation.name) throw new Error(`operations ${other} and ${operation.name} would both make a client method ${method}; rename one`);
+      owners.set(method, operation.name);
+    }),
+  );
   const writer = rust().line(header).line("#![allow(unused_imports)]").line();
   writer.line("use crate::middleware;");
   writer.line("use crate::models::*;");
   writer.line("use crate::runtime::models::*;");
-  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
+  writer.line("use crate::runtime::{call, entry, ApiVersion, Args, CallOptions, Clock, Decimal, Error, EventListener, EventStream, Json, Kind, MiddlewareEntry, MultipartForm, OperationSpec, Pager, PartSpec, RawResult, Redacted, Response, RetryPolicy, Runtime, SdkInfo, State, StdTransport, SystemClock, ToJson, Tracer, Transport};");
   writer.line("use crate::runtime::client::{no_body_error, no_content};");
+  writer.line("use crate::runtime::redirect::DEFAULT_MAX_REDIRECTS;");
   writer.line("use crate::runtime::form::encode_form;");
   writer.line("use crate::runtime::headers;");
   writer.line("use crate::runtime::pagination::{next_link, resolve_page_url};");
