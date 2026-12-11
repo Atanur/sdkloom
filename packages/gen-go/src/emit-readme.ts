@@ -75,6 +75,8 @@ function builtInOptions(ir: Ir, pkg: string): string[][] {
     ["BaseURL", "`string`", "Replaces the server URL, e.g. for a proxy or a test server."],
     ["Transport", `\`${pkg}.Transport\``, "Sends requests. Defaults to net/http."],
     ["TimeoutMs", "`Opt[int64]`", `Per-call timeout in milliseconds, set with \`${pkg}.Some(int64(5000))\`. Defaults to 60000.`],
+    ["Retry", `\`${pkg}.RetryPolicy\``, `Retries a 408, 429 or 5xx response or a network or timeout failure; off unless \`MaxRetries\` is set. A call's \`${pkg}.WithRetry(...)\` replaces it; \`${pkg}.WithIdempotencyKey(...)\` sets a call's idempotency key.`],
+    ["MaxRedirects", "`Opt[int]`", `Redirects one attempt follows, set with \`${pkg}.Some(0)\`. Defaults to 5; 0 turns following off.`],
     ["AllowedPaginationOrigins", "`[]string`", "Extra origins a `Link` pagination URL may point to."],
     ["Middleware", `\`[]${pkg}.MiddlewareEntry\``, "Your own middleware, run after the SDK's."],
     ["OnEvent", `\`${pkg}.EventListener\``, "Receives `request.start`, `request.retry`, `request.end`, `request.error` and events emitted by middleware."],

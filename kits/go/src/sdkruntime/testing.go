@@ -358,6 +358,17 @@ func (c *FakeClock) Sleep(ms int64) {
 	c.Advance(ms)
 }
 
+// SleepContext implements ContextClock: time moves on at once unless the context is already done.
+func (c *FakeClock) SleepContext(ctx context.Context, ms int64) error {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	c.Advance(ms)
+	return nil
+}
+
 // Advance moves the clock on.
 func (c *FakeClock) Advance(ms int64) {
 	c.mutex.Lock()
