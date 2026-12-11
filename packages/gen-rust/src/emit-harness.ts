@@ -15,7 +15,7 @@ function emitCall(writer: CodeWriter, ir: Ir, operation: Operation, lib: string,
       .filter((param) => param.in === "path")
       .forEach((param) => {
         body.line(`let ${pathParamName(param.name)} = arg(&args, ${str(param.name)}, ${decoder(ir, param.type, "args")})?;`);
-        call.push(param.type.kind === "primitive" && ["string", "secret", "datetime"].includes(param.type.name) || param.type.kind === "enum" ? `&${pathParamName(param.name)}` : pathParamName(param.name));
+        call.push(param.type.kind === "primitive" && ["string", "secret", "datetime", "date", "uuid"].includes(param.type.name) || param.type.kind === "enum" ? `&${pathParamName(param.name)}` : pathParamName(param.name));
       });
     const kind = kindOf(operation.body);
     if (kind === "json") {

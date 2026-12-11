@@ -179,7 +179,7 @@ public static class Program
         Check(call.Url.EndsWith("/orders/o%201?expand=a"), call.Url);
         Check(call.Header("authorization") == "Bearer test", "auth");
 
-        mock.Transport.Route("GET", "/orders/{id}").ReplyJson(200, Json.Parse("{\\"id\\":\\"2\\",\\"amount\\":\\"1\\",\\"currency\\":\\"EUR\\",\\"tags\\":[],\\"created-at\\":\\"x\\",\\"brandNew\\":1,\\"method\\":{\\"type\\":\\"crypto\\",\\"wallet\\":\\"w\\"}}"));
+        mock.Transport.Route("GET", "/orders/{id}").ReplyJson(200, Json.Parse("{\\"id\\":\\"2\\",\\"amount\\":\\"1\\",\\"currency\\":\\"EUR\\",\\"tags\\":[],\\"created-at\\":\\"2026-01-01T00:00:00Z\\",\\"brandNew\\":1,\\"method\\":{\\"type\\":\\"crypto\\",\\"wallet\\":\\"w\\"}}"));
         var forward = await client.GetOrderAsync("2");
         Check(forward.Currency == "EUR" && forward.ExtraFields.Any(field => field.Key == "brandNew"), "forward");
         Check(forward.Method is UnknownPaymentMethod unknown && unknown.Tag == "crypto", "unknown variant");
@@ -229,7 +229,7 @@ public static class Program
 const PLAN = {
   mode: "scenarios",
   cases: [
-    { id: "get", op: "getOrder", args: { id: "o 1", expand: ["a"] }, config: { apiKey: "k" }, answers: [{ status: 200, json: { id: "o1", amount: "1", currency: "EUR", tags: [], "created-at": "x", method: { type: "card", last4: "1" } } }] },
+    { id: "get", op: "getOrder", args: { id: "o 1", expand: ["a"] }, config: { apiKey: "k" }, answers: [{ status: 200, json: { id: "o1", amount: "1", currency: "EUR", tags: [], "created-at": "2026-01-01T00:00:00Z", method: { type: "card", last4: "1" } } }] },
     { id: "invalid", op: "createOrder", args: { body: { amount: "1", currency: "TRY" } }, answers: [{ status: 422, json: { message: "bad" } }] },
   ],
 };

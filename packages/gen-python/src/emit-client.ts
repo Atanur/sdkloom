@@ -425,7 +425,7 @@ export function emitClient(ir: Ir, header: string, sdk: { readonly name: string;
   writer.line("from ._runtime.context import EventListener, SdkInfo, State, SystemClock");
   writer.line("from ._runtime.observe import Tracer");
   writer.line("from ._runtime.resilience import DEFAULT_MAX_REDIRECTS, RetryPolicy");
-  writer.line("from ._runtime.models import UNSET, as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
+  writer.line("from ._runtime.models import UNSET, as_boolean, as_bytes, as_date, as_datetime, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string, as_unknown, as_uuid  # noqa: F401");
   writer.line("from ._runtime.compat import replace  # noqa: F401");
   writer.line("from ._runtime.pagination import next_link, paginate, resolve_page_url  # noqa: F401");
   writer.line("from ._runtime.sse import ServerSentEvent  # noqa: F401");

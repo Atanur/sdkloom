@@ -35,3 +35,24 @@ test("an unknown union variant keeps its own fields", () => {
   assert.equal(unknown?.union, true);
   assert.deepEqual(unknown?.value, { type: "sdkloom-unknown", sdkloomExtra: { nested: [1, "x", null, true] } });
 });
+
+test("type system samples: recursion ends, new primitives get JSON values, every oneOf gets an unknown value", async () => {
+  const { typesIr } = await import("../../gen-typescript/test/types-fixture.ts");
+  const samples = schemaSamples(typesIr());
+  const byId = new Map(samples.map((sample) => [sample.id, sample.value]));
+
+  const tree = byId.get("Tree") as Record<string, unknown>;
+  assert.deepEqual(tree["children"], []);
+  assert.equal(tree["parent"], null);
+  assert.equal("next" in tree, false);
+  const sample = byId.get("Sample") as Record<string, unknown>;
+  assert.equal(sample["on"], "2026-02-28");
+  assert.equal(sample["id"], "123e4567-e89b-12d3-a456-426614174000");
+  assert.equal(sample["blob"], "AP/+QQ==");
+  assert.deepEqual(sample["data"], { nested: [1, "x", null, true, { "ü": 0.5 }], empty: {} });
+  // Principal is a User, a Team or a string: a number is none of them. Clause is two objects: a bool is neither.
+  assert.equal(byId.get("Principal.unknown"), true);
+  assert.deepEqual(byId.get("Clause.Group"), { op: "and", clauses: [] });
+  assert.equal(byId.get("Clause.unknown"), true);
+  assert.deepEqual(samples.filter((entry) => entry.type === "Clause").map((entry) => entry.id), ["Clause.Condition", "Clause.Group", "Clause.unknown"]);
+});

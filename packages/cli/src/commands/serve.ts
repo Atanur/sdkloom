@@ -22,6 +22,8 @@ const PRIMITIVE: Readonly<Record<string, unknown>> = {
   string: "string",
   secret: "secret",
   datetime: "2026-01-01T00:00:00Z",
+  date: "2026-01-01",
+  uuid: "00000000-0000-4000-8000-000000000000",
   decimal: "1.00",
   int: 1,
   int64: 1,
@@ -33,6 +35,9 @@ const PRIMITIVE: Readonly<Record<string, unknown>> = {
 export function exampleValue(ir: Ir, node: TypeNode, stack: readonly string[] = []): unknown {
   switch (node.kind) {
     case "primitive":
+      // Bytes inside JSON are base64; a whole bytes result is sent raw elsewhere.
+      if (node.name === "bytes") return "AAEC";
+      if (node.name === "unknown") return { any: ["json"] };
       return PRIMITIVE[node.name] ?? null;
     case "enum":
       return node.values[0] ?? "";
@@ -40,13 +45,16 @@ export function exampleValue(ir: Ir, node: TypeNode, stack: readonly string[] = 
       const item = exampleValue(ir, node.item, stack);
       return item === null && node.item.kind === "ref" ? [] : [item];
     }
-    case "map":
-      return { key: exampleValue(ir, node.value, stack) };
+    case "map": {
+      const value = exampleValue(ir, node.value, stack);
+      return value === null && node.value.kind === "ref" ? {} : { key: value };
+    }
     case "object":
       return Object.fromEntries(
         node.fields.flatMap((item: Field): [string, unknown][] => {
           const recursive = item.type.kind === "ref" && stack.includes(item.type.name);
           if (recursive && item.optional) return [];
+          if (recursive && item.nullable) return [[wireName(item), null]];
           return [[wireName(item), exampleValue(ir, item.type, stack)]];
         }),
       );

@@ -23,7 +23,7 @@ export function emitWebhooks(ir: Ir, header: string, style: PythonStyle): string
   writer.line("import time");
   typingImport(writer, style, "Any, Optional, Sequence, Union").line();
   writer.line("from ._runtime.compat import json_loads");
-  writer.line("from ._runtime.models import as_boolean, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string  # noqa: F401");
+  writer.line("from ._runtime.models import as_boolean, as_bytes, as_date, as_datetime, as_decimal, as_enum, as_integer, as_list, as_map, as_number, as_string, as_unknown, as_uuid  # noqa: F401");
   writer.line("from ._runtime.webhooks import WebhookSignatureError, verify_webhook  # noqa: F401");
   writer.line("from .models import *  # noqa: F401,F403").line();
   for (const hook of ir.webhooks ?? []) {

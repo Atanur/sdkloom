@@ -1,7 +1,7 @@
 // Go names, literals, comments and the IR → Go type mapping.
 
 import { createCodeWriter, splitLines, type CodeWriter } from "@sdkloom/codegen";
-import type { Field, Ir, NamedType, PrimitiveName, TypeNode } from "@sdkloom/ir";
+import { recursiveField, type Field, type Ir, type NamedType, type PrimitiveName, type TypeNode } from "@sdkloom/ir";
 
 export const go = (): CodeWriter => createCodeWriter({ indent: "\t" });
 
@@ -65,6 +65,9 @@ const GO_TYPE: Readonly<Record<PrimitiveName, string>> = {
   string: "string",
   secret: "string",
   datetime: "string",
+  date: "string",
+  uuid: "string",
+  unknown: "any",
   decimal: `${RUNTIME}.Decimal`,
   int: "int64",
   int64: "int64",
@@ -78,7 +81,11 @@ const GO_TYPE: Readonly<Record<PrimitiveName, string>> = {
 const DECODER: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: `${RUNTIME}.AsString`,
   secret: `${RUNTIME}.AsString`,
-  datetime: `${RUNTIME}.AsString`,
+  datetime: `${RUNTIME}.AsDateTime`,
+  date: `${RUNTIME}.AsDate`,
+  uuid: `${RUNTIME}.AsUUID`,
+  unknown: `${RUNTIME}.AsUnknown`,
+  bytes: `${RUNTIME}.AsBytes`,
   decimal: `${RUNTIME}.AsDecimal`,
   int: `${RUNTIME}.AsInteger`,
   int64: `${RUNTIME}.AsInteger`,
@@ -126,11 +133,27 @@ export function goType(node: TypeNode, prefix = ""): string {
   }
 }
 
-/** The Go type of a field or parameter: nullable is a pointer, optional is sdkruntime.Opt. */
-export function fieldType(item: Pick<Field, "type" | "optional" | "nullable"> & { readonly credential?: true | undefined }, prefix = ""): string {
+/** A field or parameter; indirect holds the value through a pointer even when it is not nullable (a field that closes a cycle of models). */
+export type FieldShape = Pick<Field, "type" | "optional" | "nullable"> & { readonly indirect?: boolean; readonly credential?: true | undefined };
+
+/** Whether a model field is held by pointer to give its struct a finite size: it closes a cycle through another model. Unions are interfaces and oneOfs hold pointers already. */
+export function indirectField(ir: Ir, owner: string, item: Pick<Field, "type">): boolean {
+  return item.type.kind === "ref" && namedType(ir, item.type.name).type.kind === "object" && recursiveField(ir, owner, item);
+}
+
+/** The Go type of a field or parameter: nullable (or indirect) is a pointer, optional is sdkruntime.Opt. */
+export function fieldType(item: FieldShape, prefix = ""): string {
   const base = item.credential === true ? `${RUNTIME}.Credential` : goType(item.type, prefix);
-  const nullable = item.nullable ? `*${base}` : base;
-  return item.optional ? `${RUNTIME}.Opt[${nullable}]` : nullable;
+  const pointed = item.nullable || item.indirect === true ? `*${base}` : base;
+  return item.optional ? `${RUNTIME}.Opt[${pointed}]` : pointed;
+}
+
+/** The decoder of a field: nullable and indirect fields give pointers, and a non-nullable unknown field rejects null (a list item of unknown does not). */
+export function fieldDecoder(ir: Ir, item: FieldShape, path: string, prefix = ""): string {
+  const base = decoder(ir, item.type, path, prefix);
+  if (item.nullable) return `${RUNTIME}.Nullable(${base})`;
+  if (item.indirect === true) return `${RUNTIME}.ToPointer(${base})`;
+  return item.type.kind === "primitive" && item.type.name === "unknown" ? `${RUNTIME}.NotNull(${base})` : base;
 }
 
 /** A Decoder[T] expression for the node. */
@@ -162,6 +185,8 @@ export function encoderFunc(ir: Ir, node: TypeNode, prefix = ""): string {
       return `func(entries ${goType(node, prefix)}) any { return ${RUNTIME}.EncodeMap(entries, ${encoderFunc(ir, node.value, prefix)}) }`;
     case "ref":
       return hasEncoder(ir, node.name) ? `${prefix}Encode${exported(node.name)}` : `${RUNTIME}.Plain[${goType(node, prefix)}]`;
+    case "primitive":
+      return node.name === "bytes" ? `${RUNTIME}.EncodeBytes` : `${RUNTIME}.Plain[${goType(node, prefix)}]`;
     default:
       return `${RUNTIME}.Plain[${goType(node, prefix)}]`;
   }
@@ -176,14 +201,16 @@ export function encode(ir: Ir, node: TypeNode, expr: string, prefix = ""): strin
       return `${RUNTIME}.EncodeMap(${expr}, ${encoderFunc(ir, node.value, prefix)})`;
     case "ref":
       return hasEncoder(ir, node.name) ? `${prefix}Encode${exported(node.name)}(${expr})` : expr;
+    case "primitive":
+      return node.name === "bytes" ? `${RUNTIME}.EncodeBytes(${expr})` : expr;
     default:
       return expr;
   }
 }
 
-/** JSON data for a field value, honouring nullable (a pointer). */
-export function encodeField(ir: Ir, item: Pick<Field, "type" | "nullable">, expr: string, prefix = ""): string {
-  return item.nullable ? `${RUNTIME}.EncodeNullable(${expr}, ${encoderFunc(ir, item.type, prefix)})` : encode(ir, item.type, expr, prefix);
+/** JSON data for a field value, honouring nullable and indirect (a pointer, nil is null). */
+export function encodeField(ir: Ir, item: Pick<Field, "type" | "nullable"> & { readonly indirect?: boolean }, expr: string, prefix = ""): string {
+  return item.nullable || item.indirect === true ? `${RUNTIME}.EncodeNullable(${expr}, ${encoderFunc(ir, item.type, prefix)})` : encode(ir, item.type, expr, prefix);
 }
 
 /** The decoder of an operation's JSON result: a nullable result is a pointer, nil for JSON null (or an empty body). */
@@ -202,6 +229,10 @@ const EXAMPLE: Readonly<Partial<Record<PrimitiveName, string>>> = {
   string: str("string"),
   secret: str("secret"),
   datetime: str("2026-01-01T00:00:00Z"),
+  date: str("2026-01-01"),
+  uuid: str("00000000-0000-4000-8000-000000000000"),
+  unknown: "map[string]any{}",
+  bytes: "[]byte{}",
   decimal: `${RUNTIME}.Decimal("1.00")`,
   int: "1",
   int64: "1",

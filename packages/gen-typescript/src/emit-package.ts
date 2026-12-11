@@ -32,7 +32,7 @@ export function emitIndex(header: string, webhooks = false, logic = false): stri
     .line('export * from "./errors.ts";')
     .line('export * from "./models.ts";')
     .line('export { ApiError, TransportError, type TransportFailure } from "./runtime/errors.ts";')
-    .line('export { DecodeError, type JsonObject } from "./runtime/models.ts";')
+    .line('export { DecodeError, UnknownValue, type JsonObject } from "./runtime/models.ts";')
     .line('export { CredentialError, entry, type CallOptions, type Credential, type Middleware, type MiddlewareEntry, type RawResult } from "./runtime/client.ts";')
     .line('export { fetchTransport, type SendOptions, type Transport } from "./runtime/transport.ts";')
     .line('export { nodeTransport, type TlsOptions } from "./runtime/transport-node.ts";')

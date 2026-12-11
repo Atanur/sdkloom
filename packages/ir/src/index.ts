@@ -33,7 +33,8 @@ export type {
   CompositeSignature,
 } from "./ir.ts";
 export { apiSurface } from "./api-surface.ts";
-export { JSON_KINDS, kindOfVariant, oneOfName, variantKind, variantLabel, type JsonKind } from "./one-of.ts";
+export { JSON_KINDS, kindOfVariant, objectVariants, oneOfName, variantKind, variantLabel, type JsonKind, type ObjectVariant } from "./one-of.ts";
+export { infiniteTypes, isRecursive, recursiveField } from "./recursion.ts";
 export { isJsonMediaType, isMediaType, textResult } from "./media.ts";
 export { validateIr } from "./validate-ir.ts";
 export { bodyCursorModels, bodyCursorPath, needsWire, pagedItems, paramWireName, retainedPollParams, wireName, wireTypes } from "./pages.ts";

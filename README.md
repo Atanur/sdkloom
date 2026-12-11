@@ -553,8 +553,10 @@ responses become named errors (the first 2xx, or a `2XX` range, is the result), 
 listed with the recipe to add. In 3.1, top-level `webhooks` have their payload types imported as models and each one
 listed in a comment.
 
-**Lossy** (a warning that `--strict` fails on): recursive schemas (the reference becomes a map of strings), cookie
-parameters, TRACE operations, a `oneOf` without a discriminator whose options share a JSON kind, non-string enum
+**Lossy** (a warning that `--strict` fails on): recursive schemas with no way out (required, non-null references all
+the way round: the reference that closes the cycle becomes a map of strings; other recursion becomes `t.lazy()`), cookie
+parameters, TRACE operations, a `oneOf` without a discriminator whose options share a JSON kind (objects are fine when
+their required fields tell them apart), non-string enum
 members, a schema of several types, `null` where sdkloom allows none (list items, map values, request bodies,
 events, error bodies and parameters are read as non-null), parameters sdkloom cannot send as one value or a repeated
 list (a `oneOf`, a nested list or a free-form object, or an array in the `form` style without `explode`, or in the

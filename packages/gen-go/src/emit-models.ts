@@ -1,8 +1,8 @@
 // models.go and errors.go of the SDK package.
 
 import type { CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, kindOfVariant, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
-import { decoder, doc, encode, exported, fieldType, go, goType, RUNTIME, str, encodeField, runtimeImport } from "./names.ts";
+import { holdsSecret, kindOfVariant, objectVariants, variantLabel, wireName, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { decoder, doc, encode, exported, fieldDecoder, fieldType, go, goType, indirectField, RUNTIME, str, encodeField, runtimeImport, type FieldShape } from "./names.ts";
 
 const RESERVED = new Set(["ExtraFields", "ToJSON"]);
 
@@ -35,6 +35,11 @@ function jsonTag(wire: string): string {
   return /^[\w$.:@ /-]+$/.test(wire) ? ` \`json:"${wire}"\`` : "";
 }
 
+/** The shape of a model field in Go: indirect when it closes a cycle of models. */
+export function shape(ir: Ir, owner: string, item: Field): FieldShape {
+  return { type: item.type, optional: item.optional, nullable: item.nullable, indirect: indirectField(ir, owner, item) };
+}
+
 function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectType): void {
   const name = exported(named.name);
   node.fields.forEach((item) => {
@@ -44,7 +49,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
   writer.line(`type ${name} struct {`).indent((body) => {
     node.fields.forEach((item) => {
       doc(body, [...(item.doc === undefined ? [] : [item.doc]), ...(item.deprecated === undefined ? [] : [`Deprecated: ${item.deprecated}`])]);
-      body.line(`${exported(item.name)} ${fieldType(item)}${jsonTag(wireName(item))}`);
+      body.line(`${exported(item.name)} ${fieldType(shape(ir, named.name, item))}${jsonTag(wireName(item))}`);
     });
     body.line("// ExtraFields holds fields this SDK version does not know.");
     body.line("ExtraFields map[string]any `json:\"-\"`");
@@ -62,8 +67,7 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     fn.line("if err != nil {").indent((branch) => branch.line(`return ${name}{}, err`)).line("}");
     fn.line(`var result ${name}`);
     node.fields.forEach((item) => {
-      const base = decoder(ir, item.type, `types.${named.name}.${item.name}`);
-      const decode = item.nullable ? `${RUNTIME}.Nullable(${base})` : base;
+      const decode = fieldDecoder(ir, shape(ir, named.name, item), `types.${named.name}.${item.name}`);
       fn.line(`if result.${exported(item.name)}, err = ${RUNTIME}.${item.optional ? "Optional" : "Required"}(object, ${str(wireName(item))}, path, ${decode}); err != nil {`);
       fn.indent((branch) => branch.line(`return ${name}{}, err`)).line("}");
     });
@@ -79,9 +83,9 @@ function emitObject(writer: CodeWriter, ir: Ir, named: NamedType, node: ObjectTy
     node.fields.forEach((item) => {
       const field = `m.${exported(item.name)}`;
       if (item.optional) {
-        fn.line(`if value, ok := ${field}.Get(); ok {`).indent((branch) => branch.line(`data[${str(wireName(item))}] = ${encodeField(ir, item, "value")}`)).line("}");
+        fn.line(`if value, ok := ${field}.Get(); ok {`).indent((branch) => branch.line(`data[${str(wireName(item))}] = ${encodeField(ir, shape(ir, named.name, item), "value")}`)).line("}");
       } else {
-        fn.line(`data[${str(wireName(item))}] = ${encodeField(ir, item, field)}`);
+        fn.line(`data[${str(wireName(item))}] = ${encodeField(ir, shape(ir, named.name, item), field)}`);
       }
     });
     fn.line("return data");
@@ -163,10 +167,11 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
     type: goType(variant),
     node: variant,
   }));
+  if (variants.some((variant) => variant.field === "Unknown")) throw new Error(`types.${named.name}: a oneOf variant is named Unknown, which the field holding a value of no known variant is called; use a named model for that variant`);
   doc(writer, [
     `${name} ${named.doc ?? "is one of several types told apart by their JSON kind."}`,
     "",
-    `Exactly one field is set: ${variants.map((variant) => `${variant.field} (a JSON ${variant.kind})`).join(", ")}. It reads and writes itself as that value through encoding/json.`,
+    `Exactly one field is set: ${variants.map((variant) => `${variant.field} (a JSON ${variant.kind})`).join(", ")}, or Unknown for a value no variant matches. It reads and writes itself as that value through encoding/json.`,
     ...deprecation(named),
   ]);
   writer.line(`type ${name} struct {`).indent((body) => {
@@ -174,27 +179,44 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
       doc(body, [`${variant.field} is set when the value is a ${variant.type}.`]);
       body.line(`${variant.field} *${variant.type}`);
     });
+    doc(body, ["Unknown holds the JSON value as received when no variant matches: a JSON kind no variant has, or an object with the required fields of none."]);
+    body.line("Unknown any");
   });
   writer.line("}").line();
 
-  doc(writer, [`Decode${name} reads a ${name} by the JSON kind of the value; path names it in errors, e.g. "$".`]);
+  const decodeVariant = (branch: CodeWriter, variant: (typeof variants)[number], source: string): void => {
+    branch.line(`decoded, err := ${decoder(ir, variant.node, `types.${named.name}`)}(${source}, path)`);
+    branch.line("if err != nil {").indent((inner) => inner.line(`return ${name}{}, err`)).line("}");
+    branch.line(`return ${name}{${variant.field}: &decoded}, nil`);
+  };
+  const objects = objectVariants(ir, node);
+  doc(writer, [`Decode${name} reads a ${name} by the JSON kind of the value; path names it in errors, e.g. "$".`, "An object is read as the first object variant whose required fields it has; a value no variant matches is kept in Unknown."]);
   writer.line(`func Decode${name}(value any, path string) (${name}, error) {`).indent((fn) => {
+    fn.line("if value == nil {").indent((branch) => branch.line(`return ${name}{}, ${RUNTIME}.OneOfMismatch(path, []string{${variants.map((variant) => str(variant.kind)).join(", ")}}, value)`)).line("}");
     fn.line("switch " + `${RUNTIME}.JSONKind(value) {`);
-    variants.forEach((variant) => {
-      fn.line(`case ${str(variant.kind)}:`);
-      fn.indent((branch) => {
-        branch.line(`decoded, err := ${decoder(ir, variant.node, `types.${named.name}`)}(value, path)`);
-        branch.line("if err != nil {").indent((inner) => inner.line(`return ${name}{}, err`)).line("}");
-        branch.line(`return ${name}{${variant.field}: &decoded}, nil`);
+    variants
+      .filter((variant) => variant.kind !== "object")
+      .forEach((variant) => {
+        fn.line(`case ${str(variant.kind)}:`);
+        fn.indent((branch) => decodeVariant(branch, variant, "value"));
       });
-    });
+    if (objects.length > 0) {
+      fn.line('case "object":').indent((branch) => {
+        branch.line("object := value.(map[string]any)");
+        objects.forEach((entry) => {
+          const variant = variants.find((candidate) => candidate.node === entry.variant) as (typeof variants)[number];
+          branch.line(`if ${RUNTIME}.HasKeys(object${entry.required.map((key) => `, ${str(key)}`).join("")}) {`).indent((inner) => decodeVariant(inner, variant, "object")).line("}");
+        });
+      });
+    }
     fn.line("}");
-    fn.line(`return ${name}{}, ${RUNTIME}.OneOfMismatch(path, []string{${variants.map((variant) => str(variant.kind)).join(", ")}}, value)`);
+    fn.line(`return ${name}{Unknown: value}, nil`);
   });
   writer.line("}").line();
 
   doc(writer, [`Encode${name} is the JSON form of a ${name}.`]);
   writer.line(`func Encode${name}(value ${name}) any {`).indent((fn) => {
+    fn.line("if value.Unknown != nil {").indent((branch) => branch.line("return value.Unknown")).line("}");
     variants.forEach((variant) => {
       fn.line(`if value.${variant.field} != nil {`).indent((branch) => branch.line(`return ${encode(ir, variant.node, `*value.${variant.field}`)}`)).line("}");
     });

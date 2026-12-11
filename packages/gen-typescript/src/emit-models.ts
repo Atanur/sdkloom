@@ -1,11 +1,11 @@
 // src/models.ts: one interface and one forward-compatible decoder per named type.
 
 import { createCodeWriter, type CodeWriter } from "@sdkloom/codegen";
-import { holdsSecret, kindOfVariant, wireName, wireTypes, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type UnionType } from "@sdkloom/ir";
+import { holdsSecret, kindOfVariant, objectVariants, wireName, wireTypes, type Field, type Ir, type NamedType, type ObjectType, type OneOfType, type TypeNode, type UnionType } from "@sdkloom/ir";
 import { docComment, importLine, memberDoc, propertyKey, quote, usedNames } from "./naming.ts";
-import { decoderExpr, encoderFn, tsType, UNKNOWN_VARIANT } from "./types.ts";
+import { decoderExpr, encoderFn, fieldDecoderExpr, tsType, UNKNOWN_VARIANT } from "./types.ts";
 
-export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInt64", "asInteger", "asMap", "asNumber", "asObject", "asString", "encodeArray", "encodeMap", "field", "jsonKind", "omit", "oneOfMismatch", "redactFields"];
+export const MODEL_HELPERS = ["asArray", "asBoolean", "asDecimal", "asEnum", "asInt64", "asInteger", "asMap", "asNumber", "asObject", "asString", "asBytes", "asDate", "asDateTime", "asPresent", "asUnknown", "asUuid", "encodeArray", "encodeMap", "field", "hasKeys", "jsonKind", "omit", "oneOfMismatch", "redactFields", "UnknownValue"];
 
 function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wired: ReadonlySet<string>): void {
   docComment(writer, memberDoc(named.doc, named.deprecated));
@@ -25,7 +25,7 @@ function emitObject(writer: CodeWriter, named: NamedType, node: ObjectType, wire
     .indent((body) => {
       body.line("const object = asObject(value, path);");
       node.fields.forEach((field, index) => {
-        const decoder = decoderExpr(field.type, `types.${named.name}.${field.name}`);
+        const decoder = fieldDecoderExpr(field.type, `types.${named.name}.${field.name}`);
         const flags = `{ optional: ${field.optional}, nullable: ${field.nullable} }`;
         body.line(`const f${index} = field(object, ${quote(wireName(field))}, path, ${decoder}, ${flags}) as ${named.name}[${quote(field.name)}];`);
       });
@@ -124,26 +124,72 @@ function decodeWith(decoder: string): string {
   return decoder.includes("=>") ? `(${decoder})(value, path)` : `${decoder}(value, path)`;
 }
 
-/** type X = A | B and decodeX, which reads a value by its JSON kind; encodeX when a variant has renamed fields. */
+/** The fields a value of an object variant has in code (its own names, not the wire names): what encoding tells variants apart by. */
+function codeRequired(ir: Ir, variant: TypeNode): readonly string[] {
+  const named = variant.kind === "ref" ? ir.types.find((entry) => entry.name === variant.name)?.type : undefined;
+  if (named?.kind === "object") return named.fields.filter((field) => !field.optional).map((field) => field.name);
+  if (named?.kind === "union") return [named.discriminator];
+  return [];
+}
+
+/**
+ * type X = A | B | UnknownValue and decodeX, which reads a value by its JSON kind and an object by the required fields
+ * of its object variants; a value no variant matches is an UnknownValue. encodeX when a variant has renamed fields.
+ */
 function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType, wired: ReadonlySet<string>): void {
   const kinds = node.variants.map((variant) => ({ variant, kind: kindOfVariant(ir, variant) }));
-  docComment(writer, [...memberDoc(named.doc, named.deprecated), `Read by its JSON kind: ${kinds.map((entry) => entry.kind).join(", ")}.`]);
-  writer.line(`export type ${named.name} = ${node.variants.map((variant) => tsType(variant)).join(" | ")};`).line();
+  const objects = objectVariants(ir, node);
+  docComment(writer, [
+    ...memberDoc(named.doc, named.deprecated),
+    `Read by its JSON kind: ${kinds.map((entry) => entry.kind).join(", ")}; an object by the required fields of its variants.`,
+    "A value no variant matches decodes to an UnknownValue that keeps it as received.",
+  ]);
+  writer.line(`export type ${named.name} = ${[...node.variants.map((variant) => tsType(variant)), "UnknownValue"].join(" | ")};`).line();
   writer.line(`export function decode${named.name}(value: unknown, path = "$"): ${named.name} {`).indent((body) => {
     body.line("switch (jsonKind(value)) {").indent((cases) => {
-      kinds.forEach(({ variant, kind }) => cases.line(`case ${quote(kind)}:`).indent((item) => item.line(`return ${decodeWith(decoderExpr(variant, `types.${named.name}`))};`)));
-      cases.line("default:").indent((item) => item.line(`throw oneOfMismatch(path, [${kinds.map((entry) => quote(entry.kind)).join(", ")}], value);`));
+      kinds
+        .filter(({ kind }) => kind !== "object")
+        .forEach(({ variant, kind }) => cases.line(`case ${quote(kind)}:`).indent((item) => item.line(`return ${decodeWith(decoderExpr(variant, `types.${named.name}`))};`)));
+      if (objects.length > 0) {
+        cases.line('case "object":').indent((item) => {
+          item.line("const object = value as JsonObject;");
+          objects.forEach(({ variant, required }) => {
+            const check = required.length === 0 ? "true" : `hasKeys(object, [${required.map(quote).join(", ")}])`;
+            item.line(`if (${check}) return ${decodeWith(decoderExpr(variant, `types.${named.name}`))};`);
+          });
+          item.line("return new UnknownValue(value);");
+        });
+      }
+      cases.line('case "null":').indent((item) => item.line(`throw oneOfMismatch(path, [${kinds.map((entry) => quote(entry.kind)).join(", ")}], value);`));
+      cases.line("default:").indent((item) => item.line("return new UnknownValue(value);"));
     });
     body.line("}");
   });
   writer.line("}").line();
   if (!wired.has(named.name)) return;
   writer.line(`export function encode${named.name}(value: ${named.name}): unknown {`).indent((body) => {
+    body.line("if (value instanceof UnknownValue) return value;");
     body.line("switch (jsonKind(value)) {").indent((cases) => {
-      kinds.forEach(({ variant, kind }) => {
-        const encode = encoderFn(variant, wired);
-        if (encode !== undefined) cases.line(`case ${quote(kind)}:`).indent((item) => item.line(`return (${encode})(value as ${tsType(variant)});`));
-      });
+      kinds
+        .filter(({ kind }) => kind !== "object")
+        .forEach(({ variant, kind }) => {
+          const encode = encoderFn(variant, wired);
+          if (encode !== undefined) cases.line(`case ${quote(kind)}:`).indent((item) => item.line(`return (${encode})(value as ${tsType(variant)});`));
+        });
+      const encoded = objects.filter(({ variant }) => encoderFn(variant, wired) !== undefined);
+      if (encoded.length > 0) {
+        cases.line('case "object":').indent((item) => {
+          item.line("const object = value as JsonObject;");
+          objects.forEach(({ variant }) => {
+            const encode = encoderFn(variant, wired);
+            if (encode === undefined) return;
+            const required = codeRequired(ir, variant);
+            const check = required.length === 0 ? "true" : `hasKeys(object, [${required.map(quote).join(", ")}])`;
+            item.line(`if (${check}) return (${encode})(value as ${tsType(variant)});`);
+          });
+          item.line("return value;");
+        });
+      }
       cases.line("default:").indent((item) => item.line("return value;"));
     });
     body.line("}");
@@ -153,6 +199,7 @@ function emitOneOf(writer: CodeWriter, ir: Ir, named: NamedType, node: OneOfType
 
 export function emitModels(ir: Ir, header: string): string {
   const body = createCodeWriter();
+  if (ir.types.some((named) => named.name === "UnknownValue")) throw new Error("types.UnknownValue: the name is taken by the SDK's class for oneOf values no variant matches");
   const wired = wireTypes(ir);
   const secrets = new Map(ir.types.flatMap((named) => (named.type.kind === "object" ? [[named.name, named.type.fields.filter((field) => holdsSecret(field.type)).map((field) => quote(field.name))] as const] : [])));
   for (const named of ir.types) {

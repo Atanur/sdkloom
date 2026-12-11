@@ -49,13 +49,18 @@ Each row: what you find in the existing SDK, and what to write in the definition
 | Class / interface / dataclass / record / struct | `model("Payment", { … }, { doc })` |
 | string, int, float, bool | `t.string()`, `t.int()`, `t.number()`, `t.bool()` |
 | Money as a decimal string | `t.decimal()` (never `t.number()` for money) |
-| Timestamps | `t.datetime()` (RFC 3339 text) |
+| Timestamps | `t.datetime()` (RFC 3339 text, checked when read) |
+| Dates, UUIDs | `t.date()` (RFC 3339 `2026-01-01`), `t.uuid()`; strings in every SDK, checked when read |
+| Binary data inside JSON (base64) | `t.bytes()` in a model field, list or map: the language's bytes type, base64 on the wire |
+| Arbitrary JSON (`any`, `object`, `JsonNode`) | `t.unknown()`: any JSON value, kept and sent back as received |
+| Model that contains itself (tree, linked list), or two that refer to each other | `t.lazy(() => Node)`, e.g. `const Node: ModelType<NodeShape> = model("Node", { children: t.list(t.lazy(() => Node)) })`; a cycle needs an optional, nullable, list or map field (or a union with another way out) |
 | Enum | `t.enum(["pending", "succeeded"])`; unknown values from the server are kept, not errors |
 | Field named `replyTo` in code, `reply_to` on the wire | `replyTo: t.optional(t.string({ wire: "reply_to" }))`; for a model, union or list: `t.wire("reply_to", t.optional(Model))` |
 | Field that may be missing | `t.optional(…)` |
 | Field that may be `null` | `t.nullable(…)`; both: `t.optional(t.nullable(…))` |
 | List / dictionary | `t.list(…)`, `t.map(…)` (string keys) |
-| Field that is a string or a list of strings (any variants of different JSON kinds) | `t.oneOf(t.string(), t.list(t.string()))`; optional name: `t.oneOf(a, b, { name: "To" })`; only as a model field |
+| Field that is a string or a list of strings (any variants of different JSON kinds) | `t.oneOf(t.string(), t.list(t.string()))`; optional name: `t.oneOf(a, b, { name: "To" })`; a model field, or an operation body or result; a value no variant matches is kept as an unknown variant |
+| Union without a discriminator field (two objects told apart by their fields) | `t.oneOf(User, Team)`: an object is the first model whose required fields it has; put the model with more required fields first |
 | Polymorphic type with a `type` field | `union("PaymentMethod", "type", { card: Card, bank_transfer: BankTransfer })` |
 | Inheritance (`Base` + subclasses) | copy the base fields into each model, or a union if there is a discriminator |
 | Unknown fields from newer servers | nothing to do: every SDK ignores them; `sdkloom contract` lists them |
@@ -90,9 +95,8 @@ Each row: what you find in the existing SDK, and what to write in the definition
 ## Not available yet (log these, then see gaps.md)
 
 - Cookie parameters.
-- Recursive models (a model containing itself).
-- Unions without a discriminator field whose variants share a JSON kind (two objects told apart by their fields):
-  `t.oneOf` only tells string, number, bool, list and object apart.
+- Unions without a discriminator whose variants share a JSON kind other than object (two strings told apart by their
+  format): `t.oneOf` tells string, number, bool and list apart, and objects by their required fields.
 - XML request bodies (they go through `t.bytes()` with a `contentType`).
 - Extra methods on generated models.
 - Non-blocking I/O in the Python and Rust async clients (they run the blocking client on threads; a library that needs one connection per task rather than one thread per call needs its own transport).

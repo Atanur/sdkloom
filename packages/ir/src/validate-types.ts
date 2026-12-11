@@ -20,16 +20,21 @@ const PRIMITIVES: ReadonlySet<string> = new Set<PrimitiveName>([
   "bool",
   "decimal",
   "datetime",
+  "date",
+  "uuid",
   "bytes",
   "stream",
   "multipart",
   "secret",
+  "unknown",
 ]);
 
 export interface TypeContext {
   readonly report: Report;
   /** Named type → its kind ("object", "union", …). */
   readonly kinds: ReadonlyMap<string, unknown>;
+  /** Named type → its type node, as given (not yet validated). */
+  readonly types?: ReadonlyMap<string, unknown>;
 }
 
 export interface TypeCheckOptions {
@@ -37,7 +42,7 @@ export interface TypeCheckOptions {
   readonly allowStream?: boolean;
   /** `multipart` is only allowed as an operation body. */
   readonly allowMultipart?: boolean;
-  /** A reference to a oneOf is only allowed as the type of a model field, or of the items of a list or map field. */
+  /** A reference to a oneOf is only allowed as the type of a model field or an operation body or result, or of the items of a list or map there. */
   readonly allowOneOf?: boolean;
 }
 
@@ -128,11 +133,15 @@ function checkUnion(node: Record<string, unknown>, path: string, context: TypeCo
   });
 }
 
-/** oneOf: at least two variants, each a type with a JSON kind of its own (a string, a list, a model, ...). */
+/**
+ * oneOf: at least two variants, each a type with a JSON kind of its own (a string, a list, a model, ...), except that
+ * several may be objects when all of them are models or unions (see checkObjectVariants).
+ */
 function checkOneOf(node: Record<string, unknown>, path: string, context: TypeContext): void {
   const variants = listAt(node["variants"], `${path}.variants`, context.report);
   if (Array.isArray(node["variants"]) && variants.length < 2) context.report(`${path}.variants`, "must list at least two variants");
   const kinds = new Map<string, number>();
+  const objects: number[] = [];
   variants.forEach((variant, index) => {
     const variantPath = `${path}.variants[${index}]`;
     checkTypeNode(variant, variantPath, context);
@@ -149,9 +158,40 @@ function checkOneOf(node: Record<string, unknown>, path: string, context: TypeCo
       if (variant["kind"] !== "ref" || context.kinds.has(String(variant["name"]))) context.report(variantPath, `a ${String(variant["kind"])} cannot be a oneOf variant`);
       return;
     }
+    if (kind === "object") objects.push(index);
     const first = kinds.get(kind);
     if (first === undefined) kinds.set(kind, index);
-    else context.report(variantPath, `variants ${first} and ${index} are both a JSON ${kind}, so a value could not be told apart`);
+    else if (kind !== "object") context.report(variantPath, `variants ${first} and ${index} are both a JSON ${kind}, so a value could not be told apart`);
+  });
+  if (objects.length > 1) checkObjectVariants(objects.map((index) => [index, variants[index] as Record<string, unknown>]), path, context);
+}
+
+/** The JSON names of the required fields of a named model, or a union's discriminator; undefined for anything else. */
+function requiredOf(name: string, context: TypeContext): readonly string[] | undefined {
+  const type = context.types?.get(name);
+  if (!isRecord(type)) return undefined;
+  if (type["kind"] === "union") return isNonEmptyString(type["discriminator"]) ? [type["discriminator"]] : undefined;
+  if (type["kind"] !== "object" || !Array.isArray(type["fields"])) return undefined;
+  return type["fields"].filter((field) => isRecord(field) && field["optional"] !== true).map((field) => String((field as Record<string, unknown>)["wire"] ?? (field as Record<string, unknown>)["name"]));
+}
+
+/**
+ * Several object variants: each a model or a union (a map would match any object). An object is the first variant
+ * whose required fields it has, so a variant whose required fields are all required by a later one too would hide it.
+ */
+function checkObjectVariants(objects: readonly (readonly [number, Record<string, unknown>])[], path: string, context: TypeContext): void {
+  const required = objects.map(([index, variant]) => {
+    const names = variant["kind"] === "ref" ? requiredOf(String(variant["name"]), context) : undefined;
+    if (names === undefined) context.report(`${path}.variants[${index}]`, "several object variants must all be models or unions, told apart by their required fields; a map would match any object");
+    return [index, new Set(names ?? [])] as const;
+  });
+  required.forEach(([index, names], position) => {
+    required.slice(position + 1).forEach(([later, laterNames]) => {
+      if ([...names].every((name) => laterNames.has(name))) {
+        const listed = [...names].sort().join(", ");
+        context.report(`${path}.variants[${later}]`, `variant ${index} matches every object variant ${later} matches (it requires ${listed === "" ? "no fields" : listed}), so variant ${later} would never be read; put the variant with more required fields first`);
+      }
+    });
   });
 }
 
@@ -185,7 +225,7 @@ export function checkTypeNode(node: unknown, path: string, context: TypeContext,
     case "ref": {
       const name = node["name"];
       if (typeof name !== "string" || !context.kinds.has(name)) context.report(path, `unknown type ${String(name)}`);
-      else if (context.kinds.get(name) === "oneOf" && options.allowOneOf !== true) context.report(path, `${name} is a oneOf, which is only allowed as the type of a model field`);
+      else if (context.kinds.get(name) === "oneOf" && options.allowOneOf !== true) context.report(path, `${name} is a oneOf, which is only allowed as the type of a model field or an operation body or result`);
       return;
     }
     default:

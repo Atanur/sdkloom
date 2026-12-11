@@ -168,7 +168,7 @@ func JSONKind(value any) string {
 	}
 }
 
-// OneOfMismatch is the error for a value whose JSON kind is none of a oneOf's variants.
+// OneOfMismatch is the error for a oneOf value that is null: a value of a kind no variant has is an unknown value, not an error.
 func OneOfMismatch(path string, kinds []string, value any) error {
 	return mismatch(path, "a value of one of these JSON kinds: "+strings.Join(kinds, ", "), value)
 }

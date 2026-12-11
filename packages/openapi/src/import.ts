@@ -36,6 +36,9 @@ export interface ImportResult {
 /** What a definition may use from @sdkloom/core; only the used ones are imported. */
 const CORE_NAMES = ["del", "get", "head", "model", "options", "part", "patch", "post", "put", "sdk", "t", "union"] as const;
 
+/** Parameters are strings, numbers, booleans, enums, dates and uuids, or lists of them: never null, bytes or unknown. */
+const PARAMETER = { nulls: "drop", scalars: "param" } as const;
+
 const METHODS: Readonly<Record<string, string>> = { get: "get", post: "post", put: "put", patch: "patch", delete: "del", head: "head", options: "options" };
 
 /** One parameter as the definition has it: where it goes, the name it is sent under, its type as code. */
@@ -259,9 +262,9 @@ class Importer {
       } else if (kind === "scalar" && where === "path" && (style === "matrix" || style === "label")) {
         asString("parameter-style-unsupported", `uses the ${style} style, which adds a prefix to the value`);
       } else if (kind === "scalar") {
-        entries.push({ group, wire, type: this.#schemas.type(schema, hint, { nulls: "drop" }), required });
+        entries.push({ group, wire, type: this.#schemas.type(schema, hint, PARAMETER), required });
       } else if (kind === "list" && where === "query" && style === "form" && explode) {
-        entries.push({ group, wire, type: this.#schemas.type(schema, hint, { nulls: "drop" }), required });
+        entries.push({ group, wire, type: this.#schemas.type(schema, hint, PARAMETER), required });
       } else if (kind === "list") {
         asString("parameter-style-unsupported", `is a list in the ${style} style${explode ? "" : " without explode"}, which is not one query parameter per item`);
       } else {
@@ -274,7 +277,7 @@ class Importer {
         wires.forEach((candidate) => claimed.add(`query:${candidate}`));
         this.#warn("parameter-expanded", name, `${name}: query parameter ${paramName} is an object sent as ${wires.length} query parameter${wires.length === 1 ? "" : "s"} (${wires.join(", ")})`);
         Object.entries(flat.properties).forEach(([property, propertySchema], index) => {
-          entries.push({ group, wire: wires[index] ?? property, type: this.#schemas.type(propertySchema, `${hint}${pascal(property)}`, { nulls: "drop" }), required: required && flat.required.includes(property) });
+          entries.push({ group, wire: wires[index] ?? property, type: this.#schemas.type(propertySchema, `${hint}${pascal(property)}`, PARAMETER), required: required && flat.required.includes(property) });
         });
       }
     }
@@ -333,7 +336,7 @@ class Importer {
     }
     const form = types.find((type) => type.toLowerCase() === "application/x-www-form-urlencoded");
     if (form !== undefined && this.#flatForm((content[form] as Schema)["schema"])) {
-      return [`form: ${this.#schemas.type((content[form] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, request)}`];
+      return [`form: ${this.#schemas.type((content[form] as Schema)["schema"] ?? undefined, `${pascal(name)}Request`, { ...request, scalars: "form" })}`];
     }
     if (types.some((type) => type.toLowerCase() === "multipart/form-data")) return [this.#multipart(content)];
     if (types.length > 0 && !types.some((type) => /octet-stream|^image\/|^audio\/|^video\/|^application\/pdf/i.test(type))) {
@@ -380,7 +383,7 @@ class Importer {
       const itemSchema = isRecord(stream) ? stream["itemSchema"] : undefined;
       const properties = isRecord(itemSchema) ? itemSchema["properties"] : undefined;
       const data = isRecord(properties) ? properties["data"] : undefined;
-      parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`, { ...forResponse, place: "list-body", nulls: "drop" })}`);
+      parts.push(`events: ${data === undefined ? "t.string()" : this.#schemas.type(data, `${pascal(name)}Event`, { ...forResponse, place: "event", nulls: "drop" })}`);
     } else if (json !== undefined) {
       const type = this.#schemas.type((content[json] as Schema)["schema"] ?? undefined, `${pascal(name)}Response`, { ...forResponse, nulls: "keep" });
       // Another 2xx with no content (204, or a 200 without a body) makes the result optional; a nullable result already reads an empty body as null.
@@ -418,7 +421,7 @@ class Importer {
         const entry = errorJson === undefined ? undefined : errorContent[errorJson];
         const schema = isRecord(entry) ? entry["schema"] : undefined;
         const errorName = str(ERROR_NAMES[status] ?? `Http${status}`);
-        return `${status}: ${schema === undefined || schema === null ? errorName : `{ name: ${errorName}, type: ${this.#schemas.type(schema, `${pascal(name)}Error${status}`, { ...forResponse, nulls: "drop" })} }`}`;
+        return `${status}: ${schema === undefined || schema === null ? errorName : `{ name: ${errorName}, type: ${this.#schemas.type(schema, `${pascal(name)}Error${status}`, { ...forResponse, place: "error", nulls: "drop" })} }`}`;
       });
     if (errors.length > 0) parts.push(`errors: { ${errors.join(", ")} }`);
     return parts;
@@ -533,7 +536,7 @@ class Importer {
       "",
     ];
     const body = lines.join("\n");
-    const used = CORE_NAMES.filter((name) => name === "sdk" || new RegExp(`(^|[^.\\w])${name}[(.]`, "m").test(body));
+    const used = [...CORE_NAMES.filter((name) => name === "sdk" || new RegExp(`(^|[^.\\w])${name}[(.]`, "m").test(body)), ...this.#schemas.typeImports.map((name) => `type ${name}`)];
     const source = body.replace("\n\n", `\n\nimport { ${used.join(", ")} } from "@sdkloom/core";\n`);
     this.#schemas.summary.forEach((message) => this.#diagnostics.add("int64-as-int", "document", message));
     return source;

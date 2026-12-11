@@ -90,6 +90,20 @@ test("recursive models get finite examples and the most specific path wins", asy
   assert.deepEqual(exampleValue(ir, { kind: "ref", name: "Node" }), { id: "string", children: [], parent: null });
 });
 
+test("fake server examples cover the type system fixture: base64 bytes, dates, uuids, unknown values and finite recursion", async () => {
+  const { exampleValue } = await import("../src/commands/serve.ts");
+  const { typesIr } = await import("../../gen-typescript/test/types-fixture.ts");
+  const ir = typesIr();
+  const sample = exampleValue(ir, { kind: "ref", name: "Sample" }) as Record<string, unknown>;
+  assert.equal(sample["on"], "2026-01-01");
+  assert.equal(sample["id"], "00000000-0000-4000-8000-000000000000");
+  assert.equal(sample["blob"], "AAEC");
+  assert.deepEqual(sample["data"], { any: ["json"] });
+  assert.deepEqual(sample["extra"], { key: { any: ["json"] } });
+  assert.deepEqual(exampleValue(ir, { kind: "ref", name: "Tree" }), { label: "string", children: [] });
+  assert.deepEqual(exampleValue(ir, { kind: "ref", name: "Folder" }), { name: "string", files: [{ name: "string", folder: null }] });
+});
+
 test("the fake server answers a text result in its media type and a HEAD request without a body", async () => {
   const dir = mkdtempSync(join(root, "text-"));
   writeFileSync(

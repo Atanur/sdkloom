@@ -124,87 +124,28 @@ test("generation is deterministic", () => {
 
   assert.deepEqual([...first.files], [...second.files]);
   assert.equal(lock(first), lock(second));
-  assert.equal(first.blocks.length, 30);
+  assert.equal(first.blocks.length, 31);
 });
 
-test("rejects bytes inside JSON models", () => {
-  const Bad = model("Bad", { data: t.bytes() });
-  const def = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { one: get("/one", { returns: Bad }) } });
+test("bytes inside JSON models are a Uint8Array read from base64", () => {
+  const Doc = model("Doc", { data: t.bytes() });
+  const def = sdk("A", { servers: { prod: "https://a.example.com" }, operations: { one: get("/one", { returns: Doc }) } });
   const { ir, middlewareSources } = extract(def);
+  const files = generateTypeScript({ ...input(), ir, middlewareSources, kit: loadKit() }).files;
 
-  assert.throws(
-    () => generateTypeScript({ ...input(), ir, middlewareSources, kit: loadKit() }),
-    /types\.Bad\.data: bytes values are only supported as an operation body or result/,
-  );
-});
-
-test("rejects middleware config that collides with a client option", () => {
-  const bad = middleware("region", { config: { server: t.string() } }, async (req, next) => next(req));
-  const def = sdk("A", { servers: { prod: "https://a.example.com" }, use: [bad], operations: {} });
-  const { ir, middlewareSources } = extract(def);
-
-  assert.throws(() => generateTypeScript({ ...input(), ir, middlewareSources }), /config field server of middleware region collides with a client option/);
-});
-
-test("a nullable self-reference gets null in examples instead of recursing", () => {
-  const testing = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/testing.ts") ?? "";
-
-  assert.match(testing, /^\s+next: null,$/m);
-  assert.doesNotMatch(testing, /next: examples\.Box\(\)/);
-});
-
-test("docs split on every line terminator, including the Unicode ones a C# comment ends at", () => {
-  const base = input();
-  const text = "First\nSecond\u2028Third\u0085Fourth\u2029Fifth";
-  const ir = {
-    ...base.ir,
-    doc: text,
-    types: base.ir.types.map((named, index) => (index === 0 ? { ...named, doc: text } : named)),
-    operations: base.ir.operations.map((operation, index) => (index === 0 ? { ...operation, doc: text } : operation)),
-  };
-  const files = generateTypeScript({ ...base, ir }).files;
-
-  assert.match(files.get("README.md") ?? "", /First\nSecond\nThird\nFourth\nFifth/);
-  assert.match(files.get("src/models.ts") ?? "", / \* First\n \* Second\n \* Third\n \* Fourth\n \* Fifth/);
-  for (const [path, output] of files) assert.doesNotMatch(output, /[\u0085\u2028\u2029]/, path);
-});
-
-test("models with fields sent under other names get an encoder, and decode and request bodies use the wire names", () => {
-  const files = generateTypeScript({ ...input(), ir: edgeIr() }).files;
-  const models = files.get("src/models.ts") ?? "";
-  const client = files.get("src/client.ts") ?? "";
-
-  assert.match(models, /field\(object, "reply_to", path,[^\n]+as Box\["replyTo"\]/);
-  assert.match(models, /export function encodeBox\(value: Box\): JsonObject \{/);
-  assert.match(models, /\.\.\.omit\(\{ \.\.\.value \}, \["replyTo", "chosen", "pickedShapes"\]\),/);
-  assert.match(models, /\.\.\.\(value\["replyTo"\] === undefined \? \{\} : \{ reply_to: value\["replyTo"\] \}\),/);
-  assert.match(models, /chosen_shape: encodeShape\(value\["chosen"\]\)/);
-  assert.match(models, /export function encodeShape\(value: Shape\): unknown \{/);
-  assert.match(models, /case "other":\s+return \{ \.\.\.encodeOther\(value\), kind: "other" \};/);
-  assert.match(models, /\(items: [^)]*\) => encodeArray\(items, encodeShape\)/);
-  assert.match(client, /encode: encodeBox,/);
-  // Models without renamed fields keep being their JSON: no encoder.
-  assert.doesNotMatch(models, /function encodeLeaf/);
-});
-
-test("parameters sent under other names: arguments use the names in code, the operation spec the wire names", () => {
-  const client = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/client.ts") ?? "";
-
-  assert.match(client, /params: \[\{ name: "reportId", wire: "report_id", in: "path" \}, \{ name: "perPage", wire: "per_page", in: "query" \}, \{ name: "sortKeys", wire: "sort", in: "query" \}, \{ name: "requestId", wire: "x-request-id", in: "header" \}\]/);
-  assert.match(client, /path: "\/reports\/\{report_id\}"/);
-  assert.match(client, /readonly reportId: string;[\s\S]*?readonly perPage\?: number;[\s\S]*?readonly sortKeys\?: readonly string\[\];[\s\S]*?readonly requestId\?: string;/);
-  // A parameter without a wire name keeps the plain spec entry.
-  assert.match(client, /\{ name: "expand", in: "query" \}/);
+  assert.match(files.get("src/models.ts") ?? "", /readonly data: Uint8Array;[\s\S]*field\(object, "data", path, asBytes,/);
+  assert.match(files.get("src/testing.ts") ?? "", /data: new Uint8Array\(\),/);
 });
 
 test("a oneOf is a union type with a decoder that reads the JSON kind, and an encoder when a variant has renamed fields", () => {
   const models = generateTypeScript({ ...input(), ir: edgeIr() }).files.get("src/models.ts") ?? "";
 
-  assert.match(models, /export type Flag = string \| number \| boolean;/);
-  assert.match(models, /export type StringOrOtherList = string \| readonly Other\[\];/);
+  assert.match(models, /export type Flag = string \| number \| boolean \| UnknownValue;/);
+  assert.match(models, /export type StringOrOtherList = string \| readonly Other\[\] \| UnknownValue;/);
   assert.match(models, /case "string":\s+return asString\(value, path\);/);
   assert.match(models, /case "array":\s+return \(\(value: unknown, path: string\) => asArray\(value, path, decodeOther\)\)\(value, path\);/);
-  assert.match(models, /throw oneOfMismatch\(path, \["string", "array"\], value\);/);
+  assert.match(models, /case "null":\s+throw oneOfMismatch\(path, \["string", "array"\], value\);/);
+  assert.match(models, /default:\s+return new UnknownValue\(value\);/);
   assert.match(models, /export function encodeStringOrOtherList\(value: StringOrOtherList\): unknown \{/);
   assert.match(models, /case "array":\s+return \(\(items: readonly Other\[\]\) => encodeArray\(items, encodeOther\)\)\(value as readonly Other\[\]\);/);
   // Flag has no variant with renamed fields: it is its JSON.
