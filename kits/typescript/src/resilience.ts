@@ -74,7 +74,7 @@ export async function followRedirects(request: HttpRequest, send: (request: Http
 // @summary     The built-in retry policy (off by default): a 408, 429 or 5xx response or a network or timeout transport error is sent again, up to maxRetries, after min(maxDelayMs, initialDelayMs * 2^(n-1)) with jitter or the response's Retry-After (delta-seconds or HTTP-date, capped at maxDelayMs), on the client's clock; POST and PATCH only with an idempotency key (the same on every attempt) or retryNonIdempotent; a cancelled call stops waiting.
 // @versions    >=18
 // @source      [1] https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3
-// @quote       [1] "The value of this field can be either an HTTP-date or a number of seconds to delay after receiving the response."
+// @quote       [1] "The Retry-After field value can be either an HTTP-date or a number of seconds to delay after receiving the response."
 // @source      [2] https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
 // @quote       [2] "Of the request methods defined by this specification, PUT, DELETE, and safe request methods are idempotent."
 // @source      [3] https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/parse

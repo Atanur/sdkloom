@@ -184,6 +184,7 @@ declare module "node:http" {
     readonly headers: Readonly<Record<string, string | string[] | undefined>>;
     on(event: "data", listener: (chunk: Uint8Array) => void): this;
     on(event: "end", listener: () => void): this;
+    readonly socket: { destroy(): void };
   }
   export interface ServerResponse {
     writeHead(status: number, headers?: Readonly<Record<string, string>>): this;

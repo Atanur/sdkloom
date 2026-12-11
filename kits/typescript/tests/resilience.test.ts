@@ -142,7 +142,7 @@ test("a cancelled call stops waiting for its retry", async () => {
   const { send } = script([answer(503), answer(200)]);
 
   const pending = sendWithRetries(new HttpRequest("GET", "https://api.test/a"), send, { policy: FAST, clock, signal: controller.signal });
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise<void>((resolve) => setTimeout(() => resolve(), 5));
   controller.abort();
 
   await assert.rejects(pending, (error: unknown) => error instanceof TransportError && error.reason === "aborted");
@@ -243,7 +243,7 @@ test("call options replace the client's retry policy and send the idempotency ke
   const off = script([json(503, {}), json(200, {})]);
   const keyed = script([json(503, {}), json(201, { id: "t1" })]);
 
-  await assert.rejects(callOperation(runtime(off.send, { retry: FAST }), GET_THING, {}, { retry: { maxRetries: 0 } }), ApiError);
+  await assert.rejects(callOperation(runtime(off.send, { retry: FAST }), GET_THING, {}, { retry: { maxRetries: 0 } }), (error: unknown) => error instanceof ApiError);
   const created = await callOperation(runtime(keyed.send), CREATE_THING, { body: {} }, { retry: FAST, idempotencyKey: "order-7" });
 
   assert.equal(off.sent.length, 1);
