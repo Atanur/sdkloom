@@ -259,7 +259,12 @@ public final class ClientRuntime {
         Context base = new Context(null, operation, clock, state, emitter, send, sdk);
         Observe.CallObserver observer = Observe.observe(emitter, clock, tracer, operation, request);
 
-        List<MiddlewareEntry> entries = new ArrayList<>(middleware);
+        List<MiddlewareEntry> entries = new ArrayList<>();
+        for (MiddlewareEntry entry : middleware) {
+            if (!spec.skip.contains(entry.name())) {
+                entries.add(entry);
+            }
+        }
         for (String name : spec.use) {
             MiddlewareEntry entry = registry.get(name);
             if (entry == null) {

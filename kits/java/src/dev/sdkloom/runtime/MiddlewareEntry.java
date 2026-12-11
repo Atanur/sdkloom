@@ -37,7 +37,22 @@ public final class MiddlewareEntry {
     }
 
     HttpResponse run(HttpRequest request, Next next, Context base) {
-        return middleware.handle(request, next, base.withConfig(config));
+        return middleware.handle(request, next, base.withConfig(resolve()));
+    }
+
+    /** The config with each credential provider called, so the middleware reads plain text; the config itself is not changed. */
+    private Map<String, Object> resolve() {
+        Map<String, Object> resolved = null;
+        for (Map.Entry<String, Object> item : config.entrySet()) {
+            if (!(item.getValue() instanceof Credential)) {
+                continue;
+            }
+            if (resolved == null) {
+                resolved = new LinkedHashMap<>(config);
+            }
+            resolved.put(item.getKey(), ((Credential) item.getValue()).resolve(name, item.getKey()));
+        }
+        return resolved == null ? config : resolved;
     }
 }
 // @end

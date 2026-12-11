@@ -318,8 +318,15 @@ class JavaEmitter {
         const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
         return `${ctx}.state().set(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ${this.long(ttl)}`})`;
       }
+      case "ctx.state.setIfAbsent": {
+        const options = expr.args[2];
+        const ttl = options?.kind === "object" ? options.entries[0]?.value : undefined;
+        return `${ctx}.state().setIfAbsent(${args.slice(0, 2).join(", ")}${ttl === undefined ? "" : `, ${this.long(ttl)}`})`;
+      }
       case "ctx.state.delete":
         return `${ctx}.state().delete(${args.join(", ")})`;
+      case "ctx.state.deleteIf":
+        return `${ctx}.state().deleteIf(${args.join(", ")})`;
       case "ctx.emit": {
         const fields = expr.args[1];
         const value = fields !== undefined && this.type(fields).base === "json" ? `Js.asMap(${args[1] ?? ""})` : (args[1] ?? "");
