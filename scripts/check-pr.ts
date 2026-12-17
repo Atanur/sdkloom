@@ -1,4 +1,4 @@
-// The quick checks for a pull request, run by CI on every pull request and by contributors before they push
+// The quick checks for a pull request, run locally by contributors before they push
 // (`npm run check:pr`). They take a few minutes and need only Node.js and git:
 //
 //   1. code changes come with tests
@@ -8,7 +8,7 @@
 // The full gate, every language on every supported runtime, stays `npm run verify`, run before merging.
 //
 //   node scripts/check-pr.ts [--base origin/main]
-//   SDKLOOM_NO_TESTS_NEEDED=1 skips step 1 (CI sets it for pull requests labelled no-tests-needed)
+//   SDKLOOM_NO_TESTS_NEEDED=1 skips step 1 (use after a maintainer labels the PR no-tests-needed)
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -89,7 +89,7 @@ if (import.meta.main) {
   console.log(`▶ code changes come with tests (against ${base})`);
   const changed = changedFiles(base);
   if (process.env["SDKLOOM_NO_TESTS_NEEDED"] === "1") {
-    console.log("skipped: the pull request is labelled no-tests-needed");
+    console.log("skipped: SDKLOOM_NO_TESTS_NEEDED=1");
   } else if (changed === undefined) {
     console.error(`cannot diff against ${base}; fetch it first (git fetch origin main)`);
     ok = false;
@@ -98,7 +98,7 @@ if (import.meta.main) {
     if (missing.length > 0) {
       console.error("These files change behaviour, but no test changed:");
       missing.forEach((path) => console.error(`  ${path}`));
-      console.error("Add or update a test (see CONTRIBUTING.md, \"Where tests go\"). If no test can apply, a maintainer can label the pull request no-tests-needed.");
+      console.error("Add or update a test (see CONTRIBUTING.md, \"Where tests go\"). If no test can apply, a maintainer can label the pull request no-tests-needed. Then rerun with SDKLOOM_NO_TESTS_NEEDED=1.");
       ok = false;
     } else {
       console.log(`ok (${changed.length} files changed)`);

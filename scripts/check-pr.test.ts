@@ -18,6 +18,7 @@ test("a code change needs a test change; docs alone need none", () => {
   assert.deepEqual(untested(["packages/cli/src/commands/init.ts", "packages/cli/src/run.ts"]), ["packages/cli/src/commands/init.ts", "packages/cli/src/run.ts"]);
   assert.deepEqual(untested(["packages/cli/src/commands/init.ts", "packages/cli/test/cli.test.ts"]), []);
   assert.deepEqual(untested(["README.md", "site/src/pages/start.astro"]), []);
+  assert.deepEqual(untested([".github/workflows/ci.yml", "CONTRIBUTING.md", ".github/dependabot.yml"]), []);
 });
 
 test("tests that run other toolchains are left to npm run verify", () => {
