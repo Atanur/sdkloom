@@ -25,11 +25,10 @@ Coding agents: see [AGENTS.md](AGENTS.md). Questions, and what is supported: [SU
 Requirements: Node.js 24 or newer.
 
 ```sh
-npm install
-npm run verify
+npm ci
 ```
 
-`npm run verify` is the single gate (there is no CI service). It runs, in order: type checking, tests with an 80% coverage threshold, `sdkloom kit check` on the example kit, `sdkloom spec check` and `sdkloom conformance check` (it also checks the skeleton in `kits/template`).
+`npm run verify` is the full local gate. It includes type checking, tests with an 80% coverage threshold, `sdkloom kit check` on the example kit, `sdkloom spec check` and `sdkloom conformance check` (it also checks the skeleton in `kits/template`).
 
 ## Website
 
@@ -60,13 +59,18 @@ types/                 minimal declarations for the Node.js built-ins we use
 1. Open or pick an issue first for anything bigger than a small fix, so the approach can be agreed on.
 2. Write the failing test, then the change (see "Where tests go").
 3. Run `npm run check:pr`: it checks that code changes come with tests, typechecks, and runs the unit tests that need
-   only Node.js, in about a minute. Every pull request runs the same checks on GitHub.
-4. Run `npm run verify` if you have the toolchains; otherwise say so in the pull request and a maintainer runs it
+   only Node.js, in about a minute. Run it after committing because it compares `HEAD` with `origin/main`.
+4. Run `npm audit --audit-level=high` from the repository root. It needs registry access. Resolve high or critical findings before merging.
+5. Run `npm run verify` if you have the toolchains; otherwise say so in the pull request and a maintainer runs it
    before merging. It builds and tests every example in all six languages on every supported runtime.
-5. Fill in the pull request template, including `Fixes #<issue>`.
+6. Record the local results and any skipped checks in the pull request template, including `Fixes #<issue>`.
+
+GitHub runs no checks or weekly scans. We dropped CodeQL and the hosted Linux, macOS and Windows matrix.
+For platform-specific changes, run the quick checks on the affected OS and report which systems you tested.
 
 A pull request that changes code under `packages/*/src`, `kits/*/src` or `scripts/` without changing any test fails
 the check. When no test can apply (a comment, a log message), a maintainer adds the `no-tests-needed` label.
+Then run `SDKLOOM_NO_TESTS_NEEDED=1 npm run check:pr` locally to skip only the test-change check.
 
 ## Where tests go
 
@@ -89,7 +93,8 @@ Use `<type>: <description>` with one of: `feat`, `fix`, `refactor`, `docs`, `tes
 1. Write the failing test in the kit's `tests/` directory.
 2. Find the primary source; record `@source`, a verbatim `@quote` and `@retrieved`.
 3. Write the block between `@block` and `@end` with `@summary`, `@versions`, `@tests` and `@requirement`.
-4. Run `npm run verify`.
+4. Run `npm audit --audit-level=high` from the repository root. It needs registry access. Resolve high or critical findings before merging.
+5. Run `npm run verify`.
 
 ## Adding a language
 

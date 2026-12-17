@@ -754,9 +754,13 @@ the only dev dependency.
 
 ```sh
 npm install
+npm run check:pr    # quick local checks against origin/main
+npm audit --audit-level=high
 npm run verify      # typecheck, tests + 80% coverage, kit/spec/conformance checks
 node packages/cli/src/main.ts help
 ```
+
+Run the [contributor checks](CONTRIBUTING.md#pull-requests) locally. GitHub does not run checks for this repository.
 
 The website in [site/](site/) is a separate Astro project (shadcn/ui, Tailwind) with its own dependencies; sdkloom and
 the SDKs it generates still have none. `node scripts/build-site.ts` measures the repository for it: it builds
